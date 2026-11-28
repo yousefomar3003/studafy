@@ -197,6 +197,25 @@
         "add": "Add account",
         "current": "Current account"
       },
+      "appLock": {
+        "title": "Unlock with {method}",
+        "subtitle": "Ask for {method} each time you open Studafy on this phone.",
+        "unavailable": "Set up Face ID, Touch ID or a fingerprint in your phone's settings to use this.",
+        "enableReason": "Confirm it's you to turn on {method}",
+        "enableFailed": "{method} wasn't confirmed, so it's still off.",
+        "unlockReason": "Unlock Studafy",
+        "methods": {
+          "faceId": "Face ID",
+          "touchId": "Touch ID",
+          "fingerprint": "fingerprint",
+          "biometrics": "biometrics"
+        },
+        "locked": {
+          "title": "Studafy is locked",
+          "body": "Use {method} to open your account.",
+          "logout": "Log out"
+        }
+      },
       "signInSecurity": {
         "title": "Sign-in & security"
       },
@@ -2939,7 +2958,21 @@
       "bySchool": "Provided by {school}",
       "bothRenewal": "Your school now covers this. Your subscription won't renew after {date}.",
       "bothRenewalNoDate": "Your school now covers this. Your own subscription won't renew.",
-      "appStoreSteps": "Apple doesn't let Studafy stop App Store renewals, so please turn it off yourself: on your iPhone or iPad open Settings, tap your name, then Subscriptions, choose Studafy and tap Cancel Subscription. You keep access until it ends."
+      "appStoreSteps": "Apple doesn't let Studafy stop App Store renewals, so please turn it off yourself: on your iPhone or iPad open Settings, tap your name, then Subscriptions, choose Studafy and tap Cancel Subscription. You keep access until it ends.",
+      "appStoreActionNeeded": "Action needed: turn off App Store renewal",
+      "appStoreAccepted": "You'll turn off App Store renewal yourself. View steps",
+      "appStoreSheet": {
+        "title": "Turn off your App Store renewal",
+        "body": "Your school now covers this, so you don't need your own subscription. Apple doesn't let Studafy stop App Store renewals, so please cancel it yourself. You keep access until {date}.",
+        "bodyNoDate": "Your school now covers this, so you don't need your own subscription. Apple doesn't let Studafy stop App Store renewals, so please cancel it yourself. You keep access until it ends.",
+        "step1": "Open Settings on your iPhone or iPad",
+        "step2": "Tap your name at the top",
+        "step3": "Tap Subscriptions",
+        "step4": "Choose Studafy",
+        "step5": "Tap Cancel Subscription",
+        "confirm": "I understand I need to cancel it myself in the App Store",
+        "accept": "Accept"
+      }
     },
     "limit": {
       "title": "Monthly limit reached",

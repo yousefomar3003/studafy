@@ -68,6 +68,7 @@ Status values:
 | `json_annotation` | 4.12.0 | JSON codegen annotations | None | Eligible, on-device only |
 | `web_socket_channel` | 3.0.3 | Realtime gateway | Studafy realtime gateway only | Eligible |
 | `flutter_secure_storage` | 10.3.4 | Token storage (Keystore / Keychain) | None | Eligible, on-device only |
+| `local_auth` | 3.0.2 | Opt-in app lock: Face ID / Touch ID / fingerprint (`LocalAuthentication` / `BiometricPrompt`), falling back to the device passcode | None. The OS answers pass or fail; no biometric data reaches the app | Eligible, on-device only |
 | `shared_preferences` | 2.5.5 | Reinstall marker, so tokens a previous install left in the Keychain are dropped | None | Eligible, on-device only |
 | `app_links` | 6.4.1 | OAuth callback deep link | None | Eligible, on-device only |
 | `in_app_purchase` | 3.3.1 | Buying the AI add-on through the App Store / Google Play (StoreKit 2, Play Billing) | The purchase goes to Apple or Google, stamped with the student's Studafy id (an opaque UUID). Receipts go to Studafy's API only | Eligible |

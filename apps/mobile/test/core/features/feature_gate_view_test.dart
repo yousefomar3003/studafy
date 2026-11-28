@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/features/features_providers.dart';
 import 'package:studafy_mobile/src/core/features/my_features.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studafy_mobile/src/core/features/presentation/app_store_renewal_sheet.dart';
 import 'package:studafy_mobile/src/core/features/presentation/feature_gate_view.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 
@@ -13,7 +15,7 @@ import 'feature_fixtures.dart';
 /// The gate as a person sees it, one state each: the screen when covered; "ask your school" (never
 /// a purchase) when the school provides it; the paywall only when nothing from the school applies;
 /// school inactive; paused. And the coverage banner: "Provided by" the school, the subscription
-/// that won't renew (with the App Store steps where Studafy cannot stop it), usage, limit reached.
+/// that won't renew (with the App Store steps in a sheet to accept, where Studafy cannot stop it), usage, limit reached.
 const _screen = Text('THE PAID SCREEN');
 const _paywall = Text('THE STORE PAYWALL');
 
@@ -62,6 +64,8 @@ void _expectNothingToBuy() {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('FeatureGate', () {
     testWidgets('covered: the screen itself', (tester) async {
       await _pump(tester, [
@@ -197,32 +201,82 @@ void main() {
       },
     );
 
+    final appStoreBoth = [
+      featureJson(
+        active: true,
+        sources: [
+          grant('school_license'),
+          grant('purchase', periodEnd: '2026-11-29T12:00:00.000Z'),
+        ],
+        schoolSeat: true,
+        renewalStop: {
+          'provider': 'app_store',
+          'action': 'notify_user',
+          'status': 'notified',
+        },
+      ),
+    ];
+
     testWidgets(
-      'covered by both through the App Store: how to turn renewal off',
+      'covered by both through the App Store: the steps open in a sheet, Accept needs the checkbox',
       (tester) async {
-        await _pump(tester, [
-          featureJson(
-            active: true,
-            sources: [grant('school_license'), grant('purchase')],
-            schoolSeat: true,
-            renewalStop: {
-              'provider': 'app_store',
-              'action': 'notify_user',
-              'status': 'notified',
-            },
-          ),
-        ], banner);
+        await _pump(tester, appStoreBoth, banner);
+        // Opened by itself, once.
+        expect(find.text('Turn off your App Store renewal'), findsOneWidget);
+        expect(find.text('Tap Cancel Subscription'), findsOneWidget);
+        final accept = find.byKey(const Key('appStoreRenewalAccept'));
+        expect(tester.widget<FilledButton>(accept).onPressed, isNull);
+
+        await tester.tap(find.byKey(const Key('appStoreRenewalUnderstood')));
+        await tester.pump();
+        expect(tester.widget<FilledButton>(accept).onPressed, isNotNull);
+        await tester.tap(accept);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Turn off your App Store renewal'), findsNothing);
         expect(
-          find.textContaining(
-            "Apple doesn't let Studafy stop App Store renewals",
-          ),
+          find.textContaining("You'll turn off App Store renewal yourself"),
           findsOneWidget,
         );
-        expect(find.textContaining('Settings'), findsOneWidget);
-        // Instructions only: no link, no button.
-        expect(find.byType(ButtonStyleButton), findsNothing);
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getKeys().single,
+          startsWith('features.appStoreRenewalAck.'),
+        );
       },
     );
+
+    testWidgets(
+      'dismissed without accepting: the banner keeps asking, and reopens the steps',
+      (tester) async {
+        await _pump(tester, appStoreBoth, banner);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('Turn off your App Store renewal'), findsNothing);
+        expect(
+          find.text('Action needed: turn off App Store renewal'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('appStoreRenewalAction')));
+        await tester.pumpAndSettle();
+        expect(find.text('Turn off your App Store renewal'), findsOneWidget);
+      },
+    );
+
+    testWidgets('already accepted: no sheet, only the confirmation', (
+      tester,
+    ) async {
+      await AppStoreRenewalAck.accept(
+        FeatureKeys.aiTutor,
+        DateTime.parse('2026-11-29T12:00:00.000Z'),
+      );
+      await _pump(tester, appStoreBoth, banner);
+      expect(find.text('Turn off your App Store renewal'), findsNothing);
+      expect(
+        find.textContaining("You'll turn off App Store renewal yourself"),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('limit reached: "Monthly limit reached, resets on" the 1st', (
       tester,

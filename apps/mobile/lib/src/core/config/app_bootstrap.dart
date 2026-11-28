@@ -11,6 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../app.dart';
+import '../auth/app_lock.dart';
 import '../auth/auth_notifier.dart';
 import '../auth/auth_session.dart';
 import '../auth/authenticated_dio.dart';
@@ -61,7 +62,8 @@ void bootstrapApp(AppEnvironment environment) {
       final packageInfo = await PackageInfo.fromPlatform();
       final monitoringConfig = MonitoringConfig.fromEnvironment(
         environment,
-        release: '${packageInfo.packageName}@${packageInfo.version}+${packageInfo.buildNumber}',
+        release:
+            '${packageInfo.packageName}@${packageInfo.version}+${packageInfo.buildNumber}',
       );
       crashReporter = CompositeCrashReporter([
         SentryCrashReporter(monitoringConfig),
@@ -77,12 +79,20 @@ void bootstrapApp(AppEnvironment environment) {
         return true;
       };
 
-      final authClient = MobileAuthClient(baseUrl: appConfig.apiBaseUrl.toString());
+      final authClient = MobileAuthClient(
+        baseUrl: appConfig.apiBaseUrl.toString(),
+      );
       final secureStore = SecureTokenStore();
       await secureStore.discardIfReinstalled();
-      final session = AuthSession(authClient: authClient, secureStore: secureStore);
+      final session = AuthSession(
+        authClient: authClient,
+        secureStore: secureStore,
+      );
       await session.restore();
-      final launchIntro = await resolveLaunchIntro(isAuthenticated: session.isAuthenticated);
+      final launchIntro = await resolveLaunchIntro(
+        isAuthenticated: session.isAuthenticated,
+      );
+      final appLockEnabled = await readAppLockEnabled();
 
       runApp(
         EasyLocalization(
@@ -99,6 +109,7 @@ void bootstrapApp(AppEnvironment environment) {
               appConfigProvider.overrideWithValue(appConfig),
               authSessionProvider.overrideWithValue(session),
               launchIntroProvider.overrideWithValue(launchIntro),
+              appLockInitialProvider.overrideWithValue(appLockEnabled),
               crashReporterProvider.overrideWithValue(crashReporter!),
               // A single-use handshake ticket per attempt (QA-14), fetched with the session's
               // bearer token; the access token itself never goes to the gateway. Only when realtime
@@ -161,7 +172,8 @@ Future<void> _deferredSetup(CrashReporter crashReporter) async {
     await crashReporter.recordError(
       firebaseError,
       firebaseStack ?? StackTrace.current,
-      reason: 'Firebase.initializeApp failed: push notifications are off on this phone',
+      reason:
+          'Firebase.initializeApp failed: push notifications are off on this phone',
     );
   }
 }
