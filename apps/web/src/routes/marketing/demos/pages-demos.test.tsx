@@ -143,6 +143,16 @@ describe("pricing: the school size", () => {
   const amount = (container: HTMLElement) =>
     container.querySelector("output")?.textContent?.replace(/\s/g, " ");
 
+  // Newer ICU data shows the Saudi riyal as its own sign (U+20C1) rather than "SAR"; expect
+  // whatever this runtime's Intl gives, so the test holds on either.
+  const sar0 = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: "SAR",
+    maximumFractionDigits: 0,
+  })
+    .format(0)
+    .replace(/\s/g, " ");
+
   const checkedCurrency = () =>
     (
       screen
@@ -183,7 +193,7 @@ describe("pricing: the school size", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Euro (EUR)" }));
     expect(amount(container)).toBe("€0");
     fireEvent.click(screen.getByRole("radio", { name: "Saudi riyal (SAR)" }));
-    expect(amount(container)).toBe("SAR 0");
+    expect(amount(container)).toBe(sar0);
     fireEvent.click(screen.getByRole("radio", { name: "Jordanian dinar (JOD)" }));
     expect(amount(container)).toBe("JOD 0");
     expect(checkedCurrency()).toBe("JOD");
@@ -198,7 +208,7 @@ describe("pricing: the school size", () => {
     browserLanguages(["ar-SA"]);
     const { container } = renderSchoolSize();
     expect(checkedCurrency()).toBe("SAR");
-    expect(amount(container)).toBe("SAR 0");
+    expect(amount(container)).toBe(sar0);
   });
 
   test("still works when the browser blocks storage", () => {
