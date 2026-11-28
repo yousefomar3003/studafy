@@ -128,6 +128,12 @@ express "email me about grades but not about attendance", which the existing tab
 So 000074 adds only what genuinely does not exist anywhere: `app.user_notification_settings`, holding
 quiet hours, a per-user timezone, and a per-user locale override.
 
+The locale override is the language the person uses the app in: the mobile and web apps save it at
+sign-in and whenever it changes (`PUT /api/notification-preferences/language`, 000273). Notices
+written outside the dispatcher (licence reminders, Student AI opt-in notices and statements, seat
+overlaps) read it through `app.notification_locales`, with the same fallback: the person's own
+language, then the school's, then English.
+
 A channel with no preference row is treated as **enabled**. The seeding trigger's own default is
 `true`, so a missing row means the channel enum gained a value after that user was activated.
 Defaulting to disabled would silently mute every existing user the moment a channel is added.

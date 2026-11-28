@@ -5,6 +5,7 @@ import { useMemo, useState, type PropsWithChildren } from "react";
 import { AuthProvider, sessionStore, useAuthStatus } from "../lib/auth";
 import { API_BASE_URL, REALTIME_ENABLED } from "../lib/config";
 import { LocaleProvider, useTranslation } from "../lib/i18n";
+import { NotificationLanguageSync } from "../lib/i18n/NotificationLanguageSync";
 import { MonitoringUserSync } from "../lib/monitoring";
 import { fetchRealtimeTicket, RealtimeClient, RealtimeProvider } from "../lib/realtime";
 
@@ -73,6 +74,7 @@ export function AppProviders({
           <ToastProvider>
             <AuthProvider store={store}>
               <MonitoringUserSync />
+              <NotificationLanguageSync />
               <SessionRealtimeProvider client={realtimeClient} enabled={realtimeEnabled}>
                 {children}
               </SessionRealtimeProvider>

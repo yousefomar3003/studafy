@@ -10,6 +10,7 @@ import 'core/auth/auth_notifier.dart';
 import 'core/auth/auth_state.dart';
 import 'core/di/app_providers.dart';
 import 'core/localization/locale_rebuild_scope.dart';
+import 'core/localization/notification_language_sync.dart';
 import 'core/monitoring/monitoring_providers.dart';
 import 'core/offline/offline_providers.dart';
 import 'core/auth/saved_account.dart';
@@ -107,6 +108,20 @@ class _StudafyAppState extends ConsumerState<StudafyApp> {
     }
   }
 
+  /// Save the app's language as the signed-in person's notification language, after this frame
+  /// (it calls the API). Repeats are not sent ([NotificationLanguageSync]).
+  void _syncNotificationLanguage() {
+    final languageCode = context.locale.languageCode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(notificationLanguageSyncProvider)
+            .sync(userId: ref.read(authSessionProvider).userId, languageCode: languageCode),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
@@ -115,8 +130,11 @@ class _StudafyAppState extends ConsumerState<StudafyApp> {
     ref.listen<AuthStatus>(authStatusProvider, (_, next) {
       if (next == AuthStatus.authenticated) {
         ref.read(pushSetupProvider.notifier).accountChanged();
+        _syncNotificationLanguage();
       }
     });
+    // This rebuilds when the app's language changes: notifications follow it.
+    if (ref.read(authStatusProvider) == AuthStatus.authenticated) _syncNotificationLanguage();
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,

@@ -54,6 +54,32 @@ export async function setQuietHours(
   return getQuietHours(tx, schoolId, userId);
 }
 
+/**
+ * Save the language the caller's notifications are written in (000273): the one they use the app
+ * in, sent by the apps whenever it changes and at sign-in. A new settings row takes the school's
+ * time zone, as for quiet hours.
+ */
+export async function setNotificationLanguage(
+  tx: TransactionSql,
+  schoolId: string,
+  userId: string,
+  language: "en" | "ar",
+): Promise<{ language: "en" | "ar" }> {
+  await tx`
+    INSERT INTO app.user_notification_settings (user_id, school_id, locale, timezone)
+    SELECT ${userId}::uuid, ${schoolId}::uuid, ${language},
+           coalesce(
+             (SELECT timezone FROM app.school_settings WHERE school_id = ${schoolId}::uuid),
+             'Asia/Amman'
+           )
+    ON CONFLICT (user_id) DO UPDATE SET
+      locale = EXCLUDED.locale,
+      updated_at = GREATEST(CURRENT_TIMESTAMP, app.user_notification_settings.created_at)
+    WHERE app.user_notification_settings.locale IS DISTINCT FROM EXCLUDED.locale
+  `;
+  return { language };
+}
+
 /** How soon a second test notice may follow the first, per user. */
 export const TEST_NOTIFICATION_INTERVAL_SECONDS = 20;
 

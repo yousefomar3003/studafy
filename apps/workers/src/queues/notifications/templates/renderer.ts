@@ -19,6 +19,7 @@ import {
 
 import type { NotificationType } from "@studafy/constants";
 import type { DeliveredNotificationChannel, TemplateLocale } from "@studafy/notification-templates";
+import type { TransactionSql } from "postgres";
 
 /** The locale used when neither the recipient nor their school has expressed a renderable one. */
 export const FALLBACK_LOCALE: TemplateLocale = "en";
@@ -44,6 +45,17 @@ export function resolveLocale(
   if (isTemplateLocale(recipientLocale)) return recipientLocale;
   if (isTemplateLocale(schoolLocale)) return schoolLocale;
   return FALLBACK_LOCALE;
+}
+
+/**
+ * One recipient's template locale in the armed school, for notices written outside the dispatcher:
+ * the language they use the app in (saved by the apps, 000273), then the school's, then English.
+ */
+export async function recipientLocale(tx: TransactionSql, userId: string): Promise<TemplateLocale> {
+  const [row] = await tx<{ recipient_locale: string | null; school_locale: string | null }[]>`
+    SELECT recipient_locale, school_locale FROM app.notification_locales(${userId}::uuid)
+  `;
+  return resolveLocale(row?.recipient_locale, row?.school_locale);
 }
 
 /**
