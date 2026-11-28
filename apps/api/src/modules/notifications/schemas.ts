@@ -226,6 +226,25 @@ export const updateNotificationQuietHoursRequestSchema = z
   })
   .openapi("UpdateNotificationQuietHoursRequest");
 
+/** The languages notifications are written in (the apps' languages). */
+const NOTIFICATION_LANGUAGES = ["en", "ar"] as const;
+
+export const notificationLanguageSchema = z
+  .object({
+    language: z.enum(NOTIFICATION_LANGUAGES).openapi({
+      description: "The language the caller's notifications are written in from now on.",
+    }),
+  })
+  .openapi("NotificationLanguageSetting");
+
+export const updateNotificationLanguageRequestSchema = z
+  .object({
+    language: z.enum(NOTIFICATION_LANGUAGES).openapi({
+      description: "The language the caller uses the app in.",
+    }),
+  })
+  .openapi("UpdateNotificationLanguageRequest");
+
 export const testNotificationResultSchema = z
   .object({
     notification_id: uuidSchema.openapi({ description: "The test notice added to the inbox." }),

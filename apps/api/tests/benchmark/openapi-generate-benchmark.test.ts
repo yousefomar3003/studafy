@@ -417,6 +417,7 @@ const EXPECTED_PATHS = [
   "/api/messaging/teacher-conversations",
   "/api/mobile/config",
   "/api/notification-preferences",
+  "/api/notification-preferences/language",
   "/api/notification-preferences/quiet-hours",
   "/api/notifications",
   "/api/notifications/read-all",

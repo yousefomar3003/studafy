@@ -39,6 +39,7 @@ import {
 } from "@studafy/notification-templates";
 
 import { withSystemTenantTx } from "../../db/tenant-tx";
+import { recipientLocale } from "../notifications/templates/renderer";
 
 import type { BillingLogger } from "@studafy/billing";
 import type { NotificationType } from "@studafy/constants";
@@ -113,7 +114,7 @@ async function schoolAdmins(tx: TransactionSql, schoolId: string): Promise<Recip
   return rows.map((row) => ({ schoolId, userId: row.user_id }));
 }
 
-/** The armed school's language for its notices (users have none of their own). */
+/** The armed school's language, for the emails to its billing addresses (not people's own). */
 async function schoolLocale(tx: TransactionSql): Promise<TemplateLocale> {
   const [settings] = await tx<{ locale: string | null }[]>`
     SELECT locale FROM app.school_settings WHERE school_id = current_setting('app.school_id')::uuid
@@ -306,7 +307,8 @@ async function notify(
   reminder: Reminder,
   subjectSchoolId: string,
 ): Promise<void> {
-  const locale = await schoolLocale(tx);
+  // In the recipient's own language: theirs, then the armed school's, then English (000273).
+  const locale = await recipientLocale(tx, recipient.userId);
   await tx`
     INSERT INTO app.notifications (id, school_id, user_id, notification_type, title, body, metadata)
     VALUES (

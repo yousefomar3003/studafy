@@ -9,12 +9,19 @@ import { getLocalizedMessage } from "../../../middleware/locale";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 import { getPreferences, updatePreferences } from "../notification-preferences-service";
-import { createTestNotification, getQuietHours, setQuietHours } from "../quiet-hours-service";
 import {
+  createTestNotification,
+  getQuietHours,
+  setNotificationLanguage,
+  setQuietHours,
+} from "../quiet-hours-service";
+import {
+  notificationLanguageSchema,
   notificationPreferencesResponseSchema,
   notificationQuietHoursSchema,
   testNotificationResultSchema,
   updateNotificationPreferencesRequestSchema,
+  updateNotificationLanguageRequestSchema,
   updateNotificationQuietHoursRequestSchema,
 } from "../schemas";
 
@@ -126,6 +133,27 @@ const updateQuietHoursRoute = createRoute({
   ),
 });
 
+const updateLanguageRoute = createRoute({
+  method: "put",
+  path: "/api/notification-preferences/language",
+  tags: ["Notifications"],
+  operationId: "updateNotificationLanguage",
+  summary: "Set the notification language",
+  description:
+    "Save the language the caller uses the app in, so their notifications are written in it " +
+    "instead of the school's language. The apps send it when it changes and at sign-in.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: { "application/json": { schema: updateNotificationLanguageRequestSchema } },
+    },
+  },
+  responses: standardResponses(
+    { 200: { description: "The language now in force.", schema: notificationLanguageSchema } },
+    [400, 401, 429, 500],
+  ),
+});
+
 const sendTestNotificationRoute = createRoute({
   method: "post",
   path: "/api/notifications/test",
@@ -168,6 +196,10 @@ export function notificationPreferencesRoutes(database: Database): OpenAPIHono<A
     "/api/notification-preferences/quiet-hours",
     auditAction("update", "user_notification_settings"),
   );
+  routes.use(
+    "/api/notification-preferences/language",
+    auditAction("update", "user_notification_settings"),
+  );
   routes.use("/api/notifications/test", auditAction("insert", "notifications"));
 
   routes.openapi(getPreferencesRoute, async (c) => {
@@ -204,6 +236,15 @@ export function notificationPreferencesRoutes(database: Database): OpenAPIHono<A
     const { start, end } = c.req.valid("json");
     const result = await withTenantTx(database, tenantFrom(c), (tx) =>
       setQuietHours(tx, auth.schoolId, auth.userId, { start, end }),
+    );
+    return c.json(result, 200);
+  });
+
+  routes.openapi(updateLanguageRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { language } = c.req.valid("json");
+    const result = await withTenantTx(database, tenantFrom(c), (tx) =>
+      setNotificationLanguage(tx, auth.schoolId, auth.userId, language),
     );
     return c.json(result, 200);
   });

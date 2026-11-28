@@ -5,13 +5,10 @@ import {
   aiOptInTotal,
   firstOfNextMonth,
 } from "@studafy/license-pricing";
-import {
-  isTemplateLocale,
-  NOTIFICATION_CHANNELS,
-  renderNotification,
-} from "@studafy/notification-templates";
+import { NOTIFICATION_CHANNELS, renderNotification } from "@studafy/notification-templates";
 
 import { likeContains } from "../../lib/sql/like";
+import { recipientLocale } from "../notifications/recipient-locale";
 import { publishUserEntitlementChanges } from "../subscriptions/entitlements/entitlement-change-publisher";
 
 import { resolveAiProgrammeValues } from "./ai-programme";
@@ -22,7 +19,6 @@ import type { LicenseActor } from "./context";
 import type { PendingRenewalStop } from "./overlap";
 import type { Changed, LicenseRecord, LicenseStatus } from "./service";
 import type { AiOptInSource, AiOptInStatus } from "@studafy/license-pricing";
-import type { TemplateLocale } from "@studafy/notification-templates";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -397,13 +393,6 @@ function eligibleIn(tx: TransactionSql, windowId: string, academicYearId: string
       )
     )
   `;
-}
-
-async function schoolLocale(tx: TransactionSql): Promise<TemplateLocale> {
-  const [settings] = await tx<{ locale: string | null }[]>`
-    SELECT locale FROM app.school_settings WHERE school_id = current_setting('app.school_id')::uuid
-  `;
-  return isTemplateLocale(settings?.locale ?? "") ? (settings!.locale as TemplateLocale) : "en";
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -888,7 +877,6 @@ async function notifyConfirmed(
   const [school] = await tx<{ name: string }[]>`
     SELECT name FROM app.schools WHERE id = ${schoolId}::uuid
   `;
-  const locale = await schoolLocale(tx);
   const type = NOTIFICATION_TYPES.AI_OPTIN_CONFIRMED;
   // Parent-facing: never the price or the total (the school tells parents the price).
   const vars = {
@@ -897,6 +885,8 @@ async function notifyConfirmed(
     startMonth: optIn.startMonth.slice(0, 7),
   };
   for (const parent of parents) {
+    // Each parent in their own language (000273).
+    const locale = await recipientLocale(tx, parent.parent_user_id);
     await tx`
       INSERT INTO app.notifications (id, school_id, user_id, notification_type, title, body, metadata)
       VALUES (
