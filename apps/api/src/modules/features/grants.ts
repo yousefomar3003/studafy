@@ -1,7 +1,11 @@
 import { LIVE_STATUSES } from "@studafy/billing";
 
 import type { FeatureGrant } from "./resolve";
-import type { AiEntitlement, UserEntitlement } from "../subscriptions/entitlements/resolve";
+import type {
+  AiEntitlement,
+  ProgrammeSeatAccess,
+  UserEntitlement,
+} from "../subscriptions/entitlements/resolve";
 
 /**
  * Grant sources: where a person's feature grants come from.
@@ -76,7 +80,12 @@ export const licenseSeatGrants: GrantSourceAdapter = ({ user }, now) =>
     const started = Date.parse(seat.startsAt) <= now.getTime();
     const ended = now.getTime() >= Date.parse(seat.endsAt);
     if (seat.licenseStatus === "active" && !started) return [];
-    if (seat.activeMonths) return programmeSeatGrant(seat, seat.activeMonths, now, started, ended);
+    const programme =
+      seat.programme ??
+      (seat.activeMonths
+        ? { paid: seat.activeMonths, owed: [], overdueSince: null, timeZone: "UTC" }
+        : null);
+    if (programme) return programmeSeatGrant(seat, programme, now, started, ended);
     return [
       {
         source: "school_license" as const,
@@ -95,32 +104,55 @@ function monthEndOf(month: string): string {
   return new Date(Date.UTC(year, m, 1)).toISOString();
 }
 
+/** The calendar date (YYYY-MM-DD) of an instant in a time zone; UTC when the zone is unknown. */
+export function localDay(now: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
 /**
- * A Student AI programme seat (000252) covers its holder only in the months the school paid Studafy
- * for (owner, 2026-11-18: as parents pay their tuition):
+ * A Student AI programme seat (000252, 000272) covers its holder in a month the parent paid for, as
+ * soon as they pay it (owner, 2026-11-28). In the school's own calendar:
  *
- *   - this month paid for, the licence active and inside its period  -> live, for this month
- *   - a month paid for, but not this one                             -> ended (waiting for payment)
- *   - no month paid for yet                                          -> no grant
+ *   - the school is late paying a statement (past its due date) -> ended, until it pays
+ *   - this month paid for, the licence active and inside its period -> live, for this month
+ *   - this month charged but not paid yet, in its grace week -> live, until the grace ends (the
+ *     grace days are part of the month: paying later gives the rest of it, not more)
+ *   - otherwise, with a month paid or charged -> ended (waiting for payment)
+ *   - nothing paid or charged -> no grant
  */
 function programmeSeatGrant(
   seat: { seatId: string; planCode: string | null; licenseStatus: string },
-  activeMonths: readonly string[],
+  access: ProgrammeSeatAccess,
   now: Date,
   started: boolean,
   ended: boolean,
 ) {
-  if (!seat.planCode || activeMonths.length === 0) return [];
-  const thisMonth = `${now.toISOString().slice(0, 7)}-01`;
-  const paid = activeMonths.includes(thisMonth);
-  const shown = paid ? thisMonth : activeMonths.at(-1)!;
+  if (!seat.planCode || (access.paid.length === 0 && access.owed.length === 0)) return [];
+  const today = localDay(now, access.timeZone);
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const late = access.overdueSince !== null && today > access.overdueSince;
+  const paid = access.paid.includes(thisMonth);
+  const grace = paid
+    ? undefined
+    : access.owed.find((owed) => owed.month === thisMonth && today < owed.graceUntil);
+  const shown = paid || grace ? thisMonth : (access.paid.at(-1) ?? thisMonth);
+  const inForce = seat.licenseStatus === "active" && started && !ended;
   return [
     {
       source: "school_license" as const,
       tierCode: seat.planCode,
-      live: seat.licenseStatus === "active" && started && !ended && paid,
+      live: inForce && !late && (paid || grace !== undefined),
       periodStart: `${shown}T00:00:00.000Z`,
-      periodEnd: monthEndOf(shown),
+      periodEnd: grace ? `${grace.graceUntil}T00:00:00.000Z` : monthEndOf(shown),
       ref: `license_seats:${seat.seatId}`,
     },
   ];

@@ -779,7 +779,7 @@ export const routes: RouteObject[] = [
                 "platform/ai-programme/schools/:schoolId",
                 <PlatformAiProgrammeSchoolPage key="ai-programme-school" />,
               ],
-              // The weekly statements (000251): the approval queue and one statement.
+              // The monthly statements (000251, 000272): the approval queue and one statement.
               [
                 "platform/ai-programme/statements",
                 <PlatformAiProgrammeStatementsPage key="ai-programme-statements" />,

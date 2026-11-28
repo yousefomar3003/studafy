@@ -152,7 +152,8 @@ export interface NotificationTypeVars {
   AI_REVENUE_SHARE_STATEMENTS_READY: {
     statements: string;
     schools: string;
-    weekStart: string;
+    /** The month the statements cover, YYYY-MM. */
+    month: string;
   };
   LICENSE_AI_STOP_WARNING: {
     schoolName: string;

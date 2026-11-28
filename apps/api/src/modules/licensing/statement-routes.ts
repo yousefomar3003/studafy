@@ -37,7 +37,7 @@ import type { AppEnv } from "../../middleware/requestId";
 import type { Context } from "hono";
 
 /**
- * The Student AI weekly statements (migration 000251, docs/billing/ai-programme.md "Weekly
+ * The Student AI monthly statements (migrations 000251, 000272, docs/billing/ai-programme.md "Monthly
  * statements").
  *
  * The super admin's console (SUPER_ADMIN, web channel; platform:read to read, platform:manage to
@@ -58,10 +58,10 @@ const listRoute = createRoute({
   operationId: "platformListAiRevenueShareStatements",
   tags: [TAG],
   security: [{ bearerAuth: [] }],
-  summary: "Student AI weekly statements across schools",
+  summary: "Student AI monthly statements across schools",
   description:
-    "Every school's weekly statements (or those with `status`), waiting ones first: the opt-in " +
-    "months each school collected that week, what it owes Studafy for them less its share, and its " +
+    "Every school's monthly statements (or those with `status`), waiting ones first: the opt-in " +
+    "months each school collected that month, what it owes Studafy for them less its share, and its " +
     "licence shares that became final.",
   request: { query: statementListQuerySchema },
   responses: standardResponses(
@@ -76,7 +76,7 @@ const detailRoute = createRoute({
   operationId: "platformGetAiRevenueShareStatement",
   tags: [TAG],
   security: [{ bearerAuth: [] }],
-  summary: "One Student AI weekly statement",
+  summary: "One Student AI monthly statement",
   description:
     "The statement, its student-months (student, month, price, share) and its licence shares.",
   request: { params: statementParamsSchema },
@@ -92,7 +92,7 @@ const approveRoute = createRoute({
   operationId: "platformApproveAiRevenueShareStatement",
   tags: [TAG],
   security: [{ bearerAuth: [] }],
-  summary: "Approve a Student AI weekly statement",
+  summary: "Approve a Student AI monthly statement",
   description:
     "Its licence shares become owed (or payout due) and are credited on the school's next invoice; " +
     "its months are billed on a statement invoice for the net, and activated when that invoice is " +
@@ -118,7 +118,7 @@ const holdRoute = createRoute({
   operationId: "platformHoldAiRevenueShareStatement",
   tags: [TAG],
   security: [{ bearerAuth: [] }],
-  summary: "Hold a Student AI weekly statement",
+  summary: "Hold a Student AI monthly statement",
   description: "It waits, with the note, and can be approved or rejected later.",
   request: {
     params: statementParamsSchema,
@@ -136,7 +136,7 @@ const rejectRoute = createRoute({
   operationId: "platformRejectAiRevenueShareStatement",
   tags: [TAG],
   security: [{ bearerAuth: [] }],
-  summary: "Reject a Student AI weekly statement",
+  summary: "Reject a Student AI monthly statement",
   description:
     "With a reason: its licence shares are rejected (never credited or paid); its months wait for a " +
     "later statement.",
@@ -159,9 +159,9 @@ const schoolListRoute = createRoute({
   operationId: "getAiRevenueShareStatements",
   tags: [SCHOOL_TAG],
   security: [{ bearerAuth: [] }],
-  summary: "The school's Student AI weekly statements",
+  summary: "The school's Student AI monthly statements",
   description:
-    "Every weekly statement, newest first: the opt-in months the school collected, what it owes " +
+    "Every monthly statement, newest first: the opt-in months the school collected, what it owes " +
     "Studafy for them less its share, its licence shares, and the decision. aiRevenueShare:read " +
     "(the school admin, the principal and finance).",
   responses: standardResponses(
@@ -197,15 +197,15 @@ export function platformAiRevenueShareStatementRoutes(deps: LicensingDeps): Open
   for (const path of paths) routes.use(path, writesOnly);
   routes.use(
     "/api/platform/schools/:schoolId/ai-revenue-share/statements/:statementId/approve",
-    auditAction("update", "ai_programme_weekly_statements"),
+    auditAction("update", "ai_programme_statements"),
   );
   routes.use(
     "/api/platform/schools/:schoolId/ai-revenue-share/statements/:statementId/hold",
-    auditAction("update", "ai_programme_weekly_statements"),
+    auditAction("update", "ai_programme_statements"),
   );
   routes.use(
     "/api/platform/schools/:schoolId/ai-revenue-share/statements/:statementId/reject",
-    auditAction("update", "ai_programme_weekly_statements"),
+    auditAction("update", "ai_programme_statements"),
   );
 
   routes.openapi(listRoute, async (c) => {

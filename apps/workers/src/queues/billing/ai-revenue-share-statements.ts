@@ -1,17 +1,17 @@
 /**
- * The Student AI weekly statements (migration 000251, owner's rules of 2026-11-18,
- * docs/billing/ai-programme.md "Weekly statements"). Scheduled every Monday at 06:00 UTC: for the
- * week that just ended (Monday to Sunday, UTC), each school gets a statement per currency -- the
- * student-months it collected from parents (what it owes Studafy, less its revenue share on them)
- * and its licence shares that became final -- and the super admins are told once that statements
- * are waiting for their approval. Nothing is billed, credited or paid before a super admin approves.
+ * The Student AI monthly statements (migrations 000251 and 000272, owner's rules of 2026-11-28,
+ * docs/billing/ai-programme.md "Monthly statements"). Scheduled on the 1st of every month at 06:00
+ * UTC: for the calendar month that just ended (UTC), each school gets a statement per currency --
+ * the student-months its parents paid for (what it owes Studafy, less its revenue share on them) and
+ * its licence shares that became final -- and the super admins are told once that statements are
+ * waiting for their approval. Nothing is billed, credited or paid before a super admin approves.
  *
  * One system tenant transaction per school, retried on a serialization failure; a school that fails
- * is logged and left for the next run (building is idempotent: a week already stated gets nothing
- * more, and what is left waits for the next week).
+ * is logged and left for the next run (building is idempotent: a month already stated gets nothing
+ * more, and what is left waits for the next month).
  */
 
-import { buildWeeklyStatements, utcDay, weekStartOf, withTransactionRetry } from "@studafy/billing";
+import { buildMonthlyStatements, withTransactionRetry } from "@studafy/billing";
 import { NOTIFICATION_TYPES } from "@studafy/constants";
 import {
   isTemplateLocale,
@@ -28,10 +28,8 @@ import type { BillingLogger } from "@studafy/billing";
 import type { TemplateLocale } from "@studafy/notification-templates";
 import type { Sql } from "postgres";
 
-const DAY_MS = 86_400_000;
-
 export interface AiRevenueShareStatementsResult {
-  weekStart: string;
+  periodStart: string;
   schools: number;
   statements: number;
   schoolsWithStatements: number;
@@ -39,9 +37,11 @@ export interface AiRevenueShareStatementsResult {
   superAdminsNotified: number;
 }
 
-/** The week a run on `now` states: the last full Monday-to-Sunday week before it (UTC). */
-export function statementWeekFor(now: Date): string {
-  return weekStartOf(utcDay(new Date(now.getTime() - 7 * DAY_MS)));
+/** The month a run on `now` states: the last full calendar month before it (UTC). */
+export function statementMonthFor(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+    .toISOString()
+    .slice(0, 10);
 }
 
 export async function runAiRevenueShareStatements(
@@ -54,9 +54,9 @@ export async function runAiRevenueShareStatements(
     { id: string }[]
   >`SELECT id::text AS id FROM app.schools ORDER BY id`;
   const schools = schoolIds ? allSchools.filter((s) => schoolIds.includes(s.id)) : allSchools;
-  const weekStart = statementWeekFor(now);
+  const periodStart = statementMonthFor(now);
   const result: AiRevenueShareStatementsResult = {
-    weekStart,
+    periodStart,
     schools: schools.length,
     statements: 0,
     schoolsWithStatements: 0,
@@ -68,10 +68,10 @@ export async function runAiRevenueShareStatements(
     try {
       const built = await withTransactionRetry(() =>
         withSystemTenantTx(sql, { schoolId }, (tx) =>
-          buildWeeklyStatements(
+          buildMonthlyStatements(
             tx,
             { schoolId, now, audit: (entries) => emitAuditLogs(tx, entries) },
-            weekStart,
+            periodStart,
           ),
         ),
       );
@@ -79,16 +79,19 @@ export async function runAiRevenueShareStatements(
       if (built.length > 0) result.schoolsWithStatements += 1;
     } catch (err) {
       result.failedSchools += 1;
-      log.warn({ err, school_id: schoolId, week_start: weekStart }, "weekly statements failed");
+      log.warn(
+        { err, school_id: schoolId, period_start: periodStart },
+        "monthly statements failed",
+      );
     }
   }
 
-  // Told once per run that built something: a re-run of the same week builds nothing more.
+  // Told once per run that built something: a re-run of the same month builds nothing more.
   if (result.statements > 0) {
     const vars = {
       statements: String(result.statements),
       schools: String(result.schoolsWithStatements),
-      weekStart,
+      month: periodStart.slice(0, 7),
     };
     const admins = await loadSuperAdmins(
       sql,
@@ -111,7 +114,7 @@ export async function runAiRevenueShareStatements(
             ${type}::app.notification_type,
             ${renderNotification(type, NOTIFICATION_CHANNELS.PUSH, locale, vars).trim()},
             ${renderNotification(type, NOTIFICATION_CHANNELS.IN_APP, locale, vars).trim()},
-            ${tx.json({ kind: "ai_revenue_share_statements", week_start: weekStart })}
+            ${tx.json({ kind: "ai_revenue_share_statements", period_start: periodStart })}
           )
         `;
       });
@@ -119,6 +122,6 @@ export async function runAiRevenueShareStatements(
     }
   }
 
-  log.info({ ...result }, "AI revenue share weekly statements complete");
+  log.info({ ...result }, "AI revenue share monthly statements complete");
   return result;
 }

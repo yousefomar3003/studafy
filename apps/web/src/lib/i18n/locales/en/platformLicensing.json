@@ -772,7 +772,7 @@
     },
     "help": {
       "iap": "For display and calculations only. The stores set the real price.",
-      "minSeats": "No longer used: opt-ins take programme seats with no minimum and are billed per student, month by month, on the weekly statements.",
+      "minSeats": "No longer used: opt-ins take programme seats with no minimum and are billed per student, month by month, on the monthly statements.",
       "largeSchool": "A licence with this many seats or more gets at least the floor share. A floor of 0% turns it off.",
       "conversionTiers": "Conversion is students opted in divided by students enrolled. Each tier applies from its percentage up.",
       "contentBonusTiers": "Upload consistency is the share of school days with lessons or materials uploaded. The bonus is added to the conversion share.",
@@ -864,17 +864,16 @@
     "month_to_month": "Month to month"
   },
   "statements": {
-    "title": "Student AI weekly statements",
-    "description": "Each week, what every school collected from parents for Student AI: what it owes Studafy for those months less its share, and its licence shares. Nothing is billed or credited before you approve it.",
+    "title": "Student AI monthly statements",
+    "description": "Each month, what every school collected from parents for Student AI: what it owes Studafy for those months less its share, and its licence shares. Nothing is billed or credited before you approve it. An approved statement is due in 30 days; while it is unpaid past that, the school's opt-in students lose Student AI.",
     "schoolsLink": "Student AI schools",
     "statusFilter": "Status",
     "allStatuses": "All",
     "empty": "No statements here.",
-    "open": "Open {{school}}'s statement for the week of {{week}}",
-    "weekOf": "{{start}} – {{end}}",
+    "open": "Open {{school}}'s statement for {{month}}",
     "columns": {
       "school": "School",
-      "week": "Week",
+      "statementMonth": "Month",
       "months": "Student-months",
       "gross": "Owed for months",
       "share": "Share",
@@ -896,12 +895,12 @@
       "rejected": "Rejected"
     },
     "monthStatus": {
-      "collected": "Collected",
-      "billed": "Billed",
-      "activated": "Active",
+      "collected": "Paid by the parent",
+      "billed": "Billed to the school",
+      "activated": "Paid to Studafy",
       "void": "Void"
     },
-    "detailTitle": "Statement for the week of {{week}}",
+    "detailTitle": "Statement for {{month}}",
     "back": "All statements",
     "schoolLink": "The school's programme",
     "invoice": "Invoice {{number}}",

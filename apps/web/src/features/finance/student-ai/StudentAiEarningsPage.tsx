@@ -9,6 +9,7 @@ import {
   StatRow,
   useCurrencyMoney,
   useDay,
+  useMonth,
 } from "../../ai-programme/components";
 import {
   useSchoolLedgerQuery,
@@ -241,15 +242,16 @@ function Payouts({ ledger }: { ledger: RevenueShareLedger }) {
 }
 
 /**
- * The weekly statements (000251): each week, the Student AI months the school collected from
- * parents, what it owes Studafy for them less its share, and Studafy's decision. An approved one is
- * billed on the invoice shown; the months turn on for the students once that invoice is paid.
+ * The monthly statements (000251, 000272): each month, the Student AI months parents paid the
+ * school for, what it owes Studafy for them less its share, and Studafy's decision. An approved one
+ * is billed on the invoice shown, due in 30 days; the students have Student AI from the parent's
+ * payment, and it stops for all of them while that invoice is unpaid past its due date.
  */
 function Statements() {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
   const money = useMoney();
-  const day = useDay();
+  const month = useMonth();
   const statements = useSchoolStatementsQuery();
   return (
     <section className="aip-section" aria-labelledby="earnings-statements">
@@ -266,7 +268,7 @@ function Statements() {
             <caption className="sf-visually-hidden">{t(`${P}.statementsTitle`)}</caption>
             <thead>
               <tr>
-                <th scope="col">{t(`${P}.columns.week`)}</th>
+                <th scope="col">{t(`${P}.columns.statementMonth`)}</th>
                 <th scope="col" className="aip-num">
                   {t(`${P}.columns.months`)}
                 </th>
@@ -285,7 +287,7 @@ function Statements() {
             <tbody>
               {statements.data.map((s) => (
                 <tr key={s.id}>
-                  <td>{day(s.weekStart)}</td>
+                  <td>{month(s.periodStart)}</td>
                   <td className="aip-num">{formatNumber(s.monthsCount)}</td>
                   <td className="aip-num">{money(s.grossMinor, s.currencyCode, s.minorUnit)}</td>
                   <td className="aip-num">{money(s.shareMinor, s.currencyCode, s.minorUnit)}</td>

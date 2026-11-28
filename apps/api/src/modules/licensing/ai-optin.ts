@@ -40,8 +40,9 @@ import type { TransactionSql } from "postgres";
  * Seats. Each active opt-in holds a seat on the licence (app.license_seats, through assignSeats, so
  * Student AI unlocks through the entitlement path). Since 000252 (owner, 2026-11-18) that is a
  * programme seat, outside the seats the school bought on its licence: no minimum, no seat request,
- * no waiting. It covers the student only in the months the school has paid Studafy for, as parents
- * pay their tuition (the weekly statements, 000251). A student who already held a seat the school
+ * no waiting. It covers the student in the months the parent has paid for on their tuition, with a
+ * grace week for a month not paid yet, while the school is not late paying its monthly statements
+ * (000272). A student who already held a seat the school
  * bought keeps it, now held by the programme.
  */
 
@@ -471,7 +472,7 @@ export async function fillWaitingOptInSeats(
   }
 
   // Everyone else gets a programme seat at once (000252): outside the licence's priced capacity,
-  // covering the student in the months the school pays for on its weekly statements.
+  // covering the student in the months the parent pays for (000272).
   const toSeat = waiting.filter((w) => !w.seat_id);
   if (toSeat.length === 0) return { result: seated, ...NO_CHANGE };
 
