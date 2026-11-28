@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/auth/app_lock.dart';
+import '../../../core/auth/app_lock_gate.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/auth/saved_account.dart';
 import '../../../core/di/app_providers.dart';
@@ -515,7 +517,8 @@ class _LanguageSetting extends StatelessWidget {
 }
 
 /// Sign-in & security, opened from the Profile tab's Account card: the member's password (for
-/// member-password accounts), the devices signed in to this account, and "Delete my account".
+/// member-password accounts), unlocking with Face ID / fingerprint, the devices signed in to this
+/// account, and "Delete my account".
 class SignInSecurityScreen extends ConsumerWidget {
   const SignInSecurityScreen({super.key});
 
@@ -551,6 +554,8 @@ class SignInSecurityScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1, indent: 68),
                   ],
+                  const _AppLockRow(),
+                  const Divider(height: 1, indent: 68),
                   _SettingsRow(
                     key: const Key('profileSignedInDevices'),
                     icon: Icons.devices_outlined,
@@ -570,6 +575,86 @@ class SignInSecurityScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Unlock with Face ID / fingerprint": turning it on asks for the biometric first, so only the
+/// phone's owner can switch it on; turning it off needs nothing, since they are already in.
+/// A phone with nothing enrolled shows the row disabled, with how to set one up.
+class _AppLockRow extends ConsumerStatefulWidget {
+  const _AppLockRow();
+
+  @override
+  ConsumerState<_AppLockRow> createState() => _AppLockRowState();
+}
+
+class _AppLockRowState extends ConsumerState<_AppLockRow> {
+  bool _busy = false;
+
+  Future<void> _toggle(bool on, String method) async {
+    final notifier = ref.read(appLockEnabledProvider.notifier);
+    if (!on) {
+      await notifier.set(false);
+      return;
+    }
+    setState(() => _busy = true);
+    final passed = await ref
+        .read(deviceAuthenticatorProvider)
+        .authenticate(
+          'shell.profile.appLock.enableReason'.tr(
+            namedArgs: {'method': method},
+          ),
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (passed) {
+      await notifier.set(true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'shell.profile.appLock.enableFailed'.tr(
+              namedArgs: {'method': method},
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final enabled = ref.watch(appLockEnabledProvider);
+    final enrolled = ref.watch(enrolledBiometricProvider);
+    final kind = enrolled.value;
+    // Still checking: keep the row's shape without flashing the "set one up" hint.
+    final available = kind != null || enrolled.isLoading;
+    final label = kind ?? BiometricKind.biometrics;
+    final method = label.labelKey.tr();
+
+    return SwitchListTile(
+      key: const Key('profileAppLock'),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space16,
+        vertical: AppSpacing.space4,
+      ),
+      secondary: _IconTile(label.icon),
+      title: Text(
+        'shell.profile.appLock.title'.tr(namedArgs: {'method': method}),
+        style: theme.textTheme.titleSmall,
+      ),
+      subtitle: Text(
+        available
+            ? 'shell.profile.appLock.subtitle'.tr(namedArgs: {'method': method})
+            : 'shell.profile.appLock.unavailable'.tr(),
+      ),
+      value: enabled,
+      // Someone whose biometric was removed after turning this on can still turn it off.
+      onChanged: _busy || (!available && !enabled)
+          ? null
+          : (on) => _toggle(on, method),
     );
   }
 }

@@ -197,6 +197,25 @@
         "add": "Add account",
         "current": "Current account"
       },
+      "appLock": {
+        "title": "Unlock with {method}",
+        "subtitle": "Ask for {method} each time you open Studafy on this phone.",
+        "unavailable": "Set up Face ID, Touch ID or a fingerprint in your phone's settings to use this.",
+        "enableReason": "Confirm it's you to turn on {method}",
+        "enableFailed": "{method} wasn't confirmed, so it's still off.",
+        "unlockReason": "Unlock Studafy",
+        "methods": {
+          "faceId": "Face ID",
+          "touchId": "Touch ID",
+          "fingerprint": "fingerprint",
+          "biometrics": "biometrics"
+        },
+        "locked": {
+          "title": "Studafy is locked",
+          "body": "Use {method} to open your account.",
+          "logout": "Log out"
+        }
+      },
       "signInSecurity": {
         "title": "Sign-in & security"
       },

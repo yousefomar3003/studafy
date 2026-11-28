@@ -19,7 +19,9 @@ void main() {
     // NSAppleMusicUsageDescription: file_picker's audio picker, compiled in under SPM.
     // NSMicrophoneUsageDescription: voice notes in parent-teacher chats (`record`), asked only
     // when the user first taps the microphone in a chat.
+    // NSFaceIDUsageDescription: local_auth, for the opt-in "Unlock with Face ID" app lock.
     expect(_usageDescriptions(infoPlist).keys.toSet(), {
+      'NSFaceIDUsageDescription',
       'NSCameraUsageDescription',
       'NSPhotoLibraryUsageDescription',
       'NSAppleMusicUsageDescription',
@@ -27,18 +29,37 @@ void main() {
     });
   });
 
-  test('every iOS purpose string names the class-material upload it serves', () {
-    for (final MapEntry(:key, :value) in _usageDescriptions(infoPlist).entries) {
-      if (key == 'NSMicrophoneUsageDescription') continue;
-      expect(value, contains('class'), reason: key);
-      expect(value, contains('course material'), reason: key);
-    }
-  });
+  test(
+    'every iOS purpose string names the class-material upload it serves',
+    () {
+      for (final MapEntry(:key, :value) in _usageDescriptions(
+        infoPlist,
+      ).entries) {
+        if (key == 'NSMicrophoneUsageDescription' ||
+            key == 'NSFaceIDUsageDescription') {
+          continue;
+        }
+        expect(value, contains('class'), reason: key);
+        expect(value, contains('course material'), reason: key);
+      }
+    },
+  );
 
-  test('the microphone string says it is for voice messages in chats, recorded on request', () {
-    final microphone = _usageDescriptions(infoPlist)['NSMicrophoneUsageDescription']!;
-    expect(microphone, contains('voice message'));
-    expect(microphone, contains('chat'));
+  test(
+    'the microphone string says it is for voice messages in chats, recorded on request',
+    () {
+      final microphone = _usageDescriptions(
+        infoPlist,
+      )['NSMicrophoneUsageDescription']!;
+      expect(microphone, contains('voice message'));
+      expect(microphone, contains('chat'));
+    },
+  );
+
+  test('the Face ID string says it is an opt-in way to open the app', () {
+    final faceId = _usageDescriptions(infoPlist)['NSFaceIDUsageDescription']!;
+    expect(faceId, contains('only if you turn on'));
+    expect(faceId, contains('Sign-in and security'));
   });
 
   test('Android requests the microphone only for voice notes', () {

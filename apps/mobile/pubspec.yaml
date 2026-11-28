@@ -52,6 +52,7 @@ dependencies:
   in_app_purchase_storekit: ^0.4.13+2
   record: ^7.2.0
   audioplayers: ^6.8.1
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:

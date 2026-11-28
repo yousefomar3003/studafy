@@ -15,11 +15,31 @@ photos, files or notifications changes, or a new `Info.plist` key or manifest pe
 | Camera                  | `NSCameraUsageDescription`, shown by iOS       | None. Capture runs in the system camera app | Teacher taps **Camera** in Upload material                                 |
 | Notifications           | iOS standard prompt (no custom string allowed) | `POST_NOTIFICATIONS` on Android 13+        | User taps **Continue** on the in-app explanation banner, after sign-in     |
 | Microphone              | `NSMicrophoneUsageDescription`, shown by iOS   | `RECORD_AUDIO` (runtime)                   | Parent or teacher first taps the microphone in a chat (voice notes)        |
+| Face ID / fingerprint   | `NSFaceIDUsageDescription`, shown by iOS       | `USE_BIOMETRIC` (normal, install-time)     | User turns on **Unlock with Face ID / fingerprint** in Sign-in & security   |
 | Photo library           | `NSPhotoLibraryUsageDescription`, never shown  | None                                       | Never. Declared because linked code references the API (see below)         |
 | Music / media library   | `NSAppleMusicUsageDescription`, never shown    | None                                       | Never. Same reason                                                          |
 | Files / storage         | None needed                                    | None needed                                | n/a. The system document picker grants access to the chosen file only      |
 
 Nothing else is requested: no location, contacts, Bluetooth or tracking (ATT). `NSUserTrackingUsageDescription` must stay absent (`child_directed_sdks_test.dart`).
+
+## Face ID / fingerprint (app lock, added 2026-11-28)
+
+**iOS string** (`ios/Runner/Info.plist`):
+
+> Studafy uses Face ID only if you turn on Unlock with Face ID in Sign-in and security, to open the
+> app on this phone.
+
+- **Where it's asked:** Profile → Sign-in & security → **Unlock with Face ID** (Touch ID /
+  fingerprint / biometrics, named after what the phone has). Turning it on shows the system prompt
+  first; iOS asks for Face ID permission at that moment, the first time only. Off by default.
+- **Afterwards:** while it is on and someone is signed in, the app asks at every cold start and
+  whenever it returns after 30 seconds or more in the background (`app_lock_gate.dart`). The
+  prompt falls back to the device passcode, and the lock screen offers **Log out**.
+- **If declined or not set up:** the switch stays off; a phone with nothing enrolled shows the row
+  disabled with how to set one up.
+- **Android:** `USE_BIOMETRIC`, a normal permission merged from `local_auth_android`; no runtime
+  prompt.
+- **Data:** none. The OS answers pass or fail; the setting is a SharedPreferences flag.
 
 ## Microphone (voice notes, added 2026-11-14)
 

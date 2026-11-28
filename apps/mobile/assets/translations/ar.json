@@ -197,6 +197,25 @@
         "add": "إضافة حساب",
         "current": "الحساب الحالي"
       },
+      "appLock": {
+        "title": "الفتح باستخدام {method}",
+        "subtitle": "اطلب {method} في كل مرة تفتح فيها Studafy على هذا الهاتف.",
+        "unavailable": "فعّل بصمة الوجه أو بصمة الإصبع من إعدادات هاتفك لاستخدام هذه الميزة.",
+        "enableReason": "أكّد هويتك لتفعيل {method}",
+        "enableFailed": "لم يتم التحقق من {method}، لذلك ما زالت الميزة غير مفعّلة.",
+        "unlockReason": "فتح Studafy",
+        "methods": {
+          "faceId": "بصمة الوجه",
+          "touchId": "بصمة الإصبع",
+          "fingerprint": "بصمة الإصبع",
+          "biometrics": "البصمة"
+        },
+        "locked": {
+          "title": "Studafy مقفل",
+          "body": "استخدم {method} لفتح حسابك.",
+          "logout": "تسجيل الخروج"
+        }
+      },
       "signInSecurity": {
         "title": "تسجيل الدخول والأمان"
       },
