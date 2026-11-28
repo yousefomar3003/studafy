@@ -207,6 +207,8 @@ const GUARD_EXEMPT: Record<string, string> = {
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "PUT /api/notification-preferences/quiet-hours":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
+  "PUT /api/notification-preferences/language":
+    "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "GET /api/notifications":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "POST /api/notifications/read-all":

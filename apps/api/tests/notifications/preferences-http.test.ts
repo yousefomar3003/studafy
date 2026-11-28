@@ -308,6 +308,58 @@ describeDb("quiet hours and the test notification", () => {
     }
   });
 
+  test("the app's language is saved for the caller's notifications, and kept by quiet hours", async () => {
+    const school = await createSchool(database!.sql);
+    const user = await createUserFactory(database!.sql, school.id);
+    const auth = { schoolId: school.id, userId: user.id };
+    const path = "/api/notification-preferences/language";
+    const saved = async () => {
+      const [row] = await database!.sql.begin(async (tx) => {
+        await tx`SELECT set_config('app.school_id', ${school.id}, true)`;
+        return tx<{ recipient_locale: string | null; school_locale: string | null }[]>`
+          SELECT * FROM app.notification_locales(${user.id}::uuid)
+        `;
+      });
+      return row;
+    };
+
+    // Nothing saved yet: the school's language decides.
+    expect((await saved())!.recipient_locale).toBeNull();
+
+    const arabic = await authenticatedRequest(
+      harness!,
+      "PUT",
+      path,
+      auth,
+      jsonBody({ language: "ar" }),
+    );
+    expect(arabic.status).toBe(200);
+    expect(await arabic.json()).toEqual({ language: "ar" });
+    expect((await saved())!.recipient_locale).toBe("ar");
+
+    // Setting quiet hours afterwards leaves the language alone.
+    await authenticatedRequest(
+      harness!,
+      "PUT",
+      "/api/notification-preferences/quiet-hours",
+      auth,
+      jsonBody({ start: "22:00", end: "06:30" }),
+    );
+    expect((await saved())!.recipient_locale).toBe("ar");
+
+    await authenticatedRequest(harness!, "PUT", path, auth, jsonBody({ language: "en" }));
+    expect((await saved())!.recipient_locale).toBe("en");
+
+    const unsupported = await authenticatedRequest(
+      harness!,
+      "PUT",
+      path,
+      auth,
+      jsonBody({ language: "fr" }),
+    );
+    expect(unsupported.status).toBe(400);
+  });
+
   test("the test button adds a test notice to the caller's inbox, at most every 20 seconds", async () => {
     const school = await createSchool(database!.sql);
     const user = await createUserFactory(database!.sql, school.id);

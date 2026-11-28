@@ -569,6 +569,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // The caller's own quiet hours and test notice: declared with auditAction in
   // routes/notification-preferences-routes.ts.
   "PUT /api/notification-preferences/quiet-hours",
+  "PUT /api/notification-preferences/language",
   "POST /api/notifications/test",
   // School billing portal (ST-137). Cancellation is the one mutating pair in this feature; the
   // GET overview/invoices and the POST portal-session route stay on the `app` naming convention the

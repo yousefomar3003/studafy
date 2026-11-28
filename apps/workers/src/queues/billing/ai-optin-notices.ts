@@ -17,17 +17,13 @@
  */
 
 import { NOTIFICATION_TYPES } from "@studafy/constants";
-import {
-  isTemplateLocale,
-  NOTIFICATION_CHANNELS,
-  renderNotification,
-} from "@studafy/notification-templates";
+import { NOTIFICATION_CHANNELS, renderNotification } from "@studafy/notification-templates";
 
 import { withSystemTenantTx } from "../../db/tenant-tx";
+import { recipientLocale } from "../notifications/templates/renderer";
 
 import type { BillingLogger } from "@studafy/billing";
 import type { NotificationType } from "@studafy/constants";
-import type { TemplateLocale } from "@studafy/notification-templates";
 import type { Sql, TransactionSql } from "postgres";
 
 /** The hour (UTC) whose run sends leadership's daily summary. */
@@ -42,21 +38,15 @@ export interface AiOptInNoticesResult {
   failedSchools: number;
 }
 
-async function schoolLocale(tx: TransactionSql): Promise<TemplateLocale> {
-  const [settings] = await tx<{ locale: string | null }[]>`
-    SELECT locale FROM app.school_settings WHERE school_id = current_setting('app.school_id')::uuid
-  `;
-  return isTemplateLocale(settings?.locale ?? "") ? (settings!.locale as TemplateLocale) : "en";
-}
-
+/** One notice, in the recipient's own language (theirs, then the school's, then English). */
 async function notify(
   tx: TransactionSql,
   userId: string,
   type: NotificationType,
-  locale: TemplateLocale,
   vars: Record<string, string>,
   metadata: Record<string, string>,
 ): Promise<void> {
+  const locale = await recipientLocale(tx, userId);
   await tx`
     INSERT INTO app.notifications (id, school_id, user_id, notification_type, title, body, metadata)
     VALUES (
@@ -115,7 +105,6 @@ async function openWindow(tx: TransactionSql, now: Date) {
 async function availabilityNotices(
   tx: TransactionSql,
   schoolName: string,
-  locale: TemplateLocale,
   now: Date,
 ): Promise<{ children: number; notifications: number }> {
   const window = await openWindow(tx, now);
@@ -176,7 +165,6 @@ async function availabilityNotices(
         tx,
         parent,
         NOTIFICATION_TYPES.AI_OPTIN_AVAILABLE,
-        locale,
         { childName: child.name, schoolName, closesOn: window.closes_on },
         { route: "/parent/student-ai", student_id: child.student_id, window_id: window.id },
       );
@@ -188,7 +176,7 @@ async function availabilityNotices(
 }
 
 /** Leadership's daily summary of new opt-ins; false when there were none. */
-async function dailySummary(tx: TransactionSql, locale: TemplateLocale): Promise<boolean> {
+async function dailySummary(tx: TransactionSql): Promise<boolean> {
   const fresh = await tx<{ id: string }[]>`
     UPDATE app.ai_optins SET admins_notified_at = CURRENT_TIMESTAMP,
            updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at)
@@ -219,7 +207,6 @@ async function dailySummary(tx: TransactionSql, locale: TemplateLocale): Promise
       tx,
       admin.user_id,
       NOTIFICATION_TYPES.AI_OPTIN_SUMMARY,
-      locale,
       {
         newCount: String(fresh.length),
         totalCount: String(counts?.active ?? 0),
@@ -255,11 +242,10 @@ export async function runAiOptInNotices(
   for (const school of schools) {
     try {
       await withSystemTenantTx(sql, { schoolId: school.id }, async (tx) => {
-        const locale = await schoolLocale(tx);
-        const told = await availabilityNotices(tx, school.name, locale, now);
+        const told = await availabilityNotices(tx, school.name, now);
         result.children += told.children;
         result.parentNotifications += told.notifications;
-        if (summary && (await dailySummary(tx, locale))) result.summaries += 1;
+        if (summary && (await dailySummary(tx))) result.summaries += 1;
       });
     } catch (err) {
       result.failedSchools += 1;

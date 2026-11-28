@@ -982,8 +982,9 @@ Decisions made while building the foundation, beyond the brief:
    tier records days with a NULL amount.
 9. **Provider calls run after commit**, never inside the transaction. A failure is recorded on the
    overlap row and does not roll back the seat.
-10. **The Apple notice** is an optional, immediate notification in the school's language
-    (`school_settings.locale`); users have no language of their own.
+10. **The Apple notice** is an optional, immediate notification in the purchaser's own language:
+    the one they use the app in (`user_notification_settings.locale`, saved by the apps since
+    000273), else the school's (`school_settings.locale`).
 11. **Expiry is by date at read time**, and the status `expired` is left to session 3's job. The
     super admin cannot set `expired` by hand. A shorter end date is a cancellation, not an
     "extension".

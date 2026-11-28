@@ -251,6 +251,34 @@ describe("Student AI available", () => {
   });
 
   jobTest(
+    "a parent who uses the app in Arabic is told in Arabic, the others in the school's language",
+    async () => {
+      const w = await world();
+      const a = await child(w, w.sectionA);
+      const b = await child(w, w.sectionA);
+      await openWindow(w);
+      // What the app saves when this parent switches it to Arabic (000273).
+      await admin(
+        w.schoolId,
+        (tx) => tx`
+        INSERT INTO app.user_notification_settings (user_id, school_id, locale)
+        VALUES (${a.parentId}::uuid, ${w.schoolId}::uuid, 'ar')
+      `,
+      );
+
+      await runAiOptInNotices(db!, new Date(), silentLogger, {
+        schoolIds: [w.schoolId],
+        summary: false,
+      });
+
+      const arabic = await notices(w, a.parentId, "AI_OPTIN_AVAILABLE");
+      expect(arabic[0]!.body).toStartWith("الذكاء الاصطناعي للطلاب متاح لـ");
+      const english = await notices(w, b.parentId, "AI_OPTIN_AVAILABLE");
+      expect(english[0]!.body).toStartWith("Student AI is available for");
+    },
+  );
+
+  jobTest(
     "skips children outside the window's sections and children already opted in",
     async () => {
       const w = await world();

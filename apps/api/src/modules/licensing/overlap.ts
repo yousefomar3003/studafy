@@ -1,10 +1,8 @@
 import { LIVE_STATUSES } from "@studafy/billing";
 import { NOTIFICATION_TYPES } from "@studafy/constants";
-import {
-  isTemplateLocale,
-  NOTIFICATION_CHANNELS,
-  renderNotification,
-} from "@studafy/notification-templates";
+import { NOTIFICATION_CHANNELS, renderNotification } from "@studafy/notification-templates";
+
+import { recipientLocale } from "../notifications/recipient-locale";
 
 import { auditLicenseChange } from "./context";
 
@@ -13,7 +11,6 @@ import type { Audience, LicenseRecord } from "./service";
 import type { Logger } from "../../logger";
 import type { PaymentProviderPort } from "../subscriptions/ports/payment-provider";
 import type { GooglePlayStore } from "../subscriptions/store/google";
-import type { TemplateLocale } from "@studafy/notification-templates";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -423,13 +420,8 @@ async function notifyAppleRenewal(
   schoolName: string,
   periodEnd: Date,
 ): Promise<void> {
-  // Users carry no language of their own; the school's is what its other notices are written in.
-  const [settings] = await tx<{ locale: string | null }[]>`
-    SELECT locale FROM app.school_settings WHERE school_id = current_setting('app.school_id')::uuid
-  `;
-  const locale = isTemplateLocale(settings?.locale ?? "")
-    ? (settings!.locale as TemplateLocale)
-    : "en";
+  // In the purchaser's own language, then the school's, then English (000273).
+  const locale = await recipientLocale(tx, userId);
   const vars = { schoolName, periodEnd: periodEnd.toISOString().slice(0, 10) };
   const type = NOTIFICATION_TYPES.LICENSE_SEAT_APPLE_RENEWAL;
 

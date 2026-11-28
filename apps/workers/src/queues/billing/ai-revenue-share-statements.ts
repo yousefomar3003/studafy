@@ -13,19 +13,15 @@
 
 import { buildMonthlyStatements, withTransactionRetry } from "@studafy/billing";
 import { NOTIFICATION_TYPES } from "@studafy/constants";
-import {
-  isTemplateLocale,
-  NOTIFICATION_CHANNELS,
-  renderNotification,
-} from "@studafy/notification-templates";
+import { NOTIFICATION_CHANNELS, renderNotification } from "@studafy/notification-templates";
 
 import { emitAuditLogs } from "../../db/audit";
 import { withSystemTenantTx } from "../../db/tenant-tx";
+import { recipientLocale } from "../notifications/templates/renderer";
 
 import { loadSuperAdmins } from "./license-reminders";
 
 import type { BillingLogger } from "@studafy/billing";
-import type { TemplateLocale } from "@studafy/notification-templates";
 import type { Sql } from "postgres";
 
 export interface AiRevenueShareStatementsResult {
@@ -99,13 +95,8 @@ export async function runAiRevenueShareStatements(
     );
     for (const admin of admins) {
       await withSystemTenantTx(sql, { schoolId: admin.schoolId }, async (tx) => {
-        const [settings] = await tx<{ locale: string | null }[]>`
-          SELECT locale FROM app.school_settings
-          WHERE school_id = current_setting('app.school_id')::uuid
-        `;
-        const locale: TemplateLocale = isTemplateLocale(settings?.locale ?? "")
-          ? (settings!.locale as TemplateLocale)
-          : "en";
+        // In the super admin's own language, then their school's, then English (000273).
+        const locale = await recipientLocale(tx, admin.userId);
         const type = NOTIFICATION_TYPES.AI_REVENUE_SHARE_STATEMENTS_READY;
         await tx`
           INSERT INTO app.notifications (id, school_id, user_id, notification_type, title, body, metadata)

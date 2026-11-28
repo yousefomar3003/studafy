@@ -638,6 +638,7 @@ describe("structure", () => {
         // Notification preferences (ST-143). Per-user channel toggles, digest mode, and personal
         // attendance-alert threshold, all RLS-fenced to the authenticated user.
         "/api/notification-preferences",
+        "/api/notification-preferences/language",
         "/api/notification-preferences/quiet-hours",
         "/api/notifications/test",
         // Data subject requests (ST-268). File and check the status of a GDPR export/erasure
@@ -1355,6 +1356,7 @@ describe("security", () => {
         "GET /api/notifications/unread-count",
         // Notification preferences (ST-143). Self-service on the caller's own rows.
         "GET /api/notification-preferences",
+        "PUT /api/notification-preferences/language",
         "GET /api/notification-preferences/quiet-hours",
         "PUT /api/notification-preferences/quiet-hours",
         "POST /api/notifications/test",
