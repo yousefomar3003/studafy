@@ -194,7 +194,7 @@ export interface InvoiceRecord {
   voidReason: string | null;
   /** How the invoice is paid: at once, monthly, or on a custom schedule (000221). */
   paymentPlan: PaymentPlan;
-  /** licence: seats and terms; ai_statement: a Student AI weekly statement's net (000251). */
+  /** licence: seats and terms; ai_statement: a Student AI monthly statement's net (000251). */
   kind: InvoiceKind;
   /**
    * The online payment link (Revolut) of the instalment to pay now, while the invoice can still be
@@ -1031,7 +1031,7 @@ export interface IssueInvoiceInput {
   /** How it is paid; paid at once when omitted. */
   schedule?: InvoiceSchedule;
   /**
-   * A Student AI weekly statement's invoice (000251): the student-months the school collected from
+   * A Student AI monthly statement's invoice (000251): the student-months the school collected from
    * parents, and the school's revenue share on them credited. It never starts or stops a licence.
    */
   statement?: {
@@ -1043,14 +1043,16 @@ export interface IssueInvoiceInput {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Student AI weekly statements: activation and voids (000251)
+// Student AI monthly statements: activation and voids (000251, 000272)
 // ---------------------------------------------------------------------------------------------------
 
 /**
  * A statement invoice paid in full (by a payment, or by credits at issue): its billed months are
- * activated -- the students have Student AI for those months (their programme seats cover them,
- * 000252), and their entitlements are refreshed. Returns the new entitlement versions. Nothing for
- * another invoice, or one not paid in full.
+ * activated -- the school has paid Studafy for them. The students already had Student AI in those
+ * months from their parents' payments (000272); what changes is that the school may no longer be
+ * late, which stops every programme seat in the school (`app.student_ai_access`), so every holder's
+ * entitlements are refreshed. Returns the new entitlement versions. Nothing for another invoice, or
+ * one not paid in full.
  */
 export async function activatePaidStatement(
   tx: TransactionSql,
@@ -1063,7 +1065,7 @@ export async function activatePaidStatement(
     UPDATE app.student_ai_months AS m
     SET status = 'activated', activated_at = ${now},
         updated_at = GREATEST(CURRENT_TIMESTAMP, m.updated_at)
-    FROM app.ai_programme_weekly_statements AS s
+    FROM app.ai_programme_statements AS s
     JOIN app.license_invoices AS i ON i.id = s.invoice_id AND i.school_id = s.school_id
     WHERE m.school_id = current_setting('app.school_id')::uuid
       AND s.school_id = m.school_id AND s.id = m.statement_id
@@ -1071,26 +1073,35 @@ export async function activatePaidStatement(
       AND m.status = 'billed'
     RETURNING m.id::text AS id, m.student_id::text AS student_id
   `;
-  if (activated.length > 0) {
-    await auditLicenseChange(tx, schoolId, actor, {
-      action: "update",
-      targetTable: "student_ai_months",
-      targetId: activated[0]!.id,
-      oldValues: { status: "billed" },
-      newValues: {
-        status: "activated",
-        invoice_id: invoiceId,
-        student_ai_months: activated.map((m) => m.id),
-      },
-    });
-  }
   if (activated.length === 0) return new Map();
+  await auditLicenseChange(tx, schoolId, actor, {
+    action: "update",
+    targetTable: "student_ai_months",
+    targetId: activated[0]!.id,
+    oldValues: { status: "billed" },
+    newValues: {
+      status: "activated",
+      invoice_id: invoiceId,
+      student_ai_months: activated.map((m) => m.id),
+    },
+  });
+  return refreshProgrammeSeatHolders(tx, schoolId);
+}
+
+/**
+ * Refresh the entitlements of everyone holding a Student AI programme seat in the armed school:
+ * whether the school is late paying a statement decides all of them at once (000272).
+ */
+export async function refreshProgrammeSeatHolders(
+  tx: TransactionSql,
+  schoolId: string,
+): Promise<Map<string, number>> {
   const users = await tx<{ user_id: string }[]>`
-    SELECT DISTINCT user_id::text AS user_id FROM app.students
+    SELECT DISTINCT user_id::text AS user_id FROM app.license_seats
     WHERE school_id = current_setting('app.school_id')::uuid
-      AND id = ANY(${[...new Set(activated.map((m) => m.student_id))]}::uuid[])
-      AND user_id IS NOT NULL
+      AND programme AND unassigned_at IS NULL
   `;
+  if (users.length === 0) return new Map();
   return publishUserEntitlementChanges(tx, {
     schoolId,
     userIds: users.map((u) => u.user_id),
@@ -1111,7 +1122,7 @@ export async function releaseVoidedStatementMonths(
     UPDATE app.student_ai_months AS m
     SET status = 'collected', statement_id = NULL, share_bps = NULL, share_minor = NULL,
         billed_at = NULL, updated_at = GREATEST(CURRENT_TIMESTAMP, m.updated_at)
-    FROM app.ai_programme_weekly_statements AS s
+    FROM app.ai_programme_statements AS s
     WHERE m.school_id = current_setting('app.school_id')::uuid
       AND s.school_id = m.school_id AND s.id = m.statement_id
       AND s.invoice_id = ${invoiceId}::uuid AND m.status = 'billed'
@@ -1503,7 +1514,7 @@ export async function recordPayment(
 
   const after = (await readInvoice(tx, invoiceId))!;
   const unchanged = { versions: new Map<string, number>(), pending: [] };
-  // A Student AI weekly statement's invoice (000251) never starts or resumes a licence: paid in
+  // A Student AI monthly statement's invoice (000251) never starts or resumes a licence: paid in
   // full, it activates the student-months it billed.
   const activatedMonths =
     after.kind === "ai_statement"
@@ -1729,10 +1740,11 @@ export async function voidInvoice(
     oldValues: { status: invoice.status },
     newValues: { status: "void", void_reason: reason.trim() },
   });
-  // A weekly statement's invoice voided unpaid: its months were never paid for, and wait for a
-  // later statement (000251).
+  // A monthly statement's invoice voided unpaid: the school never paid Studafy for its months, which
+  // wait for a later statement (000251). It no longer makes the school late (000272).
   if (invoice.kind === "ai_statement") {
     await releaseVoidedStatementMonths(tx, schoolId, invoiceId, actor);
+    await refreshProgrammeSeatHolders(tx, schoolId);
   }
   // Revenue share credited on it is owed again, and goes on the next open invoice if there is one.
   const ctx = shareContext(tx, schoolId, actor, new Date());

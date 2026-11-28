@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { ShareStatusPill, StatRow, useDay, usePercent } from "../../ai-programme/components";
+import {
+  ShareStatusPill,
+  StatRow,
+  useDay,
+  useMonth,
+  usePercent,
+} from "../../ai-programme/components";
 import {
   useApproveStatement,
   useHoldStatement,
@@ -29,25 +35,26 @@ function errorText(error: unknown): string | undefined {
 }
 
 /**
- * One Student AI weekly statement
+ * One Student AI monthly statement
  * (`/portal/platform/ai-programme/statements/:schoolId/:statementId`, platform:read; deciding
- * platform:manage): what the school owes Studafy for the opt-in months it collected that week, its
- * share on them and the net; each student's months; the licence shares it lists. Waiting (or
- * held), it is approved -- Studafy bills the net, and the months are activated once the school pays
- * -- held with a note, or rejected with a reason.
+ * platform:manage): what the school owes Studafy for the opt-in months its parents paid for that
+ * month, its share on them and the net; each student's months; the licence shares it lists. Waiting
+ * (or held), it is approved -- Studafy bills the net, due in 30 days; the students already have
+ * Student AI in those months, which stops while the school is late paying -- held with a note, or
+ * rejected with a reason.
  */
 export default function AiProgrammeStatementPage() {
   const { t } = useTranslation();
   const { schoolId = "", statementId = "" } = useParams();
   const statement = usePlatformStatementQuery(schoolId, statementId);
-  const day = useDay();
+  const month = useMonth();
 
   return (
     <>
       <PlatformPageHeader
         title={
           statement.data
-            ? t(`${P}.detailTitle`, { week: day(statement.data.weekStart) })
+            ? t(`${P}.detailTitle`, { month: month(statement.data.periodStart) })
             : t(`${P}.title`)
         }
       />

@@ -1,12 +1,14 @@
 /**
- * The Student AI weekly statements against a real database (migration 000251, owner's rules of
- * 2026-11-18): a parent's tuition invoice carrying Student AI months, paid in full, makes those
- * months collected (a part payment does not); the week's statement gathers them with the school's
- * share (the conversion of the month they were collected in, the previous month's upload bonus);
- * the super admin approves it (a statement invoice for the net, the months billed), and paying that
- * invoice activates the months -- without ever starting or stopping the licence; hold and reject
- * (the months come back on a later statement); the guard against a statement that changed; a voided
- * statement invoice; and who may read and decide.
+ * The Student AI monthly statements against a real database (migrations 000251 and 000272, owner's
+ * rules of 2026-11-28): a parent's tuition invoice carrying Student AI months, paid in full, makes
+ * those months collected (a part payment does not) and gives the student Student AI in them at
+ * once; a month not paid yet has a grace week; the month's statement gathers the collected months
+ * with the school's share (the conversion of the month they were collected in, the previous
+ * month's upload bonus); the super admin approves it (a statement invoice for the net, due in 30
+ * days, the months billed); the school late past that due date stops its programme seats until it
+ * pays, and paying settles the months -- without ever starting or stopping the licence; hold and
+ * reject (the months come back on a later statement); the guard against a statement that changed;
+ * a voided statement invoice; and who may read and decide.
  *
  * The conversion, the upload consistency and the commitment are stood in for, as in
  * revenue-share.integration.test.ts (500 enrolled, 350 with Student AI: 70% -> 10%, uploads 85% ->
@@ -14,10 +16,10 @@
  */
 
 import {
-  buildWeeklyStatements,
+  buildMonthlyStatements,
   lockDueConversionSnapshots,
+  monthStartOf,
   recordCollectedStudentAiMonths,
-  weekStartOf,
 } from "@studafy/billing";
 import { ROLES } from "@studafy/constants";
 import { academicYearMonths, conversionMeasureDay, monthStart } from "@studafy/license-pricing";
@@ -26,6 +28,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { createLogger } from "../../src/logger";
 import { AUTH_CHANNELS } from "../../src/modules/auth/channels";
+import { licenseSeatGrants } from "../../src/modules/features/grants";
 import { setStudentAiAutoBilling } from "../../src/modules/finance/student-ai/service";
 import {
   acceptQuote,
@@ -54,7 +57,9 @@ import {
 
 import { insertOptIn, insertOptInWindow } from "./programme-optins";
 
+import type { PersonEntitlements } from "../../src/modules/features/grants";
 import type { LicenseActor, LicensingDeps, QuoteTerms } from "../../src/modules/licensing";
+import type { UserEntitlement } from "../../src/modules/subscriptions/entitlements/resolve";
 import type { TestApp, TestDatabase } from "../harness";
 import type { RevenueShareMeasures } from "@studafy/billing";
 import type { TransactionSql } from "postgres";
@@ -311,7 +316,7 @@ async function lockMonth(f: Fixture, k: number) {
 
 function build(f: Fixture, now: Date) {
   return asAdmin(f.schoolId, (tx) =>
-    buildWeeklyStatements(tx, ctxFor(f, now), weekStartOf(ISO(now))),
+    buildMonthlyStatements(tx, ctxFor(f, now), monthStartOf(ISO(now))),
   );
 }
 
@@ -344,9 +349,18 @@ const monthsOf = (f: Fixture) =>
 // The flow
 // ---------------------------------------------------------------------------------------------------
 
-describe("collected months -> weekly statement -> approval -> payment -> activated", () => {
+/** A person's programme seat access, and whether it gives Student AI at `now`. */
+async function accessOf(f: Fixture, userId: string, now: Date) {
+  const entitlement: UserEntitlement = await asAdmin(f.schoolId, (tx) =>
+    resolveUserEntitlement(tx, f.schoolId, userId),
+  );
+  const [grant] = licenseSeatGrants({ user: entitlement } as PersonEntitlements, now);
+  return { programme: entitlement.seats[0]?.programme ?? null, live: grant?.live ?? false };
+}
+
+describe("collected months -> monthly statement -> approval -> payment -> settled", () => {
   integrationTest(
-    "three months paid by a parent are billed net of the 13% share and activated once paid",
+    "three months paid by a parent give Student AI at once, are billed net of the 13% share, and stop only while the school is late",
     async () => {
       const f = await fixture("Statement School");
       // Month 2 has begun: its conversion is locked; the parent's invoice for months 2-4 is paid.
@@ -358,26 +372,71 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
         totalMinor: 25_000,
         paidMinor: 25_000,
       });
-      // Another parent paid only part of theirs: nothing is collected for it.
-      await tuitionWithAiMonths(f, {
+      // Another parent paid only part of theirs (below): nothing is collected for it.
+
+      // The licence in force (its first instalment paid): seats cover their holders.
+      await as(f.schoolId, operator, (tx) =>
+        recordPayment(
+          tx,
+          f.schoolId,
+          f.licenceInvoiceId,
+          { amountMinor: 140_000, receivedAt: now, bankReference: "FT-LICENCE-1" },
+          operator,
+          now,
+        ).then((r) => r.result),
+      );
+      const partPayer = await tuitionWithAiMonths(f, {
         firstMonth: f.months[1]!.month,
         count: 3,
         totalMinor: 25_000,
         paidMinor: 20_000,
       });
 
-      expect(await collect(f, now)).toEqual({ recorded: 3, voided: 0 });
-      expect(await collect(f, now)).toEqual({ recorded: 0, voided: 0 });
+      expect(await collect(f, now)).toEqual({
+        recorded: 3,
+        voided: 0,
+        studentIds: [payer.studentId],
+      });
+      expect(await collect(f, now)).toEqual({ recorded: 0, voided: 0, studentIds: [] });
+
+      // Paid by the parent: Student AI in those months straight away, before the school pays.
+      const paidMonths = [f.months[1]!.month, f.months[2]!.month, f.months[3]!.month];
+      const payerAccess = await accessOf(f, payer.userId, now);
+      expect(payerAccess.programme).toMatchObject({ paid: paidMonths, overdueSince: null });
+      // The rest of the opt-in's months (the fee item runs over the licence's 10 months) are owed.
+      expect(payerAccess.programme!.owed.map((o) => o.month)).toEqual(
+        f.months
+          .slice(0, 10)
+          .map((m) => m.month)
+          .filter((m) => !paidMonths.includes(m)),
+      );
+      expect(payerAccess.live).toBe(true);
+
+      // Part paid: the month is owed, with a week of grace from the tuition's due date, then stops.
+      const owedMonth = f.months[1]!.month;
+      const partAccess = await accessOf(f, partPayer.userId, new Date(`${owedMonth}T12:00:00Z`));
+      expect(partAccess.programme!.paid).toEqual([]);
+      expect(partAccess.programme!.owed.find((o) => o.month === owedMonth)).toEqual({
+        month: owedMonth,
+        graceUntil: ISO(addDays(new Date(`${owedMonth}T00:00:00Z`), 7)),
+      });
+      expect(partAccess.live).toBe(true);
+      const afterGrace = await accessOf(
+        f,
+        partPayer.userId,
+        addDays(new Date(`${owedMonth}T12:00:00Z`), 7),
+      );
+      expect(afterGrace.live).toBe(false);
       expect((await monthsOf(f)).map((m) => [m.month, m.status])).toEqual([
         [f.months[1]!.month, "collected"],
         [f.months[2]!.month, "collected"],
         [f.months[3]!.month, "collected"],
       ]);
 
-      // The week's statement: 3 x $4 = $12 owed to Studafy, less 13% of each month ($0.52).
+      // The month's statement: 3 x $4 = $12 owed to Studafy, less 13% of each month ($0.52).
       const [statement] = await build(f, now);
       expect(statement).toMatchObject({
-        weekStart: weekStartOf(ISO(now)),
+        periodStart: monthStartOf(ISO(now)),
         monthsCount: 3,
         grossMinor: 1_200,
         shareMinor: 156,
@@ -433,6 +492,15 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
         requireInvoiceDetail(tx, detail.invoiceId, operator),
       );
       expect(invoice).toMatchObject({ kind: "ai_statement", totalMinor: 1_044 });
+      // Due 30 days after it was issued; the school is late only after that.
+      expect(invoice.dueDate).toBe(ISO(addDays(new Date(`${invoice.issueDate}T00:00:00Z`), 30)));
+      expect((await accessOf(f, payer.userId, now)).programme!.overdueSince).toBe(invoice.dueDate);
+      // A day past the due date, in a month the parent paid for (the invoice is issued today, the
+      // months are ahead of it): the school is late, so the paid month stops (000272).
+      const dayAfterDue = addDays(new Date(`${invoice.dueDate}T12:00:00Z`), 1);
+      const lateDay = dayAfterDue > now ? dayAfterDue : now;
+      expect(paidMonths).toContain(`${ISO(lateDay).slice(0, 7)}-01`);
+      expect((await accessOf(f, payer.userId, lateDay)).live).toBe(false);
       expect(invoice.lines.map((l) => [l.kind, l.amountMinor])).toEqual([
         ["student_ai_months", 1_200],
         ["ai_share_credit", -156],
@@ -452,7 +520,8 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
       );
       expect(pastCutoff).toBe(licenceOnly[0]!.count);
 
-      // The school pays it: the months are activated; the licence is not touched.
+      // The school pays it: the months are settled (activated), the school is no longer late, and
+      // the licence is not touched.
       const before = await asAdmin(f.schoolId, async (tx) => (await readLicense(tx, f.licenseId))!);
       const paid = (await as(f.schoolId, operator, (tx) =>
         recordPayment(
@@ -468,25 +537,10 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
       expect((await monthsOf(f)).every((m) => m.status === "activated")).toBe(true);
       const after = await asAdmin(f.schoolId, async (tx) => (await readLicense(tx, f.licenseId))!);
       expect(after.status).toBe(before.status);
-
-      // The student's programme seat now covers exactly those months (000252) -- once the licence
-      // is in force (its first instalment paid).
-      await as(f.schoolId, operator, (tx) =>
-        recordPayment(
-          tx,
-          f.schoolId,
-          f.licenceInvoiceId,
-          { amountMinor: 140_000, receivedAt: now, bankReference: "FT-LICENCE-1" },
-          operator,
-          now,
-        ).then((r) => r.result),
-      );
-      const entitlement = await asAdmin(f.schoolId, (tx) =>
-        resolveUserEntitlement(tx, f.schoolId, payer.userId),
-      );
-      expect(entitlement.seats.map((seat) => seat.activeMonths)).toEqual([
-        [f.months[1]!.month, f.months[2]!.month, f.months[3]!.month],
-      ]);
+      // Paid: the same day gives Student AI again.
+      const settled = await accessOf(f, payer.userId, lateDay);
+      expect(settled.programme).toMatchObject({ paid: paidMonths, overdueSince: null });
+      expect(settled.live).toBe(true);
 
       // The school reads its statements; a teacher may not; the console is the super admin's.
       const finance = await createUser(db.sql, f.schoolId);
@@ -526,7 +580,7 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
         { firstMonth: f.months[1]!.month, count: 2, totalMinor: 9_000, paidMinor: 9_000 },
         false,
       );
-      expect(await collect(f, now)).toEqual({ recorded: 0, voided: 0 });
+      expect(await collect(f, now)).toMatchObject({ recorded: 0, voided: 0 });
 
       // With a programme opt-in, Student AI auto-billing cannot be turned off.
       await tuitionWithAiMonths(f, {
@@ -568,9 +622,9 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
       true,
     );
 
-    const nextWeek = addDays(now, 7);
-    const [next] = await build(f, nextWeek);
-    expect(next).toMatchObject({ monthsCount: 2, weekStart: weekStartOf(ISO(nextWeek)) });
+    const nextMonth = addMonths(now, 1);
+    const [next] = await build(f, nextMonth);
+    expect(next).toMatchObject({ monthsCount: 2, periodStart: monthStartOf(ISO(nextMonth)) });
   });
 
   integrationTest("a statement invoice voided unpaid sends its months back", async () => {
@@ -623,7 +677,7 @@ describe("collected months -> weekly statement -> approval -> payment -> activat
         WHERE school_id = ${f.schoolId}::uuid AND erpnext_docname = ${docname}
       `,
       );
-      expect(await collect(f, now)).toEqual({ recorded: 0, voided: 2 });
+      expect(await collect(f, now)).toMatchObject({ recorded: 0, voided: 2 });
       expect(await build(f, now)).toEqual([]);
     },
   );

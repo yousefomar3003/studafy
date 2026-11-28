@@ -15,6 +15,7 @@ import {
 import type { FeatureCatalog, Tier } from "./catalog";
 import type {
   LicenseSeatGrant,
+  ProgrammeSeatAccess,
   ManualTierGrant,
   UserSubscriptionGrant,
 } from "../subscriptions/entitlements/resolve";
@@ -166,11 +167,16 @@ describe("school-license seats in the resolver", () => {
     expect(features.ai_tutor).toMatchObject({ active: false, reason: "not_included" });
   });
 
-  // A Student AI programme seat (000252): it covers its holder only in the months the school paid
-  // Studafy for (owner, 2026-11-18). NOW is in November 2026.
-  test("a programme seat covers its holder in a month the school paid for", async () => {
+  // A Student AI programme seat (000252, 000272): it covers its holder in the months the parent paid
+  // for, with a grace week for a month not paid yet, while the school is not late paying Studafy
+  // (owner, 2026-11-28). NOW is 15 November 2026.
+  function programme(overrides: Partial<ProgrammeSeatAccess> = {}): ProgrammeSeatAccess {
+    return { paid: [], owed: [], overdueSince: null, timeZone: "UTC", ...overrides };
+  }
+
+  test("a programme seat covers its holder in a month the parent paid for", async () => {
     const features = await resolve({
-      seats: [seat({ activeMonths: ["2026-10-01", "2026-11-01"] })],
+      seats: [seat({ programme: programme({ paid: ["2026-10-01", "2026-11-01"] }) })],
     });
 
     expect(features.ai_tutor).toMatchObject({
@@ -181,8 +187,29 @@ describe("school-license seats in the resolver", () => {
     });
   });
 
-  test("a programme seat whose month is not paid for yet reads expired, waiting for it", async () => {
-    const features = await resolve({ seats: [seat({ activeMonths: ["2026-10-01"] })] });
+  test("a month not paid yet keeps Student AI through its grace week", async () => {
+    const access = programme({
+      paid: ["2026-10-01"],
+      owed: [{ month: "2026-11-01", graceUntil: "2026-11-08" }],
+    });
+    const features = await resolve({
+      seats: [seat({ programme: access })],
+      now: new Date("2026-11-07T23:00:00Z"),
+    });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-08T00:00:00.000Z",
+    });
+  });
+
+  test("after the grace week an unpaid month stops, waiting for the payment", async () => {
+    const access = programme({
+      paid: ["2026-10-01"],
+      owed: [{ month: "2026-11-01", graceUntil: "2026-11-08" }],
+    });
+    const features = await resolve({ seats: [seat({ programme: access })] });
 
     expect(features.ai_tutor).toMatchObject({
       active: false,
@@ -191,14 +218,59 @@ describe("school-license seats in the resolver", () => {
     });
   });
 
-  test("a programme seat with no month paid for covers nothing", async () => {
-    const features = await resolve({ seats: [seat({ activeMonths: [] })] });
+  test("a first month not paid yet also has its grace week, then stops", async () => {
+    const access = programme({ owed: [{ month: "2026-11-01", graceUntil: "2026-11-08" }] });
+
+    const inGrace = await resolve({
+      seats: [seat({ programme: access })],
+      now: new Date("2026-11-03T09:00:00Z"),
+    });
+    expect(inGrace.ai_tutor).toMatchObject({ active: true });
+
+    const after = await resolve({ seats: [seat({ programme: access })] });
+    expect(after.ai_tutor).toMatchObject({ active: false, reason: "expired" });
+  });
+
+  test("the school late paying a statement stops a paid month, until it pays", async () => {
+    const late = await resolve({
+      seats: [seat({ programme: programme({ paid: ["2026-11-01"], overdueSince: "2026-11-14" }) })],
+    });
+    expect(late.ai_tutor).toMatchObject({ active: false, reason: "expired" });
+
+    const onItsDueDate = await resolve({
+      seats: [seat({ programme: programme({ paid: ["2026-11-01"], overdueSince: "2026-11-15" }) })],
+    });
+    expect(onItsDueDate.ai_tutor).toMatchObject({ active: true });
+  });
+
+  test("the month and the grace follow the school's time zone", async () => {
+    // 22:30 UTC on 30 November is 01:30 on 1 December in Amman: December is the month there.
+    const access = programme({ paid: ["2026-12-01"], timeZone: "Asia/Amman" });
+    const features = await resolve({
+      seats: [seat({ programme: access })],
+      now: new Date("2026-11-30T22:30:00Z"),
+    });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      periodStart: "2026-12-01T00:00:00.000Z",
+    });
+  });
+
+  test("a programme seat with nothing paid or charged covers nothing", async () => {
+    const features = await resolve({ seats: [seat({ programme: programme() })] });
 
     expect(features.ai_tutor).toMatchObject({ active: false, reason: "not_included" });
   });
 
+  test("an entry cached before 000272 reads its paid months as before", async () => {
+    const features = await resolve({ seats: [seat({ activeMonths: ["2026-11-01"] })] });
+
+    expect(features.ai_tutor).toMatchObject({ active: true });
+  });
+
   test("a seat the school bought (no months) covers the whole licence period as before", async () => {
-    const features = await resolve({ seats: [seat({ activeMonths: null })] });
+    const features = await resolve({ seats: [seat({ programme: null })] });
 
     expect(features.ai_tutor).toMatchObject({ active: true, periodEnd: LICENSE_END });
   });

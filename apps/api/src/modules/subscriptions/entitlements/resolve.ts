@@ -332,11 +332,28 @@ export interface LicenseSeatGrant {
   startsAt: string;
   endsAt: string;
   /**
-   * A Student AI programme seat (000252): the months (YYYY-MM-01) it covers its holder, the ones the
-   * school paid Studafy for. Null (or absent, in an entry cached before) for a seat the school bought
-   * on its licence, which covers the whole licence period.
+   * A Student AI programme seat (000252, 000272): what decides it, from `app.student_ai_access`.
+   * Null (or absent) for a seat the school bought on its licence, which covers the whole licence
+   * period.
+   */
+  programme?: ProgrammeSeatAccess | null;
+  /**
+   * The paid months of a programme seat, in an entry cached before 000272 (read as `programme`
+   * with nothing owed). Never written now.
    */
   activeMonths?: string[] | null;
+}
+
+/** What decides a Student AI programme seat (000272). Dates are the school's local dates. */
+export interface ProgrammeSeatAccess {
+  /** Months (YYYY-MM-01) the parent paid for: Student AI all month. */
+  paid: string[];
+  /** Months the opt-in charges that are not paid yet, and the first day without Student AI. */
+  owed: { month: string; graceUntil: string }[];
+  /** The earliest due date of the school's unpaid statement invoices: late after it. */
+  overdueSince: string | null;
+  /** The school's time zone, to know the month and day there. */
+  timeZone: string;
 }
 
 /**
@@ -354,7 +371,12 @@ interface LicenseSeatRow {
   license_status: LicenseSeatGrant["licenseStatus"];
   starts_at: Date;
   ends_at: Date;
-  active_months: string[] | null;
+  programme_access: {
+    paid: string[];
+    owed: { month: string; grace_until: string }[];
+    overdue_since: string | null;
+    time_zone: string;
+  } | null;
 }
 
 interface UserSubscriptionRow {
@@ -433,8 +455,7 @@ export async function resolveUserEntitlement(
       l.status AS license_status,
       l.starts_at,
       l.ends_at,
-      CASE WHEN s.programme THEN app.student_ai_active_months(s.student_id)::text[] END
-        AS active_months
+      CASE WHEN s.programme THEN app.student_ai_access(s.student_id) END AS programme_access
     FROM app.license_seats AS s
     JOIN app.school_licenses AS l
       ON l.id = s.license_id
@@ -493,7 +514,17 @@ export async function resolveUserEntitlement(
       licenseStatus: row.license_status,
       startsAt: row.starts_at.toISOString(),
       endsAt: row.ends_at.toISOString(),
-      activeMonths: row.active_months,
+      programme: row.programme_access
+        ? {
+            paid: row.programme_access.paid,
+            owed: row.programme_access.owed.map((o) => ({
+              month: o.month,
+              graceUntil: o.grace_until,
+            })),
+            overdueSince: row.programme_access.overdue_since,
+            timeZone: row.programme_access.time_zone,
+          }
+        : null,
     })),
     manualGrants: manualGrants.map((row) => ({
       grantId: row.grant_id,

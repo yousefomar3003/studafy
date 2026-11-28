@@ -532,7 +532,7 @@ const invoiceShape = {
   voidReason: z.string().nullable(),
   paymentPlan: paymentPlanSchema,
   kind: z.enum(["licence", "ai_statement"]).openapi("LicenseInvoiceKind", {
-    description: "licence: seats and terms; ai_statement: a Student AI weekly statement (000251).",
+    description: "licence: seats and terms; ai_statement: a Student AI monthly statement (000251).",
   }),
   paymentLink: z
     .string()

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:studafy_mobile/src/core/api/api_exception.dart';
+import 'package:studafy_mobile/src/core/features/features_providers.dart';
+import 'package:studafy_mobile/src/core/features/my_features.dart';
 import 'package:studafy_mobile/src/features/ai/store/ai_store_backend.dart';
 import 'package:studafy_mobile/src/features/ai/store/ai_store_controller.dart';
 import 'package:studafy_mobile/src/features/ai/store/store_gateway.dart';
@@ -36,15 +38,34 @@ void main() {
   late FakeWaiverStore waivers;
   late ProviderContainer container;
 
+  /// What `GET /api/me/features` answers: nothing, or the AI tutor through a school seat.
+  var features = <String, dynamic>{};
+  const seatFeatures = {
+    'features': [
+      {
+        'key': 'ai_tutor',
+        'active': true,
+        'schoolSeat': true,
+        'sources': [
+          {'source': 'school_license', 'periodEnd': '2027-08-31T00:00:00.000Z'},
+        ],
+      },
+    ],
+  };
+
   setUp(() {
+    features = {};
     gateway = FakeGateway();
     backend = FakeBackend(storeSetup());
     waivers = FakeWaiverStore();
+    // No automatic retries unless a test asks for them: each report is one call.
+    AiStoreController.registerRetryDelays = const [];
     container = ProviderContainer(
       overrides: [
         storeGatewayProvider.overrideWithValue(gateway),
         aiStoreBackendProvider.overrideWithValue(backend),
         withdrawalWaiverStoreProvider.overrideWithValue(waivers),
+        myFeaturesProvider.overrideWith((ref) async => MyFeatures.fromJson(features)),
       ],
     );
   });
@@ -384,6 +405,140 @@ void main() {
     });
   });
 
+  group('buying smoothly', () {
+    UnfinishedPurchase leftover({
+      String productId = 'studafy_ai_monthly',
+      String jws = 'old-jws',
+    }) => UnfinishedPurchase(id: '2000000123', productId: productId, verificationData: jws);
+
+    test('a report that fails for a passing reason is retried, and goes through', () async {
+      AiStoreController.registerRetryDelays = const [Duration.zero, Duration.zero];
+      await load();
+      backend.failNext.add(DioException(requestOptions: RequestOptions(path: '/')));
+
+      await deliver(_purchase(PurchaseStatus.purchased));
+
+      expect(backend.registered, hasLength(2));
+      expect(gateway.completed, hasLength(1));
+      expect(current(), isA<AiStoreActivated>());
+    });
+
+    test('a refusal is never retried', () async {
+      AiStoreController.registerRetryDelays = const [Duration.zero, Duration.zero];
+      await load();
+      backend.refusal = _refused('STORE_PURCHASE_NOT_ACTIVE', 409);
+
+      await deliver(_purchase(PurchaseStatus.purchased));
+
+      expect(backend.registered, hasLength(1));
+      expect((current() as AiStoreOffering).messageKey, 'aiStore.errors.notActive');
+    });
+
+    test(
+      'a transaction this phone left unfinished is reported and finished before buying',
+      () async {
+        await load();
+        // One that lapsed (an old sandbox renewal, say): refused for good, finished all the same.
+        gateway.unfinished.add(leftover());
+        backend.refusal = _refused('STORE_PURCHASE_NOT_ACTIVE', 409);
+        final controller = container.read(aiStoreProvider(null).notifier)..acknowledgeWaiver(true);
+
+        await controller.buy();
+
+        expect(backend.registered.single, (StorePlatform.google, 'old-jws'));
+        expect(gateway.finishedLeftovers, hasLength(1));
+        expect(gateway.bought, hasLength(1));
+      },
+    );
+
+    test('a leftover purchase for this student turns it on, with nothing to buy', () async {
+      await load();
+      gateway.unfinished.add(leftover());
+      final controller = container.read(aiStoreProvider(null).notifier)..acknowledgeWaiver(true);
+
+      await controller.buy();
+
+      expect(gateway.finishedLeftovers, hasLength(1));
+      expect(gateway.bought, isEmpty);
+      expect(current(), isA<AiStoreActivated>());
+    });
+
+    test('a leftover that cannot be reported yet says so instead of a failed purchase', () async {
+      await load();
+      gateway.unfinished.add(leftover());
+      backend.refusal = DioException(requestOptions: RequestOptions(path: '/'));
+      final controller = container.read(aiStoreProvider(null).notifier)..acknowledgeWaiver(true);
+
+      await controller.buy();
+
+      expect(gateway.finishedLeftovers, isEmpty);
+      expect(gateway.bought, isEmpty);
+      expect((current() as AiStoreOffering).messageKey, 'aiStore.errors.verifyLater');
+    });
+
+    test("another product's leftover never stops this purchase", () async {
+      await load();
+      gateway.unfinished.add(leftover(productId: 'some_other_app_product'));
+      final controller = container.read(aiStoreProvider(null).notifier)..acknowledgeWaiver(true);
+
+      await controller.buy();
+
+      expect(backend.registered, isEmpty);
+      expect(gateway.bought, hasLength(1));
+    });
+
+    test('a seat taken away brings the offer back without leaving the screen', () async {
+      features = seatFeatures;
+      backend.config = storeSetup(
+        purchasable: false,
+        unavailableReason: AiStoreUnavailableReason.coveredBySchool,
+        schoolName: 'Amman Academy',
+      );
+      container.read(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      expect(await load(), isA<AiStoreProvidedBySchool>());
+
+      // The school takes the seat away: the features are re-read, and so is the offer.
+      features = {};
+      backend.config = storeSetup();
+      container.invalidate(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      await pumpEventQueue();
+
+      expect(await container.read(aiStoreProvider(null).future), isA<AiStoreOffering>());
+    });
+
+    test('features re-read with no seat change leave the offer alone', () async {
+      container.read(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      await load();
+      final setups = backend.askedFor.length;
+
+      container.invalidate(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      await pumpEventQueue();
+
+      expect(backend.askedFor, hasLength(setups));
+    });
+
+    test('a seat given takes the offer away', () async {
+      container.read(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      expect(await load(), isA<AiStoreOffering>());
+
+      features = seatFeatures;
+      backend.config = storeSetup(
+        purchasable: false,
+        unavailableReason: AiStoreUnavailableReason.coveredBySchool,
+      );
+      container.invalidate(myFeaturesProvider);
+      await container.read(myFeaturesProvider.future);
+      await pumpEventQueue();
+
+      expect(await container.read(aiStoreProvider(null).future), isA<AiStoreProvidedBySchool>());
+    });
+  });
+
   group('restoring', () {
     test('a restored purchase is registered like a new one', () async {
       await load();
@@ -435,6 +590,8 @@ void main() {
         _purchase(PurchaseStatus.restored, productId: 'studafy_ai_monthly_2'),
       ]);
       await tester.pump();
+      // The features list this purchase re-reads rebuilds on the next tick.
+      await tester.pump(const Duration(milliseconds: 1));
 
       expect(backend.registered, hasLength(1));
     });

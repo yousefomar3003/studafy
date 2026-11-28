@@ -20,8 +20,8 @@ const statements = [
   {
     id: "st000000-0000-4000-8000-000000000001",
     schoolId: "s0000000-0000-4000-8000-000000000001",
-    weekStart: "2026-11-16",
-    weekEnd: "2026-11-22",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
     currencyCode: "USD",
     minorUnit: 2,
     monthsCount: 3,

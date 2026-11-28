@@ -130,13 +130,13 @@ export type {
   SnapshotRecord,
   VoidedShare,
 } from "./ai-revenue-share/engine";
-// Collected Student AI months and the weekly statements (000251).
+// Collected Student AI months and the monthly statements (000251, 000272).
 export {
-  buildWeeklyStatements,
+  buildMonthlyStatements,
+  monthStartOf,
   recordCollectedStudentAiMonths,
-  weekStartOf,
 } from "./ai-revenue-share/statements";
-export type { CollectedMonths, WeeklyStatementRecord } from "./ai-revenue-share/statements";
+export type { CollectedMonths, StatementRecord } from "./ai-revenue-share/statements";
 export {
   REVENUE_SHARE_MEASURES,
   countEnrolledStudents,

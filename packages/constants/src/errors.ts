@@ -582,7 +582,7 @@ export const ERROR_CODES = {
   AI_REVENUE_SHARE_CONVERSION_LOCKED: "AI_REVENUE_SHARE_CONVERSION_LOCKED",
   AI_REVENUE_SHARE_NOTHING_DUE: "AI_REVENUE_SHARE_NOTHING_DUE",
   AI_REVENUE_SHARE_PAYOUT_CHANGED: "AI_REVENUE_SHARE_PAYOUT_CHANGED",
-  // A Student AI weekly statement (000251). AI_REVENUE_SHARE_STATEMENT_DECIDED: it was already
+  // A Student AI monthly statement (000251, 000272). AI_REVENUE_SHARE_STATEMENT_DECIDED: it was already
   // approved or rejected. AI_REVENUE_SHARE_STATEMENT_CHANGED: what it bills or credits is no longer
   // what the super admin saw (a share forfeited or voided since) -- reload and decide again.
   AI_REVENUE_SHARE_STATEMENT_DECIDED: "AI_REVENUE_SHARE_STATEMENT_DECIDED",

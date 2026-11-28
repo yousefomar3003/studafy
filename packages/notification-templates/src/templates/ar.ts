@@ -156,10 +156,10 @@ export const AR_TEMPLATES = {
   },
   [NOTIFICATION_TYPES.AI_REVENUE_SHARE_STATEMENTS_READY]: {
     [NOTIFICATION_CHANNELS.IN_APP]:
-      "{statements} كشوفات أسبوعية للذكاء الاصطناعي للطلاب من {schools} مدارس (أسبوع {weekStart}) بانتظار اعتمادك.",
+      "{statements} كشوفات شهرية للذكاء الاصطناعي للطلاب من {schools} مدارس (شهر {month}) بانتظار اعتمادك.",
     [NOTIFICATION_CHANNELS.PUSH]: "{statements} كشوفات للذكاء الاصطناعي للطلاب بانتظار الاعتماد",
     [NOTIFICATION_CHANNELS.EMAIL]:
-      "الكشوفات الأسبوعية للذكاء الاصطناعي للطلاب لأسبوع {weekStart} جاهزة: {statements} كشوفات من {schools} مدارس. اعتمد كل كشف أو علّقه أو ارفضه من لوحة التحكم؛ لا يُفوتر أو يُقيَّد أي شيء قبل اعتمادك.",
+      "الكشوفات الشهرية للذكاء الاصطناعي للطلاب لشهر {month} جاهزة: {statements} كشوفات من {schools} مدارس. اعتمد كل كشف أو علّقه أو ارفضه من لوحة التحكم؛ لا يُفوتر أو يُقيَّد أي شيء قبل اعتمادك.",
   },
   [NOTIFICATION_TYPES.LICENSE_AI_STOP_WARNING]: {
     [NOTIFICATION_CHANNELS.IN_APP]:

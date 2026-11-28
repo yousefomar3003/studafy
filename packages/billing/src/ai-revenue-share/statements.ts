@@ -8,9 +8,9 @@ import type { RevenueShareContext } from "./engine";
 import type { TransactionSql } from "postgres";
 
 /**
- * Collected Student AI months and the weekly statements (migration 000251, owner's rules of
- * 2026-11-18, docs/billing/ai-programme.md "Weekly statements"). Shared by the workers (the hourly
- * detector, the Monday statements) and the API (the console's recompute).
+ * Collected Student AI months and the monthly statements (migrations 000251 and 000272, owner's
+ * rules of 2026-11-28, docs/billing/ai-programme.md "Monthly statements"). Shared by the workers
+ * (the hourly detector, the statements on the 1st) and the API (the console's recompute).
  *
  * Every function runs in the caller's transaction, scoped to the school (app.school_id), as
  * studafy_admin, and hands each change to `ctx.audit`.
@@ -21,16 +21,9 @@ const measuresOf = (ctx: RevenueShareContext) => ctx.measures ?? REVENUE_SHARE_M
 /** ERPNext statuses of a sales invoice that is not (or no longer) money the school collected. */
 const NOT_COLLECTED_STATUSES = ["Cancelled", "Draft", "Return", "Credit Note Issued"];
 
-function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-/** The Monday of the week (Mon-Sun, UTC) a day falls in. */
-export function weekStartOf(day: string): string {
-  const [y, m, d] = day.slice(0, 10).split("-").map(Number) as [number, number, number];
-  const isoDow = new Date(Date.UTC(y, m - 1, d)).getUTCDay() || 7;
-  return addDays(day.slice(0, 10), 1 - isoDow);
+/** The first day of the calendar month a day falls in. */
+export function monthStartOf(day: string): string {
+  return monthStart(monthIndex(day.slice(0, 10)));
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -40,6 +33,8 @@ export function weekStartOf(day: string): string {
 export interface CollectedMonths {
   recorded: number;
   voided: number;
+  /** The students whose months were recorded or voided: their access changed (000272). */
+  studentIds: string[];
 }
 
 /**
@@ -81,6 +76,7 @@ export async function recordCollectedStudentAiMonths(
     ORDER BY p.first_month, p.id
   `;
   const collectedOn = utcDay(ctx.now);
+  const changed = new Set<string>();
   const prices = new Map<string, { currencyId: string; priceMinor: number } | null>();
   let recorded = 0;
   for (const portion of portions) {
@@ -126,6 +122,7 @@ export async function recordCollectedStudentAiMonths(
       `;
       if (!row) continue;
       recorded += 1;
+      changed.add(portion.student_id);
       await ctx.audit([
         {
           action: "insert",
@@ -146,7 +143,7 @@ export async function recordCollectedStudentAiMonths(
     }
   }
 
-  const voided = await tx<{ id: string }[]>`
+  const voided = await tx<{ id: string; student_id: string }[]>`
     UPDATE app.student_ai_months AS m
     SET status = 'void', voided_at = ${ctx.now}, updated_at = GREATEST(CURRENT_TIMESTAMP, m.updated_at)
     FROM app.student_ai_fee_portions AS p
@@ -156,8 +153,9 @@ export async function recordCollectedStudentAiMonths(
       AND p.school_id = m.school_id AND p.id = m.portion_id
       AND m.status = 'collected' AND m.statement_id IS NULL
       AND ic.erpnext_status = ANY(${NOT_COLLECTED_STATUSES}::text[])
-    RETURNING m.id::text AS id
+    RETURNING m.id::text AS id, m.student_id::text AS student_id
   `;
+  for (const row of voided) changed.add(row.student_id);
   await ctx.audit(
     voided.map((row) => ({
       action: "update" as const,
@@ -167,17 +165,17 @@ export async function recordCollectedStudentAiMonths(
       newValues: { status: "void", reason: "tuition_invoice_cancelled" },
     })),
   );
-  return { recorded, voided: voided.length };
+  return { recorded, voided: voided.length, studentIds: [...changed] };
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Weekly statements
+// Monthly statements
 // ---------------------------------------------------------------------------------------------------
 
-export interface WeeklyStatementRecord {
+export interface StatementRecord {
   id: string;
-  weekStart: string;
-  weekEnd: string;
+  periodStart: string;
+  periodEnd: string;
   currencyId: string;
   monthsCount: number;
   grossMinor: number;
@@ -231,20 +229,23 @@ async function monthShare(
 }
 
 /**
- * The school's statements for the week starting `weekStart` (a Monday), one per currency: the
- * student-months collected before the week ended and not on a statement yet, each with its share,
- * and the licence shares that became final before the week ended and are not on one yet. A month
- * whose share is not known yet waits for a later week. Idempotent: a week already stated gets
- * nothing more (what is left waits for the next one).
+ * The school's statements for the calendar month starting `periodStart` (its 1st), one per
+ * currency: the student-months collected before the month ended and not on a statement yet, each
+ * with its share, and the licence shares that became final before the month ended and are not on
+ * one yet. A month whose share is not known yet waits for a later statement. Idempotent: a month
+ * already stated gets nothing more (what is left waits for the next one).
  */
-export async function buildWeeklyStatements(
+export async function buildMonthlyStatements(
   tx: TransactionSql,
   ctx: RevenueShareContext,
-  weekStart: string,
-): Promise<WeeklyStatementRecord[]> {
-  if (weekStartOf(weekStart) !== weekStart) throw new RangeError(`${weekStart} is not a Monday`);
-  const weekEnd = addDays(weekStart, 6);
-  const cutoff = addDays(weekStart, 7);
+  periodStart: string,
+): Promise<StatementRecord[]> {
+  if (monthStartOf(periodStart) !== periodStart) {
+    throw new RangeError(`${periodStart} is not the first day of a month`);
+  }
+  const index = monthIndex(periodStart);
+  const periodEnd = monthEnd(index);
+  const cutoff = monthStart(index + 1);
 
   const months = await tx<MonthRow[]>`
     SELECT id::text AS id, license_id::text AS license_id, currency_id::text AS currency_id,
@@ -289,22 +290,22 @@ export async function buildWeeklyStatements(
     groupOf(share.currency_id).shares.push({ id: share.id, amount: Number(share.amount_minor) });
   }
 
-  const built: WeeklyStatementRecord[] = [];
+  const built: StatementRecord[] = [];
   for (const [currencyId, group] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     if (group.months.length === 0 && group.shares.length === 0) continue;
     const gross = group.months.reduce((sum, m) => sum + m.price, 0);
     const share = group.months.reduce((sum, m) => sum + m.share, 0);
     const licenceShare = group.shares.reduce((sum, s) => sum + s.amount, 0);
     const [statement] = await tx<{ id: string }[]>`
-      INSERT INTO app.ai_programme_weekly_statements (
-        school_id, week_start, week_end, currency_id, months_count, gross_minor, share_minor,
+      INSERT INTO app.ai_programme_statements (
+        school_id, period_start, period_end, currency_id, months_count, gross_minor, share_minor,
         net_minor, licence_share_count, licence_share_minor
       ) VALUES (
-        ${ctx.schoolId}::uuid, ${weekStart}::date, ${weekEnd}::date, ${currencyId}::uuid,
+        ${ctx.schoolId}::uuid, ${periodStart}::date, ${periodEnd}::date, ${currencyId}::uuid,
         ${group.months.length}, ${gross}, ${share}, ${gross - share}, ${group.shares.length},
         ${licenceShare}
       )
-      ON CONFLICT (school_id, week_start, currency_id) DO NOTHING
+      ON CONFLICT (school_id, period_start, currency_id) DO NOTHING
       RETURNING id::text AS id
     `;
     if (!statement) continue;
@@ -324,10 +325,10 @@ export async function buildWeeklyStatements(
           AND id = ANY(${group.shares.map((s) => s.id)}::uuid[])
       `;
     }
-    const record: WeeklyStatementRecord = {
+    const record: StatementRecord = {
       id: statement.id,
-      weekStart,
-      weekEnd,
+      periodStart,
+      periodEnd,
       currencyId,
       monthsCount: group.months.length,
       grossMinor: gross,
@@ -339,11 +340,11 @@ export async function buildWeeklyStatements(
     await ctx.audit([
       {
         action: "insert",
-        targetTable: "ai_programme_weekly_statements",
+        targetTable: "ai_programme_statements",
         targetId: statement.id,
         oldValues: null,
         newValues: {
-          week_start: weekStart,
+          period_start: periodStart,
           currency_id: currencyId,
           months_count: record.monthsCount,
           gross_minor: gross,

@@ -11,13 +11,13 @@ import type { Database, DatabasePools } from "../../db/client";
 import type { TransactionSql } from "postgres";
 
 /**
- * The Student AI weekly statements in the API (migration 000251, owner's rules of 2026-11-18,
- * docs/billing/ai-programme.md "Weekly statements"): the super admin's queue across schools, one
- * statement with its student-months and licence shares, and the decision -- approve (Studafy bills
- * the net: a licence invoice of kind ai_statement; the listed licence shares become owed or payout
- * due), hold (with a note), or reject (with a reason: the months wait for a later statement, the
- * licence shares are rejected). Paying the statement's invoice activates its months. The workers
- * build the statements (@studafy/billing `buildWeeklyStatements`).
+ * The Student AI monthly statements in the API (migrations 000251 and 000272, owner's rules of
+ * 2026-11-28, docs/billing/ai-programme.md "Monthly statements"): the super admin's queue across
+ * schools, one statement with its student-months and licence shares, and the decision -- approve
+ * (Studafy bills the net: a licence invoice of kind ai_statement, due in 30 days; the listed licence
+ * shares become owed or payout due), hold (with a note), or reject (with a reason: the months wait
+ * for a later statement, the licence shares are rejected). Paying the statement's invoice settles
+ * its months. The workers build the statements (@studafy/billing `buildMonthlyStatements`).
  */
 
 export const STATEMENT_STATUSES = ["awaiting_approval", "held", "approved", "rejected"] as const;
@@ -26,8 +26,8 @@ export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
 export interface StatementView {
   id: string;
   schoolId: string;
-  weekStart: string;
-  weekEnd: string;
+  periodStart: string;
+  periodEnd: string;
   currencyCode: string;
   minorUnit: number;
   monthsCount: number;
@@ -81,8 +81,8 @@ export interface StatementDetail extends StatementView {
 interface StatementRow {
   id: string;
   school_id: string;
-  week_start: string;
-  week_end: string;
+  period_start: string;
+  period_end: string;
   currency_code: string;
   minor_unit: number;
   months_count: number;
@@ -104,8 +104,8 @@ function toStatement(row: StatementRow): StatementView {
   return {
     id: row.id,
     schoolId: row.school_id,
-    weekStart: row.week_start,
-    weekEnd: row.week_end,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
     currencyCode: row.currency_code,
     minorUnit: row.minor_unit,
     monthsCount: row.months_count,
@@ -129,24 +129,24 @@ function statementsQuery(
   filters: { id?: string; statuses?: readonly StatementStatus[] },
 ) {
   return tx<StatementRow[]>`
-    SELECT s.id::text AS id, s.school_id::text AS school_id, s.week_start::text AS week_start,
-           s.week_end::text AS week_end, c.code AS currency_code, c.minor_unit::int AS minor_unit,
+    SELECT s.id::text AS id, s.school_id::text AS school_id, s.period_start::text AS period_start,
+           s.period_end::text AS period_end, c.code AS currency_code, c.minor_unit::int AS minor_unit,
            s.months_count, s.gross_minor::text AS gross_minor, s.share_minor::text AS share_minor,
            s.net_minor::text AS net_minor, s.licence_share_count,
            s.licence_share_minor::text AS licence_share_minor, s.status, s.decided_at,
            s.decided_by::text AS decided_by, s.decision_note, s.invoice_id::text AS invoice_id,
            i.number AS invoice_number, s.created_at
-    FROM app.ai_programme_weekly_statements AS s
+    FROM app.ai_programme_statements AS s
     JOIN app.currencies AS c ON c.id = s.currency_id
     LEFT JOIN app.license_invoices AS i ON i.id = s.invoice_id AND i.school_id = s.school_id
     WHERE s.school_id = current_setting('app.school_id')::uuid
       ${filters.id ? tx`AND s.id = ${filters.id}::uuid` : tx``}
       ${filters.statuses ? tx`AND s.status = ANY(${filters.statuses as StatementStatus[]}::text[])` : tx``}
-    ORDER BY s.week_start DESC, c.code
+    ORDER BY s.period_start DESC, c.code
   `;
 }
 
-/** The armed school's statements, newest week first (all statuses unless given). */
+/** The armed school's statements, newest month first (all statuses unless given). */
 export async function schoolStatements(
   tx: TransactionSql,
   statuses?: readonly StatementStatus[],
@@ -171,7 +171,7 @@ export async function listStatementsAcrossSchools(
   return items.sort(
     (a, b) =>
       rank(a.status) - rank(b.status) ||
-      b.weekStart.localeCompare(a.weekStart) ||
+      b.periodStart.localeCompare(a.periodStart) ||
       a.schoolName.localeCompare(b.schoolName),
   );
 }
@@ -262,7 +262,7 @@ export async function statementDetail(
 // ---------------------------------------------------------------------------------------------------
 
 interface LiveStatement {
-  statement: { id: string; status: StatementStatus; week_start: string; currency_id: string };
+  statement: { id: string; status: StatementStatus; period_start: string; currency_id: string };
   months: { id: string; license_id: string; price_minor: string; share_minor: string }[];
   shares: { id: string; amount_minor: string }[];
 }
@@ -278,8 +278,8 @@ async function lockUndecided(
   actor: LicenseActor,
 ): Promise<LiveStatement> {
   const [statement] = await tx<LiveStatement["statement"][]>`
-    SELECT id::text AS id, status, week_start::text AS week_start, currency_id::text AS currency_id
-    FROM app.ai_programme_weekly_statements
+    SELECT id::text AS id, status, period_start::text AS period_start, currency_id::text AS currency_id
+    FROM app.ai_programme_statements
     WHERE school_id = current_setting('app.school_id')::uuid AND id = ${statementId}::uuid
     FOR UPDATE
   `;
@@ -367,7 +367,7 @@ export async function approveStatement(
         lines: [],
         planIds: {},
         statement: {
-          monthsDescription: `Student AI: ${live.months.length} student-months collected, week of ${live.statement.week_start}`,
+          monthsDescription: `Student AI: ${live.months.length} student-months collected in ${live.statement.period_start.slice(0, 7)}`,
           monthsMinor: gross,
           shareDescription: "Student AI revenue share on those months",
           shareMinor: share,
@@ -387,7 +387,7 @@ export async function approveStatement(
 
   const note = input.note?.trim() || null;
   await tx`
-    UPDATE app.ai_programme_weekly_statements
+    UPDATE app.ai_programme_statements
     SET status = 'approved', decided_at = ${now}, decided_by = ${actor.userId}::uuid,
         decision_note = ${note}, invoice_id = ${invoiceId}::uuid,
         updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at)
@@ -395,7 +395,7 @@ export async function approveStatement(
   `;
   await auditLicenseChange(tx, schoolId, actor, {
     action: "update",
-    targetTable: "ai_programme_weekly_statements",
+    targetTable: "ai_programme_statements",
     targetId: statementId,
     oldValues: { status: live.statement.status },
     newValues: {
@@ -434,14 +434,14 @@ export async function holdStatement(
   const reason = requireReason(note, actor);
   const live = await lockUndecided(tx, statementId, actor);
   await tx`
-    UPDATE app.ai_programme_weekly_statements
+    UPDATE app.ai_programme_statements
     SET status = 'held', decided_at = ${now}, decided_by = ${actor.userId}::uuid,
         decision_note = ${reason}, updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at)
     WHERE school_id = current_setting('app.school_id')::uuid AND id = ${statementId}::uuid
   `;
   await auditLicenseChange(tx, schoolId, actor, {
     action: "update",
-    targetTable: "ai_programme_weekly_statements",
+    targetTable: "ai_programme_statements",
     targetId: statementId,
     oldValues: { status: live.statement.status },
     newValues: { status: "held", note: reason },
@@ -479,14 +479,14 @@ export async function rejectStatement(
     `;
   }
   await tx`
-    UPDATE app.ai_programme_weekly_statements
+    UPDATE app.ai_programme_statements
     SET status = 'rejected', decided_at = ${now}, decided_by = ${actor.userId}::uuid,
         decision_note = ${why}, updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at)
     WHERE school_id = current_setting('app.school_id')::uuid AND id = ${statementId}::uuid
   `;
   await auditLicenseChange(tx, schoolId, actor, {
     action: "update",
-    targetTable: "ai_programme_weekly_statements",
+    targetTable: "ai_programme_statements",
     targetId: statementId,
     oldValues: { status: live.statement.status },
     newValues: {

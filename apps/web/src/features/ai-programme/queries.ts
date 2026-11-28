@@ -223,7 +223,7 @@ export function useRemeasureConversion() {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Weekly statements (000251): the console's queue and decisions, the school's own list
+// Monthly statements (000251, 000272): the console's queue and decisions, the school's own list
 // ---------------------------------------------------------------------------------------------------
 
 export function usePlatformStatementsQuery(status: StatementStatus | "") {

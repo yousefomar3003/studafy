@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { useDay } from "../../ai-programme/components";
+import { useMonth } from "../../ai-programme/components";
 import { STATEMENT_STATUSES, usePlatformStatementsQuery } from "../../ai-programme/queries";
 import { PlatformPageHeader } from "../PlatformNav";
 
@@ -26,16 +26,16 @@ export function StatementStatusPill({ status }: { status: StatementStatus }) {
 }
 
 /**
- * The Student AI weekly statements (`/portal/platform/ai-programme/statements`, platform:read):
+ * The Student AI monthly statements (`/portal/platform/ai-programme/statements`, platform:read):
  * every school's statements, waiting ones first (filtered by status) -- the opt-in months each
- * school collected that week, what it owes Studafy for them less its share, and its licence shares.
+ * school collected that month, what it owes Studafy for them less its share, and its licence shares.
  * Each opens to be approved, held or rejected.
  */
 export default function AiProgrammeStatementsPage() {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
   const money = useMoney();
-  const day = useDay();
+  const month = useMonth();
   const [status, setStatus] = useState<StatementStatus | "">("awaiting_approval");
   const statements = usePlatformStatementsQuery(status);
 
@@ -68,7 +68,7 @@ export default function AiProgrammeStatementsPage() {
             <thead>
               <tr>
                 <th scope="col">{t(`${P}.columns.school`)}</th>
-                <th scope="col">{t(`${P}.columns.week`)}</th>
+                <th scope="col">{t(`${P}.columns.statementMonth`)}</th>
                 <th scope="col" className="licensing-amount">
                   {t(`${P}.columns.months`)}
                 </th>
@@ -93,12 +93,15 @@ export default function AiProgrammeStatementsPage() {
                   <th scope="row">
                     <Link
                       to={`/portal/platform/ai-programme/statements/${s.schoolId}/${s.id}`}
-                      aria-label={t(`${P}.open`, { school: s.schoolName, week: day(s.weekStart) })}
+                      aria-label={t(`${P}.open`, {
+                        school: s.schoolName,
+                        month: month(s.periodStart),
+                      })}
                     >
                       {s.schoolName}
                     </Link>
                   </th>
-                  <td>{t(`${P}.weekOf`, { start: day(s.weekStart), end: day(s.weekEnd) })}</td>
+                  <td>{month(s.periodStart)}</td>
                   <td className="licensing-amount">{formatNumber(s.monthsCount)}</td>
                   <td className="licensing-amount">
                     {money(s.grossMinor, s.currencyCode, s.minorUnit)}

@@ -116,7 +116,7 @@ describe("templates — completeness", () => {
                       "stopDate",
                       "statements",
                       "schools",
-                      "weekStart",
+                      "month",
                       "childName",
                       "price",
                       "closesOn",
@@ -251,7 +251,7 @@ describe("renderNotification — snapshot tests", () => {
     [NOTIFICATION_TYPES.AI_REVENUE_SHARE_STATEMENTS_READY]: {
       statements: "4",
       schools: "3",
-      weekStart: "2026-11-16",
+      month: "2026-11",
     },
     [NOTIFICATION_TYPES.LICENSE_AI_STOP_WARNING]: {
       schoolName: "Amman Academy",
