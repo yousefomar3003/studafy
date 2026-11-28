@@ -226,7 +226,7 @@ export interface RevenueShareTotals {
   baseMinor: number;
   /** Provisional: not final yet. */
   pendingMinor: number;
-  /** Final, waiting for a super admin's approval on the school's weekly statement. */
+  /** Final, waiting for a super admin's approval on the school's monthly statement. */
   awaitingApprovalMinor: number;
   owedMinor: number;
   creditedMinor: number;

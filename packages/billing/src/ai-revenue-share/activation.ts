@@ -66,7 +66,7 @@ export async function licencesToPutInForce(
     WHERE l.school_id = current_setting('app.school_id')::uuid
       AND l.status IN ('draft', 'awaiting_payment')
       AND i.status <> 'void'
-      -- A Student AI weekly statement's invoice never puts a licence in force (000251).
+      -- A Student AI monthly statement's invoice never puts a licence in force (000251).
       AND i.kind = 'licence'
       ${credited}
       AND (

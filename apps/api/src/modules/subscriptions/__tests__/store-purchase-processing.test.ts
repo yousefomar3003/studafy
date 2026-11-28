@@ -19,6 +19,8 @@ import { CodedHttpException } from "../../../coded-http-exception";
 import { errorHandlerMiddleware } from "../../../middleware/errorHandler";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { AUTH_CHANNELS } from "../../auth/channels";
+import { unassignSeat } from "../../licensing/service";
+import { resolveUserEntitlement } from "../entitlements/resolve";
 import { aiStoreRoutes } from "../store/routes";
 import {
   handleAppleNotification,
@@ -614,6 +616,55 @@ describe("a student the school provides for (owner, 2026-11-18)", () => {
         unavailableReason: null,
         schoolName: null,
       });
+    },
+  );
+
+  integrationTest(
+    "a seat taken away lets the student buy at once: the first purchase goes through",
+    async () => {
+      const f = await createBillingFixture(database!);
+      await activateSchoolPlan(f);
+      const { licenseId, seatId } = await giveSchoolSeat(
+        f,
+        { studentId: f.studentId, userId: f.studentUserId },
+        "in_force",
+      );
+      const transaction = subscriptionFor(f);
+      const { store } = fakeStores({ transaction });
+      const offerNow = () =>
+        readStoreOffer(f.db.sql, store, { schoolId: f.schoolId, userId: f.studentUserId });
+
+      // With the seat: provided by the school, nothing to buy.
+      expect(await offerNow()).toMatchObject({ unavailableReason: "covered_by_school" });
+
+      // The school takes the seat away: the seat no longer covers them, and they may buy.
+      await f.db.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${f.schoolId}, true)`;
+        await unassignSeat(tx, f.schoolId, licenseId, seatId!, {
+          kind: "school",
+          userId: f.studentUserId,
+          homeSchoolId: f.schoolId,
+        });
+      });
+      const entitlement = await f.db.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${f.schoolId}, true)`;
+        return resolveUserEntitlement(tx, f.schoolId, f.studentUserId);
+      });
+      expect(entitlement.seats).toEqual([]);
+      expect(await offerNow()).toMatchObject({ productId: PRODUCT, unavailableReason: null });
+
+      // The very first report of the purchase turns the add-on on, with no overlap recorded.
+      const result = await register(f, store);
+      expect(result).toMatchObject({ active: true, studentId: f.studentId });
+      expect(await readAiSubscriptionStatuses(f)).toEqual(["active"]);
+      const overlaps = await f.db.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${f.schoolId}, true)`;
+        return tx`SELECT 1 FROM app.license_seat_overlaps WHERE school_id = ${f.schoolId}::uuid`;
+      });
+      expect(overlaps).toHaveLength(0);
     },
   );
 

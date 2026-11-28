@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { STATEMENT_STATUSES } from "./statements";
 
 /**
- * OpenAPI schemas for the Student AI weekly statements (000251). As in revenue-share-schemas.ts:
+ * OpenAPI schemas for the Student AI monthly statements (000251, 000272). As in revenue-share-schemas.ts:
  * every nested object and every enum has its own `.openapi("Name")`, and a nullable enum stays
  * inline (a nullable reference to a named enum breaks the Dart client generator).
  */
@@ -30,8 +30,8 @@ export const statementListQuerySchema = z.object({
 const statementFields = {
   id: uuid,
   schoolId: uuid,
-  weekStart: day,
-  weekEnd: day,
+  periodStart: day,
+  periodEnd: day,
   currencyCode: z.string(),
   minorUnit: int,
   monthsCount: int,

@@ -65,7 +65,7 @@ export interface LicenseLifecycleResult {
   conversionsLocked: number;
   sharesResolved: number;
   sharesSettled: number;
-  /** Student AI months parents paid for on their tuition, recorded for the weekly statements. */
+  /** Student AI months parents paid for on their tuition, recorded for the monthly statements. */
   studentAiMonthsCollected: number;
   /** Schools whose revenue share pass failed (the lifecycle steps for them still committed). */
   failedRevenueShareSchools: number;
@@ -247,7 +247,7 @@ export async function stopForNonPayment(
         ON grace.id = i.license_id AND grace.school_id = i.school_id
       WHERE inst.school_id = current_setting('app.school_id')::uuid
         AND i.status IN ('issued', 'partially_paid')
-        -- A Student AI weekly statement's invoice never stops a licence (000251).
+        -- A Student AI monthly statement's invoice never stops a licence (000251).
         AND i.kind = 'licence'
         AND inst.status <> 'paid'
         AND inst.due_date + grace.nonpayment_grace_days <= ${today}::date
@@ -362,11 +362,26 @@ export async function revenueShareStep(
 }> {
   const audit = (entries: Parameters<typeof emitAuditLogs>[1]) => emitAuditLogs(tx, entries);
   const tick = await runRevenueShareTick(tx, { schoolId, now, audit });
-  // The Student AI months parents paid for on their tuition (000251), for the weekly statements.
+  // The Student AI months parents paid for on their tuition (000251), for the monthly statements.
+  // The student has Student AI in a month from the moment it is paid (000272): refresh them now.
   const collected = await recordCollectedStudentAiMonths(tx, { schoolId, now, audit });
+  let bumped = 0;
+  if (collected.studentIds.length > 0) {
+    const users = await tx<{ user_id: string }[]>`
+      SELECT DISTINCT user_id::text AS user_id FROM app.students
+      WHERE school_id = current_setting('app.school_id')::uuid
+        AND id = ANY(${collected.studentIds}::uuid[]) AND user_id IS NOT NULL
+    `;
+    bumped += (
+      await publishUserEntitlementChanges(
+        tx,
+        schoolId,
+        users.map((u) => u.user_id),
+      )
+    ).size;
+  }
   const due = await licencesToPutInForce(tx, now, { creditedOnly: true });
   let activated = 0;
-  let bumped = 0;
   const awaitingApi: string[] = [];
   for (const { licenseId } of due.activate) {
     if (activated > 0) break; // one active licence at a time

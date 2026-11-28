@@ -60,7 +60,7 @@ export interface RevenueShareContext {
 
 export const REVENUE_SHARE_STATUSES = [
   "pending",
-  // Final figures, waiting for a super admin's approval on the school's weekly statement (owner,
+  // Final figures, waiting for a super admin's approval on the school's monthly statement (owner,
   // 2026-11-18: nothing is credited or paid before it is approved).
   "awaiting_approval",
   "owed",
@@ -70,7 +70,7 @@ export const REVENUE_SHARE_STATUSES = [
   "paid_out",
   "forfeited",
   "void",
-  // A super admin rejected it on a weekly statement: never credited or paid.
+  // A super admin rejected it on a monthly statement: never credited or paid.
   "rejected",
 ] as const;
 export type RevenueShareStatus = (typeof REVENUE_SHARE_STATUSES)[number];
@@ -472,7 +472,7 @@ interface Figures {
    */
   final: boolean;
   /**
-   * Where a final share goes: awaiting the super admin's approval on the school's weekly statement
+   * Where a final share goes: awaiting the super admin's approval on the school's monthly statement
    * (approved, it becomes owed or payout due by the programme's payout mode), or zero (nothing).
    */
   finalStatus: "awaiting_approval" | "zero";

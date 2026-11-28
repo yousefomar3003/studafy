@@ -233,7 +233,7 @@ at its own price.
 
 **Monthly, approved (owner, 2026-11-18; migration 000250).** Conversion is measured every month;
 every share is per month; and nothing is credited or paid out before a super admin approves it on
-the school's weekly statement. See "Monthly conversion" and the `awaiting_approval` status below.
+the school's monthly statement. See "Monthly conversion" and the `awaiting_approval` status below.
 
 ### Conversion snapshots (`app.ai_programme_conversion_snapshots`)
 
@@ -281,7 +281,7 @@ total and amount.
 | Status              | Meaning                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `pending`           | conversion not locked or bonus not known: provisional, worked out again (each payment, the console's recompute, the hourly job) |
-| `awaiting_approval` | final (`final_at`); waits for a super admin's approval on the school's weekly statement -- never credited or paid before        |
+| `awaiting_approval` | final (`final_at`); waits for a super admin's approval on the school's monthly statement -- never credited or paid before       |
 | `owed`              | approved; to be credited on the school's next licence invoice                                                                   |
 | `zero`              | final and 0 (under the first tier, month-to-month at 0%)                                                                        |
 | `credited`          | an `ai_share_credit` line on the next invoice (`credit_invoice_id`)                                                             |
@@ -318,13 +318,13 @@ for the caller to audit) runs after a payment is recorded or voided, after an in
    invoice: it becomes `payout_due`. The super admin records the payout (`POST .../payouts`, with the
    amount shown as a guard), audited.
 
-### Weekly statements (000251)
+### Monthly statements (000251, 000272)
 
-Owner's rules of 2026-11-18: a parent opt-in's Student AI is paid **per student, as parents pay**.
-The full amount (price x the year's months) is on the parent's tuition and spread over the tuition
-instalments they pay with (phase 3); the school pays Studafy for the months it has collected,
-less its revenue share, every week; nothing is billed, credited or paid before a super admin
-approves.
+Owner's rules of 2026-11-18, revised 2026-11-28: a parent opt-in's Student AI is paid **per
+student, as parents pay**. The full amount (price x the year's months) is on the parent's tuition
+and spread over the tuition instalments they pay with (phase 3). **The school only passes on money
+it has collected**: once a month it pays Studafy for the months its parents paid for, less its
+revenue share. Nothing is billed, credited or paid before a super admin approves.
 
 - **Collected months** (`app.student_ai_months`, `recordCollectedStudentAiMonths` in
   `packages/billing/src/ai-revenue-share/statements.ts`): every month of a tuition portion billed
@@ -332,42 +332,58 @@ approves.
   outstanding 0, not cancelled, draft, returned or credit-noted). A part payment does not count:
   Studafy cannot tell which fees it paid. One row per student and month, priced at the licence's
   programme seat price (`licensePriceMinor`, the licence's currency). A month not yet on a statement
-  whose invoice is cancelled later is `void`. The workers' hourly lifecycle job runs it (step 6).
-- **The statement** (`app.ai_programme_weekly_statements`, `buildWeeklyStatements`): every Monday
-  at 06:00 UTC (`run-ai-revenue-share-statements`), for the Monday-to-Sunday week that just ended,
-  one per school and currency: the collected months not on a statement yet, each with its share --
-  the conversion tier of the month it was **collected in** (its locked snapshot) plus the upload
-  bonus of the month before, capped, times the month-to-month multiplier -- and the licence shares
-  (school-assigned seats, from licence payments) that became final that week (`awaiting_approval`).
-  Gross = the months' prices, share = their shares, net = gross - share. A month whose share is not
-  known yet waits for a later week. The super admins are told once (`AI_REVENUE_SHARE_STATEMENTS_READY`).
+  whose invoice is cancelled later is `void`. The workers' hourly lifecycle job runs it (step 6) and
+  refreshes the entitlements of the students it recorded months for.
+- **The statement** (`app.ai_programme_statements`, `buildMonthlyStatements`; called
+  `ai_programme_weekly_statements` before 000272): on the 1st of every month at 06:00 UTC
+  (`run-ai-revenue-share-statements`), for the calendar month that just ended (`period_start` to
+  `period_end`), one per school and currency: the collected months not on a statement yet, each with
+  its share -- the conversion tier of the month it was **collected in** (its locked snapshot) plus the
+  upload bonus of the month before, capped, times the month-to-month multiplier -- and the licence
+  shares (school-assigned seats, from licence payments) that became final that month
+  (`awaiting_approval`). Gross = the months' prices, share = their shares, net = gross - share. A
+  month whose share is not known yet waits for a later statement. A parent who paid the whole year
+  at once puts all its months on one statement. The super admins are told once
+  (`AI_REVENUE_SHARE_STATEMENTS_READY`). Statements made before 000272 covered a week and keep their
+  dates.
 - **The decision** (console, `platform:manage`, audited; `apps/api/src/modules/licensing/statements.ts`):
   - **Approve** (with the net and licence share shown, refused with
     `AI_REVENUE_SHARE_STATEMENT_CHANGED` when they changed): the licence shares become owed (or
     payout due) and settle; Studafy issues a licence invoice of kind `ai_statement` -- a
-    `student_ai_months` line and the share as an `ai_share_credit` line -- and the months are
-    `billed`.
+    `student_ai_months` line and the share as an `ai_share_credit` line -- due in
+    `license.invoice_due_days` (30), and the months are `billed`.
   - **Hold** (with a note): it waits.
   - **Reject** (with a reason): its licence shares are `rejected`; its months leave it and wait for
     a later statement.
-- **Activation**: when the statement invoice is paid in full (`recordPayment`, or at issue when
-  credits cover it) its months are `activated`. Voided unpaid, its months go back to `collected`.
+- **Settlement**: when the statement invoice is paid in full (`recordPayment`, or at issue when
+  credits cover it) its months are `activated` -- the school has paid Studafy for them. Voided
+  unpaid, its months go back to `collected`.
 - **A statement invoice never starts or stops a licence**: `license_invoices.kind = 'ai_statement'`
   is left out of activation, the non-payment stop and resume, and the AI-stop warnings. It still
   gets the invoice-due and overdue reminders.
 
-### Programme seats and access (000252)
+### Programme seats and access (000252, 000272)
 
 - **Programme seats.** Every parent opt-in gets a seat at once: a programme seat
   (`license_seats.programme`), outside the seats the school bought on its licence -- neither
   counted against nor capped by them, with **no minimum seats, no `ai_optin` seat request and no
   waiting**. Opening a window no longer needs `acknowledgeMinimumSeats`. A student who already held
   a seat the school bought keeps it (the school paid for it there).
-- **Access month by month.** A programme seat covers its holder only in the months the school has
-  paid Studafy for (`student_ai_months` activated, read through `app.student_ai_active_months`):
-  the feature resolver gives the seat's tier for the current month when it is paid for, reads
-  "expired" while a later month waits for payment, and gives nothing before the first paid month.
-  Activating months refreshes the students' entitlements.
+- **Access from the parent's payment** (owner, 2026-11-28). `app.student_ai_access` gives the
+  entitlement resolver what decides a programme seat, and `licenseSeatGrants`
+  (`apps/api/src/modules/features/grants.ts`) decides it in the **school's own calendar** (its time
+  zone):
+  - **Paid month**: a month the parent paid for (`student_ai_months` not void, whether still
+    collected, billed or settled) gives Student AI all month, from the moment it is recorded.
+  - **Grace week**: a month the opt-in charges but the parent has not paid yet keeps Student AI for
+    7 days from the later of the month's 1st and the due date of the tuition carrying it, then stops
+    ("expired": the app shows it waiting for the month's payment) until it is paid, and comes back
+    straight away. The grace days are part of that month: paying later gives the rest of it, not
+    extra days.
+  - **School late**: while one of the school's statement invoices is unpaid past its due date, none
+    of its programme seats give Student AI, until it is paid (or voided). Paying it refreshes every
+    programme seat holder's entitlements.
+  - Nothing paid and nothing charged: no grant.
 - **Auto-billing is required.** Studafy sees what parents paid only when it bills Student AI on
   their tuition: a window is not opened while auto-billing is off, and auto-billing is not turned
   off while students hold programme seats (409 `AI_OPTIN_AUTO_BILLING_REQUIRED`).

@@ -82,8 +82,8 @@ export const NOTIFICATION_TYPES = {
   // push, never emailed). Mirrored in app.notification_type by migration 000233.
   LICENSE_AI_STOP_WARNING: "LICENSE_AI_STOP_WARNING",
   LICENSE_AI_STOPPED: "LICENSE_AI_STOPPED",
-  // The Student AI weekly statements are ready (000251): written every Monday by the workers'
-  // statements job to the super admins, who approve, hold or reject each one. In-app and push.
+  // The Student AI monthly statements are ready (000251, 000272): written on the 1st of each month
+  // by the workers' statements job to the super admins, who approve, hold or reject each one. In-app and push.
   // Mirrored in app.notification_type by migration 000251.
   AI_REVENUE_SHARE_STATEMENTS_READY: "AI_REVENUE_SHARE_STATEMENTS_READY",
   // Everyday school events, written by the workers' outbox notify consumer

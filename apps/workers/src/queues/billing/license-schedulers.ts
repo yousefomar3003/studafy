@@ -15,8 +15,10 @@ export const LICENSE_LIFECYCLE_CRON_PATTERN = "5 * * * *";
 export const LICENSE_REMINDERS_CRON_PATTERN = "20 * * * *";
 /** Hourly at :35: Student AI opt-in notices (and, in one hour a day, leadership's summary). */
 export const AI_OPTIN_NOTICES_CRON_PATTERN = "35 * * * *";
-/** Mondays at 06:00 UTC: the Student AI weekly statements for the week that just ended. */
-export const AI_REVENUE_SHARE_STATEMENTS_CRON_PATTERN = "0 6 * * 1";
+/** The 1st of each month at 06:00 UTC: the Student AI monthly statements for the month that ended. */
+export const AI_REVENUE_SHARE_STATEMENTS_CRON_PATTERN = "0 6 1 * *";
+/** The weekly statements' scheduler (000251), replaced by the monthly one (000272). */
+const RETIRED_WEEKLY_STATEMENTS_SCHEDULER = "billing-ai-revenue-share-statements-weekly";
 /** 00:05 UTC on the 1st of each month. */
 export const USAGE_PERIOD_START_CRON_PATTERN = "5 0 1 * *";
 
@@ -38,8 +40,10 @@ export async function scheduleLicenseJobs(connection: ConnectionOptions): Promis
       { pattern: AI_OPTIN_NOTICES_CRON_PATTERN, tz: "UTC" },
       { name: JOB_NAMES.RUN_AI_OPTIN_NOTICES },
     );
+    // A worker that booted before 000272 registered the weekly one: without this it keeps firing.
+    await queue.removeJobScheduler(RETIRED_WEEKLY_STATEMENTS_SCHEDULER);
     await queue.upsertJobScheduler(
-      "billing-ai-revenue-share-statements-weekly",
+      "billing-ai-revenue-share-statements-monthly",
       { pattern: AI_REVENUE_SHARE_STATEMENTS_CRON_PATTERN, tz: "UTC" },
       { name: JOB_NAMES.RUN_AI_REVENUE_SHARE_STATEMENTS },
     );

@@ -114,6 +114,19 @@ class FakeGateway implements StoreGateway {
 
   @override
   Future<void> complete(PurchaseDetails purchase) async => completed.add(purchase);
+
+  /// Transactions this device left unfinished, and those finished since.
+  final unfinished = <UnfinishedPurchase>[];
+  final finishedLeftovers = <UnfinishedPurchase>[];
+
+  @override
+  Future<List<UnfinishedPurchase>> unfinishedPurchases() async => List.of(unfinished);
+
+  @override
+  Future<void> finishUnfinished(UnfinishedPurchase purchase) async {
+    unfinished.remove(purchase);
+    finishedLeftovers.add(purchase);
+  }
 }
 
 class FakeBackend implements AiStoreBackend {
@@ -128,6 +141,9 @@ class FakeBackend implements AiStoreBackend {
   /// The withdrawal waiver sent with each registration, in the same order as [registered].
   final waivers = <DateTime?>[];
   Object? refusal;
+
+  /// Failures thrown by the next registrations, one each, before [refusal] applies.
+  final failNext = <Object>[];
 
   /// Who the server credits a registered purchase to; defaults to the offer's student.
   String? creditTo;
@@ -146,6 +162,7 @@ class FakeBackend implements AiStoreBackend {
   }) async {
     registered.add((platform, verificationData));
     waivers.add(withdrawalWaiverAcknowledgedAt);
+    if (failNext.isNotEmpty) throw failNext.removeAt(0);
     if (refusal != null) throw refusal!;
     return creditTo ?? config.studentId ?? studentId;
   }

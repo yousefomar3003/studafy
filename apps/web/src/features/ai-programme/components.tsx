@@ -44,6 +44,17 @@ export function useDay() {
     formatDate(new Date(`${iso.slice(0, 10)}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
 }
 
+/** The month of "2026-11-01" in the user's locale ("November 2026"). */
+export function useMonth() {
+  const { formatDate } = useFormatters();
+  return (iso: string) =>
+    formatDate(new Date(`${iso.slice(0, 7)}-01T00:00:00Z`), {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Stats
 // ---------------------------------------------------------------------------------------------------
