@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
@@ -11,6 +12,7 @@ import 'ai_store_backend.dart';
 import 'store_gateway.dart';
 import 'withdrawal_waiver_store.dart';
 import '../../../core/features/features_providers.dart';
+import '../../../core/features/my_features.dart';
 
 final storeGatewayProvider = Provider<StoreGateway>((ref) => InAppPurchaseGateway());
 
@@ -140,9 +142,16 @@ class AiStoreActivated extends AiStoreState {
 ///    next product ([AiStoreController._pickProduct]).
 /// 4. Send each delivered purchase to the server, and finish it with the store only once the
 ///    server has recorded it — an unfinished purchase is redelivered on the next launch, so a
-///    failed report retries itself. A purchase the server refuses for good (another family's,
-///    lapsed) is finished too, or it would be redelivered forever. A brother or sister's purchase
-///    the store redelivers here is credited to them by the server.
+///    failed report retries itself. A report that fails for a passing reason (the connection, the
+///    session being renewed) is retried a few times before saying so. A purchase the server
+///    refuses for good (another family's, lapsed) is finished too, or it would be redelivered
+///    forever. A brother or sister's purchase the store redelivers here is credited to them by the
+///    server.
+/// 5. Before opening the store's sheet, report and finish any transaction this phone left
+///    unfinished (StoreKit refuses to sell a product while one is), so a purchase never fails
+///    because of an earlier one.
+/// 6. For the signed-in student, offer again whenever their features change: a school seat given
+///    takes the offer away, and one taken away brings it back, without leaving the screen.
 final aiStoreProvider = AsyncNotifierProvider.autoDispose
     .family<AiStoreController, AiStoreState, String?>(AiStoreController.new);
 
@@ -154,6 +163,11 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
 
   /// How long a restore waits for the store to redeliver something before saying there was none.
   static const restoreSettle = Duration(seconds: 3);
+
+  /// The waits before reporting a purchase to the server again, after a failure that is not a
+  /// refusal. Shortened in tests.
+  @visibleForTesting
+  static List<Duration> registerRetryDelays = const [Duration(seconds: 1), Duration(seconds: 3)];
 
   /// Refusals no retry changes: the purchase is finished with the store and the reason shown.
   static const _finalRefusals = {
@@ -177,6 +191,15 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
 
   String? get _name => _setup?.studentFirstName;
 
+  /// The features a school seat covers the person for, as one comparable value.
+  static String _schoolCoverage(MyFeatures features) {
+    final covered = [
+      for (final MapEntry(:key, :value) in features.features.entries)
+        if (value.schoolSeat || value.sources.any((s) => !s.source.isPersonal)) key,
+    ]..sort();
+    return covered.join(',');
+  }
+
   @override
   Future<AiStoreState> build() async {
     final platform = currentStorePlatform();
@@ -185,6 +208,27 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
     _gateway = ref.watch(storeGatewayProvider);
     _backend = ref.watch(aiStoreBackendProvider);
     _waivers = ref.watch(withdrawalWaiverStoreProvider);
+    // The signed-in student's school seat given or taken away (their features re-read with a
+    // different school coverage): offer again, unless a purchase is under way or just went through.
+    // Only a change of coverage counts, so a re-read for any other reason never reloads the offer.
+    if (forStudentId == null) {
+      var coverage = switch (ref.read(myFeaturesProvider).value) {
+        final features? => _schoolCoverage(features),
+        null => null,
+      };
+      ref.listen(myFeaturesProvider, (_, next) {
+        final features = next.value;
+        if (next.isLoading || features == null) return;
+        final now = _schoolCoverage(features);
+        final before = coverage;
+        coverage = now;
+        if (before == null || before == now) return;
+        final current = state.value;
+        if (current is AiStoreActivated) return;
+        if (current is AiStoreOffering && current.busy != AiStoreBusy.none) return;
+        ref.invalidateSelf();
+      });
+    }
     final AiStoreSetup setup;
     try {
       setup = await _backend.setup(studentId: forStudentId);
@@ -309,9 +353,21 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
     // The button is disabled until then; this is the same rule, not a second one.
     if (offer is! AiStoreOffering || !offer.waiverAcknowledged) return;
     final acknowledgedAt = DateTime.now().toUtc();
+    _offer(busy: AiStoreBusy.purchasing);
+    final leftovers = await _settleLeftovers(product.id);
+    if (!ref.mounted) return;
+    if (leftovers.creditedHere) {
+      // This phone already held a purchase for this student: it is on now, nothing to buy.
+      await _forgetWaiver();
+      _activated();
+      return;
+    }
+    if (leftovers.stillBlocking) {
+      _offer(messageKey: 'aiStore.errors.verifyLater');
+      return;
+    }
     _waiverAcknowledgedAt = acknowledgedAt;
     await _waivers.save(acknowledgedAt);
-    _offer(busy: AiStoreBusy.purchasing);
     try {
       await _gateway.buy(product, accountToken: setup.accountToken!, profileId: setup.profileId);
     } on Object {
@@ -389,15 +445,80 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
     return productId == base || RegExp('^${RegExp.escape(base)}_\\d+\$').hasMatch(productId);
   }
 
+  /// Reports a purchase to the server, retrying a failure that is not a refusal
+  /// ([registerRetryDelays]). Returns who it was credited to; throws the last failure.
+  Future<String> _report(String verificationData, {DateTime? waiver}) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _backend.register(
+          _platform!,
+          verificationData,
+          withdrawalWaiverAcknowledgedAt: waiver,
+        );
+      } on DioException catch (error) {
+        final refused = _finalRefusals.containsKey(error.apiError?.code);
+        if (refused || attempt >= registerRetryDelays.length || !ref.mounted) rethrow;
+        await Future<void>.delayed(registerRetryDelays[attempt]);
+        if (!ref.mounted) rethrow;
+      }
+    }
+  }
+
+  /// Reports and finishes the add-on transactions this phone left unfinished, before a new
+  /// purchase of [productId]. `creditedHere`: one turned it on for this student already.
+  /// `stillBlocking`: one for [productId] could not be reported, so the store would refuse the
+  /// purchase -- it stays unfinished, to be reported on a later try or launch.
+  Future<({bool creditedHere, bool stillBlocking})> _settleLeftovers(String productId) async {
+    final List<UnfinishedPurchase> leftovers;
+    try {
+      leftovers = await _gateway.unfinishedPurchases();
+    } on Object {
+      return (creditedHere: false, stillBlocking: false);
+    }
+    var creditedHere = false;
+    var stillBlocking = false;
+    for (final leftover in leftovers) {
+      if (!_isAddOnProduct(leftover.productId)) continue;
+      if (leftover.verificationData.isNotEmpty) {
+        try {
+          final creditedTo = await _report(
+            leftover.verificationData,
+            waiver: leftover.productId == productId ? await _waivers.read() : null,
+          );
+          final target = _setup?.studentId;
+          if (target == null || creditedTo.toLowerCase() == target.toLowerCase()) {
+            creditedHere = true;
+          }
+        } on DioException catch (error) {
+          if (!_finalRefusals.containsKey(error.apiError?.code)) {
+            if (leftover.productId == productId) stillBlocking = true;
+            continue;
+          }
+        }
+        if (!ref.mounted) break;
+      }
+      try {
+        await _gateway.finishUnfinished(leftover);
+      } on Object {
+        if (leftover.productId == productId) stillBlocking = true;
+      }
+    }
+    return (creditedHere: creditedHere, stillBlocking: stillBlocking);
+  }
+
+  /// The add-on is on for this student: the AI tab reloads into the subscribed state.
+  void _activated() {
+    _restoreOutcome = 'aiStore.restore.done';
+    state = AsyncData(AiStoreActivated(name: _name));
+    ref.invalidate(myFeaturesProvider);
+    ref.invalidate(aiHubStatusProvider);
+  }
+
   Future<void> _register(PurchaseDetails purchase, {DateTime? waiver}) async {
     _offer(busy: _restoring ? AiStoreBusy.restoring : AiStoreBusy.purchasing);
     final String creditedTo;
     try {
-      creditedTo = await _backend.register(
-        _platform!,
-        purchase.verificationData.serverVerificationData,
-        withdrawalWaiverAcknowledgedAt: waiver,
-      );
+      creditedTo = await _report(purchase.verificationData.serverVerificationData, waiver: waiver);
     } on DioException catch (error) {
       final refusal = _finalRefusals[error.apiError?.code];
       if (refusal != null) {
@@ -417,11 +538,11 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
     await _finish(purchase);
     if (waiver != null) await _forgetWaiver();
     if (!ref.mounted) return;
-    ref.invalidate(myFeaturesProvider);
     final target = _setup?.studentId;
     if (target != null && creditedTo.toLowerCase() != target.toLowerCase()) {
       // A brother or sister's purchase, redelivered by this phone's store account: it is on for
       // them now, and this student's offer stays.
+      ref.invalidate(myFeaturesProvider);
       _restoreOutcome = 'aiStore.restore.forSibling';
       _offer(
         busy: _restoring ? AiStoreBusy.restoring : AiStoreBusy.none,
@@ -430,9 +551,7 @@ class AiStoreController extends AsyncNotifier<AiStoreState> {
       );
       return;
     }
-    _restoreOutcome = 'aiStore.restore.done';
-    state = AsyncData(AiStoreActivated(name: _name));
-    ref.invalidate(aiHubStatusProvider);
+    _activated();
   }
 
   Future<void> _finish(PurchaseDetails purchase) async {

@@ -39,6 +39,31 @@ abstract interface class StoreGateway {
 
   /// Finishes a delivered purchase, so the store stops redelivering it.
   Future<void> complete(PurchaseDetails purchase);
+
+  /// The store transactions this device has not finished yet (App Store only; empty on Google
+  /// Play). StoreKit refuses to sell a product again while one of its transactions is unfinished,
+  /// which is how they are left behind: a renewal or purchase delivered while the offer was not on
+  /// screen (a school seat held, another tab open) was never reported and finished.
+  Future<List<UnfinishedPurchase>> unfinishedPurchases();
+
+  /// Finishes one of [unfinishedPurchases], so the store sells its product again.
+  Future<void> finishUnfinished(UnfinishedPurchase purchase);
+}
+
+/// A store transaction this device has not finished ([StoreGateway.unfinishedPurchases]).
+class UnfinishedPurchase {
+  const UnfinishedPurchase({
+    required this.id,
+    required this.productId,
+    required this.verificationData,
+  });
+
+  final String id;
+  final String productId;
+
+  /// What the server verifies it with (the App Store's signed transaction); empty when the store
+  /// gave none.
+  final String verificationData;
 }
 
 class InAppPurchaseGateway implements StoreGateway {
@@ -129,6 +154,25 @@ class InAppPurchaseGateway implements StoreGateway {
 
   @override
   Future<void> complete(PurchaseDetails purchase) => _store.completePurchase(purchase);
+
+  @override
+  Future<List<UnfinishedPurchase>> unfinishedPurchases() async {
+    if (currentStorePlatform() != StorePlatform.apple) return const [];
+    return [
+      for (final transaction in await SK2Transaction.unfinishedTransactions())
+        UnfinishedPurchase(
+          id: transaction.id,
+          productId: transaction.productId,
+          verificationData: transaction.receiptData ?? '',
+        ),
+    ];
+  }
+
+  @override
+  Future<void> finishUnfinished(UnfinishedPurchase purchase) async {
+    final id = int.tryParse(purchase.id);
+    if (id != null) await SK2Transaction.finish(id);
+  }
 }
 
 /// A subscription this device's store account holds.
