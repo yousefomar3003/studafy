@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 // Aliased: the generated `Notification` model collides with Flutter's `Notification` widget.
 import '../../../core/api/generated/models/notification.dart' as api_models;
 import '../../../core/localization/relative_time.dart';
+import '../../../core/offline/announcements_offline_repository.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
@@ -15,7 +16,7 @@ import '../../shell/application/shell_providers.dart';
 import '../../student/application/work_and_grades_providers.dart';
 import '../application/notification_providers.dart';
 import '../domain/notification_target.dart';
-import 'notification_detail_sheet.dart';
+import 'notification_detail_screen.dart';
 
 /// The notification inbox as its own screen, opened from the app bar's bell.
 class NotificationsScreen extends ConsumerWidget {
@@ -274,11 +275,14 @@ class NotificationTile extends ConsumerWidget {
       if (GoRouter.of(context).canPop()) context.go(RoutePaths.home);
       return;
     }
-    await showNotificationDetailSheet(
+    await openNotificationDetail(
       context,
       title: notification.title,
       body: notification.body,
       sentAt: notification.createdAt,
+      announcement: announcementNotificationTypes.contains(
+        notification.notificationType,
+      ),
     );
   }
 }
