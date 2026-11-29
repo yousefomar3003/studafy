@@ -10,7 +10,7 @@ import '../../../../core/offline/staleness_banner.dart';
 import '../../../../design/kit/kit.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../../notifications/application/notification_providers.dart';
-import '../../../notifications/presentation/notification_detail_sheet.dart';
+import '../../../notifications/presentation/notification_detail_screen.dart';
 import '../../application/today_providers.dart';
 import 'today_card_shell.dart';
 import 'today_skeleton.dart';
@@ -86,7 +86,7 @@ class _AnnouncementRow extends StatelessWidget {
       unawaited(_markRead(ProviderScope.containerOf(context, listen: false)));
     }
     unawaited(
-      showNotificationDetailSheet(
+      openNotificationDetail(
         context,
         title: announcement.title,
         body: announcement.body,

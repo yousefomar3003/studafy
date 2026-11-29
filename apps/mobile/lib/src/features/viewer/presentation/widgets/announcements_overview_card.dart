@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/relative_time.dart';
+import '../../../../design/kit/kit.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../application/viewer_providers.dart';
-import '../../../notifications/presentation/notification_detail_sheet.dart';
+import '../../../notifications/presentation/notification_detail_screen.dart';
 import 'viewer_section_card.dart';
 
 /// The most recently published school announcements.
@@ -40,7 +41,9 @@ class AnnouncementsOverviewCard extends ConsumerWidget {
                 InkWell(
                   key: Key('overview-announcement-${announcement.id}'),
                   borderRadius: BorderRadius.circular(AppSpacing.space8),
-                  onTap: () => showNotificationDetailSheet(
+                  overlayColor: appPressedOverlay(colorScheme),
+                  splashColor: colorScheme.primary.withValues(alpha: 0.12),
+                  onTap: () => openNotificationDetail(
                     context,
                     title: announcement.title,
                     body: announcement.body,

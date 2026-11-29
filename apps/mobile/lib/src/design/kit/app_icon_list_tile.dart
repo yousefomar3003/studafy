@@ -117,9 +117,29 @@ class AppIconListTile extends StatelessWidget {
     );
 
     if (onTap == null) return row;
-    return InkWell(onTap: onTap, borderRadius: AppRadius.mdRadius, child: row);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.mdRadius,
+      overlayColor: appPressedOverlay(colors),
+      splashColor: colors.primary.withValues(alpha: 0.12),
+      child: row,
+    );
   }
 }
+
+/// A clear tint while a row is held down. Material 3 leaves the pressed highlight transparent and
+/// shows only a faint sparkle, so a tap on a list row looked like nothing happened.
+WidgetStateProperty<Color?> appPressedOverlay(ColorScheme colors) =>
+    WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.pressed)) {
+        return colors.primary.withValues(alpha: 0.10);
+      }
+      if (states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused)) {
+        return colors.onSurface.withValues(alpha: 0.05);
+      }
+      return null;
+    });
 
 /// An [AppIconListTile] on its own card, for a list of top-level items (classes, entry points).
 class AppIconListCard extends StatelessWidget {
@@ -168,7 +188,16 @@ class AppIconListCard extends StatelessWidget {
     // to edge and clips to its rounded corners.
     return AppCardSurface(
       color: color,
-      child: onTap == null ? tile : InkWell(onTap: onTap, child: tile),
+      child: onTap == null
+          ? tile
+          : InkWell(
+              onTap: onTap,
+              overlayColor: appPressedOverlay(Theme.of(context).colorScheme),
+              splashColor: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.12),
+              child: tile,
+            ),
     );
   }
 }

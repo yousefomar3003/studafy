@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
+import 'package:studafy_mobile/src/features/notifications/presentation/notification_detail_screen.dart';
 import 'package:studafy_mobile/src/features/viewer/application/viewer_providers.dart';
 import 'package:studafy_mobile/src/features/viewer/presentation/widgets/announcements_overview_card.dart';
 
 import '../../../support/wrap_with_localization.dart';
 
 void main() {
-  testWidgets('tapping an announcement on the overview opens it in full', (tester) async {
+  testWidgets('tapping an announcement on the overview opens it on its own screen', (tester) async {
     await tester.pumpWidget(
       wrapWithLocalization(
         ProviderScope(
@@ -42,11 +43,11 @@ void main() {
     await tester.tap(find.text('Parents evening'));
     await tester.pumpAndSettle();
 
-    final sheet = find.byType(BottomSheet);
-    expect(sheet, findsOneWidget);
+    final page = find.byType(NotificationDetailScreen);
+    expect(page, findsOneWidget);
     expect(
       find.descendant(
-        of: sheet,
+        of: page,
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is SelectableText &&

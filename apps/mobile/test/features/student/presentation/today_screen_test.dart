@@ -28,6 +28,7 @@ import 'package:studafy_mobile/src/features/student/presentation/assignments_scr
 import 'package:studafy_mobile/src/features/student/presentation/today_screen.dart';
 import 'package:studafy_mobile/src/features/student/presentation/widgets/today_skeleton.dart';
 import 'package:studafy_mobile/src/features/student/presentation/widgets/today_state_message.dart';
+import 'package:studafy_mobile/src/features/notifications/presentation/notification_detail_screen.dart';
 
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
@@ -205,7 +206,7 @@ void main() {
     expect(find.text('No exam marks or assignment grades yet.'), findsOneWidget);
   });
 
-  testWidgets('tapping an announcement opens it in full', (tester) async {
+  testWidgets('tapping an announcement opens it on its own screen', (tester) async {
     await _pumpTodayScreen(
       tester,
       ProviderScope(
@@ -223,23 +224,31 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(NotificationDetailScreen), findsNothing);
 
     await tester.tap(find.text('Sports Day'));
     await tester.pumpAndSettle();
 
-    final sheet = find.byType(BottomSheet);
-    expect(sheet, findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('Sports Day')), findsOneWidget);
+    // Its own full screen, not a sheet over the home page.
+    final page = find.byType(NotificationDetailScreen);
+    expect(page, findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.descendant(of: page, matching: find.text('Sports Day')), findsOneWidget);
     expect(
       find.descendant(
-        of: sheet,
+        of: page,
         matching: find.byWidgetPredicate(
           (widget) => widget is SelectableText && widget.data == 'Sports day is next Friday.',
         ),
       ),
       findsOneWidget,
     );
+
+    // Back returns to the home page.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationDetailScreen), findsNothing);
+    expect(find.byType(TodayScreen), findsOneWidget);
   });
 
   testWidgets('"Due soon" opens the Work & grades tab on the assignments', (tester) async {
