@@ -1039,6 +1039,7 @@
   "aiStudy": {
     "signedOut": "Sign in to use the AI study tools.",
     "retry": "Try again",
+    "toolsTitle": "AI study tools",
     "openAskAi": "Ask AI",
     "openSummary": "AI summary",
     "openConcepts": "Key concepts",
