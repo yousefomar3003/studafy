@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/relative_time.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../application/viewer_providers.dart';
+import '../../../notifications/presentation/notification_detail_sheet.dart';
 import 'viewer_section_card.dart';
 
 /// The most recently published school announcements.
@@ -36,16 +37,36 @@ class AnnouncementsOverviewCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final announcement in items) ...[
-                Text(announcement.title, style: textTheme.bodyLarge),
-                if (announcement.publishedAt != null)
-                  Text(
-                    relativeTimeLabel(announcement.publishedAt!),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                InkWell(
+                  key: Key('overview-announcement-${announcement.id}'),
+                  borderRadius: BorderRadius.circular(AppSpacing.space8),
+                  onTap: () => showNotificationDetailSheet(
+                    context,
+                    title: announcement.title,
+                    body: announcement.body,
+                    sentAt: announcement.publishedAt,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.space4,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(announcement.title, style: textTheme.bodyLarge),
+                        if (announcement.publishedAt != null)
+                          Text(
+                            relativeTimeLabel(announcement.publishedAt!),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                ),
                 if (announcement != items.last)
-                  const SizedBox(height: AppSpacing.space8),
+                  const SizedBox(height: AppSpacing.space4),
               ],
             ],
           );

@@ -80,6 +80,7 @@ final viewerDraftEvaluationsCountProvider = FutureProvider<int>((ref) async {
 typedef ViewerAnnouncementSummary = ({
   String id,
   String title,
+  String body,
   DateTime? publishedAt,
 });
 
@@ -107,6 +108,7 @@ final viewerRecentAnnouncementsProvider =
             (
               id: announcement.id,
               title: announcement.title,
+              body: announcement.body,
               publishedAt: announcement.publishedAt,
             ),
         ];
@@ -127,6 +129,7 @@ final viewerRecentAnnouncementsProvider =
           (
             id: notification.id,
             title: notification.title,
+            body: notification.body,
             publishedAt: notification.createdAt,
           ),
       ];

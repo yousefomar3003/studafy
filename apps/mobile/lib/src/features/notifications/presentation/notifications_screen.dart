@@ -15,6 +15,7 @@ import '../../shell/application/shell_providers.dart';
 import '../../student/application/work_and_grades_providers.dart';
 import '../application/notification_providers.dart';
 import '../domain/notification_target.dart';
+import 'notification_detail_sheet.dart';
 
 /// The notification inbox as its own screen, opened from the app bar's bell.
 class NotificationsScreen extends ConsumerWidget {
@@ -273,40 +274,11 @@ class NotificationTile extends ConsumerWidget {
       if (GoRouter.of(context).canPop()) context.go(RoutePaths.home);
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.space24,
-            0,
-            AppSpacing.space24,
-            AppSpacing.space24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                notification.title,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.space8),
-              Text(
-                relativeTimeLabel(notification.createdAt),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.space16),
-              SelectableText(
-                notification.body,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ],
-          ),
-        ),
-      ),
+    await showNotificationDetailSheet(
+      context,
+      title: notification.title,
+      body: notification.body,
+      sentAt: notification.createdAt,
     );
   }
 }

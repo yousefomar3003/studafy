@@ -9,8 +9,7 @@ import 'package:studafy_mobile/src/core/api/generated/models/assignment.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/assignment_kind.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/assignment_status.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/cumulative_grade_summary.dart';
-import 'package:studafy_mobile/src/core/api/generated/models/notification.dart'
-    as api_models;
+import 'package:studafy_mobile/src/core/api/generated/models/notification.dart' as api_models;
 import 'package:studafy_mobile/src/core/api/generated/models/notification_notification_type.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_grade_snapshot.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_term_summary.dart';
@@ -133,9 +132,7 @@ Widget _todayScreenScope() {
 void main() {
   setUpAll(ensureDateFormattingInitialized);
 
-  testWidgets('shows a skeleton per card while every data source is still loading', (
-    tester,
-  ) async {
+  testWidgets('shows a skeleton per card while every data source is still loading', (tester) async {
     // Broadcast, not single-subscription: all four provider overrides below listen to the same
     // stream, and a plain `StreamController` only allows one listener.
     final never = StreamController<Never>.broadcast();
@@ -167,9 +164,7 @@ void main() {
           todayTimetableProvider.overrideWith(
             (ref) => Stream.value(TodaySectionReady(_live([_fakeSlot()]))),
           ),
-          todayAssignmentsProvider.overrideWith(
-            (ref) => Stream.value(_live([_fakeAssignment()])),
-          ),
+          todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live([_fakeAssignment()]))),
           todayGradesProvider.overrideWith(
             (ref) => Stream.value(
               TodaySectionReady(
@@ -210,6 +205,43 @@ void main() {
     expect(find.text('No exam marks or assignment grades yet.'), findsOneWidget);
   });
 
+  testWidgets('tapping an announcement opens it in full', (tester) async {
+    await _pumpTodayScreen(
+      tester,
+      ProviderScope(
+        overrides: [
+          todayTimetableProvider.overrideWith(
+            (ref) => Stream.value(const TodaySectionUnavailable()),
+          ),
+          todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live(const []))),
+          todayGradesProvider.overrideWith((ref) => Stream.value(const TodaySectionUnavailable())),
+          todayAnnouncementsProvider.overrideWith(
+            (ref) => Stream.value(_live([_fakeAnnouncement()])),
+          ),
+        ],
+        child: _todayScreenScope(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await tester.tap(find.text('Sports Day'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('Sports Day')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is SelectableText && widget.data == 'Sports day is next Friday.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('"Due soon" opens the Work & grades tab on the assignments', (tester) async {
     await _pumpTodayScreen(
       tester,
@@ -219,12 +251,8 @@ void main() {
           todayTimetableProvider.overrideWith(
             (ref) => Stream.value(const TodaySectionUnavailable()),
           ),
-          todayAssignmentsProvider.overrideWith(
-            (ref) => Stream.value(_live([_fakeAssignment()])),
-          ),
-          todayGradesProvider.overrideWith(
-            (ref) => Stream.value(const TodaySectionUnavailable()),
-          ),
+          todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live([_fakeAssignment()]))),
+          todayGradesProvider.overrideWith((ref) => Stream.value(const TodaySectionUnavailable())),
           todayAnnouncementsProvider.overrideWith((ref) => Stream.value(_live(const []))),
         ],
         child: _todayScreenScope(),
@@ -243,79 +271,65 @@ void main() {
     expect(find.byType(StudentAssignmentsScreen), findsNothing);
   });
 
-  testWidgets('shows the unavailable message for grades and timetable when their context is unresolved', (
-    tester,
-  ) async {
-    await _pumpTodayScreen(
-      tester,
-      ProviderScope(
-        overrides: [
-          todayTimetableProvider.overrideWith(
-            (ref) => Stream.value(const TodaySectionUnavailable()),
-          ),
-          todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live(const []))),
-          todayGradesProvider.overrideWith(
-            (ref) => Stream.value(const TodaySectionUnavailable()),
-          ),
-          todayAnnouncementsProvider.overrideWith((ref) => Stream.value(_live(const []))),
-        ],
-        child: _todayScreenScope(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-      expect(find.byType(TodayStateMessage), findsNWidgets(4));
-      expect(
-        find.text("Today's timetable isn't available yet."),
-        findsOneWidget,
-      );
-      expect(find.text("Grades aren't available yet."), findsOneWidget);
-    },
-  );
-
   testWidgets(
-    'a 403 on a card settles into its error message instead of a skeleton',
+    'shows the unavailable message for grades and timetable when their context is unresolved',
     (tester) async {
-      final forbidden = DioException(
-        requestOptions: RequestOptions(path: '/api/notifications'),
-        response: Response<dynamic>(
-          requestOptions: RequestOptions(path: '/api/notifications'),
-          statusCode: 403,
-        ),
-        type: DioExceptionType.badResponse,
-        error: const ApiException(
-          status: 403,
-          title: 'Forbidden',
-          code: 'FORBIDDEN',
-        ),
-      );
-
       await _pumpTodayScreen(
         tester,
         ProviderScope(
-          // The app's real policy: a 4xx is never retried, so the card leaves loading at once.
-          retry: providerRetryPolicy,
           overrides: [
             todayTimetableProvider.overrideWith(
               (ref) => Stream.value(const TodaySectionUnavailable()),
             ),
-            todayAssignmentsProvider.overrideWith(
-              (ref) => Stream.value(_live(const [])),
-            ),
+            todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live(const []))),
             todayGradesProvider.overrideWith(
               (ref) => Stream.value(const TodaySectionUnavailable()),
             ),
-            todayAnnouncementsProvider.overrideWith(
-              (ref) => Stream.error(forbidden),
-            ),
+            todayAnnouncementsProvider.overrideWith((ref) => Stream.value(_live(const []))),
           ],
           child: _todayScreenScope(),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(TodaySkeleton), findsNothing);
-      expect(find.text("Couldn't load announcements."), findsOneWidget);
+      expect(find.byType(TodayStateMessage), findsNWidgets(4));
+      expect(find.text("Today's timetable isn't available yet."), findsOneWidget);
+      expect(find.text("Grades aren't available yet."), findsOneWidget);
     },
   );
+
+  testWidgets('a 403 on a card settles into its error message instead of a skeleton', (
+    tester,
+  ) async {
+    final forbidden = DioException(
+      requestOptions: RequestOptions(path: '/api/notifications'),
+      response: Response<dynamic>(
+        requestOptions: RequestOptions(path: '/api/notifications'),
+        statusCode: 403,
+      ),
+      type: DioExceptionType.badResponse,
+      error: const ApiException(status: 403, title: 'Forbidden', code: 'FORBIDDEN'),
+    );
+
+    await _pumpTodayScreen(
+      tester,
+      ProviderScope(
+        // The app's real policy: a 4xx is never retried, so the card leaves loading at once.
+        retry: providerRetryPolicy,
+        overrides: [
+          todayTimetableProvider.overrideWith(
+            (ref) => Stream.value(const TodaySectionUnavailable()),
+          ),
+          todayAssignmentsProvider.overrideWith((ref) => Stream.value(_live(const []))),
+          todayGradesProvider.overrideWith((ref) => Stream.value(const TodaySectionUnavailable())),
+          todayAnnouncementsProvider.overrideWith((ref) => Stream.error(forbidden)),
+        ],
+        child: _todayScreenScope(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TodaySkeleton), findsNothing);
+    expect(find.text("Couldn't load announcements."), findsOneWidget);
+  });
 }
