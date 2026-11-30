@@ -16,7 +16,8 @@ class FakePushService implements PushService {
   /// so the shell shows no permission banner unless a test asks for one.
   FakePushService({this.permissionUnanswered = false});
 
-  final bool permissionUnanswered;
+  /// Becomes false once [requestPermission] runs, as on a real phone: the OS prompt is answered.
+  bool permissionUnanswered;
 
   /// How many times [requestPermission] ran — i.e. the OS prompt would have been shown.
   int permissionRequests = 0;
@@ -51,6 +52,7 @@ class FakePushService implements PushService {
   @override
   Future<String?> requestPermission() async {
     permissionRequests++;
+    permissionUnanswered = false;
     return null;
   }
 

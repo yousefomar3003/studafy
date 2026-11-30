@@ -10,6 +10,7 @@ import { CurriculumTemplateDialog } from "./CurriculumTemplateDialog";
 import { problemMessage } from "./errors";
 import { useCopyGradingYear, useSetGradingStatus } from "./mutations";
 import { useGradeScales, usePublishCheck } from "./queries";
+import { QuickSetupDialog } from "./QuickSetupDialog";
 
 import type { SetupContext } from "./context";
 import type { CopyGradingYearSummary, GradingOverview, GradingStatus } from "./queries";
@@ -56,7 +57,7 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
   const { overview, status } = ctx;
   const scales = useGradeScales(ctx.year.id);
   const [dialog, setDialog] = useState<
-    "publish" | "forward" | "unpublish" | "copy" | "template" | null
+    "publish" | "forward" | "unpublish" | "copy" | "template" | "quick" | null
   >(null);
 
   if (!overview || !status) {
@@ -67,6 +68,12 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
   const subjectCount = overview.grades.reduce((total, grade) => total + grade.subjects.length, 0);
   const isEmpty = counts.grades === 0 && (scales.data?.length ?? 0) === 0;
   const steps = [
+    // Checked from the data, so it is done however the grades, sections and subjects were made.
+    {
+      key: "quickSetup",
+      done: counts.grades > 0 && counts.sections > 0 && subjectCount > 0,
+      path: "subjects",
+    },
     { key: "start", done: !isEmpty, path: "subjects" },
     {
       key: "grades",
@@ -93,6 +100,9 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
     },
     { key: "publish", done: status !== "draft", path: "" },
   ];
+  const doneCount = steps.filter((step) => step.done).length;
+  // The first step still to do: the one the checklist points the school at.
+  const nextKey = steps.find((step) => !step.done)?.key;
   const forward = forwardStatus(status);
 
   return (
@@ -121,9 +131,14 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
                 </>
               ) : null}
               {ctx.configEditable ? (
-                <Button type="button" variant="secondary" onClick={() => setDialog("template")}>
-                  {t("academicGrading.templates.action")}
-                </Button>
+                <>
+                  <Button type="button" variant="secondary" onClick={() => setDialog("quick")}>
+                    {t("academicGrading.quickSetup.action")}
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => setDialog("template")}>
+                    {t("academicGrading.templates.action")}
+                  </Button>
+                </>
               ) : null}
               {status === "active" ? (
                 <Button type="button" variant="secondary" onClick={() => setDialog("unpublish")}>
@@ -175,43 +190,91 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
       </section>
 
       <section className="ag-block" aria-labelledby="ag-checklist-heading">
-        <h2 id="ag-checklist-heading">{t("academicGrading.overview.checklist.heading")}</h2>
+        <div className="ag-checklist__header">
+          <h2 id="ag-checklist-heading">{t("academicGrading.overview.checklist.heading")}</h2>
+          <p className="ag-checklist__count">
+            {t("academicGrading.overview.checklist.progress", {
+              done: formatNumber(doneCount),
+              total: formatNumber(steps.length),
+            })}
+          </p>
+        </div>
+        <div
+          className="ag-checklist__progress"
+          role="progressbar"
+          aria-labelledby="ag-checklist-heading"
+          aria-valuemin={0}
+          aria-valuemax={steps.length}
+          aria-valuenow={doneCount}
+        >
+          <span style={{ inlineSize: `${(doneCount / steps.length) * 100}%` }} />
+        </div>
         <ol className="ag-checklist">
-          {steps.map((step, index) => (
-            <li
-              key={step.key}
-              className={`ag-checklist__step${step.done ? " ag-checklist__step--done" : ""}`}
-            >
-              <span className="ag-checklist__marker" aria-hidden="true">
-                {step.done ? "✓" : formatNumber(index + 1)}
-              </span>
-              <div className="ag-checklist__body">
-                <strong>{t(`academicGrading.overview.checklist.${step.key}.title`)}</strong>{" "}
-                <Badge tone={step.done ? "success" : "neutral"}>
-                  {step.done
-                    ? t("academicGrading.overview.checklist.done")
-                    : t("academicGrading.overview.checklist.todo")}
-                </Badge>
-                <p className="ag-muted">
-                  {t(`academicGrading.overview.checklist.${step.key}.help`)}
-                </p>
-                {step.key === "start" && isEmpty && ctx.can.manage && status === "draft" ? (
-                  <div className="ag-actions">
-                    <Button type="button" variant="secondary" onClick={() => setDialog("template")}>
-                      {t("academicGrading.templates.action")}
+          {steps.map((step, index) => {
+            const isNext = step.key === nextKey;
+            const title = t(`academicGrading.overview.checklist.${step.key}.title`);
+            return (
+              <li
+                key={step.key}
+                className={`ag-checklist__step${step.done ? " ag-checklist__step--done" : ""}${
+                  isNext ? " ag-checklist__step--next" : ""
+                }`}
+                aria-current={isNext ? "step" : undefined}
+              >
+                <span className="ag-checklist__marker" aria-hidden="true">
+                  {step.done ? "✓" : formatNumber(index + 1)}
+                </span>
+                <div className="ag-checklist__body">
+                  <h3 className="ag-checklist__title">
+                    {title}{" "}
+                    <Badge tone={step.done ? "success" : isNext ? "info" : "neutral"}>
+                      {step.done
+                        ? t("academicGrading.overview.checklist.done")
+                        : isNext
+                          ? t("academicGrading.overview.checklist.next")
+                          : t("academicGrading.overview.checklist.todo")}
+                    </Badge>
+                  </h3>
+                  <p className="ag-muted">
+                    {t(`academicGrading.overview.checklist.${step.key}.help`)}
+                  </p>
+                </div>
+                <div className="ag-checklist__action">
+                  {step.key === "quickSetup" && !step.done && ctx.configEditable ? (
+                    <Button
+                      type="button"
+                      variant={isNext ? "primary" : "secondary"}
+                      onClick={() => setDialog("quick")}
+                    >
+                      {t("academicGrading.overview.checklist.quickSetup.button")}
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => setDialog("copy")}>
-                      {t("academicGrading.overview.copy.action")}
-                    </Button>
-                  </div>
-                ) : step.path ? (
-                  <Link to={setupHref(ctx, step.path)}>
-                    {t(`academicGrading.overview.checklist.${step.key}.link`)}
-                  </Link>
-                ) : null}
-              </div>
-            </li>
-          ))}
+                  ) : step.key === "start" && isEmpty && ctx.can.manage && status === "draft" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setDialog("template")}
+                      >
+                        {t("academicGrading.templates.action")}
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => setDialog("copy")}>
+                        {t("academicGrading.overview.copy.action")}
+                      </Button>
+                    </>
+                  ) : step.path && !step.done ? (
+                    <Link
+                      className="ag-checklist__link"
+                      to={setupHref(ctx, step.path)}
+                      aria-label={`${t(`academicGrading.overview.checklist.${step.key}.link`)}: ${title}`}
+                    >
+                      {t(`academicGrading.overview.checklist.${step.key}.link`)}
+                      <span aria-hidden="true"> →</span>
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       </section>
 
@@ -285,6 +348,7 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
       {dialog === "template" ? (
         <CurriculumTemplateDialog ctx={ctx} onClose={() => setDialog(null)} />
       ) : null}
+      {dialog === "quick" ? <QuickSetupDialog ctx={ctx} onClose={() => setDialog(null)} /> : null}
     </>
   );
 }

@@ -81,6 +81,12 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M7.5 3.5V2.5h5v1M7 10.5l2 2 4-4.5" />
     </>
   ),
+  setupGuide: (
+    <>
+      <rect x="4" y="3.5" width="12" height="14" rx="1.5" />
+      <path d="m6.8 7.5 1 1 1.7-1.8M11 8h2.5M6.8 12l1 1 1.7-1.8M11 12.5h2.5" />
+    </>
+  ),
   account: (
     <>
       <circle cx="10" cy="7" r="3.5" />

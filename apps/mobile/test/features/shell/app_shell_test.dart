@@ -369,6 +369,18 @@ void main() {
         expect(push.permissionRequests, 1);
         expect(find.text(body), findsNothing);
       },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'on Android, shows the OS prompt straight after sign-in, with no banner',
+      (tester) async {
+        final push = await pumpAndInitPush(tester, permissionUnanswered: true);
+
+        expect(push.permissionRequests, 1);
+        expect(find.text(body), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets('is absent once the OS prompt has been answered', (

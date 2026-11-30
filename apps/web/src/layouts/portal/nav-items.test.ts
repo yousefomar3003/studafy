@@ -3,7 +3,12 @@ import { describe, expect, test } from "bun:test";
 
 import { permissionsForRoles } from "../../lib/auth/permissions";
 
-import { PORTAL_NAV_ITEMS, visiblePortalNavItems, withRoleHome } from "./nav-items";
+import {
+  PORTAL_NAV_ITEMS,
+  activePortalNavItem,
+  visiblePortalNavItems,
+  withRoleHome,
+} from "./nav-items";
 
 /** Item ids, in render order — the "snapshot" this ticket's acceptance criteria calls for. */
 const idsFor = (roles: readonly string[]) =>
@@ -26,6 +31,7 @@ describe("visiblePortalNavItems", () => {
         "finance",
         "lists",
         "approvals",
+        "setupGuide",
         "account",
       ],
     ],
@@ -39,6 +45,7 @@ describe("visiblePortalNavItems", () => {
         "attendance",
         "lists",
         "approvals",
+        "setupGuide",
         "account",
       ],
     ],
@@ -70,6 +77,7 @@ describe("visiblePortalNavItems", () => {
       "finance",
       "lists",
       "approvals",
+      "setupGuide",
       "account",
     ]);
   });
@@ -85,5 +93,30 @@ describe("withRoleHome", () => {
 
   test("leaves the menu unchanged for a session whose home is the portal", () => {
     expect(withRoleHome(PORTAL_NAV_ITEMS, "/portal")).toBe(PORTAL_NAV_ITEMS);
+  });
+});
+
+describe("activePortalNavItem", () => {
+  const principalItems = withRoleHome(
+    visiblePortalNavItems(permissionsForRoles(["PRINCIPAL"])),
+    "/portal/principal",
+  );
+  const active = (path: string) => activePortalNavItem(principalItems, path)?.id;
+
+  test("the setup guide, not Home, is active on academic setup and its sub-pages", () => {
+    expect(active("/portal/principal/academic-setup")).toBe("setupGuide");
+    expect(active("/portal/principal/academic-setup/subjects")).toBe("setupGuide");
+  });
+
+  test("Home stays active on the rest of the principal area", () => {
+    expect(active("/portal/principal")).toBe("home");
+    expect(active("/portal/principal/discipline")).toBe("home");
+    expect(active("/portal/approvals/123")).toBe("approvals");
+  });
+
+  test("/portal only matches itself", () => {
+    expect(activePortalNavItem(PORTAL_NAV_ITEMS, "/portal")?.id).toBe("home");
+    expect(activePortalNavItem(PORTAL_NAV_ITEMS, "/account")?.id).toBe("account");
+    expect(activePortalNavItem(PORTAL_NAV_ITEMS, "/portal-x")).toBeUndefined();
   });
 });

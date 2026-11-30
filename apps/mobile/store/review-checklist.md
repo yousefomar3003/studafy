@@ -143,8 +143,8 @@ Full detail, strings and evidence: `docs/permission_purpose_strings.md` (ST-310)
       `ios/Podfile` says. Without them App Store Connect refuses the upload (ITMS-90683).
 - [ ] `AndroidManifest.xml` declares `INTERNET` and `RECEIVE_BOOT_COMPLETED`, and no `CAMERA` or
       storage/media permission. The only runtime prompt in the merged APK is `POST_NOTIFICATIONS`.
-- [ ] The notification prompt is shown only after the in-app explanation banner's **Continue**, and
-      never before sign-in.
+- [ ] The notification prompt is never shown before sign-in. On iOS it comes only after the in-app
+      explanation banner's **Continue**; on Android the system dialog appears right after sign-in.
 - [ ] Sign-in opens in `SFSafariViewController` on iOS, never Mobile Safari (guideline 4.0).
 - [ ] `store/reviewer-walkthrough.md` signed off for both platforms on the build being submitted.
 

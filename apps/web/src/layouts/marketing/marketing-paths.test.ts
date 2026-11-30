@@ -38,4 +38,11 @@ describe("isMarketingPath", () => {
       expect(isMarketingPath(pathname)).toBe(false);
     }
   });
+
+  test("a trailing slash does not turn a marketing page into an app page", () => {
+    for (const pathname of ["/", "/features/", "/pricing//", "/about/"]) {
+      expect(isMarketingPath(pathname)).toBe(true);
+    }
+    expect(isMarketingPath("/account/")).toBe(false);
+  });
 });

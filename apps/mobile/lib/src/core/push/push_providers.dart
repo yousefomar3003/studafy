@@ -1,4 +1,5 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_notifier.dart';
@@ -56,8 +57,9 @@ enum PushSetup {
 }
 
 /// Drives push setup once the user is signed in: registers straight away when permission is
-/// already granted, and otherwise holds at [PushSetup.needsPermission] until the user has read why
-/// the app asks. The OS prompt is never shown cold.
+/// already granted. Otherwise, on Android the system notification prompt is shown right away, so a
+/// new install asks for notifications as soon as someone signs in; on iOS it holds at
+/// [PushSetup.needsPermission] until the user has read the banner's explanation (App Review 5.1.1).
 class PushSetupNotifier extends Notifier<PushSetup> {
   @override
   PushSetup build() => PushSetup.idle;
@@ -74,6 +76,11 @@ class PushSetupNotifier extends Notifier<PushSetup> {
           : PushSetup.done;
     } catch (_) {
       state = PushSetup.done;
+    }
+    // Android's own dialog ("Allow Studafy to send you notifications?") is the explanation there;
+    // waiting for a tap on the banner meant most new installs were never asked at all.
+    if (state == PushSetup.needsPermission && defaultTargetPlatform == TargetPlatform.android) {
+      await requestPermission();
     }
   }
 

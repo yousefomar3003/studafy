@@ -32,6 +32,8 @@ export interface LocalizedText {
 
 export type CurriculumTemplateId =
   | "national_percentage"
+  | "jordan_private_marks"
+  | "jordan_private_descriptive"
   | "igcse_9_1"
   | "igcse_a_star_g"
   | "a_level"
@@ -224,32 +226,35 @@ const MYP_CRITERION_MAX = 8;
 // The templates
 // ---------------------------------------------------------------------------
 
-export const CURRICULUM_TEMPLATES: readonly CurriculumTemplate[] = [
-  {
-    id: "national_percentage",
-    family: "national",
-    name: text("National percentage", "النسبة المئوية (المنهاج الوطني)"),
-    description: text(
-      "Marks out of 100 with a 50% pass, as in Jordan and Egypt. Subjects follow the school's exam system from School Settings.",
-      "علامات من 100 والنجاح من 50%، كما في الأردن ومصر. تتبع المواد نظام الاختبارات المحدد في إعدادات المدرسة.",
-    ),
-    scale: {
-      name: text("National percentage", "النسبة المئوية"),
-      bands: [
-        { label: text("Excellent", "ممتاز"), minPercentage: 90, gpaPoints: null },
-        { label: text("Very good", "جيد جدًا"), minPercentage: 80, gpaPoints: null },
-        { label: text("Good", "جيد"), minPercentage: 70, gpaPoints: null },
-        { label: text("Satisfactory", "متوسط"), minPercentage: 60, gpaPoints: null },
-        { label: text("Pass", "مقبول"), minPercentage: 50, gpaPoints: null },
-        { label: text("Fail", "راسب"), minPercentage: 0, gpaPoints: null },
-      ],
-    },
-    descriptors: null,
-    resultFormat: PERCENTAGE,
-    overallRounding: HALF_UP_2,
-    subject: numericSubject(50, { source: "exam_structure" }),
-    courseLevels: [],
+/** Jordan, Egypt and other national systems: out of 100, pass at 50. */
+const NATIONAL_PERCENTAGE: CurriculumTemplate = {
+  id: "national_percentage",
+  family: "national",
+  name: text("National percentage", "النسبة المئوية (المنهاج الوطني)"),
+  description: text(
+    "Marks out of 100 with a 50% pass, as in Jordan and Egypt. Subjects follow the school's exam system from School Settings.",
+    "علامات من 100 والنجاح من 50%، كما في الأردن ومصر. تتبع المواد نظام الاختبارات المحدد في إعدادات المدرسة.",
+  ),
+  scale: {
+    name: text("National percentage", "النسبة المئوية"),
+    bands: [
+      { label: text("Excellent", "ممتاز"), minPercentage: 90, gpaPoints: null },
+      { label: text("Very good", "جيد جدًا"), minPercentage: 80, gpaPoints: null },
+      { label: text("Good", "جيد"), minPercentage: 70, gpaPoints: null },
+      { label: text("Satisfactory", "متوسط"), minPercentage: 60, gpaPoints: null },
+      { label: text("Pass", "مقبول"), minPercentage: 50, gpaPoints: null },
+      { label: text("Fail", "راسب"), minPercentage: 0, gpaPoints: null },
+    ],
   },
+  descriptors: null,
+  resultFormat: PERCENTAGE,
+  overallRounding: HALF_UP_2,
+  subject: numericSubject(50, { source: "exam_structure" }),
+  courseLevels: [],
+};
+
+export const CURRICULUM_TEMPLATES: readonly CurriculumTemplate[] = [
+  NATIONAL_PERCENTAGE,
   {
     id: "igcse_9_1",
     family: "british",
@@ -643,6 +648,331 @@ export const CURRICULUM_TEMPLATES: readonly CurriculumTemplate[] = [
     ],
   },
 ];
+
+// ---------------------------------------------------------------------------
+// School quick setups
+// ---------------------------------------------------------------------------
+
+/**
+ * A whole school's starting structure in one step: grades, sections, terms, subjects per grade and
+ * their grading. Applying one (apps/api quick-setup-service) only creates what is missing; nothing
+ * a school already made is changed, and everything created stays editable.
+ */
+export type SchoolQuickSetupId = "jordan_private";
+
+export interface QuickSetupGrade {
+  /** Stable reference, unique within the setup. */
+  key: string;
+  name: LocalizedText;
+  sortOrder: number;
+  /** Graded by descriptors (Excellent → Needs support) instead of marks. */
+  descriptive: boolean;
+}
+
+export interface QuickSetupSubject {
+  key: string;
+  /** The catalog code a new subject gets (made unique if the school already uses it). */
+  code: string;
+  name: LocalizedText;
+  /** The grade keys that study it. */
+  grades: readonly string[];
+  /** Ticked when the dialog opens; optional subjects start unticked. */
+  selected: boolean;
+  /**
+   * Alternatives a student takes one of (Islamic or Christian religious education). When a school
+   * picks more than one subject of a group, each becomes an elective a student is enrolled in.
+   */
+  group?: string;
+}
+
+export interface SchoolQuickSetup {
+  id: SchoolQuickSetupId;
+  name: LocalizedText;
+  description: LocalizedText;
+  grades: readonly QuickSetupGrade[];
+  subjects: readonly QuickSetupSubject[];
+  /** The year's terms, created only when the year has none; dates split the year evenly. */
+  terms: readonly { code: string; name: LocalizedText }[];
+  /** Section names in order: a grade with 3 sections gets the first three not already used. */
+  sectionNames: readonly LocalizedText[];
+  /** Grading for marked grades. */
+  marks: CurriculumTemplate;
+  /** Grading for descriptive grades. */
+  descriptive: CurriculumTemplate;
+}
+
+const JORDAN_GRADE_NAMES_AR = [
+  "الأول",
+  "الثاني",
+  "الثالث",
+  "الرابع",
+  "الخامس",
+  "السادس",
+  "السابع",
+  "الثامن",
+  "التاسع",
+  "العاشر",
+  "الحادي عشر",
+  "الثاني عشر",
+] as const;
+
+/** Grade keys `g{from}`..`g{to}`. */
+const gradeRange = (from: number, to: number): string[] =>
+  Array.from({ length: to - from + 1 }, (_, index) => `g${from + index}`);
+const KG = ["kg1", "kg2"];
+const ALL_GRADES = [...KG, ...gradeRange(1, 12)];
+
+/** One semester of a Jordanian marked subject. */
+const JORDAN_SEMESTER: TemplateStructure = {
+  source: "categories",
+  categories: [
+    category("first_exam", text("First exam", "الامتحان الأول"), "first_period", 20),
+    category("second_exam", text("Second exam", "الامتحان الثاني"), "second_period", 20),
+    category(
+      "participation",
+      text("Participation, homework and projects", "المشاركة والواجبات والمشاريع"),
+      "participation",
+      20,
+    ),
+    category("final_exam", text("Final exam", "الامتحان النهائي"), "final_exam", 40),
+  ],
+};
+
+/**
+ * The school quick setup, built on the Jordanian national curriculum.
+ *
+ * DRAFT — check before release: the subject list, which grades study what, and the weights must be
+ * checked against 2–3 real Jordanian private schools and the Ministry of Education's current
+ * study plan. The new Tawjihi system for Grades 11–12 especially. Schools change all of it after
+ * the quick setup.
+ */
+export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
+  id: "jordan_private",
+  name: text("School quick setup", "الإعداد السريع للمدرسة"),
+  description: text(
+    "Creates the grades you pick with their sections, two semesters, each grade's subjects in Arabic and English, the assessment weights and the grading scale. KG and Grades 1–3 are assessed descriptively.",
+    "تنشئ الصفوف التي تختارها مع شعبها، وفصلين دراسيين، ومواد كل صف بالعربية والإنجليزية، وأوزان التقييم وسلم العلامات. تُقيَّم الروضة والصفوف 1–3 وصفيًا.",
+  ),
+  grades: [
+    { key: "kg1", name: text("KG1", "الروضة الأولى (KG1)"), sortOrder: 1, descriptive: true },
+    { key: "kg2", name: text("KG2", "الروضة الثانية (KG2)"), sortOrder: 2, descriptive: true },
+    ...JORDAN_GRADE_NAMES_AR.map((ordinal, index) => ({
+      key: `g${index + 1}`,
+      name: text(`Grade ${index + 1}`, `الصف ${ordinal}`),
+      sortOrder: index + 3,
+      descriptive: index + 1 <= 3,
+    })),
+  ],
+  subjects: [
+    {
+      key: "arabic",
+      code: "ARB",
+      name: text("Arabic", "اللغة العربية"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "english",
+      code: "ENG",
+      name: text("English", "اللغة الإنجليزية"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "mathematics",
+      code: "MATH",
+      name: text("Mathematics", "الرياضيات"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "science",
+      code: "SCI",
+      name: text("Science", "العلوم"),
+      grades: [...KG, ...gradeRange(1, 8)],
+      selected: true,
+    },
+    {
+      key: "physics",
+      code: "PHY",
+      name: text("Physics", "الفيزياء"),
+      grades: gradeRange(9, 12),
+      selected: true,
+    },
+    {
+      key: "chemistry",
+      code: "CHEM",
+      name: text("Chemistry", "الكيمياء"),
+      grades: gradeRange(9, 12),
+      selected: true,
+    },
+    {
+      key: "biology",
+      code: "BIO",
+      name: text("Biology", "الأحياء"),
+      grades: gradeRange(9, 12),
+      selected: true,
+    },
+    {
+      key: "earth_science",
+      code: "EARTH",
+      name: text("Earth Science", "علوم الأرض"),
+      grades: gradeRange(9, 12),
+      selected: true,
+    },
+    {
+      key: "islamic_education",
+      code: "ISL",
+      name: text("Islamic Education", "التربية الإسلامية"),
+      grades: ALL_GRADES,
+      selected: true,
+      group: "religion",
+    },
+    {
+      key: "christian_education",
+      code: "CHR",
+      name: text("Christian Religious Education", "التربية الدينية المسيحية"),
+      grades: ALL_GRADES,
+      selected: false,
+      group: "religion",
+    },
+    {
+      key: "social_national",
+      code: "SNE",
+      name: text("Social and National Education", "التربية الاجتماعية والوطنية"),
+      grades: gradeRange(1, 6),
+      selected: true,
+    },
+    {
+      key: "history",
+      code: "HIST",
+      name: text("History", "التاريخ"),
+      grades: gradeRange(7, 12),
+      selected: true,
+    },
+    {
+      key: "geography",
+      code: "GEO",
+      name: text("Geography", "الجغرافيا"),
+      grades: gradeRange(7, 12),
+      selected: true,
+    },
+    {
+      key: "civic_education",
+      code: "CIV",
+      name: text("National and Civic Education", "التربية الوطنية والمدنية"),
+      grades: gradeRange(7, 12),
+      selected: true,
+    },
+    {
+      key: "computer",
+      code: "COMP",
+      name: text("Computer", "الحاسوب"),
+      grades: gradeRange(1, 12),
+      selected: true,
+    },
+    {
+      key: "vocational_education",
+      code: "VOC",
+      name: text("Vocational Education", "التربية المهنية"),
+      grades: gradeRange(1, 12),
+      selected: true,
+    },
+    {
+      key: "art",
+      code: "ART",
+      name: text("Art", "التربية الفنية"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "music",
+      code: "MUS",
+      name: text("Music", "التربية الموسيقية"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "physical_education",
+      code: "PE",
+      name: text("Physical Education", "التربية الرياضية"),
+      grades: ALL_GRADES,
+      selected: true,
+    },
+    {
+      key: "french",
+      code: "FRE",
+      name: text("French", "اللغة الفرنسية"),
+      grades: gradeRange(1, 12),
+      selected: false,
+    },
+    {
+      key: "financial_culture",
+      code: "FIN",
+      name: text("Financial Culture", "الثقافة المالية"),
+      grades: gradeRange(7, 12),
+      selected: false,
+    },
+  ],
+  terms: [
+    { code: "S1", name: text("First semester", "الفصل الدراسي الأول") },
+    { code: "S2", name: text("Second semester", "الفصل الدراسي الثاني") },
+  ],
+  sectionNames: (
+    [
+      ["A", "أ"],
+      ["B", "ب"],
+      ["C", "ج"],
+      ["D", "د"],
+      ["E", "هـ"],
+      ["F", "و"],
+      ["G", "ز"],
+      ["H", "ح"],
+      ["I", "ط"],
+      ["J", "ي"],
+      ["K", "ك"],
+      ["L", "ل"],
+    ] as const
+  ).map(([en, ar]) => text(en, ar)),
+  // The national percentage scale (out of 100, pass at 50) with the Jordanian semester split; the
+  // year mark is the average of the two semesters (equal term weights).
+  marks: {
+    ...NATIONAL_PERCENTAGE,
+    id: "jordan_private_marks",
+    name: text("Quick setup (marks)", "الإعداد السريع (علامات)"),
+    description: text(
+      "Out of 100, pass at 50. Each semester: first exam 20%, second exam 20%, participation, homework and projects 20%, final exam 40%. The year mark is the average of the two semesters.",
+      "من 100 والنجاح من 50. في كل فصل: الامتحان الأول 20%، الامتحان الثاني 20%، المشاركة والواجبات والمشاريع 20%، الامتحان النهائي 40%. علامة السنة معدل الفصلين.",
+    ),
+    subject: numericSubject(50, JORDAN_SEMESTER),
+  },
+  descriptive: {
+    id: "jordan_private_descriptive",
+    family: "national",
+    name: text("Quick setup (descriptive)", "الإعداد السريع (وصفي)"),
+    description: text(
+      "KG and Grades 1–3: Excellent, Very good, Good or Needs support instead of marks.",
+      "الروضة والصفوف 1–3: ممتاز، جيد جدًا، جيد، يحتاج إلى دعم بدلًا من العلامات.",
+    ),
+    scale: null,
+    descriptors: [
+      { label: text("Excellent", "ممتاز"), points: 4, notAchieved: false },
+      { label: text("Very good", "جيد جدًا"), points: 3, notAchieved: false },
+      { label: text("Good", "جيد"), points: 2, notAchieved: false },
+      { label: text("Needs support", "يحتاج إلى دعم"), points: 1, notAchieved: false },
+    ],
+    resultFormat: PERCENTAGE,
+    overallRounding: HALF_UP_2,
+    subject: descriptiveSubject,
+    courseLevels: [],
+  },
+};
+
+export const SCHOOL_QUICK_SETUPS: readonly SchoolQuickSetup[] = [JORDAN_PRIVATE_SCHOOL];
+
+export function getSchoolQuickSetup(id: string): SchoolQuickSetup | null {
+  return SCHOOL_QUICK_SETUPS.find((setup) => setup.id === id) ?? null;
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
