@@ -248,30 +248,91 @@
   font-size: var(--font-size-sm);
 }
 
+.ag-checklist__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.ag-checklist__count {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-weight: var(--font-weight-medium);
+}
+
+.ag-checklist__progress {
+  overflow: hidden;
+  block-size: 0.5rem;
+  margin-block: var(--space-8) var(--space-16);
+  border-radius: 999px;
+  background-color: var(--color-border);
+}
+
+.ag-checklist__progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-success);
+  transition: inline-size 300ms ease;
+}
+
 .ag-checklist {
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* One row per step: marker, what it is, and its action in a column of its own. */
 .ag-checklist__step {
-  display: flex;
-  gap: var(--space-12);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-16);
+  align-items: center;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.ag-checklist__step--next {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-subtle-bg);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+[dir="rtl"] .ag-checklist__step--next {
+  box-shadow: inset -3px 0 0 var(--color-accent);
+}
+
+.ag-checklist__step--done {
+  background-color: transparent;
+}
+
+.ag-checklist__step--done .ag-checklist__title,
+.ag-checklist__step--done .ag-checklist__body p {
+  color: var(--color-muted-foreground);
 }
 
 .ag-checklist__marker {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   inline-size: 2rem;
   block-size: 2rem;
   border: 2px solid var(--color-border);
   border-radius: 999px;
+  background-color: var(--color-background);
   font-weight: var(--font-weight-medium);
+}
+
+.ag-checklist__step--next .ag-checklist__marker {
+  border-color: var(--color-accent);
+  color: var(--color-accent-subtle-foreground);
 }
 
 .ag-checklist__step--done .ag-checklist__marker {
@@ -280,8 +341,36 @@
   color: var(--color-success-subtle-foreground);
 }
 
+.ag-checklist__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .ag-checklist__body p {
-  margin-block: var(--space-4);
+  margin-block: var(--space-4) 0;
+}
+
+.ag-checklist__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  justify-content: flex-end;
+}
+
+.ag-checklist__link {
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .ag-checklist__step {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ag-checklist__action {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
 }
 
 .ag-issues {
@@ -819,4 +908,21 @@
 .ag-pre {
   margin-block: 0 var(--space-8);
   white-space: pre-wrap;
+}
+
+/* Quick setup: one row per grade, its checkbox beside its section count. */
+.ag-quick-grades {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-8) var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-quick-grades__row {
+  display: grid;
+  grid-template-columns: 1fr 7rem;
+  gap: var(--space-8);
+  align-items: end;
 }

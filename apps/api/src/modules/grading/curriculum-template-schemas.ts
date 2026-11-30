@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
-import { CURRICULUM_TEMPLATE_IDS } from "@studafy/grading-engine";
+import { CURRICULUM_TEMPLATE_IDS, SCHOOL_QUICK_SETUPS } from "@studafy/grading-engine";
 import { uuidSchema } from "@studafy/shared-schemas";
 
+import { MAX_QUICK_SETUP_SECTIONS } from "./quick-setup-service";
 import {
   aggregationSchema,
   categoryKindSchema,
@@ -9,7 +10,7 @@ import {
   resultFormatSchema,
 } from "./schemas";
 
-import type { CurriculumTemplateId } from "@studafy/grading-engine";
+import type { CurriculumTemplateId, SchoolQuickSetupId } from "@studafy/grading-engine";
 
 /**
  * Curriculum templates (packages/grading-engine/src/templates.ts): the list, and the preview and
@@ -170,3 +171,89 @@ export const curriculumTemplatePlanSchema = z
     ),
   })
   .openapi("CurriculumTemplatePlan");
+
+// ---------------------------------------------------------------------------
+// School quick setups: grades, sections, terms and subjects at once.
+// ---------------------------------------------------------------------------
+
+const quickSetupIdSchema = z
+  .enum(
+    SCHOOL_QUICK_SETUPS.map((setup) => setup.id) as [SchoolQuickSetupId, ...SchoolQuickSetupId[]],
+  )
+  .openapi("SchoolQuickSetupId");
+
+export const quickSetupBodySchema = z
+  .object({
+    setup_id: quickSetupIdSchema,
+    grades: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(40),
+            sections: z.number().int().min(0).max(MAX_QUICK_SETUP_SECTIONS).openapi({
+              description:
+                "How many sections the grade should have; missing ones are added, existing ones kept.",
+            }),
+          })
+          .openapi("SchoolQuickSetupGradeChoice"),
+      )
+      .min(1)
+      .max(40),
+    subjects: z.array(z.string().min(1).max(40)).max(100),
+    // Language of the grading names written; the school's language when absent.
+    locale: templateLocaleSchema.optional(),
+  })
+  .openapi("SchoolQuickSetupBody");
+
+export const quickSetupPlanSchema = z
+  .object({
+    setup_id: quickSetupIdSchema,
+    setup_name: z.string(),
+    academic_year_id: uuidSchema,
+    academic_year_name: z.string(),
+    locale: templateLocaleSchema,
+    applied: z.boolean(),
+    terms: z
+      .object({ action: z.enum(["create", "keep"]), names: z.array(z.string()) })
+      .openapi("SchoolQuickSetupTermsPlan"),
+    scale: z
+      .object({ action: z.enum(["create", "reuse"]), name: z.string() })
+      .nullable()
+      .openapi("SchoolQuickSetupScalePlan"),
+    grades: z.array(
+      z
+        .object({
+          key: z.string(),
+          name: z.string(),
+          grade_level_id: uuidSchema.nullable(),
+          action: z.enum(["create", "reuse", "archived"]),
+          grading: z.enum(["marks", "descriptive"]),
+          program: z.enum(["create", "keep"]),
+          sections: z
+            .object({ existing: z.array(z.string()), create: z.array(z.string()) })
+            .openapi("SchoolQuickSetupSectionsPlan"),
+          subjects: z.array(
+            z
+              .object({
+                key: z.string(),
+                name: z.string(),
+                catalog: z.enum(["create", "reuse"]),
+                action: z.enum(["create", "keep", "error"]),
+                requirement: z.enum(["mandatory", "optional", "elective"]),
+                error: z.string().nullable(),
+              })
+              .openapi("SchoolQuickSetupSubjectPlan"),
+          ),
+        })
+        .openapi("SchoolQuickSetupGradePlan"),
+    ),
+    totals: z
+      .object({
+        grades: z.number().int(),
+        sections: z.number().int(),
+        catalog_subjects: z.number().int(),
+        grade_subjects: z.number().int(),
+      })
+      .openapi("SchoolQuickSetupTotals"),
+  })
+  .openapi("SchoolQuickSetupPlan");

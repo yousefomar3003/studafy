@@ -267,6 +267,8 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/grading/years/{yearId}/curriculum-template/apply",
   "POST /api/grading/years/{yearId}/curriculum-template/preview",
   "POST /api/grading/years/{yearId}/programs/{gradeLevelId}/subjects",
+  "POST /api/grading/years/{yearId}/quick-setup/apply",
+  "POST /api/grading/years/{yearId}/quick-setup/preview",
   "POST /api/grading/years/{yearId}/scales",
   "POST /api/grading/years/{yearId}/status",
   "PUT /api/grading/scales/{scaleId}",

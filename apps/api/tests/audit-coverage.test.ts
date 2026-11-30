@@ -239,6 +239,8 @@ const EXPECTED_MUTATING_ROUTES = [
   // records one summary entry; the preview writes nothing and declares the table its apply audits.
   "POST /api/grading/years/{yearId}/curriculum-template/preview",
   "POST /api/grading/years/{yearId}/curriculum-template/apply",
+  "POST /api/grading/years/{yearId}/quick-setup/preview",
+  "POST /api/grading/years/{yearId}/quick-setup/apply",
   // Transcripts (000207).
   "POST /api/grading/students/{studentId}/transcripts",
   "POST /api/grading/transcripts/{transcriptId}/reissue",

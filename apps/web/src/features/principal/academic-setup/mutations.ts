@@ -123,6 +123,56 @@ export function useApplyCurriculumTemplate() {
   );
 }
 
+export type QuickSetupBody = Schemas["SchoolQuickSetupBody"];
+export type QuickSetupPlan = Schemas["SchoolQuickSetupPlan"];
+
+/** What a school quick setup would create. Writes nothing, so nothing is refreshed. */
+export function usePreviewQuickSetup() {
+  return useMutation({
+    mutationFn: async ({
+      yearId,
+      body,
+    }: {
+      yearId: string;
+      body: QuickSetupBody;
+    }): Promise<QuickSetupPlan> => {
+      const { data } = await api.POST("/api/grading/years/{yearId}/quick-setup/preview", {
+        params: { path: { yearId } },
+        body,
+      });
+      return required<QuickSetupPlan>(data, "Quick setup preview");
+    },
+  });
+}
+
+/**
+ * Run a school quick setup. It also creates grades, sections and terms, which the timetable
+ * queries hold, so those refresh along with the academic setup area.
+ */
+export function useApplyQuickSetup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      yearId,
+      body,
+    }: {
+      yearId: string;
+      body: QuickSetupBody;
+    }): Promise<QuickSetupPlan> => {
+      const { data } = await api.POST("/api/grading/years/{yearId}/quick-setup/apply", {
+        params: { path: { yearId } },
+        body,
+      });
+      return required<QuickSetupPlan>(data, "Quick setup");
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: GRADING_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["timetable"] }),
+      ]),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Grade programs and scales
 // ---------------------------------------------------------------------------
