@@ -13,7 +13,7 @@ photos, files or notifications changes, or a new `Info.plist` key or manifest pe
 | Permission              | iOS                                            | Android                                    | Asked when                                                                 |
 | ----------------------- | ---------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- |
 | Camera                  | `NSCameraUsageDescription`, shown by iOS       | None. Capture runs in the system camera app | Teacher taps **Camera** in Upload material                                 |
-| Notifications           | iOS standard prompt (no custom string allowed) | `POST_NOTIFICATIONS` on Android 13+        | User taps **Continue** on the in-app explanation banner, after sign-in     |
+| Notifications           | iOS standard prompt (no custom string allowed) | `POST_NOTIFICATIONS` on Android 13+        | Android: right after sign-in. iOS: user taps **Continue** on the banner   |
 | Microphone              | `NSMicrophoneUsageDescription`, shown by iOS   | `RECORD_AUDIO` (runtime)                   | Parent or teacher first taps the microphone in a chat (voice notes)        |
 | Face ID / fingerprint   | `NSFaceIDUsageDescription`, shown by iOS       | `USE_BIOMETRIC` (normal, install-time)     | User turns on **Unlock with Face ID / fingerprint** in Sign-in & security   |
 | Photo library           | `NSPhotoLibraryUsageDescription`, never shown  | None                                       | Never. Declared because linked code references the API (see below)         |
@@ -94,9 +94,11 @@ This matches what the API sends: `GRADE_POSTED`, `ASSIGNMENT_DUE_SOON`, `ANNOUNC
 `ATTENDANCE_ALERT` (`apps/api/src/modules/notifications`). Teachers also get material-processing
 notices; the copy doesn't promise them.
 
-- **Where it's asked:** once signed in, the shell shows `PushPermissionBanner` at the top while the
-  OS prompt is unanswered (`PushSetup.needsPermission`). Tapping **Continue** shows the OS prompt.
-  Nothing prompts before sign-in, and nothing prompts without the explanation first.
+- **Where it's asked:** nothing prompts before sign-in. On **Android** the system dialog ("Allow
+  Studafy to send you notifications?") is shown right after sign-in while it is unanswered
+  (`PushSetupNotifier.initialize`); waiting for a banner tap meant most new installs were never
+  asked. On **iOS** the shell shows `PushPermissionBanner` at the top while the OS prompt is
+  unanswered (`PushSetup.needsPermission`), and tapping **Continue** shows the OS prompt.
 - **Why there's no "Not now":** App Review rejects a pre-permission screen that lets the user back
   out before the system prompt (5.1.1(iv); the reviewer note asks for "Continue" or "Next"). The
   user still refuses in the OS prompt, or just leaves the banner untapped.
@@ -194,7 +196,7 @@ an iPhone or an Android 13+ device yet. These three need a device:
 
 1. The iOS sign-in round trip in `SFSafariViewController`, including the "Open in Studafy?"
    confirmation iOS may show for the custom-scheme redirect.
-2. The Android 13+ notification prompt appearing after **Continue**, and not again after a refusal.
+2. The Android 13+ notification prompt appearing right after sign-in, and not again after a refusal.
 3. App Store Connect accepting the upload without an ITMS-90683 email, and Xcode's privacy report
    for the archive (see `store/privacy-labels.md`, open item 1). Under SwiftPM the archive also
    links DKImagePickerController, DKPhotoGallery, SDWebImage and SwiftyGif. ST-308's manifest
