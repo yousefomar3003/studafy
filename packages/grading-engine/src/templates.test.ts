@@ -4,12 +4,14 @@ import { describe, expect, test } from "bun:test";
 import {
   CURRICULUM_TEMPLATES,
   DEFAULT_DIPLOMA_CONFIG,
+  JORDAN_PRIVATE_SCHOOL,
   MYP_TOTAL_BOUNDARIES,
   buildTemplateTermStructure,
   calculateOverallResult,
   calculateSubjectResult,
   equalTermWeights,
   getCurriculumTemplate,
+  getSchoolQuickSetup,
   hasErrors,
   matchBand,
   roundTo,
@@ -430,5 +432,88 @@ describe("other templates", () => {
     expect(dp.resultFormat).toEqual({ format: "points_total", max: 45 });
     expect(dp.diploma).toEqual(DEFAULT_DIPLOMA_CONFIG);
     expect(hasErrors(validateGradeScale(templateScaleBands(dp, "ar")))).toBe(false);
+  });
+});
+
+describe("school quick setup", () => {
+  const setup = JORDAN_PRIVATE_SCHOOL;
+
+  test("KG1, KG2 and Grades 1–12, with KG to Grade 3 descriptive", () => {
+    expect(setup.grades.map((grade) => grade.name.en)).toEqual([
+      "KG1",
+      "KG2",
+      ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`),
+    ]);
+    expect(setup.grades.filter((grade) => grade.descriptive).map((grade) => grade.key)).toEqual([
+      "kg1",
+      "kg2",
+      "g1",
+      "g2",
+      "g3",
+    ]);
+    expect(new Set(setup.grades.map((grade) => grade.sortOrder)).size).toBe(setup.grades.length);
+  });
+
+  test("every subject has unique keys and codes, both names, and only known grades", () => {
+    const gradeKeys = new Set(setup.grades.map((grade) => grade.key));
+    expect(new Set(setup.subjects.map((s) => s.key)).size).toBe(setup.subjects.length);
+    expect(new Set(setup.subjects.map((s) => s.code)).size).toBe(setup.subjects.length);
+    for (const subject of setup.subjects) {
+      expect(subject.name.en.length).toBeGreaterThan(0);
+      expect(subject.name.ar.length).toBeGreaterThan(0);
+      expect(subject.grades.length).toBeGreaterThan(0);
+      for (const key of subject.grades) expect(gradeKeys.has(key)).toBe(true);
+    }
+  });
+
+  test("Science up to Grade 8, then Physics, Chemistry, Biology and Earth Science", () => {
+    const grades = (key: string) => setup.subjects.find((s) => s.key === key)!.grades;
+    expect(grades("science")).toContain("g8");
+    expect(grades("science")).not.toContain("g9");
+    for (const key of ["physics", "chemistry", "biology", "earth_science"]) {
+      expect(grades(key)).toEqual(["g9", "g10", "g11", "g12"]);
+    }
+    expect(grades("social_national")).toEqual(["g1", "g2", "g3", "g4", "g5", "g6"]);
+    // French and Financial Culture are optional: unticked until a school picks them.
+    expect(setup.subjects.filter((s) => !s.selected).map((s) => s.key)).toEqual([
+      "christian_education",
+      "french",
+      "financial_culture",
+    ]);
+  });
+
+  test("marks: the national scale, pass at 50, 20/20/20/40 per semester, semesters averaged", () => {
+    const { marks } = setup;
+    expect(marks.scale).toEqual(getCurriculumTemplate("national_percentage")!.scale);
+    expect(marks.subject.passPercentage).toBe(50);
+    expect(marks.subject.structure.source).toBe("categories");
+    const categories =
+      marks.subject.structure.source === "categories" ? marks.subject.structure.categories : [];
+    expect(categories.map((c) => [c.key, c.weight, c.maxMarks])).toEqual([
+      ["first_exam", 20, 20],
+      ["second_exam", 20, 20],
+      ["participation", 20, 20],
+      ["final_exam", 40, 40],
+    ]);
+    const structure = buildTemplateTermStructure("weighted", categories, setup.terms.length, "ar");
+    expect(structure.termWeights).toEqual([50, 50]);
+    expect(structure.assessments).toHaveLength(8);
+    expect(structure.categories[0]!.name).toBe("الامتحان الأول");
+  });
+
+  test("descriptive grades: Excellent to Needs support", () => {
+    expect(setup.descriptive.subject.method).toBe("descriptive");
+    expect(setup.descriptive.descriptors!.map((d) => [d.label.en, d.label.ar, d.points])).toEqual([
+      ["Excellent", "ممتاز", 4],
+      ["Very good", "جيد جدًا", 3],
+      ["Good", "جيد", 2],
+      ["Needs support", "يحتاج إلى دعم", 1],
+    ]);
+  });
+
+  test("the quick setup's own templates are not offered as curriculum templates", () => {
+    expect(getSchoolQuickSetup("jordan_private")).toBe(setup);
+    expect(CURRICULUM_TEMPLATES.map((t) => t.id)).not.toContain("jordan_private_marks");
+    expect(CURRICULUM_TEMPLATES.map((t) => t.id)).not.toContain("jordan_private_descriptive");
   });
 });

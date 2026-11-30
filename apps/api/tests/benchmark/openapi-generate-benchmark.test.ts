@@ -672,6 +672,8 @@ const EXPECTED_PATHS = [
   "/api/grading/years/{yearId}/programs/{gradeLevelId}/top-students",
   "/api/grading/years/{yearId}/proposed-assessments",
   "/api/grading/years/{yearId}/publish-check",
+  "/api/grading/years/{yearId}/quick-setup/apply",
+  "/api/grading/years/{yearId}/quick-setup/preview",
   "/api/grading/years/{yearId}/scales",
   "/api/grading/years/{yearId}/status",
   "/api/grading/years/{yearId}/subject-coordinators",

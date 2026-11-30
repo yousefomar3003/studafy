@@ -229,7 +229,7 @@ const sameBands = (a: readonly GradeBand[], b: readonly GradeBand[]): boolean =>
 };
 
 /** The term structure every subject of the template gets in this year. */
-function subjectStructure(
+export function subjectStructure(
   template: CurriculumTemplate,
   terms: readonly TermRow[],
   examSettings: SchoolExamSettings,
@@ -710,7 +710,7 @@ export async function applyCurriculumTemplate(
   return plan;
 }
 
-function bandsBody(bands: readonly GradeBand[]) {
+export function bandsBody(bands: readonly GradeBand[]) {
   return bands.map((band) => ({
     label: band.label,
     min_percentage: band.minPercentage,

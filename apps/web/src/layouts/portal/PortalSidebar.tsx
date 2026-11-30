@@ -1,10 +1,10 @@
-import { NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { ApprovalQueueBadge } from "../../components/ApprovalQueueBadge";
 import { resolveRoleHome, useAuth, usePermissions } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
 
-import { visiblePortalNavItems, withRoleHome } from "./nav-items";
+import { activePortalNavItem, visiblePortalNavItems, withRoleHome } from "./nav-items";
 import { NavIcon } from "./NavIcon";
 
 export interface PortalSidebarProps {
@@ -42,6 +42,7 @@ export function PortalSidebar({
   const { roles } = useAuth();
   const items = withRoleHome(visiblePortalNavItems(permissions), resolveRoleHome(roles));
   const listId = `${navId}-list`;
+  const activeId = activePortalNavItem(items, useLocation().pathname)?.id;
 
   return (
     <nav
@@ -78,20 +79,20 @@ export function PortalSidebar({
       <ul id={listId} className="portal-nav">
         {items.map((item) => (
           <li key={item.id} className="portal-nav__item">
-            <NavLink
+            <Link
               to={item.to}
-              // Every section stays highlighted on its sub-pages (`/portal/admin/timetable` keeps
-              // "Admin" active); only Home matches exactly, since `/portal` prefixes every route.
-              end={item.to === "/portal"}
+              aria-current={item.id === activeId ? "page" : undefined}
               title={collapsed ? t(item.labelKey) : undefined}
               onClick={onNavigate}
-              className={({ isActive }) =>
-                isActive ? "portal-nav__link portal-nav__link--active" : "portal-nav__link"
+              className={
+                item.id === activeId
+                  ? "portal-nav__link portal-nav__link--active"
+                  : "portal-nav__link"
               }
             >
               <NavIcon id={item.id} />
               <span className="portal-nav__label">{t(item.labelKey)}</span>
-            </NavLink>
+            </Link>
             {item.id === "approvals" ? <ApprovalQueueBadge /> : null}
           </li>
         ))}

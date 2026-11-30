@@ -118,6 +118,16 @@ export const PORTAL_NAV_ITEMS: readonly PortalNavItem[] = [
     requiredPermission: PERMISSIONS.APPROVAL_REVIEW,
     schoolScoped: true,
   },
+  {
+    // The academic setup checklist (quick setup, grades, subjects, sections, teachers, publish).
+    // Held by PRINCIPAL and ORG_ADMIN, who can act on it; read-only viewers reach academic setup
+    // from the principal dashboard instead.
+    id: "setupGuide",
+    labelKey: "nav.setupGuide",
+    to: "/portal/principal/academic-setup",
+    requiredPermission: PERMISSIONS.ACADEMIC_CONFIG_MANAGE,
+    schoolScoped: true,
+  },
   { id: "account", labelKey: "nav.account", to: "/account" },
 ];
 
@@ -150,4 +160,25 @@ export function withRoleHome(
   return items
     .filter((item) => item.id === "home" || item.to !== roleHome)
     .map((item) => (item.id === "home" ? { ...item, to: roleHome } : item));
+}
+
+/**
+ * The one item to highlight for `pathname`: every section stays highlighted on its sub-pages
+ * (`/portal/admin/timetable` keeps "Admin" active), and when two items match (a principal's Home is
+ * `/portal/principal`, the setup guide `/portal/principal/academic-setup`) the more specific one
+ * wins. `/portal` itself only matches exactly, since it prefixes every route.
+ */
+export function activePortalNavItem(
+  items: readonly PortalNavItem[],
+  pathname: string,
+): PortalNavItem | undefined {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const matches = (to: string) =>
+    to === "/portal" ? path === to : path === to || path.startsWith(`${to}/`);
+  return items
+    .filter((item) => matches(item.to))
+    .reduce<PortalNavItem | undefined>(
+      (best, item) => (best && best.to.length >= item.to.length ? best : item),
+      undefined,
+    );
 }

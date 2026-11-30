@@ -261,6 +261,14 @@
       "heading": "Setup checklist",
       "done": "Done",
       "todo": "To do",
+      "next": "Next",
+      "progress": "{{done}} of {{total}} done",
+      "quickSetup": {
+        "title": "Quick setup",
+        "help": "Create your grades, sections, two semesters, subjects and weights in one step, then adjust them. Done once grades have sections and subjects.",
+        "link": "Go to subjects",
+        "button": "Start quick setup"
+      },
       "start": {
         "title": "Start the year's configuration",
         "help": "Copy last year's set-up, or start from scratch by setting up a grade.",
@@ -1228,6 +1236,62 @@
         "invalid": "it could not be saved"
       },
       "gradeError": "This grade could not be set up: {{error}}"
+    }
+  },
+  "quickSetup": {
+    "action": "Quick setup",
+    "title": "Quick setup for {{year}}",
+    "grades": "Grades and sections",
+    "gradesHelp": "Tick the grades your school has and how many sections each has. A grade you already have keeps its sections; missing ones are added.",
+    "sectionsFor": "Sections in {{grade}}",
+    "subjects": "Subjects",
+    "subjectLabel": "{{name}} ({{grades}})",
+    "religionHelp": "Offer both Islamic and Christian religious education and each becomes an elective: enrol every student in one.",
+    "grading": "Grading",
+    "marks": "{{grades}}: out of 100, pass at {{pass}}. Each semester:",
+    "yearMark": "Two semesters; the year mark is the average of both.",
+    "descriptive": "{{grades}}: assessed by description instead of marks: {{descriptors}}.",
+    "editable": "These are starting values. Change the weights, scale, subjects and sections afterwards.",
+    "safety": "Nothing is created until you confirm, and nothing you already set up is changed.",
+    "create": "Create",
+    "totals": "To create — grades: {{grades}} · sections: {{sections}} · grade subjects: {{subjects}}.",
+    "nothingToCreate": "Everything you chose is already set up.",
+    "applied": "Your school is set up. Review the grades and subjects, then assign teachers.",
+    "refused_one": "{{count}} subject could not be added; it is marked below.",
+    "refused_other": "{{count}} subjects could not be added; they are marked below.",
+    "plan": {
+      "terms": {
+        "create": "Creates two semesters: {{names}}. Adjust their dates afterwards.",
+        "keep": "Keeps this year's terms: {{names}}."
+      },
+      "scale": {
+        "create": "Creates the grading scale “{{name}}”.",
+        "reuse": "Uses the existing grading scale “{{name}}”."
+      },
+      "grade": {
+        "create": "New",
+        "reuse": "Already exists",
+        "archived": "Archived: left out"
+      },
+      "grading": {
+        "marks": "Marks",
+        "descriptive": "Descriptive"
+      },
+      "archivedHelp": "Your school has an archived grade with this name. Restore it first to set it up.",
+      "program": {
+        "create": "Sets up the grade's grading.",
+        "keep": "Keeps the grade's own grading settings."
+      },
+      "sections": {
+        "create": "Adds sections {{names}}.",
+        "none": "No sections to add.",
+        "existing": "Already has: {{names}}."
+      },
+      "subject": {
+        "create": "New",
+        "keep": "Already there",
+        "error": "Not added"
+      }
     }
   },
   "rank": {
