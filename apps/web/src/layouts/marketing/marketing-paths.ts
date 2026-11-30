@@ -17,8 +17,11 @@ const MARKETING_PATH_PREFIXES = [
 
 /** Whether `pathname` is a public marketing page, which brings its own header and footer. */
 export function isMarketingPath(pathname: string): boolean {
+  // The router also matches `/features/`, so a trailing slash must not hide the page from this
+  // check (it would stack the placeholder root nav above the marketing header).
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   return (
-    MARKETING_PATHS.has(pathname) ||
+    MARKETING_PATHS.has(path) ||
     MARKETING_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }
