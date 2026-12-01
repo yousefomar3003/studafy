@@ -7,12 +7,14 @@ import { describe, expect, test } from "bun:test";
 import {
   articleBodyForPage,
   buildArticles,
+  localizeArticle,
   searchArticles,
   searchHelpArticles,
   slugify,
 } from "./content";
 import { ONBOARDING_STEP_ANCHORS } from "./onboarding-guide-links";
 
+import type { RawArticle } from "./content";
 import type { HelpArticle } from "./content.types";
 
 interface RawArticleLike {
@@ -62,6 +64,7 @@ describe("buildArticles", () => {
       action: null,
       order: 1,
       body: "Body",
+      bodyAr: null,
     });
   });
 
@@ -353,14 +356,7 @@ describe("searchHelpArticles", () => {
 
 describe("published docs", () => {
   test("every real article in /docs/help parses into the advertised catalogue", async () => {
-    const docsRoot = join(import.meta.dir, "..", "..", "..", "..", "..", "docs", "help");
-    const files = await listMarkdown(docsRoot);
-    const raw = await Promise.all(
-      files.map(async (file) => ({
-        path: file.replace(/\\/g, "/"),
-        raw: await readFile(file, "utf8"),
-      })),
-    );
+    const raw = await readPublishedDocs();
 
     const articles = buildArticles(raw);
     expect(articles.map((article) => article.slug)).toEqual([
@@ -369,15 +365,18 @@ describe("published docs", () => {
       "invite-staff",
       "add-student",
       "import-students",
+      "login-slips",
       "link-parent",
       "keep-your-own-lists",
       "timetable",
       "academic-setup",
+      "subjects-and-weights",
       "build-timetable",
       "take-attendance",
       "exam-weeks",
       "workflows",
       "create-invoice-batch",
+      "fee-structure",
       "record-payment",
       "issue-refund",
       "correct-invoice-or-payment",
@@ -397,16 +396,48 @@ describe("published docs", () => {
     ).toEqual({
       "add-student": "add-student",
       "import-students": "import-students",
+      "login-slips": "login-slips",
       "link-parent": "link-parent",
       "invite-staff": "invite-staff",
       "academic-setup": "set-up-academics",
+      "subjects-and-weights": "set-up-academics",
       "build-timetable": "build-timetable",
       "take-attendance": "take-attendance",
       "create-invoice-batch": "create-invoice-batch",
+      "fee-structure": "add-fee-structure",
       "record-payment": "record-payment",
       "issue-refund": "issue-refund",
       "payment-plans-and-vat": "add-fee-structure",
     });
+  });
+
+  test("the five setup steps schools get stuck on most are written in Arabic too", async () => {
+    const articles = buildArticles(await readPublishedDocs());
+    const withArabic = articles.filter((article) => article.bodyAr).map((article) => article.slug);
+    expect(withArabic).toEqual(
+      expect.arrayContaining([
+        "import-students",
+        "fee-structure",
+        "subjects-and-weights",
+        "build-timetable",
+        "login-slips",
+      ]),
+    );
+  });
+
+  test("an Arabic version has the same headings, in the same order, as its English article", async () => {
+    const levels = (body: string) =>
+      body
+        .split(/\r?\n/)
+        .filter((line) => /^#{1,3} /.test(line))
+        .map((line) => line.split(" ")[0]);
+    for (const article of buildArticles(await readPublishedDocs())) {
+      if (!article.bodyAr) continue;
+      expect({ slug: article.slug, headings: levels(article.bodyAr) }).toEqual({
+        slug: article.slug,
+        headings: levels(article.body),
+      });
+    }
   });
 
   test("onboarding guide headings stay in sync with the wizard's step anchors", async () => {
@@ -431,6 +462,27 @@ describe("published docs", () => {
   });
 });
 
+/** Every article in /docs/help as `articles.ts` passes it: each `.md` with the `.ar.md` beside it. */
+async function readPublishedDocs(): Promise<RawArticle[]> {
+  const docsRoot = join(import.meta.dir, "..", "..", "..", "..", "..", "docs", "help");
+  const files = await listMarkdown(docsRoot);
+  const arabic = new Set(files.filter((file) => file.endsWith(".ar.md")));
+  // An Arabic file with no English article beside it would never be shown.
+  for (const file of arabic) expect(files).toContain(file.replace(/\.ar\.md$/, ".md"));
+  return Promise.all(
+    files
+      .filter((file) => !arabic.has(file))
+      .map(async (file) => {
+        const arabicFile = file.replace(/\.md$/, ".ar.md");
+        return {
+          path: file.replace(/\\/g, "/"),
+          raw: await readFile(file, "utf8"),
+          ...(arabic.has(arabicFile) ? { rawAr: await readFile(arabicFile, "utf8") } : {}),
+        };
+      }),
+  );
+}
+
 async function listMarkdown(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   return (
@@ -444,6 +496,60 @@ async function listMarkdown(dir: string): Promise<string[]> {
     )
   ).flat();
 }
+
+describe("Arabic articles", () => {
+  const source = (rawAr?: string): RawArticle => ({
+    ...published("fees", "finance"),
+    ...(rawAr === undefined ? {} : { rawAr }),
+  });
+
+  test("an article without a .ar.md has no Arabic body", () => {
+    expect(buildArticles([source()])[0]?.bodyAr).toBeNull();
+  });
+
+  test("reads the Arabic body from the .ar.md file", () => {
+    expect(buildArticles([source("# الرسوم\n\n## كيف تفعل ذلك\n")])[0]?.bodyAr).toContain(
+      "كيف تفعل ذلك",
+    );
+  });
+
+  test("an empty .ar.md, or one with frontmatter, fails the build", () => {
+    expect(() => buildArticles([source("  \n")])).toThrow("empty .ar.md");
+    expect(() => buildArticles([source("---\ntitle: x\n---\n# x")])).toThrow("frontmatter");
+  });
+
+  test("an Arabic heading gets an anchor, and English anchors are unchanged", () => {
+    expect(slugify("كيف تفعل ذلك")).toBe("كيف-تفعل-ذلك");
+    expect(slugify("Step 5: Student import")).toBe("step-5-student-import");
+  });
+
+  test("an Arabic reader gets the Arabic article, or the English one with its Arabic title", () => {
+    const [withArabic] = buildArticles([source("# الرسوم\n\nنص عربي")]);
+    const [englishOnly] = buildArticles([source()]);
+    expect(localizeArticle(withArabic!, "ar")).toMatchObject({
+      title: withArabic!.titleAr,
+      bodyLanguage: "ar",
+      englishOnly: false,
+    });
+    expect(localizeArticle(englishOnly!, "ar")).toMatchObject({
+      title: englishOnly!.titleAr,
+      body: englishOnly!.body,
+      bodyLanguage: "en",
+      englishOnly: true,
+    });
+    expect(localizeArticle(withArabic!, "en")).toMatchObject({
+      title: withArabic!.title,
+      bodyLanguage: "en",
+      englishOnly: false,
+    });
+  });
+
+  test("Arabic body text is searchable", () => {
+    const articles = buildArticles([source("# الرسوم\n\n## الأقساط الشهرية\n\nقسّم الرسوم")]);
+    const [hit] = searchHelpArticles("الأقساط", articles);
+    expect(hit?.heading?.slug).toBe("الأقساط-الشهرية");
+  });
+});
 
 describe("articleBodyForPage", () => {
   test("drops the leading # title the page already shows", () => {

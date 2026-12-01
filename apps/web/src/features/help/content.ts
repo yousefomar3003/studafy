@@ -39,12 +39,13 @@ export function categoryLabel(category: CategorySlug): string {
 
 /**
  * Deterministic heading/identifier slug, shared by the Markdown renderer (heading ids) and the
- * onboarding wizard's step links. "Step 5: Student import" → `step-5-student-import`.
+ * onboarding wizard's step links. "Step 5: Student import" → `step-5-student-import`. Letters of
+ * any script are kept, so an Arabic heading gets an anchor too ("## كيف تفعل ذلك" → `كيف-تفعل-ذلك`).
  */
 export function slugify(value: string): string {
   return value
     .toLowerCase()
-    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
 }
 
@@ -53,6 +54,8 @@ export interface RawArticle {
   path: string;
   /** Raw file contents, including frontmatter. */
   raw: string;
+  /** The sibling `<slug>.ar.md` file: the Arabic body only, no frontmatter. */
+  rawAr?: string;
 }
 
 interface Frontmatter {
@@ -205,7 +208,7 @@ function parsePath(path: string): { category: CategorySlug | null; slug: string 
  */
 export function buildArticles(rawArticles: readonly RawArticle[]): HelpArticle[] {
   const articles: HelpArticle[] = [];
-  for (const { path, raw } of rawArticles) {
+  for (const { path, raw, rawAr } of rawArticles) {
     const { category, slug } = parsePath(path);
     if (!category) continue; // e.g. docs/help/README.md — the authoring guide, not an article.
 
@@ -237,6 +240,7 @@ export function buildArticles(rawArticles: readonly RawArticle[]): HelpArticle[]
       action,
       order,
       body,
+      bodyAr: arabicBody(rawAr, slug),
     });
   }
 
@@ -247,6 +251,49 @@ export function buildArticles(rawArticles: readonly RawArticle[]): HelpArticle[]
       a.order - b.order ||
       a.slug.localeCompare(b.slug),
   );
+}
+
+/** An Arabic body is the article in Arabic, nothing else: no frontmatter, and not empty. */
+function arabicBody(rawAr: string | undefined, slug: string): string | null {
+  if (rawAr === undefined) return null;
+  if (rawAr.trimStart().startsWith("---")) {
+    throw new Error(
+      `help article "${slug}" has frontmatter in its .ar.md file; keep it in the .md`,
+    );
+  }
+  if (!rawAr.trim()) throw new Error(`help article "${slug}" has an empty .ar.md file`);
+  return rawAr;
+}
+
+/** What the article page shows: Arabic when the reader reads Arabic and the article has it. */
+export interface LocalizedArticle {
+  title: string;
+  description: string;
+  body: string;
+  /** The language the body is written in, for `lang`/`dir` on the rendered content. */
+  bodyLanguage: "en" | "ar";
+  /** An Arabic reader of an article whose body is still English only. */
+  englishOnly: boolean;
+}
+
+export function localizeArticle(article: HelpArticle, language: string): LocalizedArticle {
+  const arabic = language.toLowerCase().startsWith("ar");
+  if (!arabic) {
+    return {
+      title: article.title,
+      description: article.description,
+      body: article.body,
+      bodyLanguage: "en",
+      englishOnly: false,
+    };
+  }
+  return {
+    title: article.titleAr,
+    description: article.descriptionAr,
+    body: article.bodyAr ?? article.body,
+    bodyLanguage: article.bodyAr ? "ar" : "en",
+    englishOnly: article.bodyAr === null,
+  };
 }
 
 /**
@@ -404,7 +451,11 @@ function indexFor(article: HelpArticle): ArticleIndex {
     title: tokenField(`${article.title} ${article.titleAr}`),
     description: tokenField(`${article.description} ${article.descriptionAr}`),
     keywords: tokenField([...article.keywords, ...article.keywordsAr].join(" ")),
-    sections: splitSections(article.body).map((section) => ({
+    // Both languages' sections, so an Arabic query also finds (and deep-links into) Arabic text.
+    sections: [
+      ...splitSections(article.body),
+      ...(article.bodyAr ? splitSections(article.bodyAr) : []),
+    ].map((section) => ({
       anchor: section.heading ? { text: section.heading, slug: slugify(section.heading) } : null,
       heading: tokenField(section.heading ?? ""),
       text: tokenField(section.text),

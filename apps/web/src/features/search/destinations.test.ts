@@ -400,6 +400,52 @@ describe("rankDestinations", () => {
     expect(first("الجدول الدراسي", en)).toBe("build-timetable");
   });
 
+  /** The page a query should find among its first few results. */
+  const top3 = (query: string, translators = ar) =>
+    rankDestinations(query, SEARCH_DESTINATIONS, translators)
+      .slice(0, 3)
+      .map((d) => d.id);
+
+  test("the words Jordanian schools type for grades and records find their page", () => {
+    expect(top3("كشف علامات")).toContain("principal-grades");
+    expect(top3("معدل")).toContain("academic-results");
+    expect(top3("شعبة")).toContain("grades-sections");
+    expect(top3("صف")).toContain("grades-sections");
+    expect(top3("فصل أول")).toContain("school-years");
+    expect(top3("فصل ثاني")).toContain("school-years");
+    expect(top3("توجيهي")).toContain("academic-multi-year");
+    expect(top3("شهادة")).toContain("print-certificates");
+  });
+
+  test("the words Jordanian schools type for fees and payments find their page", () => {
+    expect(top3("قسط")).toContain("add-fee-structure");
+    expect(top3("رسوم")).toContain("add-fee-structure");
+    expect(top3("سند قبض")).toContain("record-payment");
+    expect(top3("وصل")).toContain("record-payment");
+    expect(top3("إرجاع مبلغ")).toContain("issue-refund");
+    expect(top3("دفعة")).toContain("record-payment");
+    expect(top3("خصم إخوة")).toContain("scholarships");
+  });
+
+  test("newer features have a task to search for, in English and Arabic", () => {
+    const cases: readonly [string, string, string][] = [
+      ["predicted grades", "الدرجات المتوقعة", "set-up-predicted-grades"],
+      ["curriculum template", "قالب المنهج", "apply-curriculum-template"],
+      ["arabic names", "الأسماء بالعربي", "set-document-language"],
+      ["document language", "لغة الوثائق", "set-document-language"],
+      ["plan exams", "جدول الامتحانات", "plan-exam-week"],
+      ["print certificate", "طباعة الشهادة", "print-certificates"],
+      ["class rank", "ترتيب الطالب", "set-up-class-rank"],
+      ["cash refund", "استرداد نقدي", "issue-refund"],
+      ["refund receipt", "إيصال استرداد", "print-refund-receipt"],
+      ["monthly statement", "كشف شهري", "student-ai-statements"],
+    ];
+    for (const [english, arabic, id] of cases) {
+      expect(top3(english, en)).toContain(id);
+      expect(top3(arabic)).toContain(id);
+    }
+  });
+
   test("a title hit outranks a keyword hit, which outranks a breadcrumb hit", () => {
     const ranked = rankDestinations("invoices", SEARCH_DESTINATIONS, en).map((d) => d.id);
     expect(ranked[0]).toBe("invoices");
