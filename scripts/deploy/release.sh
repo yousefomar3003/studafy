@@ -28,8 +28,12 @@ current_image() {
 build() {
   local app="$1" config="$2" label="$3"
   shift 3
+  # APK_REFRESH changes every release, so the runtime stage's `apk upgrade` layer (declared after
+  # `ARG APK_REFRESH` in each Dockerfile) is never reused from the Fly builder's cache: a cached layer
+  # kept the OpenSSL of whichever build first ran it, and the image scan failed on a fixed HIGH.
   "$flyctl_bin" deploy . --config "$config" --app "$app" --remote-only --build-only --push \
-    --image-label "$label" "$@" >&2
+    --image-label "$label" \
+    --build-arg "APK_REFRESH=$label" "$@" >&2
   local tag="registry.fly.io/$app:$label"
   local digest="" attempt
   # The Fly registry can answer "not found" for a few seconds after the push completes, so look
