@@ -96,7 +96,7 @@ slip is sorted by their first child's name, so a family's slips sit together.
    browser's print window.
 7. To work on the list in a spreadsheet, click `Download Excel`. The file has
    one row per person with the columns Name, Class, Parent of, Studafy ID,
-   One-time code, Code works until and Sign in at.
+   One-time code, Code works until and Sign in with.
 8. Pick the next role under **Slips for** and repeat from step 4. Changing the
    role clears the slips on screen, so print or download first.
 9. Hand out the slips. Each person opens the Studafy mobile app, types the ID
