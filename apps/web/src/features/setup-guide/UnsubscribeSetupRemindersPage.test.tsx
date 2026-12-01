@@ -10,7 +10,7 @@ import type { ComponentType } from "react";
 
 /** Where the setup reminder email's unsubscribe link lands. `../../lib/api` is stubbed. */
 
-const TOKEN = "0123456789abcdef".repeat(4);
+const LINK_HEX = "0123456789abcdef".repeat(4);
 
 const postMock = mock((_path: string, _init?: unknown) =>
   Promise.resolve<unknown>({ data: undefined }),
@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe("UnsubscribeSetupRemindersPage", () => {
   test("sends nothing until the button is pressed, and drops the token from the URL", async () => {
-    await renderAt(`/setup-reminders/unsubscribe#token=${TOKEN}`);
+    await renderAt(`/setup-reminders/unsubscribe#token=${LINK_HEX}`);
 
     expect(stopButton()).toBeTruthy();
     expect(postMock).not.toHaveBeenCalled();
@@ -68,20 +68,20 @@ describe("UnsubscribeSetupRemindersPage", () => {
   });
 
   test("pressing the button stops the reminders (204)", async () => {
-    await renderAt(`/setup-reminders/unsubscribe#token=${TOKEN}`);
+    await renderAt(`/setup-reminders/unsubscribe#token=${LINK_HEX}`);
 
     fireEvent.click(stopButton());
 
     expect(await screen.findByRole("heading", { name: "Setup reminders are off" })).toBeTruthy();
     expect(postMock).toHaveBeenCalledWith("/api/setup/reminders/unsubscribe", {
-      body: { token: TOKEN },
+      body: { token: LINK_HEX },
     });
     expect(screen.getByRole("status").textContent).toContain("won't send you");
   });
 
   test("an unknown token (404) says the link is not valid", async () => {
     postMock.mockImplementationOnce(() => Promise.reject(apiError(404, "RESOURCE_NOT_FOUND")));
-    await renderAt(`/setup-reminders/unsubscribe#token=${TOKEN}`);
+    await renderAt(`/setup-reminders/unsubscribe#token=${LINK_HEX}`);
 
     fireEvent.click(stopButton());
 
@@ -92,7 +92,7 @@ describe("UnsubscribeSetupRemindersPage", () => {
 
   test("any other failure is a generic error, and the button stays to retry", async () => {
     postMock.mockImplementationOnce(() => Promise.reject(apiError(500, "INTERNAL_ERROR")));
-    await renderAt(`/setup-reminders/unsubscribe#token=${TOKEN}`);
+    await renderAt(`/setup-reminders/unsubscribe#token=${LINK_HEX}`);
 
     fireEvent.click(stopButton());
 
@@ -111,14 +111,14 @@ describe("UnsubscribeSetupRemindersPage", () => {
   });
 
   test("a malformed token is not valid, without asking the server", async () => {
-    await renderAt("/setup-reminders/unsubscribe#token=NOT-A-TOKEN");
+    await renderAt("/setup-reminders/unsubscribe#token=NOT-A-LINK_HEX");
 
     expect(screen.getByRole("alert").textContent).toContain("not valid");
     expect(postMock).not.toHaveBeenCalled();
   });
 
   test("has no accessibility violations", async () => {
-    const { container } = await renderAt(`/setup-reminders/unsubscribe#token=${TOKEN}`);
+    const { container } = await renderAt(`/setup-reminders/unsubscribe#token=${LINK_HEX}`);
     await expectNoA11yViolations(container);
   });
 });
