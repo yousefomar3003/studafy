@@ -287,6 +287,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
+  entry("plan-exam-week", "action", "/portal/principal/exam-weeks", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
   entry("grades-sections", "page", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
@@ -309,7 +313,21 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   }),
   // Academic setup and its screens (sub-routes inside AcademicSetupPage, one gate for all).
   entry("set-up-academics", "action", SETUP, ACADEMIC),
+  // The overview's "Use a curriculum template"; changing the setup is academicConfig:manage.
+  entry("apply-curriculum-template", "action", SETUP, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
   entry("academic-subjects", "page", `${SETUP}/subjects`, ACADEMIC),
+  // Both are switched on in a grade's settings on the Subjects screen.
+  entry("set-up-predicted-grades", "action", `${SETUP}/subjects`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
+  entry("set-up-class-rank", "action", `${SETUP}/subjects`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
   entry("academic-sections", "page", `${SETUP}/sections`, ACADEMIC),
   entry("academic-scales", "page", `${SETUP}/scales`, ACADEMIC),
   entry("academic-external-exams", "page", `${SETUP}/external-exams`, ACADEMIC),
@@ -330,6 +348,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...ACADEMIC,
     alsoRequiresAny: [P.RESULT_FINALIZE, P.ACADEMIC_CERTIFICATE_ISSUE],
   }),
+  entry("print-certificates", "action", `${SETUP}/results`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CERTIFICATE_ISSUE],
+  }),
   entry("academic-top-students", "page", `${SETUP}/top-students`, {
     ...ACADEMIC,
     alsoRequires: [P.RESULT_FINALIZE],
@@ -348,6 +370,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("academic-report-cards", "page", `${SETUP}/report-cards`, {
     ...ACADEMIC,
     alsoRequiresAny: [P.ACADEMIC_CONFIG_MANAGE, P.GRADE_UPDATE, P.RESULT_FINALIZE],
+  }),
+  // The document language card (Arabic, English or both, and the names printed with it).
+  entry("set-document-language", "action", `${SETUP}/report-cards`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
   }),
   entry("build-record-templates-principal", "action", "/portal/principal/school/records", {
     requiredPermission: P.RECORD_TEMPLATE_MANAGE,
@@ -411,6 +438,8 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("record-payment", "action", "/portal/finance/payments/new", BILLING_UPDATE),
   entry("refunds", "page", "/portal/finance/adjustments/refunds", BILLING_READ),
   entry("issue-refund", "action", "/portal/finance/adjustments/refunds/new", BILLING_UPDATE),
+  // A refund's receipt is printed from its own page, reached from the list.
+  entry("print-refund-receipt", "action", "/portal/finance/adjustments/refunds", BILLING_READ),
   entry("scholarships", "page", "/portal/finance/scholarships", BILLING_READ),
   // Awarding needs `billing:update` and an active scholarship; the page checks both.
   entry("request-scholarship", "action", "/portal/finance/scholarships?award=1", {
@@ -426,6 +455,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("student-ai-billing", "page", "/portal/finance/settings/student-ai", BILLING_READ),
   // The school's Student AI earnings and revenue share (aiRevenueShare:read, phase 6).
   entry("student-ai-earnings", "page", "/portal/finance/student-ai", {
+    requiredPermission: P.AI_REVENUE_SHARE_READ,
+    ...SCHOOL,
+  }),
+  // The monthly statements are a section of the earnings page.
+  entry("student-ai-statements", "page", "/portal/finance/student-ai", {
     requiredPermission: P.AI_REVENUE_SHARE_READ,
     ...SCHOOL,
   }),
