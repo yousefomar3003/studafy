@@ -103,6 +103,9 @@ FROM nginx:1.30-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c5419
 # lands, so `apk upgrade` pulls in whatever patched package versions the 3.x branch it's built
 # from already has published — this is what closed CVE-2026-31789 (OpenSSL libcrypto3/libssl3
 # heap overflow) in trivy's scan of an unpatched build of this image.
+# Set to the release label by scripts/deploy/release.sh, so this layer is rebuilt every release
+# instead of coming from the Fly builder's cache with older packages.
+ARG APK_REFRESH
 RUN apk upgrade --no-cache
 
 RUN addgroup -g 10001 -S app \
