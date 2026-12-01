@@ -183,7 +183,7 @@
     "add-student": {
       "title": "Add a student",
       "where": "Admin › Students",
-      "keywords": "new student, enroll student, register student, admit student, add pupil, create student, admission"
+      "keywords": "new student, enroll student, register student, admit student, add pupil, create student, admission, arabic name"
     },
     "import-students": {
       "title": "Import students",
@@ -273,7 +273,7 @@
     "principal-grades": {
       "title": "Grades overview",
       "where": "Principal › Grades",
-      "keywords": "grades, marks, scores, gradebook, class averages, student performance, results overview"
+      "keywords": "grades, marks, scores, gradebook, class averages, student performance, results overview, mark sheet, average"
     },
     "school-calendar-principal": {
       "title": "School calendar",
@@ -298,22 +298,42 @@
     "exam-weeks": {
       "title": "Exam weeks",
       "where": "Principal › Exam weeks",
-      "keywords": "exam timetable, exam schedule, exam period, finals, midterms, exam rooms, seating plan, seat numbers, invigilators, invigilation, door sheets"
+      "keywords": "exam timetable, exam schedule, exam period, finals, midterms, exam rooms, seating plan, seat numbers, invigilators, invigilation, door sheets, first exam, second exam, final exam"
+    },
+    "plan-exam-week": {
+      "title": "Plan an exam week",
+      "where": "Principal › Exam weeks",
+      "keywords": "plan exams, new exam week, exam timetable, exam schedule, first exam, second exam, final exam, midterm, seating plan, invigilators"
     },
     "grades-sections": {
       "title": "Grades & sections",
       "where": "Principal › Grades & sections",
-      "keywords": "grade levels, sections, homerooms, class sections, divisions, placement, year groups, add section"
+      "keywords": "grade levels, sections, homerooms, class sections, divisions, placement, year groups, add section, section, class, grade, arabic name"
     },
     "set-up-academics": {
       "title": "Set up academics",
       "where": "Principal › Academic setup",
       "keywords": "academic setup, academic framework, curriculum, grading system, grade scale, subjects setup, academic year, grading rules, assessment weights"
     },
+    "apply-curriculum-template": {
+      "title": "Apply a curriculum template",
+      "where": "Principal › Academic setup",
+      "keywords": "curriculum template, curriculum, ready-made setup, national curriculum, jordanian curriculum, igcse, ib, american, preset grades, starter setup"
+    },
     "academic-subjects": {
       "title": "Grades & subjects",
       "where": "Principal › Academic setup › Subjects",
       "keywords": "subjects, subject list, grade subjects, courses per grade, subject rules, weightings, assessments, passing mark"
+    },
+    "set-up-predicted-grades": {
+      "title": "Turn on predicted grades",
+      "where": "Principal › Academic setup › Subjects",
+      "keywords": "predicted grades, predictions, forecast grades, expected grades, predicted marks, ib predicted, university applications, show predictions to parents"
+    },
+    "set-up-class-rank": {
+      "title": "Set up class rank",
+      "where": "Principal › Academic setup › Subjects",
+      "keywords": "class rank, rank, ranking, percentile, position in class, first in class, top of class, rank on report card"
     },
     "academic-sections": {
       "title": "Section overrides",
@@ -353,12 +373,17 @@
     "academic-results": {
       "title": "Results & certificates",
       "where": "Principal › Academic setup › Results",
-      "keywords": "results, finalize results, report cards, certificates, term results, annual results, transcripts, print certificate"
+      "keywords": "results, finalize results, report cards, certificates, term results, annual results, transcripts, print certificate, certificate, final average"
+    },
+    "print-certificates": {
+      "title": "Print certificates",
+      "where": "Principal › Academic setup › Results",
+      "keywords": "print certificate, certificate, certificates, report card, end of year certificate, term certificate, school certificate, transcript"
     },
     "academic-top-students": {
       "title": "Top students",
       "where": "Principal › Academic setup › Top students",
-      "keywords": "top students, class rank, rank, percentile, honor roll, best students, valedictorian, top of the class"
+      "keywords": "top students, class rank, rank, percentile, honor roll, best students, valedictorian, top of the class, average"
     },
     "academic-ministry-export": {
       "title": "Ministry results export",
@@ -369,6 +394,11 @@
       "title": "Report card comments",
       "where": "Principal › Academic setup › Report cards",
       "keywords": "report card comments, teacher comments, principal comment, conduct, behaviour rating, conduct rating, attendance on report card"
+    },
+    "set-document-language": {
+      "title": "Choose the document language",
+      "where": "Principal › Academic setup › Report cards",
+      "keywords": "document language, bilingual, arabic and english, report card language, certificate language, arabic names, bilingual names, transcript language, print in arabic"
     },
     "build-record-templates-principal": {
       "title": "Build record templates",
@@ -383,7 +413,7 @@
     "principal-students": {
       "title": "Students",
       "where": "Principal › Students",
-      "keywords": "students, pupils, learners, student list, student profile, find student, admission number"
+      "keywords": "students, pupils, learners, student list, student profile, find student, admission number, predicted grades, class rank"
     },
     "attendance-office": {
       "title": "Attendance office",
@@ -448,12 +478,12 @@
     "finance-overdue": {
       "title": "Overdue installments",
       "where": "Finance › Overdue",
-      "keywords": "overdue, late payments, arrears, unpaid fees, debtors, outstanding installments, defaulters"
+      "keywords": "overdue, late payments, arrears, unpaid fees, debtors, outstanding installments, defaulters, late installment"
     },
     "add-fee-structure": {
       "title": "Add a fee structure",
       "where": "Finance › Fee structures",
-      "keywords": "fee structure, tuition fees, fee schedule, fee items, school fees, installments plan, fee plan"
+      "keywords": "fee structure, tuition fees, fee schedule, fee items, school fees, installments plan, fee plan, installment, fees"
     },
     "invoices": {
       "title": "Invoices",
@@ -478,27 +508,32 @@
     "payments": {
       "title": "Payments",
       "where": "Finance › Payments",
-      "keywords": "payments, receipts, received payments, transactions, collections, payment history"
+      "keywords": "payments, receipts, received payments, transactions, collections, payment history, receipt vouchers"
     },
     "record-payment": {
       "title": "Record a payment",
       "where": "Finance › Payments › New",
-      "keywords": "record payment, receive payment, cash payment, bank transfer, receipt, collect fees, pay invoice"
+      "keywords": "record payment, receive payment, cash payment, bank transfer, receipt, collect fees, pay invoice, receipt voucher, payment slip, installment payment"
     },
     "refunds": {
       "title": "Refunds and corrections",
       "where": "Finance › Refunds",
-      "keywords": "refunds, refund list, pending refunds, approve refund, refund status, money returned, cancel invoice, void invoice, write off, bad debt, reverse payment, undo payment, corrections"
+      "keywords": "refunds, refund list, pending refunds, approve refund, refund status, money returned, cancel invoice, void invoice, write off, bad debt, reverse payment, undo payment, corrections, cash refund, refund receipt"
     },
     "issue-refund": {
       "title": "Issue a refund",
       "where": "Finance › Refunds › New",
-      "keywords": "issue refund, refund parent, give money back, return payment, overpayment, credit note, reimburse"
+      "keywords": "issue refund, refund parent, give money back, return payment, overpayment, credit note, reimburse, cash refund, bank refund"
+    },
+    "print-refund-receipt": {
+      "title": "Print a refund receipt",
+      "where": "Finance › Refunds",
+      "keywords": "refund receipt, cash refund, print refund, payment voucher, money handed back, refund slip, proof of refund"
     },
     "scholarships": {
       "title": "Scholarships",
       "where": "Finance › Scholarships",
-      "keywords": "scholarships, discounts, financial aid, bursary, fee waiver, sibling discount, awards"
+      "keywords": "scholarships, discounts, financial aid, bursary, fee waiver, sibling discount, awards, siblings discount"
     },
     "request-scholarship": {
       "title": "Request a scholarship",
@@ -538,7 +573,7 @@
     "school-years": {
       "title": "School years & terms",
       "where": "Principal › School years & terms",
-      "keywords": "academic year, school year, terms, semesters, term dates, add term, term 2, edit year, year dates, quarters, trimesters"
+      "keywords": "academic year, school year, terms, semesters, term dates, add term, term 2, edit year, year dates, quarters, trimesters, first semester, second semester"
     },
     "move-students-next-year": {
       "title": "Move students to next year",
@@ -573,7 +608,7 @@
     "subjects-courses": {
       "title": "Subjects & courses",
       "where": "Principal › Subjects & courses",
-      "keywords": "subjects, courses, course catalog, curriculum, rename subject, archive course, credit hours, course codes, edit subject"
+      "keywords": "subjects, courses, course catalog, curriculum, rename subject, archive course, credit hours, course codes, edit subject, arabic name"
     },
     "teacher-employment": {
       "title": "Teachers' employment",
@@ -643,7 +678,12 @@
     "student-ai-earnings": {
       "title": "Student AI earnings",
       "where": "Finance › Student AI earnings",
-      "keywords": "student ai, revenue share, owed to studafy, paid to studafy, credit, payout, earnings, margin"
+      "keywords": "student ai, revenue share, owed to studafy, paid to studafy, credit, payout, earnings, margin, monthly statement"
+    },
+    "student-ai-statements": {
+      "title": "Student AI monthly statements",
+      "where": "Finance › Student AI earnings",
+      "keywords": "student ai, monthly statement, statements, revenue share, months collected, owed to studafy, approved statement, ai statement"
     },
     "academic-coordinators": {
       "title": "Subject coordinators",
@@ -668,7 +708,7 @@
     "academic-multi-year": {
       "title": "Multi-year results",
       "where": "Principal › Academic setup › Multi-year results",
-      "keywords": "multi-year results, two-year tawjihi, grade 11 and grade 12, weighted result, cumulative result, years weighting"
+      "keywords": "multi-year results, two-year tawjihi, grade 11 and grade 12, weighted result, cumulative result, years weighting, tawjihi average"
     }
   }
 }
