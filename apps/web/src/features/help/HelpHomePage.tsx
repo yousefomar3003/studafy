@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../lib/i18n";
 
-import { articles, CATEGORY_ORDER, filterHelpCatalog, helpPath } from "./articles";
+import { articles, CATEGORY_ORDER, filterHelpCatalog, helpPath, localizeArticle } from "./articles";
 
 import type { CategorySlug, HelpArticle } from "./content.types";
 
@@ -11,7 +11,7 @@ import "./help.css";
 
 /** Catalog of every published help article, grouped by category, with a client-side search. */
 export default function HelpHomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
 
   const results = useMemo(() => (query.trim() ? filterHelpCatalog(query) : [...articles]), [query]);
@@ -61,14 +61,17 @@ export default function HelpHomePage() {
             >
               <h2 className="help-category__title">{t(`site.help.categories.${category}`)}</h2>
               <ul className="help-category__list">
-                {byCategory.get(category)!.map((article) => (
-                  <li key={article.slug}>
-                    <Link to={helpPath(article.slug)} className="help-card">
-                      <span className="help-card__title">{article.title}</span>
-                      <span className="help-card__description">{article.description}</span>
-                    </Link>
-                  </li>
-                ))}
+                {byCategory.get(category)!.map((article) => {
+                  const shown = localizeArticle(article, i18n.language);
+                  return (
+                    <li key={article.slug}>
+                      <Link to={helpPath(article.slug)} className="help-card">
+                        <span className="help-card__title">{shown.title}</span>
+                        <span className="help-card__description">{shown.description}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ),

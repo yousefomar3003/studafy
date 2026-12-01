@@ -12,6 +12,7 @@ import {
   categoryLabel,
   CATEGORY_ORDER,
   helpPath,
+  localizeArticle,
   searchArticles,
   searchHelpArticles,
 } from "../help/content";
@@ -126,6 +127,7 @@ mock.module("../help/articles", () => ({
   CATEGORY_ORDER,
   categoryLabel,
   helpPath,
+  localizeArticle,
 }));
 
 const loadTrigger = async (): Promise<ComponentType> =>

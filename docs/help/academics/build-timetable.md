@@ -67,7 +67,7 @@ periods as rows.
 - Hover a cell, click `+`, choose the **Class** (its usual teacher is filled
   in), and click `Add lesson`.
 - Or drag a class from the `Classes` palette onto a cell.
-- Or click `Import CSV` to add many lessons from a spreadsheet.
+- Or click `Import file` to add many lessons from a spreadsheet.
 
 Click a lesson to move it, change its teacher, or remove it.
 
@@ -82,3 +82,14 @@ lessons, or give it another teacher.
 Click `Publish`. The draft becomes the live timetable straight away. To throw
 your changes away instead, click `Discard draft`. If you leave and come back,
 `Continue editing` reopens your draft.
+
+## Common mistakes
+
+- Starting before the term's classes and their usual teachers are added, so
+  there is nothing to place.
+- Building on the wrong academic year or term because the selectors were not
+  checked.
+- Expecting teachers and students to see changes before you click `Publish`.
+  They keep seeing the published timetable until then.
+- Clicking `Discard draft` when you only meant to leave the page, which loses
+  every unpublished change.

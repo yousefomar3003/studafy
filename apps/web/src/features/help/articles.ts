@@ -10,9 +10,15 @@
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import academicSetup from "@docs/help/academics/academic-setup.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import buildTimetableAr from "@docs/help/academics/build-timetable.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import buildTimetable from "@docs/help/academics/build-timetable.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import examWeeks from "@docs/help/academics/exam-weeks.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import subjectsAndWeightsAr from "@docs/help/academics/subjects-and-weights.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import subjectsAndWeights from "@docs/help/academics/subjects-and-weights.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import takeAttendance from "@docs/help/academics/take-attendance.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -24,6 +30,10 @@ import correctInvoiceOrPayment from "@docs/help/finance/correct-invoice-or-payme
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import createInvoiceBatch from "@docs/help/finance/create-invoice-batch.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import feeStructureAr from "@docs/help/finance/fee-structure.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import feeStructure from "@docs/help/finance/fee-structure.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import issueRefund from "@docs/help/finance/issue-refund.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import paymentPlansAndVat from "@docs/help/finance/payment-plans-and-vat.md?raw";
@@ -34,6 +44,8 @@ import workflows from "@docs/help/finance/workflows.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import addStudent from "@docs/help/getting-started/add-student.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import importStudentsAr from "@docs/help/getting-started/import-students.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import importStudents from "@docs/help/getting-started/import-students.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import inviteStaff from "@docs/help/getting-started/invite-staff.md?raw";
@@ -41,6 +53,10 @@ import inviteStaff from "@docs/help/getting-started/invite-staff.md?raw";
 import keepYourOwnLists from "@docs/help/getting-started/keep-your-own-lists.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import linkParent from "@docs/help/getting-started/link-parent.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import loginSlipsAr from "@docs/help/getting-started/login-slips.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import loginSlips from "@docs/help/getting-started/login-slips.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import onboardingGuide from "@docs/help/getting-started/onboarding-guide.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -53,12 +69,22 @@ import type { HelpArticle, HelpSearchHit } from "./content.types";
 
 const ARTICLE_SOURCES = [
   { path: "@docs/help/academics/academic-setup.md", raw: academicSetup },
-  { path: "@docs/help/academics/build-timetable.md", raw: buildTimetable },
+  {
+    path: "@docs/help/academics/build-timetable.md",
+    raw: buildTimetable,
+    rawAr: buildTimetableAr,
+  },
   { path: "@docs/help/academics/exam-weeks.md", raw: examWeeks },
   { path: "@docs/help/academics/take-attendance.md", raw: takeAttendance },
   { path: "@docs/help/academics/timetable.md", raw: timetable },
+  {
+    path: "@docs/help/academics/subjects-and-weights.md",
+    raw: subjectsAndWeights,
+    rawAr: subjectsAndWeightsAr,
+  },
   { path: "@docs/help/billing/subscriptions.md", raw: subscriptions },
   { path: "@docs/help/finance/create-invoice-batch.md", raw: createInvoiceBatch },
+  { path: "@docs/help/finance/fee-structure.md", raw: feeStructure, rawAr: feeStructureAr },
   {
     path: "@docs/help/finance/correct-invoice-or-payment.md",
     raw: correctInvoiceOrPayment,
@@ -68,7 +94,16 @@ const ARTICLE_SOURCES = [
   { path: "@docs/help/finance/record-payment.md", raw: recordPayment },
   { path: "@docs/help/finance/workflows.md", raw: workflows },
   { path: "@docs/help/getting-started/add-student.md", raw: addStudent },
-  { path: "@docs/help/getting-started/import-students.md", raw: importStudents },
+  {
+    path: "@docs/help/getting-started/import-students.md",
+    raw: importStudents,
+    rawAr: importStudentsAr,
+  },
+  {
+    path: "@docs/help/getting-started/login-slips.md",
+    raw: loginSlips,
+    rawAr: loginSlipsAr,
+  },
   { path: "@docs/help/getting-started/invite-staff.md", raw: inviteStaff },
   { path: "@docs/help/getting-started/keep-your-own-lists.md", raw: keepYourOwnLists },
   { path: "@docs/help/getting-started/link-parent.md", raw: linkParent },
@@ -102,6 +137,12 @@ export function filterHelpCatalog(query: string): HelpArticle[] {
 
 // Home and article pages only need these from `content.ts`; re-exporting keeps their imports to a
 // single module, so replacements stay simple under `bun test` (see `help.test.tsx`).
-export { articleBodyForPage, CATEGORY_ORDER, categoryLabel, helpPath } from "./content";
+export {
+  articleBodyForPage,
+  CATEGORY_ORDER,
+  categoryLabel,
+  helpPath,
+  localizeArticle,
+} from "./content";
 export type { HelpSearchOptions } from "./content";
 export type { HelpArticle, HelpSearchHit } from "./content.types";

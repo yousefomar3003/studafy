@@ -47,7 +47,8 @@
     "open": "Open help center",
     "needHelpWithStep": "Need help with this step?",
     "readGuide": "Read the guide",
-    "doItNow": "Do it now"
+    "doItNow": "Do it now",
+    "englishOnly": "This guide is in English for now. The Arabic version is coming."
   },
   "localeSwitcher": {
     "label": "Language"
