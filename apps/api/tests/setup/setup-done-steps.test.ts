@@ -1,0 +1,239 @@
+/**
+ * The guided setup's "done" checks (000274): app.school_setup_done_steps() against real rows.
+ *
+ * - every id it returns is a step of @studafy/setup-guide (the database and the package agree);
+ * - a freshly seeded school (createFullTenant) is partly done, and adding the missing data moves the
+ *   checks it should and nothing else;
+ * - the answer does not depend on who asks: a FINANCE caller's role scopes hide the grading set-up,
+ *   but the definer function still sees it.
+ *
+ * Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL:
+ *
+ *   TEST_DATABASE_URL=postgres://... bun test tests/setup/setup-done-steps.test.ts
+ */
+
+import { SETUP_STEP_IDS } from "@studafy/setup-guide";
+// eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { withTenantTx } from "../../src/db/tenant-tx";
+import {
+  appDatabaseFor,
+  assignRole,
+  createFullTenant,
+  createSubject,
+  createTestDatabase,
+  createUser,
+  integrationEnabled,
+  migrateDatabase,
+} from "../harness";
+
+import type { TenantFixture, TestDatabase } from "../harness";
+import type { TransactionSql } from "postgres";
+
+const describeDb = integrationEnabled ? describe : describe.skip;
+
+let database: TestDatabase | undefined;
+let tenant: TenantFixture;
+
+beforeAll(async () => {
+  if (!integrationEnabled) return;
+  database = await createTestDatabase();
+  await migrateDatabase(database.url);
+  tenant = await createFullTenant(database.sql);
+}, 120_000);
+
+afterAll(async () => {
+  await database?.cleanup();
+});
+
+/** Seed as studafy_admin with the tenant armed (tenant isolation still applies). */
+async function seed(fn: (tx: TransactionSql) => Promise<unknown>): Promise<void> {
+  await database!.sql.begin(async (tx) => {
+    await tx.unsafe("SET LOCAL ROLE studafy_admin");
+    await tx`SELECT set_config('app.school_id', ${tenant.schoolId}, true)`;
+    await fn(tx);
+  });
+}
+
+/** What the API sees: the runtime role, armed as `userId`. */
+async function doneSteps(userId: string): Promise<string[]> {
+  return withTenantTx(
+    appDatabaseFor(database!.sql),
+    { schoolId: tenant.schoolId, userId },
+    async (tx) => {
+      const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+      return row!.done;
+    },
+  );
+}
+
+async function notApplicable(): Promise<string[]> {
+  return withTenantTx(appDatabaseFor(database!.sql), { schoolId: tenant.schoolId }, async (tx) => {
+    const [row] = await tx<
+      { ids: string[] }[]
+    >`SELECT app.school_setup_not_applicable_steps() AS ids`;
+    return row!.ids;
+  });
+}
+
+describeDb("app.school_setup_done_steps()", () => {
+  test("a freshly seeded school: some steps done, the rest not, every id a known step", async () => {
+    const done = await doneSteps(tenant.users.ORG_ADMIN.id);
+    for (const id of done) expect(SETUP_STEP_IDS).toContain(id);
+
+    // createFullTenant has an active year with a term, nothing else of the guided setup.
+    expect(done).toContain("academic_year");
+    for (const id of [
+      "school_profile",
+      "grades_sections",
+      "students_parents",
+      "teachers_staff",
+      "finance_access",
+      "login_slips",
+      "subjects",
+      "weights",
+      "teacher_assignments",
+      "fee_structure",
+    ]) {
+      expect(done).not.toContain(id);
+    }
+    expect(await notApplicable()).toEqual(["student_ai_billing"]);
+  });
+
+  test("adding the missing people data ticks the people steps", async () => {
+    const parent = await createUser(database!.sql, tenant.schoolId);
+    await assignRole(database!.sql, tenant.schoolId, parent.id, "PARENT");
+    const finance = await createUser(database!.sql, tenant.schoolId);
+    await assignRole(database!.sql, tenant.schoolId, finance.id, "FINANCE");
+    await assignRole(database!.sql, tenant.schoolId, tenant.teachers[0]!.userId, "INSTRUCTOR");
+
+    await seed(async (tx) => {
+      const [family] = await tx<{ id: string }[]>`
+        INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
+        VALUES (${tenant.schoolId}::uuid, 'Family', ${parent.id}::uuid) RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.parent_child_links (school_id, family_id, parent_user_id, student_id, relationship)
+        VALUES (${tenant.schoolId}::uuid, ${family!.id}::uuid, ${parent.id}::uuid,
+                ${tenant.students[0]!.id}::uuid, 'guardian')
+      `;
+      // Saving the settings page, not merely creating the row, completes the profile.
+      await tx`INSERT INTO app.school_settings (school_id) VALUES (${tenant.schoolId}::uuid)`;
+    });
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("school_profile");
+    await seed(
+      (tx) => tx`
+        UPDATE app.school_settings SET timezone = 'Asia/Amman', updated_at = created_at + interval '1 minute'
+        WHERE school_id = ${tenant.schoolId}::uuid
+      `,
+    );
+
+    const done = await doneSteps(tenant.users.ORG_ADMIN.id);
+    for (const id of ["school_profile", "students_parents", "teachers_staff", "finance_access"]) {
+      expect(done).toContain(id);
+    }
+    // Nobody has signed in yet.
+    expect(done).not.toContain("login_slips");
+  });
+
+  test("grades, subjects, weights and teacher assignments follow the grading set-up", async () => {
+    const second = await createSubject(database!.sql, tenant.schoolId);
+    let sectionId = "";
+    let configId = "";
+    await seed(async (tx) => {
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${tenant.schoolId}::uuid, 'Grade 7', 7) RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid, '7A')
+        RETURNING id
+      `;
+      sectionId = section!.id;
+      await tx`
+        INSERT INTO app.grade_programs (school_id, academic_year_id, grade_level_id)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid)
+      `;
+      const [config] = await tx<{ id: string }[]>`
+        INSERT INTO app.subject_configs (school_id, academic_year_id, grade_level_id, subject_id)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid,
+                ${tenant.subject.id}::uuid)
+        RETURNING id
+      `;
+      configId = config!.id;
+      // 60 + 30 = 90: one weight short.
+      await tx`
+        INSERT INTO app.subject_config_term_weights
+          (school_id, subject_config_id, academic_year_id, term_id, weight)
+        VALUES (${tenant.schoolId}::uuid, ${configId}::uuid, ${tenant.academicYear.id}::uuid,
+                ${tenant.term.id}::uuid, 60)
+      `;
+      await tx`
+        INSERT INTO app.subject_config_categories (school_id, subject_config_id, name, scope, weight)
+        VALUES (${tenant.schoolId}::uuid, ${configId}::uuid, 'Final', 'annual', 30)
+      `;
+      // A second subject the section opts out of: it needs no teacher.
+      const [excluded] = await tx<{ id: string }[]>`
+        INSERT INTO app.subject_configs (school_id, academic_year_id, grade_level_id, subject_id)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid,
+                ${second.id}::uuid)
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.subject_configs
+          (school_id, academic_year_id, grade_level_id, section_id, subject_id, is_excluded,
+           based_on_revision)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid,
+                ${sectionId}::uuid, ${second.id}::uuid, true, 1)
+      `;
+      await tx`
+        INSERT INTO app.subject_config_term_weights
+          (school_id, subject_config_id, academic_year_id, term_id, weight)
+        VALUES (${tenant.schoolId}::uuid, ${excluded!.id}::uuid, ${tenant.academicYear.id}::uuid,
+                ${tenant.term.id}::uuid, 100)
+      `;
+    });
+
+    let done = await doneSteps(tenant.users.ORG_ADMIN.id);
+    expect(done).toContain("grades_sections");
+    expect(done).toContain("subjects");
+    expect(done).not.toContain("weights");
+    expect(done).not.toContain("teacher_assignments");
+
+    await seed(async (tx) => {
+      await tx`
+        UPDATE app.subject_config_categories SET weight = 40
+        WHERE subject_config_id = ${configId}::uuid
+      `;
+      await tx`
+        INSERT INTO app.section_subject_teachers
+          (school_id, academic_year_id, section_id, subject_id, teacher_id)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${sectionId}::uuid,
+                ${tenant.subject.id}::uuid, ${tenant.teachers[0]!.id}::uuid)
+      `;
+    });
+
+    // Asked by a FINANCE user, whose role scopes do not reach the grading set-up: same answer.
+    const finance = await createUser(database!.sql, tenant.schoolId);
+    await assignRole(database!.sql, tenant.schoolId, finance.id, "FINANCE");
+    done = await doneSteps(finance.id);
+    expect(done).toContain("weights");
+    expect(done).toContain("teacher_assignments");
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
+  });
+
+  test("another school's data never counts", async () => {
+    const other = await createFullTenant(database!.sql);
+    const done = await withTenantTx(
+      appDatabaseFor(database!.sql),
+      { schoolId: other.schoolId, userId: other.users.ORG_ADMIN.id },
+      async (tx) => {
+        const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+        return row!.done;
+      },
+    );
+    expect(done).toEqual(["academic_year"]);
+  });
+});

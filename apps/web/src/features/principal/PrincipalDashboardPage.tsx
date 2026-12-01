@@ -8,6 +8,7 @@ import { useFormatters, useTranslation } from "../../lib/i18n";
 import { LicenseTile } from "../license/LicenseTile";
 import { StudentAiProgrammeTile } from "../license/StudentAiProgrammeTile";
 import { MissingRecordsTile } from "../records/missing/MissingRecordsTile";
+import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
 import {
   useDraftEvaluationsQuery,
@@ -200,6 +201,8 @@ export default function PrincipalDashboardPage() {
   return (
     <>
       <HomeHeader title={t("principal.dashboard.title")} summary={summary} />
+
+      <SetupProgressBanner />
 
       <HomeShortcutGroups
         groups={PRINCIPAL_LINK_GROUPS.map((group) => ({

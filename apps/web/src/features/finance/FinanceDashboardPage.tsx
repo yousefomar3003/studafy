@@ -6,6 +6,7 @@ import { useAuth } from "../../lib/auth";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 import { helpPath } from "../help/content";
 import { HelpLink } from "../help/HelpLink";
+import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
 import {
   overdueInstallments,
@@ -135,6 +136,8 @@ export default function FinanceDashboardPage() {
           <HelpLink to={helpPath("workflows")}>{t("finance.dashboard.readGuide")}</HelpLink>
         </p>
       </HomeHeader>
+
+      <SetupProgressBanner />
 
       <HomeShortcutGroups
         groups={FINANCE_LINK_GROUPS.map((group) => ({

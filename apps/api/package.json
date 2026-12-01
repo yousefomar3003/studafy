@@ -40,6 +40,7 @@
     "@studafy/observability": "workspace:*",
     "@studafy/ocr": "workspace:*",
     "@studafy/sanitize": "workspace:*",
+    "@studafy/setup-guide": "workspace:*",
     "@studafy/shared-schemas": "workspace:*",
     "@studafy/records": "workspace:*",
     "@studafy/student-import": "workspace:*",

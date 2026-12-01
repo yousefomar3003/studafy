@@ -426,6 +426,16 @@ describe("emit", () => {
           paymentLink: null,
           bankDetails: null,
         },
+        [DOMAIN_EVENTS.SETUP_REMINDER_EMAIL]: {
+          schoolId: uid,
+          userId: uid,
+          email: "admin@example.com",
+          locale: "ar",
+          doneCount: 4,
+          totalCount: 10,
+          nextStepId: "timetable",
+          unsubscribeToken: "a".repeat(64),
+        },
         [DOMAIN_EVENTS.AI_STORE_PURCHASE_CONFIRMED]: {
           schoolId: uid,
           aiSubscriptionId: uid,

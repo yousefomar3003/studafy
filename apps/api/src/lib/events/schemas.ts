@@ -449,6 +449,21 @@ export const eventPayloadSchemas = {
       .nullable(),
   }),
 
+  // ── Guided setup ─────────────────────────────────────────────────────
+  // Raised by the workers' setup reminder job, once per reminder email (000274). The counts are the
+  // person's checklists together (@studafy/setup-guide `totals`): doneCount counts skipped steps as
+  // finished. nextStepId is the first step still to do (a SETUP_STEPS id), null when none is left.
+  [DOMAIN_EVENTS.SETUP_REMINDER_EMAIL]: z.object({
+    schoolId: uid,
+    userId: uid,
+    email: z.string().email(),
+    locale: z.enum(["en", "ar"]),
+    doneCount: z.number().int().nonnegative(),
+    totalCount: z.number().int().positive(),
+    nextStepId: z.string().min(1).nullable(),
+    unsubscribeToken: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+
   [DOMAIN_EVENTS.AI_STORE_PURCHASE_CONFIRMED]: z.object({
     schoolId: uid,
     aiSubscriptionId: uid,

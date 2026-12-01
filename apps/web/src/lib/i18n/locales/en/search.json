@@ -1,5 +1,10 @@
 {
   "destinations": {
+    "setup-guide": {
+      "title": "Setup guide",
+      "where": "Portal › Setup guide",
+      "keywords": "setup, set up, onboarding, getting started, checklist, setup progress, first steps, to do, steps, reminders"
+    },
     "home": {
       "title": "Home",
       "where": "Portal",

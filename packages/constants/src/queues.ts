@@ -182,6 +182,12 @@ export const JOB_NAMES = {
   // synchronously for an immediate send. Registered on the notifications queue via Job Scheduler,
   // since it is a notifications-shaped concern, not a report or import one.
   PUBLISH_DUE_ANNOUNCEMENTS: "publish-due-announcements",
+  // Daily guided-setup reminder emails (000274). Carries no payload: per school, works out each
+  // school admin's, principal's and finance person's setup progress and, on a slowing schedule
+  // (apps/workers/src/queues/notifications/setup-reminder-pace.ts), writes one
+  // `setupGuide.reminderEmail` outbox event to whoever is due. Registered on the notifications
+  // queue via Job Scheduler.
+  RUN_SETUP_REMINDERS: "run-setup-reminders",
   // Scheduled tenant-closure sweep (ST-268). Carries no payload: reads every school whose
   // subscription has reached 'closed' (packages/billing's state machine) and, per school, files the
   // one export request the closure needs and -- once it has completed and the retention hold has

@@ -175,6 +175,13 @@ export const DOMAIN_EVENTS = {
   // The email dispatcher consumes it like every other transactional email.
   LICENSE_PAYMENT_EMAIL: "licenseInvoice.paymentEmail",
 
+  // A guided-setup reminder (000274): a school admin, principal or finance officer whose setup
+  // checklist has stalled is reminded what is left. Written by the workers' setup reminder job, one
+  // event per email, for a person with reminders on (app.setup_reminders, at most 8) in a school
+  // with them on (app.school_settings.setup_reminders_enabled). The email dispatcher sends it like
+  // every other transactional email; the payload's unsubscribe token is the link that turns them off.
+  SETUP_REMINDER_EMAIL: "setupGuide.reminderEmail",
+
   // ERPNext finance doc-events. Ingested via verified webhooks and written into app.outbox_events
   // by the API, then relayed by the outbox-relay worker like any other domain event.
   ERPNEXT_INVOICE_SUBMITTED: "erpnext.invoiceSubmitted",

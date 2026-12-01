@@ -149,3 +149,61 @@ describe("AI add-on purchase confirmation", () => {
     expect(email.content.text).toContain("cancel it in the App Store");
   });
 });
+
+describe("guided-setup reminder emails", () => {
+  const token = "c".repeat(64);
+  const payload = {
+    schoolId: "00000000-0000-4000-8000-000000000001",
+    userId: "00000000-0000-4000-8000-000000000002",
+    email: "admin@hill.example",
+    locale: "en",
+    doneCount: 4,
+    totalCount: 10,
+    nextStepId: "grades_sections",
+    unsubscribeToken: token,
+  };
+
+  test("is claimed by the email dispatcher", () => {
+    expect(EMAIL_EVENT_NAMES).toContain(DOMAIN_EVENTS.SETUP_REMINDER_EMAIL);
+  });
+
+  test("links straight to the next step, the guide, and the unsubscribe page", () => {
+    const email = resolveEmail(row(DOMAIN_EVENTS.SETUP_REMINDER_EMAIL, payload), context);
+
+    expect(email.template).toBe("setup-reminder");
+    expect(email.recipient).toBe("admin@hill.example");
+    expect(email.content.subject).toBe(
+      "You're 4 of 10 done with setting up Hill <School> on Studafy",
+    );
+    expect(email.content.text).toContain("Add grades and sections");
+    expect(email.content.text).toContain("https://app.studafy.test/portal/principal/sections");
+    expect(email.content.text).toContain("https://app.studafy.test/portal/setup");
+    // The token rides in the fragment, never sent to a server by a mail scanner's GET.
+    const unsubscribe = `https://app.studafy.test/setup-reminders/unsubscribe#token=${token}`;
+    expect(email.content.text).toContain(unsubscribe);
+    expect(email.content.html).toContain(`href="${unsubscribe}"`);
+    expect(email.content.html).not.toContain("<School>");
+  });
+
+  test("in Arabic, the step is named in Arabic", () => {
+    const email = resolveEmail(
+      row(DOMAIN_EVENTS.SETUP_REMINDER_EMAIL, { ...payload, locale: "ar" }),
+      context,
+    );
+    expect(email.content.html).toContain('dir="rtl"');
+    expect(email.content.text).toContain("أضف الصفوف والشُّعب");
+  });
+
+  test("an unknown or missing next step links to the whole guide", () => {
+    for (const nextStepId of ["no_such_step", null]) {
+      const email = resolveEmail(
+        row(DOMAIN_EVENTS.SETUP_REMINDER_EMAIL, { ...payload, nextStepId }),
+        context,
+      );
+      expect(email.content.text).toContain(
+        "Open the setup guide: https://app.studafy.test/portal/setup",
+      );
+      expect(email.content.text).not.toContain("Next step");
+    }
+  });
+});

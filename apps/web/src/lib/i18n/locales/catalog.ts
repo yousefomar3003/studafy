@@ -27,6 +27,7 @@ import arRecords from "./ar/records.json";
 import arRecordTemplates from "./ar/recordTemplates.json";
 import arSchoolLicense from "./ar/schoolLicense.json";
 import arSearch from "./ar/search.json";
+import arSetupGuide from "./ar/setupGuide.json";
 import arSite from "./ar/site.json";
 import ar from "./ar.json";
 import enAcademicGrading from "./en/academicGrading.json";
@@ -46,6 +47,7 @@ import enRecords from "./en/records.json";
 import enRecordTemplates from "./en/recordTemplates.json";
 import enSchoolLicense from "./en/schoolLicense.json";
 import enSearch from "./en/search.json";
+import enSetupGuide from "./en/setupGuide.json";
 import enSite from "./en/site.json";
 import en from "./en.json";
 
@@ -65,6 +67,7 @@ export const enCatalog = {
   records: enRecords,
   recordTemplates: enRecordTemplates,
   search: enSearch,
+  setupGuide: enSetupGuide,
   customLists: enCustomLists,
   examWeeks: enExamWeeks,
   marketingPages: enMarketingPages,
@@ -87,6 +90,7 @@ export const arCatalog = {
   records: arRecords,
   recordTemplates: arRecordTemplates,
   search: arSearch,
+  setupGuide: arSetupGuide,
   customLists: arCustomLists,
   examWeeks: arExamWeeks,
   marketingPages: arMarketingPages,

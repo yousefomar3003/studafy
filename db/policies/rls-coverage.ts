@@ -539,6 +539,30 @@ violations AS (
         ''
       ) = 'normalized_email=NULLIFcurrent_setting''app.deletion_request_email'',true,'''''
     )
+    -- The public setup-reminder unsubscribe link (migration 000274) resolves its token to a school
+    -- and person before any tenant is known. Same shape as the carve-outs above: SELECT-only,
+    -- studafy_admin/studafy_system only, no WITH CHECK, scoped to one transaction-local GUC.
+    AND NOT (
+      tenant.schema_name = 'app'
+      AND tenant.table_name = 'setup_reminders'
+      AND policy_catalog.polname = 'setup_reminders_token_lookup'
+      AND policy_catalog.polcmd = 'r'
+      AND policy_catalog.polroles <@ ARRAY(
+        SELECT role_catalog.oid
+        FROM pg_catalog.pg_roles AS role_catalog
+        WHERE role_catalog.rolname IN ('studafy_admin', 'studafy_system')
+      )
+      AND policy_catalog.polwithcheck IS NULL
+      AND pg_catalog.translate(
+        pg_catalog.replace(
+          pg_catalog.pg_get_expr(policy_catalog.polqual, policy_catalog.polrelid),
+          '::text',
+          ''
+        ),
+        E' \n\t\r()',
+        ''
+      ) = 'unsubscribe_token=NULLIFcurrent_setting''app.setup_reminder_token'',true,'''''
+    )
 
   UNION ALL
 

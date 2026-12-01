@@ -493,6 +493,13 @@ const EXPECTED_MUTATING_ROUTES = [
   "PUT /api/notification-preferences/quiet-hours",
   "PUT /api/notification-preferences/language",
   "POST /api/notifications/test",
+  // Guided setup (000274). Skipping a step and the caller's own reminder switch are guarded by
+  // requirePermission(SETUP_GUIDE_USE), the school-wide switch by ORGANIZATION_MANAGE_SETTINGS
+  // (modules/setup/routes.ts). The unsubscribe link is public: the emailed token is the credential.
+  "PUT /api/setup/steps/{stepId}/skip",
+  "PUT /api/setup/reminders/me",
+  "PUT /api/setup/reminders/school",
+  "POST /api/setup/reminders/unsubscribe",
   // School billing portal (ST-137). Guarded by requirePermission(ORGANIZATION_MANAGE_BILLING) in
   // cancellation-routes.ts.
   "POST /api/subscriptions/current/cancel",
@@ -792,6 +799,10 @@ const GUARD_EXEMPT_ROUTES = new Set([
   // emailed to the account's address, and acts only on the accounts under that address.
   "POST /api/account/deletion-requests",
   "POST /api/account/deletion-requests/confirm",
+  // The guided-setup reminder unsubscribe link (000274) — no caller identity or bearer permission.
+  // Authorized by the token emailed to the person, and it only turns off that person's own
+  // reminders (app.resolve_setup_reminder_token, then their own row).
+  "POST /api/setup/reminders/unsubscribe",
   // Public "Talk to us" sales inquiry — no caller identity or bearer permission. Authorized by
   // Turnstile only; it files a row in the studafy_admin-only app.sales_inquiries and reads nothing.
   "POST /api/inquiries",

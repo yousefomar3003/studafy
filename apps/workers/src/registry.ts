@@ -36,6 +36,7 @@ import {
   skipRetiredDigestJob,
 } from "./queues/notifications/email/retired-digests";
 import { createFcmSender } from "./queues/notifications/push";
+import { runSetupReminders } from "./queues/notifications/setup-reminders";
 import { processReportJob } from "./queues/reports";
 import { createReportS3 } from "./queues/reports/report-s3";
 import {
@@ -441,6 +442,12 @@ export const QUEUE_REGISTRY: QueueDefinition[] = [
 
       if (job.name === JOB_NAMES.PUBLISH_DUE_ANNOUNCEMENTS) {
         return publishDueAnnouncements(db(), new Date(), workerLogger);
+      }
+
+      // Daily guided-setup reminder emails (000274): writes the outbox events the email
+      // dispatcher sends. One system tenant transaction per school.
+      if (job.name === JOB_NAMES.RUN_SETUP_REMINDERS) {
+        return runSetupReminders(db(), new Date(), workerLogger);
       }
 
       // The daily digest emails are retired: Studafy sends no notification email. A digest job

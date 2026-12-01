@@ -50,7 +50,7 @@ describe("visiblePortalNavItems", () => {
       ],
     ],
     ["ATTENDANCE_OFFICER", ["home", "notifications", "attendance", "lists", "account"]],
-    ["FINANCE", ["home", "notifications", "finance", "lists", "account"]],
+    ["FINANCE", ["home", "notifications", "finance", "lists", "setupGuide", "account"]],
     ["INSTRUCTOR", ["home", "notifications", "attendance", "lists", "account"]],
     ["STUDENT", ["home", "notifications", "account"]],
     ["PARENT", ["home", "notifications", "account"]],
@@ -103,9 +103,13 @@ describe("activePortalNavItem", () => {
   );
   const active = (path: string) => activePortalNavItem(principalItems, path)?.id;
 
-  test("the setup guide, not Home, is active on academic setup and its sub-pages", () => {
-    expect(active("/portal/principal/academic-setup")).toBe("setupGuide");
-    expect(active("/portal/principal/academic-setup/subjects")).toBe("setupGuide");
+  test("the setup guide is active on its own page", () => {
+    expect(active("/portal/setup")).toBe("setupGuide");
+  });
+
+  test("academic setup is part of the principal area, under Home", () => {
+    expect(active("/portal/principal/academic-setup")).toBe("home");
+    expect(active("/portal/principal/academic-setup/subjects")).toBe("home");
   });
 
   test("Home stays active on the rest of the principal area", () => {

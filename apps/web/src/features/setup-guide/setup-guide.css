@@ -1,0 +1,338 @@
+/* The setup guide (/portal/setup): the same cards and accent button as Import data
+ * (features/admin/import/import-data.css), with a checklist per role. Logical properties
+ * throughout, so the page mirrors in Arabic without overrides. */
+
+.setup-guide {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.setup-guide__header h1 {
+  margin: 0 0 var(--space-8);
+}
+
+.setup-guide__intro {
+  max-inline-size: 44rem;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__muted {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__alert {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-danger-subtle-foreground);
+}
+
+.setup-guide__error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-12);
+}
+
+.setup-guide__error p {
+  margin: 0;
+}
+
+/* Cards: the overall bar, the next step, each role's checklist and the reminder switches. */
+.setup-guide__overall,
+.setup-guide__next,
+.setup-guide__complete,
+.setup-guide__section,
+.setup-guide__reminders {
+  padding: var(--space-24);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-background);
+  box-shadow: var(--elevation-1);
+}
+
+.setup-guide__progress-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.setup-guide__progress-heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-lg);
+}
+
+.setup-guide__count {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__bar {
+  overflow: hidden;
+  block-size: 0.5rem;
+  margin-block-start: var(--space-12);
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+}
+
+.setup-guide__bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-success);
+  transition: inline-size 300ms ease;
+}
+
+/* The next step: the one thing to do now, with the page's only primary button. */
+.setup-guide__next {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-subtle-bg);
+  border-inline-start-width: 4px;
+}
+
+.setup-guide__next-label {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-subtle-foreground);
+}
+
+.setup-guide__next h2 {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-xl);
+}
+
+.setup-guide__next-why {
+  margin: 0 0 var(--space-8);
+  max-inline-size: 44rem;
+  color: var(--color-foreground);
+}
+
+.setup-guide__complete {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-16);
+  border-color: var(--color-success);
+  background-color: var(--color-success-subtle-bg);
+}
+
+.setup-guide__complete h2 {
+  margin: 0 0 var(--space-4);
+}
+
+.setup-guide__complete p {
+  margin: 0;
+}
+
+.setup-guide__complete-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-success-foreground);
+}
+
+.setup-guide__section {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.setup-guide__section .setup-guide__bar {
+  margin-block-start: 0;
+}
+
+.setup-guide__import {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  font-size: var(--font-size-sm);
+}
+
+.setup-guide__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One row per step: marker, what it is and why, then its actions. */
+.setup-guide__step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-16);
+  align-items: center;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.setup-guide__step--next {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-subtle-bg);
+  border-inline-start-width: 4px;
+}
+
+.setup-guide__step--done,
+.setup-guide__step--skipped {
+  background-color: transparent;
+}
+
+.setup-guide__step--done .setup-guide__step-title,
+.setup-guide__step--skipped .setup-guide__step-title,
+.setup-guide__step--done .setup-guide__step-why,
+.setup-guide__step--skipped .setup-guide__step-why {
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__marker {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-background);
+  font-weight: var(--font-weight-medium);
+}
+
+.setup-guide__step--next .setup-guide__marker {
+  border-color: var(--color-accent);
+  color: var(--color-accent-subtle-foreground);
+}
+
+.setup-guide__step--done .setup-guide__marker {
+  border-color: var(--color-success);
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.setup-guide__step-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.setup-guide__step-why {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.setup-guide__status {
+  display: inline-block;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-xs);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.setup-guide__status--done {
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.setup-guide__status--skipped {
+  background-color: var(--color-surface);
+  color: var(--color-muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.setup-guide__status--todo {
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.setup-guide__step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+.setup-guide__step-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.setup-guide__arrow {
+  display: inline-block;
+}
+
+/* Forward in a right-to-left page points left. */
+[dir="rtl"] .setup-guide__arrow {
+  transform: scaleX(-1);
+}
+
+.setup-guide__reminders {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.setup-guide__reminders h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.setup-guide__toggle {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.setup-guide__toggle .setup-guide__muted {
+  padding-inline-start: var(--space-24);
+}
+
+@media (max-width: 40rem) {
+  .setup-guide__overall,
+  .setup-guide__next,
+  .setup-guide__complete,
+  .setup-guide__section,
+  .setup-guide__reminders {
+    padding: var(--space-16);
+  }
+
+  .setup-guide__step {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .setup-guide__step-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-guide__bar > span {
+    transition: none;
+  }
+}

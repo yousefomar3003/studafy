@@ -643,6 +643,13 @@ describe("structure", () => {
         "/api/notification-preferences/language",
         "/api/notification-preferences/quiet-hours",
         "/api/notifications/test",
+        // Guided setup (000274): the caller's setup checklists, skips and reminder switches; the
+        // unsubscribe link is public (the emailed token is the credential).
+        "/api/setup/progress",
+        "/api/setup/reminders/me",
+        "/api/setup/reminders/school",
+        "/api/setup/reminders/unsubscribe",
+        "/api/setup/steps/{stepId}/skip",
         // Data subject requests (ST-268). File and check the status of a GDPR export/erasure
         // request for one user, PRIVACY_DSR_MANAGE-gated.
         "/api/privacy/dsr",
@@ -1362,6 +1369,11 @@ describe("security", () => {
         "GET /api/notification-preferences/quiet-hours",
         "PUT /api/notification-preferences/quiet-hours",
         "POST /api/notifications/test",
+        // Guided setup (000274). setupGuide:use; the school-wide switch organization:manageSettings.
+        "GET /api/setup/progress",
+        "PUT /api/setup/steps/{stepId}/skip",
+        "PUT /api/setup/reminders/me",
+        "PUT /api/setup/reminders/school",
         // Data subject requests (ST-268). Bearer-authenticated, then PRIVACY_DSR_MANAGE-gated.
         "GET /api/privacy/dsr",
         "GET /api/privacy/dsr/{requestId}",
