@@ -35,6 +35,7 @@
     "@studafy/ocr": "workspace:*",
     "@studafy/progress-reporting": "workspace:*",
     "@studafy/sanitize": "workspace:*",
+    "@studafy/setup-guide": "workspace:*",
     "@xmldom/xmldom": "0.8.15",
     "archiver": "7.0.1",
     "bidi-js": "1.0.3",

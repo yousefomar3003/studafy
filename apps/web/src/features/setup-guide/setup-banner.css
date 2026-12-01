@@ -1,0 +1,64 @@
+/* The dashboards' "Setup 40% done · Continue" strip (SetupProgressBanner). */
+
+.setup-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  margin-block-end: var(--space-24);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-accent);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-accent-subtle-bg);
+}
+
+.setup-banner__text {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-subtle-foreground);
+}
+
+.setup-banner__bar {
+  overflow: hidden;
+  flex: 1 1 8rem;
+  max-inline-size: 16rem;
+  block-size: 0.5rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+}
+
+.setup-banner__bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-success);
+}
+
+.setup-banner__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-md);
+  background-color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-foreground);
+  text-decoration: none;
+}
+
+.setup-banner__link:hover {
+  filter: brightness(0.92);
+}
+
+.setup-banner__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Forward in a right-to-left page points left. */
+[dir="rtl"] .setup-banner__arrow {
+  transform: scaleX(-1);
+}

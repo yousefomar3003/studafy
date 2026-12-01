@@ -108,6 +108,9 @@ const DEFAULT_PUBLIC_PATHS = [
   // Public account deletion (ST-302): Google Play requires it to work without the app or a session.
   // The request is captcha-gated; its /confirm child authenticates with the emailed token.
   "/api/account/deletion-requests",
+  // The guided-setup reminder email's unsubscribe link (000274): the emailed token in the body is
+  // the credential, and the person may not be signed in on the device they read mail on.
+  "/api/setup/reminders/unsubscribe",
   // "Talk to us" sales inquiries from the marketing site: the visitor has no account. Captcha-gated
   // and rate-limited like registration; nothing else lives under /api/inquiries.
   "/api/inquiries",

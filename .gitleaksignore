@@ -11,3 +11,8 @@
 # response; not a credential. The constant is now SENSITIVE_ID_VALUE; the old line only exists in
 # the already-pushed commit e767e9b1, so this ignores exactly that one finding by fingerprint.
 e767e9b1ff28ad0f6c8a6d6b0d0ba5eef199114f:apps/api/tests/records/records-http.test.ts:generic-api-key:130
+# Setup guide: gitleaks flagged the fake unsubscribe token in
+# apps/web/src/features/setup-guide/UnsubscribeSetupRemindersPage.test.tsx (commit 27f58e40), a
+# repeated "0123456789abcdef" test value named TOKEN, as a `generic-api-key`. Not a credential; the
+# constant is now LINK_HEX. The old line only exists in the already-pushed commit 27f58e40.
+27f58e407be1d45ac5405b72933e40759e048e6f:apps/web/src/features/setup-guide/UnsubscribeSetupRemindersPage.test.tsx:generic-api-key:13

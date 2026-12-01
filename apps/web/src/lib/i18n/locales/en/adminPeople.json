@@ -821,6 +821,10 @@
     "title": "Import data",
     "intro": "Bring your whole school onto Studafy in four steps. Nobody needs an email: every student, parent and teacher gets a Studafy ID and signs in with it.",
     "history": "Past imports",
+    "setupGuide": {
+      "body": "These steps are part of your school's setup guide.",
+      "link": "See the whole checklist"
+    },
     "steps": {
       "setup": {
         "title": "Set up grades and sections",

@@ -7,6 +7,7 @@
  */
 
 import { DOMAIN_EVENTS } from "@studafy/constants";
+import { findSetupStep } from "@studafy/setup-guide";
 
 import {
   LICENSE_PAYMENT_TEMPLATES,
@@ -18,6 +19,7 @@ import {
   renderInvitationEmail,
   renderLicensePaymentEmail,
   renderSeatDriftEmail,
+  renderSetupReminderEmail,
   renderSubscriptionDunningEmail,
   renderVerificationEmail,
 } from "./templates";
@@ -53,12 +55,30 @@ const ACCOUNT_DELETION_ACTION_PATH = "/legal/delete-account/confirm#token={token
 const TERMS_PATH = "/terms";
 // The school portal's licence invoice page (apps/web features/license/InvoiceDetailPage).
 const LICENSE_INVOICE_PATH = "/portal/license/invoices/{invoiceId}";
+// The guided-setup checklist in the school portal (apps/web), and the public page that turns the
+// setup reminders off. The unsubscribe token rides in the fragment, like the one-time links above:
+// a mail scanner's GET must not unsubscribe anyone; the page calls the API when the person confirms.
+const SETUP_GUIDE_PATH = "/portal/setup";
+const SETUP_REMINDER_UNSUBSCRIBE_PATH = "/setup-reminders/unsubscribe#token={token}";
 
 /** The licence billing email payload the licence reminder job writes (000233). */
 type LicensePaymentPayload = Omit<LicensePaymentEmailData, "schoolName" | "invoiceUrl"> & {
   email: string;
   invoiceId: string;
 };
+
+/**
+ * The guided-setup reminder payload the setup reminder job writes (000274). schoolId and userId are
+ * correlation handles; doneCount counts skipped steps as finished.
+ */
+interface SetupReminderPayload {
+  email: string;
+  locale: "en" | "ar";
+  doneCount: number;
+  totalCount: number;
+  nextStepId: string | null;
+  unsubscribeToken: string;
+}
 
 interface InvitationPayload {
   email: string;
@@ -260,6 +280,29 @@ export function resolveEmail(
         }),
       };
     }
+    case DOMAIN_EVENTS.SETUP_REMINDER_EMAIL: {
+      const payload = row.payload as unknown as SetupReminderPayload;
+      const locale = payload.locale === "ar" ? "ar" : "en";
+      // A step id the list no longer has (renamed or removed since the event was written) links to
+      // the whole guide rather than to a page that may not exist.
+      const step = payload.nextStepId ? findSetupStep(payload.nextStepId) : undefined;
+      const guideUrl = `${context.frontendUrl}${SETUP_GUIDE_PATH}`;
+      return {
+        template: "setup-reminder",
+        recipient: payload.email,
+        content: renderSetupReminderEmail({
+          locale,
+          schoolName: context.schoolName,
+          doneCount: payload.doneCount,
+          totalCount: payload.totalCount,
+          nextStepTitle: step ? step.title[locale] : null,
+          nextStepWhy: step ? step.why[locale] : null,
+          nextStepUrl: step ? `${context.frontendUrl}${step.path}` : guideUrl,
+          guideUrl,
+          unsubscribeUrl: `${context.frontendUrl}${SETUP_REMINDER_UNSUBSCRIBE_PATH.replace("{token}", payload.unsubscribeToken)}`,
+        }),
+      };
+    }
     default:
       throw new Error(`no email template for outbox event ${row.event_name}`);
   }
@@ -295,4 +338,6 @@ export const EMAIL_EVENT_NAMES: readonly string[] = [
   DOMAIN_EVENTS.ACCOUNT_DELETED,
   DOMAIN_EVENTS.AI_STORE_PURCHASE_CONFIRMED,
   DOMAIN_EVENTS.LICENSE_PAYMENT_EMAIL,
+  // Guided-setup reminders (000274), written by the setup reminder job (../setup-reminders.ts).
+  DOMAIN_EVENTS.SETUP_REMINDER_EMAIL,
 ];

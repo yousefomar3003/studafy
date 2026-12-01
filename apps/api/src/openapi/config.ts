@@ -461,6 +461,13 @@ export const OPENAPI_DOCUMENT_CONFIG = {
         "mutations return the fresh unread count so a client's badge updates synchronously.",
     },
     {
+      name: "Setup Guide",
+      description:
+        "The guided setup for school staff: each role's checklist (school admin, principal, " +
+        "finance), computed from the school's data, with skippable steps and reminder-email " +
+        "switches. The reminder email's unsubscribe link is the one public endpoint.",
+    },
+    {
       name: "Subscriptions",
       description:
         "Subscription billing and plan management. Stripe-backed. Routes register even when " +

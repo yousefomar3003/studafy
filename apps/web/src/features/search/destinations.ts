@@ -154,6 +154,12 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("platform-health", "page", "/portal/platform/health", PLATFORM),
   entry("platform-flags", "page", "/portal/platform/flags", PLATFORM),
 
+  // The guided setup: the checklists of the school admin, the principal and finance.
+  entry("setup-guide", "page", "/portal/setup", {
+    requiredPermission: P.SETUP_GUIDE_USE,
+    ...SCHOOL,
+  }),
+
   // The school admin's console.
   entry("run-setup-wizard", "action", "/onboarding/setup", ADMIN),
   entry("admin-dashboard", "page", "/portal/admin", ADMIN),

@@ -32,6 +32,7 @@ const FINANCE_CATALOGS: readonly CatalogArea[] = ["finance", "financeReports"];
 // The school's license pages; the admin and principal dashboards also load it for their license tile.
 const LICENSE_CATALOGS: readonly CatalogArea[] = ["schoolLicense"];
 const ONBOARDING_CATALOGS: readonly CatalogArea[] = ["onboarding"];
+const SETUP_GUIDE_CATALOGS: readonly CatalogArea[] = ["setupGuide"];
 
 /**
  * `React.lazy` that also fetches the page's translation catalogs for the active language, in
@@ -635,6 +636,16 @@ const VerifyEmailPage = lazyWithCatalogs(
   ONBOARDING_CATALOGS,
   () => import("../routes/onboarding/VerifyEmailPage"),
 );
+// The guided setup checklist (school admin, principal, finance), and the public page its reminder
+// emails' unsubscribe link opens.
+const SetupGuidePage = lazyWithCatalogs(
+  SETUP_GUIDE_CATALOGS,
+  () => import("../features/setup-guide/SetupGuidePage"),
+);
+const UnsubscribeSetupRemindersPage = lazyWithCatalogs(
+  SETUP_GUIDE_CATALOGS,
+  () => import("../features/setup-guide/UnsubscribeSetupRemindersPage"),
+);
 const HelpHomePage = lazy(() => import("../features/help/HelpHomePage"));
 const HelpArticlePage = lazy(() => import("../features/help/HelpArticlePage"));
 
@@ -667,6 +678,9 @@ export const routes: RouteObject[] = [
           { path: "legal/delete-account/confirm", element: <ConfirmAccountDeletionPage /> },
           // Where the emailed school verification link lands (`/verify-email#token=...`).
           { path: "verify-email", element: <VerifyEmailPage /> },
+          // Where a setup reminder email's unsubscribe link lands
+          // (`/setup-reminders/unsubscribe#token=...`); the token is the credential.
+          { path: "setup-reminders/unsubscribe", element: <UnsubscribeSetupRemindersPage /> },
           // School sign-up: Google/Microsoft sign-in, then the application form and its status.
           // Public; /signup/apply is authorized by the API's applicant cookie, not RequireAuth.
           { path: "signup", element: <SignupPage /> },
@@ -737,6 +751,15 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <PortalPage /> },
+          {
+            // The guided setup: each setup role's checklist (school admin, principal, finance).
+            path: "setup",
+            element: (
+              <RequirePermission permission={PERMISSIONS.SETUP_GUIDE_USE}>
+                <SetupGuidePage />
+              </RequirePermission>
+            ),
+          },
           // Studafy platform console. Reads gate on platform:read (SUPER_ADMIN only); each write
           // is additionally refused server-side without platform:manage.
           ...(

@@ -95,7 +95,7 @@ describe.each<[string, string[]]>([
   ["STUDENT", ["Home", "Notifications", "Account"]],
   ["PARENT", ["Home", "Notifications", "Account"]],
   ["GUEST", ["Home", "Notifications", "Account"]],
-  ["FINANCE", ["Home", "Notifications", "Lists", "Account"]],
+  ["FINANCE", ["Home", "Notifications", "Lists", "Setup guide", "Account"]],
   ["SUPPORT_AGENT", ["Home", "Notifications", "Account"]],
 ])("PortalSidebar for %s", (role, expectedLabels) => {
   test(`renders exactly ${expectedLabels.join(", ")}`, async () => {

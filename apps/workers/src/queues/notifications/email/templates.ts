@@ -28,7 +28,8 @@ export type EmailTemplate =
   | "ai-store-purchase-confirmation"
   | "license-instalment-overdue"
   | "license-ai-stop-warning"
-  | "license-ai-stopped";
+  | "license-ai-stopped"
+  | "setup-reminder";
 
 export interface RenderedEmail {
   subject: string;
@@ -779,6 +780,121 @@ export function renderLicensePaymentEmail(data: LicensePaymentEmailData): Render
     (data.paymentLink ? button(data.paymentLink, copy.payOnline) : "") +
     button(data.invoiceUrl, copy.viewInvoice) +
     `<p style="color:#6b7480;font-size:12px">${escapeHtml(copy.footer)}</p>` +
+    `</div>`;
+  return { subject, text, html: shell(data.schoolName, bodyHtml) };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Guided-setup reminder (000274)
+// ---------------------------------------------------------------------------------------------------
+
+export interface SetupReminderEmailData {
+  locale: "en" | "ar";
+  schoolName: string;
+  /** The person's name, when known; the greeting is a plain "Hi," without it. */
+  recipientName?: string | null;
+  /** Steps done or skipped across the person's checklists. */
+  doneCount: number;
+  totalCount: number;
+  /** The first step still to do, in the recipient's language; null links to the guide instead. */
+  nextStepTitle: string | null;
+  /** One short line on why that step matters. */
+  nextStepWhy: string | null;
+  /** The page that does the next step (the guide when there is no next step). */
+  nextStepUrl: string;
+  /** The whole guided-setup checklist in the portal. */
+  guideUrl: string;
+  /** The public page that turns these reminders off (token in the fragment). */
+  unsubscribeUrl: string;
+}
+
+const SETUP_REMINDER_COPY = {
+  en: {
+    subject: (done: number, total: number, school: string) =>
+      `You're ${done} of ${total} done with setting up ${school} on Studafy`,
+    greeting: (name: string | null) => (name ? `Hi ${name},` : "Hi,"),
+    lead: (done: number, total: number, school: string) =>
+      `You're ${done} of ${total} done with setting up ${school} on Studafy. You can pick up right where you left off.`,
+    nextLabel: "Next step",
+    nextButton: "Open the next step",
+    guideButton: "Open the setup guide",
+    guideLink: "See the whole setup guide",
+    reason: (school: string) =>
+      `You get this because you help set up ${school} on Studafy. The reminders stop once setup is done.`,
+    unsubscribeQuestion: "Don't want these?",
+    unsubscribeLink: "Stop setup reminders",
+  },
+  ar: {
+    subject: (done: number, total: number, school: string) =>
+      `إعداد ${school} على Studafy: أنجزتم ${done} من ${total}`,
+    greeting: (name: string | null) => (name ? `مرحبًا ${name}،` : "مرحبًا،"),
+    lead: (done: number, total: number, school: string) =>
+      `أنجزتم ${done} من أصل ${total} من خطوات إعداد ${school} على Studafy، ويمكنكم المتابعة من حيث توقفتم.`,
+    nextLabel: "الخطوة التالية",
+    nextButton: "الانتقال إلى الخطوة التالية",
+    guideButton: "فتح دليل الإعداد",
+    guideLink: "عرض دليل الإعداد كاملًا",
+    reason: (school: string) =>
+      `تصلكم هذه الرسالة لأنكم تشاركون في إعداد ${school} على Studafy، وتتوقف التذكيرات عند اكتمال الإعداد.`,
+    unsubscribeQuestion: "لا تريدون هذه الرسائل؟",
+    unsubscribeLink: "إيقاف تذكيرات الإعداد",
+  },
+} as const;
+
+/**
+ * The guided-setup reminder (000274), in the recipient's language: how far they are ("4 of 10
+ * done"), the next step and why it matters, a button straight to that step, a link to the whole
+ * guide, and a one-click way to stop these reminders. Short and friendly on purpose: it nudges, it
+ * does not nag.
+ */
+export function renderSetupReminderEmail(data: SetupReminderEmailData): RenderedEmail {
+  const copy = SETUP_REMINDER_COPY[data.locale];
+  const subject = copy.subject(data.doneCount, data.totalCount, data.schoolName);
+  const greeting = copy.greeting(data.recipientName?.trim() || null);
+  const lead = copy.lead(data.doneCount, data.totalCount, data.schoolName);
+  const hasNext = data.nextStepTitle !== null;
+  const reason = copy.reason(data.schoolName);
+  const unsubscribe = `${copy.unsubscribeQuestion} ${copy.unsubscribeLink}`;
+
+  const text = [
+    greeting,
+    "",
+    lead,
+    "",
+    ...(hasNext
+      ? [
+          `${copy.nextLabel}: ${data.nextStepTitle}`,
+          ...(data.nextStepWhy ? [data.nextStepWhy] : []),
+          `${copy.nextButton}: ${data.nextStepUrl}`,
+          "",
+          `${copy.guideLink}: ${data.guideUrl}`,
+        ]
+      : [`${copy.guideButton}: ${data.guideUrl}`]),
+    "",
+    reason,
+    `${unsubscribe}: ${data.unsubscribeUrl}`,
+  ].join("\n");
+
+  const dir = data.locale === "ar" ? "rtl" : "ltr";
+  const align = dir === "rtl" ? "right" : "left";
+  const nextHtml = hasNext
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;background-color:#f5f6fa;border:1px solid #e3e6ef;border-radius:10px"><tr><td style="padding:16px 18px;text-align:${align}">` +
+      `<p style="margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:0.04em;color:#6b7280">${escapeHtml(copy.nextLabel)}</p>` +
+      `<p style="margin:0;font-size:16px;font-weight:600;color:${BRAND_NAVY}">${escapeHtml(data.nextStepTitle ?? "")}</p>` +
+      (data.nextStepWhy
+        ? `<p style="margin:6px 0 0;font-size:14px;color:#4b5563">${escapeHtml(data.nextStepWhy)}</p>`
+        : "") +
+      `</td></tr></table>` +
+      button(data.nextStepUrl, copy.nextButton) +
+      `<p style="margin:0 0 8px"><a href="${escapeHtml(data.guideUrl)}" style="color:${BRAND_NAVY};text-decoration:underline">${escapeHtml(copy.guideLink)}</a></p>`
+    : button(data.guideUrl, copy.guideButton);
+  const bodyHtml =
+    `<div dir="${dir}" style="text-align:${align}">` +
+    `<p style="margin:0 0 12px">${escapeHtml(greeting)}</p>` +
+    `<p style="margin:0">${escapeHtml(lead)}</p>` +
+    nextHtml +
+    `<p style="margin:24px 0 0;color:#6b7480;font-size:12px">${escapeHtml(reason)}<br>` +
+    `${escapeHtml(copy.unsubscribeQuestion)} <a href="${escapeHtml(data.unsubscribeUrl)}" style="color:#6b7480;text-decoration:underline">${escapeHtml(copy.unsubscribeLink)}</a></p>` +
     `</div>`;
   return { subject, text, html: shell(data.schoolName, bodyHtml) };
 }

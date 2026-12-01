@@ -1,7 +1,7 @@
 # Email deliverability (R-08)
 
 Transactional email (invitations, school email verification, account deletion, purchase
-confirmations, billing notices, sales and school-application mail) is sent through
+confirmations, billing notices, guided-setup reminders, sales and school-application mail) is sent through
 [Resend](https://resend.com) from `no-reply@send.studafy.com`.
 
 **Studafy sends no notification email.** Notifications go to the in-app inbox and to phone push
@@ -96,6 +96,35 @@ transactional channel and the "no notification email" rule above does not apply 
   `app.email_deliveries`; rendered by `renderLicensePaymentEmail`
   (`apps/workers/src/queues/notifications/email/templates.ts`). Suppressions, retries and
   idempotency keys apply as for every other transactional email.
+
+### Guided-setup reminder emails (onboarding, not notifications)
+
+A new school's staff are emailed when their guided-setup checklist stalls (migration 000274). This
+is onboarding mail with its own opt-outs, sent through this transactional channel like the licence
+emails; it is not part of the notification system:
+
+- **Who:** active, not archived people with an email who hold ORG_ADMIN, PRINCIPAL or FINANCE, at a
+  school created in the last 90 days (`SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS`, so long-running schools
+  never get a burst when the feature ships) that is not suspended, archived, the platform tenant or
+  an app-review tenant. One email per person, covering all their checklists ("4 of 14 done";
+  skipped steps count as done).
+- **Pace:** the daily job (`notifications-setup-reminders-daily`, 07:00 UTC = 10:00 in Jordan, on
+  the notifications queue) creates the person's `app.setup_reminders` row the first time their
+  checklist is unfinished (`first_eligible_at`). Reminder 1 is due a day later, reminder 2 at day 3,
+  reminder 3 at day 7, then one a week after the previous one. Never two within 2 days, and none
+  while the person made progress (done + skipped went up) in the last 48 hours. Each comparison has
+  an hour's slack for the daily run's start-time jitter. The schedule is
+  `apps/workers/src/queues/notifications/setup-reminder-pace.ts`.
+- **Stops:** for good once the person's checklist is complete, after 8 reminders, or once they
+  unsubscribe (the "Stop setup reminders" link, `/setup-reminders/unsubscribe#token=…`, or the
+  switch in the app); for the whole school while the admin has `setup_reminders_enabled` off.
+- **Sending:** the job writes one `setupGuide.reminderEmail` outbox event and advances
+  `emails_sent` / `last_sent_at` in the same transaction, with the row locked, so a rerun the same
+  day (or two workers at once) sends nothing twice. The email dispatcher renders it in the
+  person's language (theirs, then the school's, then English; Arabic is right-to-left) with a
+  button straight to the next step's page and a link to the whole guide (`/portal/setup`). Template
+  `setup-reminder` in `app.email_deliveries`, rendered by `renderSetupReminderEmail`. Suppressed
+  addresses are skipped by the dispatcher as for every other email.
 
 ## How sending is wired
 

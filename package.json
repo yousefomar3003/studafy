@@ -68,6 +68,7 @@
     "source-map-js": "1.2.2",
     "@grpc/grpc-js": "1.14.7",
     "@fastify/busboy": "3.2.5",
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.1",
+    "cross-spawn": "7.1.2"
   }
 }
