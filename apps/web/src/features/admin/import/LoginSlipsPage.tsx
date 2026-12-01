@@ -79,7 +79,8 @@ export function slipsWorkbook(
     sheetName: string;
     header: string[];
     separator: string;
-    signInUrl: string;
+    /** Where to sign in, for the last column: the phone app (these roles cannot use the web). */
+    signInWith: string;
     expires: (iso: string) => string;
     rightToLeft: boolean;
   },
@@ -96,7 +97,7 @@ export function slipsWorkbook(
         slip.usernames.join(" / "),
         slip.setupCode,
         options.expires(slip.expiresAt),
-        options.signInUrl,
+        options.signInWith,
       ]),
     ],
   };
@@ -120,7 +121,6 @@ export default function LoginSlipsPage() {
     mutationFn: () => issueLoginSlips(role, reprint),
     onSuccess: (issued) => setSlips(sortSlips(issued, i18n.language)),
   });
-  const signInUrl = `${window.location.origin}/auth/login`;
 
   const roleOptions = SLIP_ROLES.map((value) => ({
     value,
@@ -199,10 +199,10 @@ export default function LoginSlipsPage() {
                           t("adminPeople.loginSlips.id"),
                           t("adminPeople.loginSlips.code"),
                           t("adminPeople.loginSlips.columns.validUntil"),
-                          t("adminPeople.loginSlips.columns.signInAt"),
+                          t("adminPeople.loginSlips.columns.signInWith"),
                         ],
                         separator: t("adminPeople.common.listSeparator"),
-                        signInUrl,
+                        signInWith: t("adminPeople.loginSlips.signInWith"),
                         expires,
                         rightToLeft: i18n.dir() === "rtl",
                       }),
@@ -244,7 +244,6 @@ export default function LoginSlipsPage() {
               </dl>
               <p className="login-slip__how">
                 {t("adminPeople.loginSlips.how", {
-                  url: signInUrl,
                   date: formatDate(new Date(slip.expiresAt)),
                 })}
               </p>

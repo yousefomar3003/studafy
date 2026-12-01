@@ -113,6 +113,10 @@ describe("LoginSlipsPage", () => {
     expect(list.getByText("STU-100001")).toBeTruthy();
     expect(list.getByText("CODE-STU-100001")).toBeTruthy();
     expect(list.getByText("Grade 1 – A")).toBeTruthy();
+    // Students, parents, teachers and attendance officers sign in on the phone app, not the web.
+    const how = slips[0]?.querySelector(".login-slip__how")?.textContent ?? "";
+    expect(how).toContain("Open the Studafy app on your phone");
+    expect(how).not.toContain("/auth/login");
     expect(screen.getByText(/2 slips are ready/)).toBeTruthy();
     expect(posted).toEqual([{ role: "STUDENT" }]);
     await expectNoA11yViolations(document.body);
@@ -185,13 +189,15 @@ describe("LoginSlipsPage", () => {
         .trim()
         .split("\n");
       expect(rows[0]).toBe(
-        "Name,Class,Parent of,Studafy ID,One-time code,Code works until,Sign in at",
+        "Name,Class,Parent of,Studafy ID,One-time code,Code works until,Sign in with",
       );
       expect(rows.slice(1).map((row) => row.split(",").slice(0, 5))).toEqual([
         ["Ali Hassan", "Grade 1 – A", "", "STU-100001", "CODE-STU-100001"],
         ["Sara Hassan", "Grade 1 – B", "", "STU-100002", "CODE-STU-100002"],
       ]);
-      expect(rows[1]).toContain("/auth/login");
+      // These roles sign in on the phone app only; the web sign-in page is Google and Microsoft.
+      expect(rows[1]).toContain("The Studafy app on your phone");
+      expect(rows[1]).not.toContain("/auth/login");
     } finally {
       URL.createObjectURL = createObjectURL;
       URL.revokeObjectURL = revokeObjectURL;
