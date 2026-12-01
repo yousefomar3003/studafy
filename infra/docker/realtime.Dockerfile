@@ -44,6 +44,9 @@ WORKDIR /app
 # QA-073: the digest-pinned base keeps the Alpine packages it was published with, so take the
 # 3.x branch's published fixes (OpenSSL, musl, zlib) at build time; containers.yml fails the image
 # on any fixed HIGH. Same as infra/docker/web.Dockerfile.
+# Set to the release label by scripts/deploy/release.sh, so this layer is rebuilt every release
+# instead of coming from the Fly builder's cache with older packages.
+ARG APK_REFRESH
 RUN apk upgrade --no-cache
 
 

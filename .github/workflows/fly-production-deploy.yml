@@ -336,7 +336,7 @@ jobs:
           set -euo pipefail
           app=studafy-core-migrate
           flyctl deploy . --config infra/fly/migrate.toml --remote-only --build-only --push \
-            --image-label "$RELEASE"
+            --image-label "$RELEASE" --build-arg "APK_REFRESH=$RELEASE"
 
           # `machine run` applies the app's secrets but not migrate.toml's [env] (only `fly deploy`
           # does), so pass that table explicitly; migrate.toml stays its single source.
