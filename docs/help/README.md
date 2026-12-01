@@ -28,6 +28,23 @@ documents the rules. It is not published to the site (`publish: false`).
 - Slugs are `kebab-case`, lowercase ASCII, one noun phrase, no numbers unless
   they are part of the name (`onboarding-guide`, not `guide-v2`).
 
+## Arabic version
+
+- An article's Arabic text lives beside it in `<slug>.ar.md`
+  (`finance/fee-structure.md` → `finance/fee-structure.ar.md`). It holds the
+  body only: no frontmatter (the Arabic title, description and keywords stay in
+  the English file's `title_ar`, `description_ar` and `keywords_ar`). Start it
+  with `# <Arabic title>`.
+- Keep the same `#`/`##`/`###` headings in the same order as the English
+  article; `content.test.ts` checks it. Translate the meaning, not a summary,
+  and quote button and field names exactly as the Arabic UI shows them.
+- Register it next to its article in `apps/web/src/features/help/articles.ts`
+  (one import plus `rawAr` on the article's `ARTICLE_SOURCES` entry).
+- A reader using the app in Arabic gets the Arabic article. An article with no
+  `.ar.md` shows its Arabic title and description over the English text, with a
+  note that the Arabic version is coming.
+- Have a native Arabic speaker read new Arabic text before release.
+
 ## Frontmatter
 
 Every published file starts with a `---` block. Supported keys:

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { AuthProvider, createSessionStore } from "../../lib/auth";
+import { i18next } from "../../lib/i18n/i18next";
 import { expectNoA11yViolations } from "../../lib/test/axe";
 
 import {
@@ -11,6 +12,7 @@ import {
   categoryLabel,
   CATEGORY_ORDER,
   helpPath,
+  localizeArticle,
   searchArticles,
   searchHelpArticles,
 } from "./content";
@@ -42,6 +44,7 @@ const FIXTURE_ARTICLES: readonly HelpArticle[] = [
     action: null,
     order: 1,
     body: "# Onboarding guide\n\n## Step 1: School profile\n\nDescribe the school first.",
+    bodyAr: "# دليل الإعداد\n\n## الخطوة 1: ملف المدرسة\n\nصِف المدرسة أولًا.",
   },
   {
     slug: "invitations",
@@ -56,6 +59,7 @@ const FIXTURE_ARTICLES: readonly HelpArticle[] = [
     action: "invite-staff",
     order: 2,
     body: "Invitations are how anyone joins the school.",
+    bodyAr: null,
   },
   {
     slug: "timetable",
@@ -70,6 +74,7 @@ const FIXTURE_ARTICLES: readonly HelpArticle[] = [
     action: null,
     order: 1,
     body: "A timetable needs periods and subjects.",
+    bodyAr: null,
   },
 ];
 
@@ -94,6 +99,7 @@ mock.module("./articles", () => ({
   CATEGORY_ORDER,
   categoryLabel,
   helpPath,
+  localizeArticle,
 }));
 
 async function loadHomePage(): Promise<ComponentType> {
@@ -244,6 +250,36 @@ describe("help center pages", () => {
 
     expect(screen.getAllByRole("heading", { name: "Onboarding guide" })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  test("in Arabic, an article with an Arabic version is shown in Arabic, right to left", async () => {
+    await i18next.changeLanguage("ar");
+    try {
+      renderInMain(await loadArticlePage(), "/help/onboarding-guide");
+
+      expect(screen.getByRole("heading", { level: 1, name: "دليل الإعداد" })).toBeTruthy();
+      const step = screen.getByRole("heading", { name: "الخطوة 1: ملف المدرسة" });
+      expect(step.getAttribute("id")).toBe("الخطوة-1-ملف-المدرسة");
+      expect(step.closest("[dir]")?.getAttribute("dir")).toBe("rtl");
+      expect(screen.queryByText("Describe the school first.")).toBeNull();
+    } finally {
+      await i18next.changeLanguage("en");
+    }
+  });
+
+  test("in Arabic, an article not yet translated says so above the English text", async () => {
+    await i18next.changeLanguage("ar");
+    try {
+      renderInMain(await loadArticlePage(), "/help/invitations");
+
+      expect(screen.getByRole("heading", { level: 1, name: "الدعوات" })).toBeTruthy();
+      expect(
+        screen.getByText("هذا الدليل متوفر بالإنجليزية حاليًا، والنسخة العربية قيد الإعداد."),
+      ).toBeTruthy();
+      expect(screen.getByText("Invitations are how anyone joins the school.")).toBeTruthy();
+    } finally {
+      await i18next.changeLanguage("en");
+    }
   });
 
   test("article page shows a not-found state for an unknown slug", async () => {

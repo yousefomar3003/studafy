@@ -25,6 +25,9 @@ export interface HelpArticle {
   order: number;
   /** Markdown body, frontmatter removed. */
   body: string;
+  /** The Arabic body from the sibling `<slug>.ar.md` file, or `null` when the article has no
+   * Arabic version yet. Same `##` sections as `body`, in Arabic. */
+  bodyAr: string | null;
 }
 
 /** A ranked help-search hit for the global search palette. */

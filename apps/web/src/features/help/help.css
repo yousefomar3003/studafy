@@ -169,6 +169,14 @@
   color: var(--color-muted-foreground);
 }
 
+.help-article__notice {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
 /* --- Inline content styles --- */
 
 .help-content {

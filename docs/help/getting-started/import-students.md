@@ -47,23 +47,29 @@ From your `Home` page, click `Manage students →`, then `Import CSV`.
 
 ## Prepare the file
 
-Click `Download CSV template` for a file with the expected columns.
+Click `Download Excel template` for a workbook with the expected columns,
+dropdowns for your grades and sections, and instructions inside. You can also
+click `CSV template` and fill in a CSV file instead.
 
-- **Required:** Admission number, Student email, First name, Last name.
-- **Optional:** Middle name, Preferred name, Date of birth (`YYYY-MM-DD`),
-  Status, Parent email, Parent name, Parent relationship.
+- **Required:** Admission number, First name, Last name.
+- **Optional:** Student email, Middle name, Preferred name, Date of birth
+  (`YYYY-MM-DD`), Status, Grade, Section, Family number, the Arabic names, and
+  up to two parents (email, name, relationship and phone for each).
+- Nobody needs an email. Students and parents without one sign in with their
+  Studafy ID.
 - Status is one of `applicant`, `enrolled`, `suspended`, `graduated`,
   `withdrawn` or `archived`. A blank status makes a new student an applicant.
 - Parent relationship is one of `mother`, `father`, `guardian`,
-  `step_parent`, `grandparent`, `sibling` or `other`. Give Parent email and
-  Parent relationship together, or leave both out.
+  `step_parent`, `grandparent`, `sibling` or `other`. Arabic words such as
+  أم or أب work too. A parent needs a name or an email, a relationship and a
+  phone number; a row that gives a parent without them is rejected.
 
 Your school's student record fields can be extra columns. Document fields
 cannot be imported: upload those files on each student's Records tab.
 
 ## Upload and match columns
 
-1. Choose your file under **Student CSV file**.
+1. Choose your file under **Student file (Excel or CSV)**.
 2. Under **Match your columns**, check which column of your file feeds each
    field. Studafy suggests a match and shows how sure it is. Pick `Not mapped`
    for a field your file does not have.
@@ -121,3 +127,16 @@ who, the outcome, and the original file.
   import created or updated (and the parents it created) get the values. Click
   `Preview` to see exactly what would be written, then `Write to N people` to
   save it.
+
+## Common mistakes
+
+- Dates left in Excel's default format instead of `YYYY-MM-DD`, so every
+  Date of birth fails. The Excel template avoids this.
+- Changing a column match and confirming without clicking `Apply mapping`, so
+  the file is still checked with the old mapping.
+- Giving a parent without a relationship or phone number, which turns the row
+  into an error.
+- Reusing another student's admission number, which updates that student
+  instead of creating a new one.
+- Expecting a parent who already has an account to be linked automatically.
+  Link them by hand after the import.
