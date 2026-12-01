@@ -377,6 +377,11 @@
     "summarySentence": "{{items}}.",
     "allClear": "Nothing needs your attention right now.",
     "unavailable": "Couldn't load",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "setupBanner": {
+      "label": "Setup progress",
+      "progress": "Setup {{percent}} done",
+      "continue": "Continue"
+    }
   }
 }

@@ -1,0 +1,57 @@
+{
+  "title": "Setup guide",
+  "intro": "The steps that get your school ready on Studafy, in order. Each one opens the page that does it, and ticks itself off once your school's data shows it is done.",
+  "loading": "Loading your setup checklist…",
+  "error": "We couldn't load your setup checklist. Please try again.",
+  "retry": "Try again",
+  "empty": "There is no setup checklist for your role.",
+  "overall": "Overall progress",
+  "progress": "{{done}} of {{total}} done",
+  "next": {
+    "label": "Next step",
+    "start": "Start",
+    "continue": "Continue"
+  },
+  "status": {
+    "done": "Done",
+    "skipped": "Not needed",
+    "todo": "To do"
+  },
+  "open": "Open",
+  "openLabel": "Open: {{step}}",
+  "skip": "Not needed",
+  "skipLabel": "Mark \"{{step}}\" as not needed",
+  "undo": "Undo",
+  "undoLabel": "Put \"{{step}}\" back on the list",
+  "skipError": "We couldn't save that change. Please try again.",
+  "importData": {
+    "body": "Students, teachers and login slips are easiest from Import data, which takes you through them in order.",
+    "link": "Open Import data"
+  },
+  "complete": {
+    "title": "Your school is set up",
+    "body": "Every step is done or marked not needed. Well done. You can come back here any time."
+  },
+  "reminders": {
+    "heading": "Reminder emails",
+    "me": "Email me reminders",
+    "meHint": "Now and then, a short email with your next step, until your checklist is finished.",
+    "schoolOff": "Your school has turned setup reminders off, so none are sent for now.",
+    "school": "Send setup reminders to this school's staff",
+    "schoolHint": "School admins, principals and finance staff get reminders about their own steps.",
+    "error": "We couldn't save your reminder setting. Please try again."
+  },
+  "unsubscribe": {
+    "seoTitle": "Stop setup reminder emails",
+    "seoDescription": "Stop the emails that remind you about your school's Studafy setup steps.",
+    "title": "Stop setup reminder emails",
+    "body": "Press the button to stop the emails that remind you about your school's setup steps. Other emails from Studafy are not affected.",
+    "submit": "Stop setup reminder emails",
+    "doneTitle": "Setup reminders are off",
+    "doneBody": "We won't send you setup reminder emails any more. You can turn them back on from the setup guide after you sign in.",
+    "linkIncomplete": "This link is incomplete. Copy the whole link from the email.",
+    "linkInvalid": "This link is not valid. It may be from an old email. You can turn reminders off from the setup guide after you sign in.",
+    "error": "Something went wrong. Please try again.",
+    "signIn": "Sign in"
+  }
+}

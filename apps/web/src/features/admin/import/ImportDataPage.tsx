@@ -27,7 +27,8 @@ const STEPS: readonly Step[] = [
  * onto Studafy, in the order that works -- grades and sections first (so students land in their
  * class), then students with their parents from the Excel template, then teachers, then printing
  * everyone's login slips. Each step is a card that links to the page that does it; past imports
- * sit in the header, out of the way of the steps.
+ * sit in the header, out of the way of the steps. The same steps are on the school admin's setup
+ * guide checklist (`/portal/setup`), which the intro links back to.
  */
 export default function ImportDataPage() {
   const { t } = useTranslation();
@@ -41,6 +42,12 @@ export default function ImportDataPage() {
         <div className="import-data__heading">
           <h1>{t("adminPeople.importData.title")}</h1>
           <p className="import-data__intro">{t("adminPeople.importData.intro")}</p>
+          {permissions.has(PERMISSIONS.SETUP_GUIDE_USE) ? (
+            <p className="import-data__intro import-data__guide">
+              {t("adminPeople.importData.setupGuide.body")}{" "}
+              <Link to="/portal/setup">{t("adminPeople.importData.setupGuide.link")}</Link>
+            </p>
+          ) : null}
         </div>
         <Link className="import-data__button" to="/portal/admin/students/imports">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">

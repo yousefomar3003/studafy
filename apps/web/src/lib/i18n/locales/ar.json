@@ -415,6 +415,11 @@
     "summarySentence": "{{items}}.",
     "allClear": "لا شيء يحتاج إلى اهتمامك الآن.",
     "unavailable": "تعذّر التحميل",
-    "shortcuts": "اختصارات"
+    "shortcuts": "اختصارات",
+    "setupBanner": {
+      "label": "تقدّم الإعداد",
+      "progress": "اكتمل الإعداد بنسبة {{percent}}",
+      "continue": "تابع"
+    }
   }
 }

@@ -173,6 +173,10 @@ const EXEMPT_PATHS = [
   // activation — no ambient cookie or header a cross-site page could ride on. Prefix match, so
   // this does not cover the Bearer-authenticated /api/account/deletion.
   "/api/account/deletion-requests",
+  // The guided-setup reminder unsubscribe link (000274): authenticated by the emailed token in the
+  // body, no ambient cookie or header; a forged call can only turn off reminders for a token the
+  // forger already holds.
+  "/api/setup/reminders/unsubscribe",
   // "Talk to us" sales inquiries, same posture as registration: no ambient authority a cross-site
   // page could ride on, and a forged POST can only file an inquiry anyone could file directly.
   "/api/inquiries",

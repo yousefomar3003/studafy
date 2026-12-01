@@ -193,6 +193,8 @@ export const ROUTE_CLASS_MAP: Record<string, RouteClass> = {
   "/api/auth/oauth/google/school-application/*": "auth-strict",
   "/api/auth/oauth/microsoft/school-application/*": "auth-strict",
   "/api/account/deletion-requests/confirm": "auth-strict",
+  // Guided-setup reminder unsubscribe link (000274): public, consumes a bearer token, IP-scoped.
+  "/api/setup/reminders/unsubscribe": "auth-strict",
   "/api/auth/oauth/google/start": "auth-strict",
   "/api/auth/oauth/google/callback": "auth-strict",
   // Every other sign-in step (QA-028): Microsoft and mock start/callback, and the mobile

@@ -119,13 +119,13 @@ export const PORTAL_NAV_ITEMS: readonly PortalNavItem[] = [
     schoolScoped: true,
   },
   {
-    // The academic setup checklist (quick setup, grades, subjects, sections, teachers, publish).
-    // Held by PRINCIPAL and ORG_ADMIN, who can act on it; read-only viewers reach academic setup
-    // from the principal dashboard instead.
+    // The guided setup: one checklist per setup role (school admin, principal, finance), each step
+    // linking to the page that does it -- academic setup among them, which is also on the
+    // principal dashboard. Held by ORG_ADMIN, PRINCIPAL and FINANCE.
     id: "setupGuide",
     labelKey: "nav.setupGuide",
-    to: "/portal/principal/academic-setup",
-    requiredPermission: PERMISSIONS.ACADEMIC_CONFIG_MANAGE,
+    to: "/portal/setup",
+    requiredPermission: PERMISSIONS.SETUP_GUIDE_USE,
     schoolScoped: true,
   },
   { id: "account", labelKey: "nav.account", to: "/account" },
@@ -164,9 +164,9 @@ export function withRoleHome(
 
 /**
  * The one item to highlight for `pathname`: every section stays highlighted on its sub-pages
- * (`/portal/admin/timetable` keeps "Admin" active), and when two items match (a principal's Home is
- * `/portal/principal`, the setup guide `/portal/principal/academic-setup`) the more specific one
- * wins. `/portal` itself only matches exactly, since it prefixes every route.
+ * (`/portal/admin/timetable` keeps "Admin" active), and when two items match (one item's path
+ * nested under another's) the more specific one wins. `/portal` itself only matches exactly, since
+ * it prefixes every route.
  */
 export function activePortalNavItem(
   items: readonly PortalNavItem[],

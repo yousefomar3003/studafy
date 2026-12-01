@@ -32,6 +32,11 @@
   color: var(--color-muted-foreground);
 }
 
+.import-data__guide {
+  margin-block-start: var(--space-8);
+  font-size: var(--font-size-sm);
+}
+
 /* A link that reads as a secondary button, the same look as the UI kit's. */
 .import-data__button {
   display: inline-flex;

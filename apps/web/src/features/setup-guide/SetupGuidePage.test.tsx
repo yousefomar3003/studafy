@@ -1,0 +1,273 @@
+import { findSetupStep } from "@studafy/setup-guide";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
+import { afterEach, describe, expect, mock, test } from "bun:test";
+import { MemoryRouter } from "react-router-dom";
+
+import { AuthProvider } from "../../lib/auth";
+import { i18next } from "../../lib/i18n/i18next";
+import { expectNoA11yViolations } from "../../lib/test/axe";
+import { createTestSessionStore } from "../../lib/test/session";
+
+import { allSteps, progressFixture } from "./progress-fixtures";
+import { IMPORT_DATA_STEP_IDS } from "./queries";
+
+import type { SetupProgress } from "./queries";
+import type { ComponentType } from "react";
+
+/** The setup guide page. `../../lib/api` is stubbed; the progress comes from the real checklist. */
+
+let current: SetupProgress = progressFixture(["ORG_ADMIN"]);
+
+const getMock = mock((_path: string) => Promise.resolve<unknown>({ data: current }));
+const putMock = mock((_path: string, _init?: unknown) =>
+  Promise.resolve<unknown>({ data: current }),
+);
+mock.module("../../lib/api", () => ({ api: { GET: getMock, PUT: putMock } }));
+
+const loadPage = async (): Promise<ComponentType> => (await import("./SetupGuidePage")).default;
+
+async function renderPage(roles: readonly string[] = ["ORG_ADMIN"]) {
+  const Page = await loadPage();
+  const store = await createTestSessionStore(roles);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <AuthProvider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <main>
+            <Page />
+          </main>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </AuthProvider>,
+  );
+}
+
+afterEach(async () => {
+  cleanup();
+  getMock.mockClear();
+  putMock.mockClear();
+  putMock.mockImplementation(() => Promise.resolve({ data: current }));
+  current = progressFixture(["ORG_ADMIN"]);
+  await act(() => i18next.changeLanguage("en"));
+});
+
+const section = (name: string) => screen.getByRole("region", { name });
+
+describe("SetupGuidePage", () => {
+  test("shows one section per role with its progress, and the overall progress", async () => {
+    current = progressFixture(["ORG_ADMIN", "PRINCIPAL"], {
+      school_profile: "done",
+      academic_year: "done",
+      grades_sections: "done",
+      finance_access: "skipped",
+      grading_system: "done",
+    });
+    await renderPage(["ORG_ADMIN", "PRINCIPAL"]);
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    expect(admin.textContent).toContain("4 of 10 done");
+    const principal = section("Principal");
+    expect(principal.textContent).toContain("1 of 9 done");
+    expect(section("Overall progress").textContent).toContain("5 of 19 done");
+
+    const bar = within(admin).getByRole("progressbar");
+    expect(bar.getAttribute("aria-valuenow")).toBe("4");
+    expect(bar.getAttribute("aria-valuemax")).toBe("10");
+  });
+
+  test("puts the next step first, with a Continue button to its page", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "Add grades and sections" });
+    expect(next.textContent).toContain("Next step");
+    expect(next.textContent).toContain("Students, timetables and marks are organised by section.");
+    const button = within(next).getByRole("link", { name: "Continue" });
+    expect(button.getAttribute("href")).toBe("/portal/principal/sections");
+
+    // It comes before every checklist, and is marked as the current step in its own.
+    const regions = screen
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-labelledby"));
+    expect(regions.indexOf("setup-next-heading")).toBeLessThan(
+      regions.indexOf("setup-section-ORG_ADMIN"),
+    );
+    const currentStep = section("School admin").querySelector('[aria-current="step"]');
+    expect(currentStep?.textContent).toContain("Add grades and sections");
+  });
+
+  test("says Start when nothing is done yet", async () => {
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "Set up the school profile" });
+    expect(within(next).getByRole("link", { name: "Start" })).toBeTruthy();
+  });
+
+  test("shows each step's state", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", finance_access: "skipped" });
+    await renderPage();
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    const items = within(admin).getAllByRole("listitem");
+    expect(items[0]!.textContent).toContain("✓");
+    expect(items[0]!.textContent).toContain("Done");
+    expect(items[5]!.textContent).toContain("Not needed");
+    expect(items[6]!.textContent).toContain("To do");
+  });
+
+  test("Not needed skips a step, and Undo puts it back, using the returned progress", async () => {
+    current = progressFixture(["ORG_ADMIN"]);
+    const skipped = progressFixture(["ORG_ADMIN"], { finance_access: "skipped" });
+    putMock.mockImplementationOnce(() => Promise.resolve({ data: skipped }));
+    await renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: 'Mark "Give someone the finance role" as not needed',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(putMock).toHaveBeenCalledWith("/api/setup/steps/{stepId}/skip", {
+        params: { path: { stepId: "finance_access" } },
+        body: { skipped: true },
+      });
+    });
+    expect((await screen.findByRole("region", { name: "School admin" })).textContent).toContain(
+      "1 of 10 done",
+    );
+    // A required step has no skip button.
+    expect(
+      screen.queryByRole("button", { name: 'Mark "Set up the school profile" as not needed' }),
+    ).toBeNull();
+
+    putMock.mockImplementationOnce(() => Promise.resolve({ data: progressFixture(["ORG_ADMIN"]) }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: 'Put "Give someone the finance role" back on the list',
+      }),
+    );
+    await waitFor(() => {
+      expect(putMock).toHaveBeenLastCalledWith("/api/setup/steps/{stepId}/skip", {
+        params: { path: { stepId: "finance_access" } },
+        body: { skipped: false },
+      });
+    });
+    await waitFor(() => {
+      expect(section("School admin").textContent).toContain("0 of 10 done");
+    });
+  });
+
+  test("a failed skip says so", async () => {
+    putMock.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+    await renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: 'Mark "Give someone the finance role" as not needed',
+      }),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't save");
+  });
+
+  test("the reminder switches call the API", async () => {
+    current = progressFixture(["ORG_ADMIN"], {}, { school: true, mine: true });
+    putMock.mockImplementation((path: string) =>
+      Promise.resolve({
+        data: progressFixture(
+          ["ORG_ADMIN"],
+          {},
+          path === "/api/setup/reminders/me" ? { mine: false } : { school: false },
+        ),
+      }),
+    );
+    await renderPage();
+
+    const mine = await screen.findByRole("switch", { name: "Email me reminders" });
+    expect((mine as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(mine);
+    await waitFor(() => {
+      expect(putMock).toHaveBeenCalledWith("/api/setup/reminders/me", { body: { enabled: false } });
+    });
+    await waitFor(() => {
+      expect(
+        (screen.getByRole("switch", { name: "Email me reminders" }) as HTMLInputElement).checked,
+      ).toBe(false);
+    });
+
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Send setup reminders to this school's staff" }),
+    );
+    await waitFor(() => {
+      expect(putMock).toHaveBeenCalledWith("/api/setup/reminders/school", {
+        body: { enabled: false },
+      });
+    });
+  });
+
+  test("only those who manage the school's settings get the school's switch", async () => {
+    current = progressFixture(["FINANCE"]);
+    await renderPage(["FINANCE"]);
+
+    expect(await screen.findByRole("switch", { name: "Email me reminders" })).toBeTruthy();
+    expect(
+      screen.queryByRole("switch", { name: "Send setup reminders to this school's staff" }),
+    ).toBeNull();
+    expect(section("Finance").textContent).toContain("0 of 5 done");
+  });
+
+  test("points the school admin to Import data while its steps are to do", async () => {
+    await renderPage();
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    expect(within(admin).getByRole("link", { name: "Open Import data" }).getAttribute("href")).toBe(
+      "/portal/admin/import",
+    );
+  });
+
+  test("the Import data steps are real checklist steps of the school admin", () => {
+    for (const id of IMPORT_DATA_STEP_IDS) expect(findSetupStep(id)?.role).toBe("ORG_ADMIN");
+  });
+
+  test("congratulates when everything is done or not needed", async () => {
+    current = progressFixture(["ORG_ADMIN"], {
+      ...allSteps(["ORG_ADMIN"], "done"),
+      finance_access: "skipped",
+    });
+    await renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Your school is set up" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Every step is done");
+    expect(screen.queryByRole("link", { name: /^(Start|Continue)$/ })).toBeNull();
+    expect(section("Overall progress").textContent).toContain("10 of 10 done");
+  });
+
+  test("shows the steps in Arabic when the interface is in Arabic", async () => {
+    await act(() => i18next.changeLanguage("ar"));
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "أكمل ملف المدرسة" });
+    expect(within(next).getByRole("link", { name: "ابدأ" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "مسؤول المدرسة" })).toBeTruthy();
+  });
+
+  test("offers a retry when the checklist cannot load", async () => {
+    getMock.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+    await renderPage();
+
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't load");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("region", { name: "School admin" })).toBeTruthy();
+  });
+
+  test("has no accessibility violations", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", finance_access: "skipped" });
+    const { container } = await renderPage();
+    await screen.findByRole("region", { name: "School admin" });
+    await expectNoA11yViolations(container);
+  });
+});

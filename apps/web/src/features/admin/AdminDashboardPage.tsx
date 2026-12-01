@@ -8,6 +8,7 @@ import { useFormatters, useTranslation } from "../../lib/i18n";
 import { LicenseTile } from "../license/LicenseTile";
 import { StudentAiProgrammeTile } from "../license/StudentAiProgrammeTile";
 import { useMissingSummaryQuery } from "../records/missing/queries";
+import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
 import { useAttendanceTodayQuery, useUserStatusCountsQuery } from "./queries";
 import { StorageUsageTile } from "./tiles/StorageUsageTile";
@@ -164,6 +165,8 @@ export default function AdminDashboardPage() {
   return (
     <>
       <HomeHeader title={t("adminSchool.dashboard.title")} summary={summary} />
+
+      <SetupProgressBanner />
 
       <HomeShortcutGroups
         groups={ADMIN_LINK_GROUPS.map((group) => ({

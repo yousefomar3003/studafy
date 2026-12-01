@@ -45,6 +45,7 @@ import {
 import { createFcmSender } from "./queues/notifications/push";
 import { startPushConsumer } from "./queues/notifications/push-consumer";
 import { startSchoolEventNotifier } from "./queues/notifications/school-events";
+import { scheduleSetupRemindersJob } from "./queues/notifications/setup-reminders-scheduler";
 import { startRelay } from "./queues/outbox-relay";
 import { scheduleReportExpiryJob } from "./queues/reports";
 import { QUEUE_REGISTRY } from "./registry";
@@ -323,6 +324,11 @@ const announcementPublishRedis = createRedisConnection(env);
 void scheduleAnnouncementPublishJob(announcementPublishRedis).then(() =>
   announcementPublishRedis.disconnect(),
 );
+
+// Guided-setup reminder scheduler (000274): idempotently register the daily 07:00 UTC (10:00 in
+// Jordan) run on the notifications queue that queues the setup reminder emails.
+const setupRemindersRedis = createRedisConnection(env);
+void scheduleSetupRemindersJob(setupRemindersRedis).then(() => setupRemindersRedis.disconnect());
 
 // Tenant-closure sweep scheduler (ST-268): idempotently register the daily 08:30 sweep on the
 // maintenance queue, after dunning and seat reconciliation so a school suspended overnight is

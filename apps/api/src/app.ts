@@ -191,6 +191,7 @@ import {
 } from "./modules/school-applications";
 import { schoolEventRoutes } from "./modules/school-events";
 import { searchRoutes } from "./modules/search";
+import { setupGuidePublicRoutes, setupGuideRoutes } from "./modules/setup";
 import { storageRoutes } from "./modules/storage";
 import {
   checkoutRoutes,
@@ -736,6 +737,12 @@ export function createApp({
     app.route("/", emailVerificationRoutes(database, logger, provisioningErpNextClient));
   }
 
+  // Guided setup: the reminder email's unsubscribe link -- public, no authentication, the emailed
+  // token is the credential. Rate-limited (auth-strict class).
+  if (database) {
+    app.route("/", setupGuidePublicRoutes(database));
+  }
+
   // Both payment adapters, one slot per provider. Subscription checkout and online fee collection
   // pick between them by the school's region (ST-298); each provider's webhook has its own path.
   const paymentProviders = { stripe: stripeProvider, tap: tapProvider, tapCountries };
@@ -1119,6 +1126,13 @@ export function createApp({
   // (migration 000083), so the rule holds regardless of caller.
   if (database) {
     app.route("/", notificationPreferencesRoutes(database));
+  }
+
+  // Guided setup (000274): each school role's setup checklist, computed from the school's data, its
+  // skips and the reminder-email switches. Gated on setupGuide:use; the school-wide switch on
+  // organization:manageSettings.
+  if (database) {
+    app.route("/", setupGuideRoutes(database));
   }
 
   // Student profiles (CRUD). Demographics, guardians, and admission data with finance-visible

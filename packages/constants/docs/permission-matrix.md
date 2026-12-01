@@ -80,6 +80,7 @@ Source of truth: `src/permissions.ts` (`PERMISSIONS`, `ROLE_PERMISSIONS`). Regen
 | `report:viewFinancial`           | ✅          | ✅        |           |                    | ✅      |            |         |        |       |               |
 | `aiRevenueShare:read`            | ✅          | ✅        | ✅        |                    | ✅      |            |         |        |       |               |
 | `approval:review`                | ✅          | ✅        | ✅        |                    |         |            |         |        |       |               |
+| `setupGuide:use`                 | ✅          | ✅        | ✅        |                    | ✅      |            |         |        |       |               |
 | `principalDashboard:view`        | ✅          | ✅        | ✅        |                    |         |            |         |        |       |               |
 | `attendanceDashboard:view`       | ✅          | ✅        | ✅        | ✅                 |         | ✅         |         |        |       |               |
 | `calendarEvent:read`             | ✅          | ✅        | ✅        | ✅                 |         | ✅         |         |        |       |               |

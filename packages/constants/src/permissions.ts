@@ -103,6 +103,11 @@ export const PERMISSIONS = {
 
   APPROVAL_REVIEW: "approval:review",
 
+  // The guided setup (000274): seeing one's own setup checklists and progress, and marking a
+  // skippable step of a role one holds as not needed. Held by the roles that have a checklist
+  // (school admin, principal, finance); which steps a caller sees still follows their roles.
+  SETUP_GUIDE_USE: "setupGuide:use",
+
   // Opening the school-leadership dashboard (/portal/principal and its discipline, attendance and
   // evaluation pages). Split out from `organization:manageSettings` so a PRINCIPAL reaches those
   // pages without also getting the ops-facing admin console (users, invitations, settings).
@@ -457,6 +462,7 @@ const GUEST_PERMISSIONS: readonly Permission[] = [PERMISSIONS.COURSE_READ, PERMI
 // migration 000120 widened to include PRINCIPAL.
 const PRINCIPAL_PERMISSIONS: readonly Permission[] = [
   PERMISSIONS.PRINCIPAL_DASHBOARD_VIEW,
+  PERMISSIONS.SETUP_GUIDE_USE,
   PERMISSIONS.LICENSE_READ,
   PERMISSIONS.LICENSE_MANAGE,
   PERMISSIONS.ATTENDANCE_DASHBOARD_VIEW,
@@ -576,6 +582,8 @@ const FINANCE_PERMISSIONS: readonly Permission[] = [
   PERMISSIONS.CUSTOM_LIST_USE,
   // The Student AI revenue share per period: collected, the share, credited or paid out (000237).
   PERMISSIONS.AI_REVENUE_SHARE_READ,
+  // Their own guided-setup checklist (000274).
+  PERMISSIONS.SETUP_GUIDE_USE,
 ];
 
 const SUPPORT_AGENT_PERMISSIONS: readonly Permission[] = [

@@ -573,6 +573,12 @@ const EXPECTED_MUTATING_ROUTES = [
   "PUT /api/notification-preferences/quiet-hours",
   "PUT /api/notification-preferences/language",
   "POST /api/notifications/test",
+  // Guided setup (000274). Each writes its audit row inside its own transaction when something
+  // changed (modules/setup/service.ts); the unsubscribe link's row names the token's owner.
+  "PUT /api/setup/steps/{stepId}/skip",
+  "PUT /api/setup/reminders/me",
+  "PUT /api/setup/reminders/school",
+  "POST /api/setup/reminders/unsubscribe",
   // School billing portal (ST-137). Cancellation is the one mutating pair in this feature; the
   // GET overview/invoices and the POST portal-session route stay on the `app` naming convention the
   // rest of the subscriptions module uses (see the NOTE above), matching the checkout routes'

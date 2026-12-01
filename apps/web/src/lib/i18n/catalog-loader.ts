@@ -32,6 +32,7 @@ export type CatalogArea =
   | "search"
   | "customLists"
   | "examWeeks"
+  | "setupGuide"
   | "marketingPages";
 
 type Catalog = Record<string, unknown>;
@@ -67,6 +68,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     search: () => import("./locales/en/search.json"),
     customLists: () => import("./locales/en/customLists.json"),
     examWeeks: () => import("./locales/en/examWeeks.json"),
+    setupGuide: () => import("./locales/en/setupGuide.json"),
     marketingPages: () => import("./locales/en/marketingPages.json"),
   },
   ar: {
@@ -86,6 +88,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     search: () => import("./locales/ar/search.json"),
     customLists: () => import("./locales/ar/customLists.json"),
     examWeeks: () => import("./locales/ar/examWeeks.json"),
+    setupGuide: () => import("./locales/ar/setupGuide.json"),
     marketingPages: () => import("./locales/ar/marketingPages.json"),
   },
 };
