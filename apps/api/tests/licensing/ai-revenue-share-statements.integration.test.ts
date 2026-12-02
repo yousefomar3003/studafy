@@ -374,7 +374,17 @@ describe("collected months -> monthly statement -> approval -> payment -> settle
       });
       // Another parent paid only part of theirs (below): nothing is collected for it.
 
-      // The licence in force (its first instalment paid): seats cover their holders.
+      // The licence in force (its first instalment paid): seats cover their holders. It is paid
+      // after its grace period, so its own revenue share is forfeited and the statement below holds
+      // only the student-months. Without pinning the grace period, whether `now` falls inside the
+      // default 30 days of the instalment's due date depends on today's date (the licence starts
+      // tomorrow), and an on-time payment adds a licence share to the statement.
+      await asAdmin(
+        f.schoolId,
+        (tx) => tx`
+          UPDATE app.school_licenses SET nonpayment_grace_days = 1 WHERE id = ${f.licenseId}::uuid
+        `,
+      );
       await as(f.schoolId, operator, (tx) =>
         recordPayment(
           tx,
