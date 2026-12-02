@@ -21,11 +21,14 @@ import {
   academicYearListSchema,
   academicYearQuerySchema,
   academicYearSchema,
+  copyYearSetupBodySchema,
+  copyYearSetupResultSchema,
   createAcademicYearBodySchema,
   rolloverResponseSchema,
   updateAcademicYearBodySchema,
   yearIdParamSchema,
 } from "../schemas";
+import { startYearFromPrevious } from "../year-setup-copy-service";
 
 import { withPeriodDates } from "./period-dates";
 
@@ -172,6 +175,39 @@ const rolloverYearRoute = createRoute({
   ),
 });
 
+const copySetupRoute = createRoute({
+  method: "post",
+  path: "/api/academics/years/{yearId}/copy-setup",
+  tags: ["Academics"],
+  operationId: "copyAcademicYearSetup",
+  summary: "Start a planned year from another year's set-up",
+  description:
+    "Copies another year's set-up into this planned year in one transaction: its terms (only when " +
+    "this year has none; dates moved by the gap between the years' start dates and kept inside " +
+    "this year), grading scales, grade programs, sections, subjects per grade with weights and " +
+    "assessments, section overrides and, optionally, teacher assignments. Grade levels and record " +
+    "templates are school-wide and reported as carried over. Never activates the year, touches " +
+    "enrolments, or changes the source year. With dry_run, reports the same counts and writes " +
+    "nothing. 409 when this year is not planned or already has sections, subjects or grading set-up.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: yearIdParamSchema,
+    body: {
+      required: true,
+      content: { "application/json": { schema: copyYearSetupBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    {
+      200: {
+        description: "What was copied (or, for a dry run, what would be).",
+        schema: copyYearSetupResultSchema,
+      },
+    },
+    [400, 401, 403, 404, 409, 500],
+  ),
+});
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -199,11 +235,13 @@ export function academicYearRoutes(database: Database): OpenAPIHono<AppEnv> {
   routes.use("/api/academics/years", onlyMethods(["POST"], manage));
   routes.use("/api/academics/years/:yearId", onlyMethods(["PATCH", "DELETE"], manage));
   routes.use("/api/academics/years/:yearId/rollover", onlyMethods(["POST"], manage));
+  routes.use("/api/academics/years/:yearId/copy-setup", onlyMethods(["POST"], manage));
 
   // Audit declarations
   routes.use("/api/academics/years", auditAction("insert", "academic_years"));
   routes.use("/api/academics/years/:yearId", auditAction("update", "academic_years"));
   routes.use("/api/academics/years/:yearId/rollover", auditAction("update", "academic_years"));
+  routes.use("/api/academics/years/:yearId/copy-setup", auditAction("update", "academic_years"));
 
   routes.openapi(listYearsRoute, async (c) => {
     const auth = requireAuth(c);
@@ -270,6 +308,20 @@ export function academicYearRoutes(database: Database): OpenAPIHono<AppEnv> {
     const { yearId } = c.req.valid("param");
 
     const result = await rolloverAcademicYear(database, tenant, yearId);
+
+    return c.json(result, 200);
+  });
+
+  routes.openapi(copySetupRoute, async (c) => {
+    const tenant = tenantFrom(c);
+    const { yearId } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const result = await startYearFromPrevious(database, tenant, yearId, {
+      sourceYearId: body.source_year_id,
+      includeTeacherAssignments: body.include_teacher_assignments,
+      dryRun: body.dry_run,
+    });
 
     return c.json(result, 200);
   });
