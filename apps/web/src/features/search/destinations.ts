@@ -177,6 +177,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("school-members", "page", "/portal/members", ADMIN),
   entry("admin-students", "page", "/portal/admin/students", ADMIN),
   entry("import-data", "page", "/portal/admin/import", ADMIN),
+  entry("import-structure", "action", "/portal/admin/import/structure", {
+    requiredPermission: P.STUDENT_IMPORT,
+    ...SCHOOL,
+  }),
   entry("login-slips", "action", "/portal/admin/import/slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,

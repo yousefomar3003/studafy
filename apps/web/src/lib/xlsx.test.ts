@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
 
-import { XlsxReadError, xlsxToCsv } from "./xlsx";
+import { XlsxReadError, xlsxSheetsToCsv, xlsxToCsv } from "./xlsx";
 
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
 const REL_NS = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -103,5 +103,20 @@ describe("xlsxToCsv", () => {
     }
     expect(error).toBeInstanceOf(XlsxReadError);
     expect((error as XlsxReadError).reason).toBe("too_large");
+  });
+});
+
+describe("xlsxSheetsToCsv", () => {
+  test("reads every sheet by name, each with its own row numbers", () => {
+    const bytes = workbook({
+      Grades:
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>name_en</t></is></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Grade 1</t></is></c></row>',
+      Sections:
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>grade</t></is></c><c r="B1" t="inlineStr"><is><t>section</t></is></c></row>',
+    });
+    const sheets = xlsxSheetsToCsv(bytes);
+    expect([...sheets.keys()]).toEqual(["Grades", "Sections"]);
+    expect(sheets.get("Grades")).toBe("name_en\n\nGrade 1\n");
+    expect(sheets.get("Sections")).toBe("grade,section\n");
   });
 });

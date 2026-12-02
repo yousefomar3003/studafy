@@ -150,6 +150,10 @@ const ImportDataPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/import/ImportDataPage"),
 );
+const StructureImportPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/import/structure/StructureImportPage"),
+);
 const LoginSlipsPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/import/LoginSlipsPage"),
@@ -894,6 +898,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
                 <ImportDataPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // School structure from Excel: the API gates it on student:import (structure-import-routes.ts).
+            path: "admin/import/structure",
+            element: (
+              <RequirePermission permission={PERMISSIONS.STUDENT_IMPORT}>
+                <StructureImportPage />
               </RequirePermission>
             ),
           },
