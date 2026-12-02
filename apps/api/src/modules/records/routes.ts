@@ -56,6 +56,9 @@ import {
   recordMissingStaffListSchema,
   recordMissingStudentListSchema,
   recordMissingSummarySchema,
+  recordStarterApplyResultSchema,
+  recordStarterSchema,
+  recordStarterSubjectKindParamSchema,
   recordTemplateFieldSchema,
   recordTemplateSchema,
   recordTemplateVersionSchema,
@@ -74,7 +77,9 @@ import {
   updateRecordsBodySchema,
 } from "./schemas";
 import {
+  applyStarter,
   createField,
+  getStarter,
   getTemplate,
   publishTemplate,
   reorderFields,
@@ -261,6 +266,48 @@ const publishTemplateRoute = createRoute({
   responses: standardResponses(
     { 201: { description: "The published version.", schema: recordTemplateVersionSchema } },
     [400, 401, 403, 409, 429, 500],
+  ),
+});
+
+const getStarterRoute = createRoute({
+  method: "get",
+  path: "/api/record-templates/{subjectKind}/starter",
+  tags: [TAG],
+  operationId: "getRecordTemplateStarter",
+  summary: "Preview the ready-made template",
+  description:
+    "The ready-made fields for students or staff (national ID, guardian and emergency contacts, " +
+    "medical notes...), each marked with whether the draft already has a field with the same " +
+    "English or Arabic label. Parents and classes have no ready-made template.",
+  security: [{ bearerAuth: [] }],
+  request: { params: recordStarterSubjectKindParamSchema },
+  responses: standardResponses(
+    { 200: { description: "The ready-made template.", schema: recordStarterSchema } },
+    [400, 401, 403, 500],
+  ),
+});
+
+const applyStarterRoute = createRoute({
+  method: "post",
+  path: "/api/record-templates/{subjectKind}/starter",
+  tags: [TAG],
+  operationId: "applyRecordTemplateStarter",
+  summary: "Add the ready-made fields to the draft",
+  description:
+    "Adds each ready-made field to the end of the draft, exactly as adding it by hand would. " +
+    "Never overwrites: a field whose English or Arabic label matches a non-archived field on the " +
+    "draft (ignoring case and spacing) is skipped, and no existing field is changed. Nothing is " +
+    "published; applying twice adds nothing the second time.",
+  security: [{ bearerAuth: [] }],
+  request: { params: recordStarterSubjectKindParamSchema },
+  responses: standardResponses(
+    {
+      200: {
+        description: "What was added and what was skipped.",
+        schema: recordStarterApplyResultSchema,
+      },
+    },
+    [400, 401, 403, 422, 429, 500],
   ),
 });
 
@@ -1124,6 +1171,11 @@ export function recordRoutes(
     "/api/record-templates/:subjectKind/publish",
     auditAction("insert", "record_template_versions"),
   );
+  // One audit row per field added, written by createField; GET previews carry no audit.
+  routes.use(
+    "/api/record-templates/:subjectKind/starter",
+    onlyMethods(["POST"], auditAction("insert", "record_fields")),
+  );
   routes.use("/api/students/:studentId/records", auditAction("update", "record_answers"));
   routes.use(
     "/api/students/:studentId/records/:fieldId/reveal",
@@ -1203,6 +1255,24 @@ export function recordRoutes(
       publishTemplate(tx, tenant.schoolId, subjectKind, tenant.userId, keyring),
     );
     return c.json(version, 201);
+  });
+
+  routes.openapi(getStarterRoute, async (c) => {
+    const { subjectKind } = c.req.valid("param");
+    const tenant = tenantFrom(c);
+    const starter = await withTenantTx(database, tenant, (tx) =>
+      getStarter(tx, tenant.schoolId, subjectKind),
+    );
+    return c.json(starter, 200);
+  });
+
+  routes.openapi(applyStarterRoute, async (c) => {
+    const { subjectKind } = c.req.valid("param");
+    const tenant = tenantFrom(c);
+    const result = await withTenantTx(database, tenant, (tx) =>
+      applyStarter(tx, tenant.schoolId, subjectKind, tenant.userId),
+    );
+    return c.json(result, 200);
   });
 
   routes.openapi(getFormRoute, async (c) => {

@@ -150,6 +150,18 @@ const ImportDataPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/import/ImportDataPage"),
 );
+const StructureImportPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/import/structure/StructureImportPage"),
+);
+const StructureImportHistoryPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/import/structure/StructureImportHistoryPage"),
+);
+const StructureImportDetailPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/import/structure/StructureImportDetailPage"),
+);
 const LoginSlipsPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/import/LoginSlipsPage"),
@@ -894,6 +906,32 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
                 <ImportDataPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // School structure from Excel: the API gates it on student:import (structure-import-routes.ts).
+            path: "admin/import/structure",
+            element: (
+              <RequirePermission permission={PERMISSIONS.STUDENT_IMPORT}>
+                <StructureImportPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Past structure imports and one import's rows: the same permission as the import itself.
+            path: "admin/import/structure/history",
+            element: (
+              <RequirePermission permission={PERMISSIONS.STUDENT_IMPORT}>
+                <StructureImportHistoryPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "admin/import/structure/history/:importId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.STUDENT_IMPORT}>
+                <StructureImportDetailPage />
               </RequirePermission>
             ),
           },

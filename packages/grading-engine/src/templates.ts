@@ -683,6 +683,16 @@ export interface QuickSetupSubject {
    * picks more than one subject of a group, each becomes an elective a student is enrolled in.
    */
   group?: string;
+  /**
+   * False for a subject a student must pass but that is left out of the grade average (the
+   * Ministry's pass rules: art, music and physical education). Counts by default.
+   */
+  inAverage?: boolean;
+  /**
+   * Names this subject had in earlier versions of the setup. A school's subject under one of them
+   * is reused (and kept as it is) rather than duplicated under the new name.
+   */
+  formerNames?: readonly LocalizedText[];
 }
 
 export interface SchoolQuickSetup {
@@ -741,10 +751,11 @@ const JORDAN_SEMESTER: TemplateStructure = {
 /**
  * The school quick setup, built on the Jordanian national curriculum.
  *
- * DRAFT — check before release: the subject list, which grades study what, and the weights must be
- * checked against 2–3 real Jordanian private schools and the Ministry of Education's current
- * study plan. The new Tawjihi system for Grades 11–12 especially. Schools change all of it after
- * the quick setup.
+ * Checked on 2026-12-02 against the Ministry's pass/fail rules, the Tawjihi amendments of
+ * 2026-01-13 and the National Center for Curriculum Development's 2026/27 textbook lists for each
+ * grade; docs/curriculum/jordan-quick-setup-review.md has the sources. Still open: the Grade 12
+ * fields under the new Tawjihi, so Grade 12 is a superset a school trims. Schools change all of it
+ * after the quick setup.
  */
 export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
   id: "jordan_private",
@@ -837,67 +848,79 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
       group: "religion",
     },
     {
-      key: "social_national",
-      code: "SNE",
-      name: text("Social and National Education", "التربية الاجتماعية والوطنية"),
-      grades: gradeRange(1, 6),
+      key: "social_studies",
+      code: "SOC",
+      name: text("Social Studies", "الدراسات الاجتماعية"),
+      grades: gradeRange(1, 8),
       selected: true,
+      formerNames: [text("Social and National Education", "التربية الاجتماعية والوطنية")],
     },
     {
       key: "history",
       code: "HIST",
       name: text("History", "التاريخ"),
-      grades: gradeRange(7, 12),
+      grades: ["g9", "g10", "g12"],
+      selected: true,
+    },
+    {
+      key: "jordan_history",
+      code: "JHIST",
+      name: text("History of Jordan", "تاريخ الأردن"),
+      grades: ["g11"],
       selected: true,
     },
     {
       key: "geography",
       code: "GEO",
       name: text("Geography", "الجغرافيا"),
-      grades: gradeRange(7, 12),
+      grades: ["g9", "g10", "g12"],
       selected: true,
     },
     {
       key: "civic_education",
       code: "CIV",
       name: text("National and Civic Education", "التربية الوطنية والمدنية"),
-      grades: gradeRange(7, 12),
+      grades: gradeRange(9, 10),
       selected: true,
     },
     {
       key: "computer",
       code: "COMP",
-      name: text("Computer", "الحاسوب"),
-      grades: gradeRange(1, 12),
+      name: text("Computer and Digital Skills", "الحاسوب والمهارات الرقمية"),
+      grades: [...gradeRange(1, 10), "g12"],
       selected: true,
+      formerNames: [text("Computer", "الحاسوب"), text("Digital Skills", "المهارات الرقمية")],
     },
     {
       key: "vocational_education",
       code: "VOC",
       name: text("Vocational Education", "التربية المهنية"),
-      grades: gradeRange(1, 12),
+      grades: gradeRange(4, 9),
       selected: true,
     },
     {
       key: "art",
       code: "ART",
       name: text("Art", "التربية الفنية"),
-      grades: ALL_GRADES,
+      grades: [...KG, ...gradeRange(1, 10)],
       selected: true,
+      inAverage: false,
     },
     {
       key: "music",
       code: "MUS",
       name: text("Music", "التربية الموسيقية"),
-      grades: ALL_GRADES,
+      grades: [...KG, ...gradeRange(1, 10)],
       selected: true,
+      inAverage: false,
     },
     {
       key: "physical_education",
       code: "PE",
       name: text("Physical Education", "التربية الرياضية"),
-      grades: ALL_GRADES,
+      grades: [...KG, ...gradeRange(1, 10)],
       selected: true,
+      inAverage: false,
     },
     {
       key: "french",
@@ -911,6 +934,20 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
       code: "FIN",
       name: text("Financial Culture", "الثقافة المالية"),
       grades: gradeRange(7, 12),
+      selected: true,
+    },
+    {
+      key: "philosophy",
+      code: "PHIL",
+      name: text("Philosophy", "الفلسفة"),
+      grades: ["g12"],
+      selected: false,
+    },
+    {
+      key: "psychology_sociology",
+      code: "PSYSOC",
+      name: text("Psychology and Sociology", "علوم النفس والاجتماع"),
+      grades: ["g12"],
       selected: false,
     },
   ],
