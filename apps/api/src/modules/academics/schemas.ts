@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { uuidSchema, dateTimeSchema, dateSchema } from "@studafy/shared-schemas";
 
+import { copyYearSummarySchema } from "../grading/schemas";
+
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------
@@ -187,6 +189,46 @@ export const rolloverResponseSchema = z
     }),
   })
   .openapi("RolloverResult");
+
+// ---------------------------------------------------------------------------
+// Copy set-up from another year
+// ---------------------------------------------------------------------------
+
+export const copyYearSetupBodySchema = z
+  .object({
+    source_year_id: uuidSchema.openapi({ description: "The year whose set-up is copied." }),
+    include_teacher_assignments: z.boolean().default(true).openapi({
+      description: "Also copy which teacher teaches each subject in each section. Default true.",
+    }),
+    dry_run: z.boolean().default(false).openapi({
+      description: "Work out what would be copied and write nothing.",
+    }),
+  })
+  .openapi("CopyYearSetupBody");
+
+export const copyYearSetupResultSchema = z
+  .object({
+    source_year_id: uuidSchema,
+    target_year_id: uuidSchema,
+    dry_run: z.boolean().openapi({ description: "True when nothing was written (preview)." }),
+    terms: z
+      .object({
+        created: z.number().int().openapi({ description: "Terms created from the source year." }),
+        kept: z.number().int().openapi({ description: "Terms the target year already had." }),
+      })
+      .openapi("CopyYearSetupTerms"),
+    grading: copyYearSummarySchema,
+    carried_over: z
+      .object({
+        grade_levels: z.number().int(),
+        record_templates: z.number().int(),
+      })
+      .openapi("CopyYearSetupCarriedOver", {
+        description: "School-wide set-up every year already shares; reported, never copied.",
+      }),
+    warnings: z.array(z.string()),
+  })
+  .openapi("CopyYearSetupResult");
 
 // ---------------------------------------------------------------------------
 // Path params

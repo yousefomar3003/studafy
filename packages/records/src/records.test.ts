@@ -4,6 +4,9 @@ import { inspect } from "node:util";
 import { describe, expect, test } from "bun:test";
 
 import {
+  RECORD_FIELD_TYPES,
+  RECORD_STARTER_SUBJECT_KINDS,
+  RECORD_STARTER_TEMPLATES,
   DEVELOPMENT_RECORD_KEYS_JSON,
   DEVELOPMENT_RECORD_KEY_ID,
   RECORD_SUBJECT_FIELD_RULES,
@@ -14,9 +17,11 @@ import {
   labelSuggestsSensitive,
   maskRecordValue,
   normalizePhoneNumber,
+  normalizeRecordFieldLabel,
   normalizeRecordValue,
   openRecordValue,
   parseRecordKeyring,
+  recordStarterFor,
   sealRecordValue,
   visibilitiesFor,
 } from "./index";
@@ -243,5 +248,84 @@ describe("sensitive label hint", () => {
       expect(labelSuggestsSensitive(label)).toBe(true);
     }
     expect(labelSuggestsSensitive("Bus stop")).toBe(false);
+  });
+});
+
+describe("starter templates", () => {
+  const starters = RECORD_STARTER_SUBJECT_KINDS.map(
+    (kind) => [kind, RECORD_STARTER_TEMPLATES[kind]] as const,
+  );
+
+  test("a student and a staff starter; parents and classes have none", () => {
+    expect(recordStarterFor("student").length).toBeGreaterThan(0);
+    expect(recordStarterFor("staff").length).toBeGreaterThan(0);
+    expect(recordStarterFor("parent")).toEqual([]);
+    expect(recordStarterFor("class")).toEqual([]);
+  });
+
+  test.each(starters)("every %s starter field passes its subject's field rules", (kind, fields) => {
+    const rules = RECORD_SUBJECT_FIELD_RULES[kind];
+    for (const field of fields) {
+      expect(RECORD_FIELD_TYPES).toContain(field.field_type);
+      expect(rules.visibilities).toContain(field.visibility);
+      if (!rules.sensitive) expect(field.sensitivity).toBe("standard");
+      const isChoice = field.field_type === "single_choice" || field.field_type === "multi_choice";
+      expect(field.options.length > 0).toBe(isChoice);
+      const values = field.options.map((option) => option.value);
+      expect(new Set(values).size).toBe(values.length);
+      for (const label of [field.label_en, field.label_ar]) {
+        expect(label.trim()).toBe(label);
+        expect(label.length).toBeGreaterThan(0);
+        expect(label.length).toBeLessThanOrEqual(200);
+      }
+    }
+  });
+
+  test.each(starters)("every %s field whose label reads as sensitive is sensitive", (_, fields) => {
+    for (const field of fields) {
+      if (labelSuggestsSensitive(field.label_en) || labelSuggestsSensitive(field.label_ar)) {
+        expect({ key: field.key, sensitivity: field.sensitivity }).toEqual({
+          key: field.key,
+          sensitivity: "sensitive",
+        });
+      }
+    }
+  });
+
+  test("ID numbers and medical information are sensitive", () => {
+    const sensitive = (kind: "student" | "staff") =>
+      RECORD_STARTER_TEMPLATES[kind]
+        .filter((field) => field.sensitivity === "sensitive")
+        .map((field) => field.key)
+        .sort();
+    expect(sensitive("student")).toEqual(
+      ["allergies", "guardian_national_id", "medical_notes", "medications", "national_id"].sort(),
+    );
+    expect(sensitive("staff")).toEqual(["medical_notes", "national_id"]);
+  });
+
+  test.each(starters)("%s keys and labels are unique", (_, fields) => {
+    for (const pick of [
+      (f: (typeof fields)[number]) => f.key,
+      (f: (typeof fields)[number]) => normalizeRecordFieldLabel(f.label_en),
+      (f: (typeof fields)[number]) => normalizeRecordFieldLabel(f.label_ar),
+    ]) {
+      const values = fields.map(pick);
+      expect(new Set(values).size).toBe(values.length);
+    }
+  });
+
+  test("nothing is required and everything starts staff_only", () => {
+    for (const [, fields] of starters) {
+      for (const field of fields) {
+        expect(field.visibility).toBe("staff_only");
+        expect("required" in field).toBe(false);
+      }
+    }
+  });
+
+  test("label comparison ignores case, outer and repeated whitespace", () => {
+    expect(normalizeRecordFieldLabel("  National   ID Number ")).toBe("national id number");
+    expect(normalizeRecordFieldLabel(" الرقم  الوطني")).toBe("الرقم الوطني");
   });
 });
