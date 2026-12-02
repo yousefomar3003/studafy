@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 
-import type { components } from "@studafy/api-client";
+import type { components, paths } from "@studafy/api-client";
 
 export type RecordSubjectKind = components["schemas"]["RecordSubjectKind"];
 export type RecordFieldType = components["schemas"]["RecordFieldType"];
@@ -76,7 +76,9 @@ export function useRecordTemplateQuery(kind: RecordSubjectKind) {
   return useQuery({ queryKey: recordTemplateKey(kind), queryFn: () => fetchRecordTemplate(kind) });
 }
 
-export type RecordStarterSubjectKind = components["schemas"]["RecordStarterSubjectKind"];
+/** The `{subjectKind}` the starter routes accept (an inline enum in the OpenAPI document). */
+export type RecordStarterSubjectKind =
+  paths["/api/record-templates/{subjectKind}/starter"]["get"]["parameters"]["path"]["subjectKind"];
 export type RecordStarterField = Omit<components["schemas"]["RecordStarterField"], "options"> & {
   options: RecordFieldOption[];
 };
