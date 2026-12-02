@@ -142,7 +142,7 @@ describe("QuickSetupDialog", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Sections in Grade 4" }), {
       target: { value: "2" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Art (KG1–Grade 12)" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Art (KG1–Grade 10)" }));
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));

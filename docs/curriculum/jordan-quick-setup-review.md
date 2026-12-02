@@ -37,43 +37,47 @@ Schools and National Orthodox School (both sites unreachable or empty).
   (Ministry rules, article 7, item 6). They are now created with `include_in_average = false`
   (`inAverage: false` in the template). Each still has a pass mark of 50%.
 
-## Open: needs a decision or a source
+## Second pass (2026-12-02): subjects per grade from the official textbook lists
 
-1. **Grades 1–3 are descriptive in the template.** The Ministry rules assess Grades 1–3 with "varied
-   assessment strategies", record the student's actual mark, and have no failing. They do not
-   prescribe a descriptive scale. Keeping these grades descriptive is a reasonable product choice
-   for private schools, but it is not a Ministry requirement. Options: keep it, or make Grades 1–3
-   marked with no fixed split.
-2. **New Tawjihi, Grades 11–12.** From 2026/2027 (Petra, 2026-01-13):
-   - Grade 12 has four fields instead of six. The announcement names "الصحي، العلوم والتكنولوجيا
-     والهندسة، العلوم الإنسانية والاجتماعية، الأعمال" (health; science, technology and engineering;
-     humanities and social sciences; business).
-   - The ministerial exam subjects are Arabic, Islamic Education and Jordan History, plus
-     Mathematics, after the student passes all Grade 11 subjects at school.
-   - English becomes compulsory in the exam for every field, after the student passes the Grade 12
-     subjects.
-   - Grade 11's share against Grade 12's (reported elsewhere as 30/70) is not stated in the
-     amendment.
+Source: the National Center for Curriculum Development's textbook lists for 2026/27, one page per
+grade (<https://nccd.gov.jo/ar/pages/TextBooksGrade/68> to `/77` for Grades 1–10, `/118` for
+Grade 11 and `/143` for Grade 12). These list the subjects the Ministry issues books for in each
+grade. They are not timetables, and Grades 11–12 show the first semester only.
 
-   The quick setup cannot model fields: a field is a choice each student makes. So Grades 11–12 keep
-   a superset (all sciences, history, geography and civic education, which covers Jordan History) and
-   a school deselects what it does not teach. Ministerial exam results belong in the external exams
-   module, not in the school's semester marks. To do once the Ministry's per-field subject list is
-   published: a field-aware option, or electives per field.
+| Subject                                                 | Was                                         | Now (official list)                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Social Studies (الدراسات الاجتماعية)                    | "Social and National Education", Grades 1–6 | Grades 1–8; renamed, the old name still matches                                                                                       |
+| History (التاريخ)                                       | Grades 7–12                                 | Grades 9, 10 and 12                                                                                                                   |
+| History of Jordan (تاريخ الأردن)                        | —                                           | Grade 11 (new subject)                                                                                                                |
+| Geography (الجغرافيا)                                   | Grades 7–12                                 | Grades 9, 10 and 12                                                                                                                   |
+| National and Civic Education                            | Grades 7–12                                 | Grades 9–10                                                                                                                           |
+| Computer and Digital Skills (الحاسوب والمهارات الرقمية) | "Computer", Grades 1–12                     | Grades 1–10 and 12; renamed, "Computer" and "Digital Skills" still match                                                              |
+| Vocational Education                                    | Grades 1–12                                 | Grades 4–9                                                                                                                            |
+| Art, Music, Physical Education                          | KG–Grade 12                                 | KG–Grade 10 (the Ministry teaches art, music and drama as one subject; the setup keeps art and music separate, as private schools do) |
+| Financial Culture                                       | Optional, Grades 7–12                       | Grades 7–12, ticked by default                                                                                                        |
+| Philosophy; Psychology and Sociology                    | —                                           | Grade 12, optional (field subjects)                                                                                                   |
 
-3. **Computer vs Computer and Digital Skills.** The official subject name is now "الحاسوب والمهارات
-   الرقمية" (Computer and Digital Skills). The template keeps "Computer" (الحاسوب). A rename would
-   stop matching the subject that schools which already ran the quick setup have, and would create
-   a duplicate. Rename only together with matching on the old name.
-4. **French.** The Ministry rules count French in Grades 8–10. Private schools often teach it
-   earlier (National Orthodox School teaches it alongside the national programme). It stays optional
-   for Grades 1–12.
-5. **Vocational education** in the basic stage is 60% practical and 40% theory per semester, not
-   20/20/20/40. It still uses the default split; a school can edit it.
-6. **Grade ranges not confirmed by a primary source:**
-   - Social and National Education in Grades 1–6
-   - History, Geography and National and Civic Education in Grades 7–12
-   - Earth Science and the separate sciences from Grade 9
-   - Financial Culture in Grades 7–12
+Unchanged and confirmed: Arabic, English, Mathematics and Islamic Education in every grade;
+Science in Grades 1–8; Physics, Chemistry, Biology and Earth and Environmental Science in
+Grades 9–12. French is not in the Ministry's lists, so it stays optional for private schools.
 
-   These match common practice but need the Ministry's study plan to confirm.
+When a subject is renamed, a school that already has it under the old name keeps that subject as
+it is. The quick setup matches its `formerNames` and never creates a duplicate.
+
+## Decisions (2026-12-02)
+
+- **Grades 1–3 stay descriptive.** The Ministry records marks for these grades with no failing,
+  but private schools commonly report them descriptively, and a school can switch a grade to marks.
+- **Computer is renamed** "Computer and Digital Skills", and the old names still match.
+
+## Still open
+
+1. **The four Grade 12 fields from 2026/27 and the subjects in each.** They are not published on
+   any page read: Petra names five fields while saying four, and the official textbook list for
+   Grade 12 mixes subjects from all the tracks. Grade 12 stays a superset that a school trims.
+2. **The Grade 11 / Grade 12 weight** in the Tawjihi average is not stated in the amendment.
+3. **The Ministry's 2026/27 promotion rules PDF** (<https://moehrd.gov.jo/node/79573>, 28 MB)
+   could not be read. The 20/20/20/40 split is confirmed from the earlier rules, and the 2026/27
+   copy should be checked to see whether it changed.
+4. **Vocational education** is 60% practical and 40% theory, not 20/20/20/40. It keeps the default
+   split, and a school can edit it.
