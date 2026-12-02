@@ -40,11 +40,14 @@ period.
 
 ## Before you start
 
-- You need a **submitted** fee structure (Finance → `Fee structure builder →`).
+- You need a **submitted** fee structure (`Finance`, then `Fee structures →`).
   Drafts are not offered.
 - Link students to their parents first where you can. A student with no family
   is still billed, but gets no sibling discount and no parent can see or pay
   the invoice in the app.
+- Set up discounts and decide how Student AI is billed first. Scholarships, the
+  sibling discount and the Student AI line are worked out when each invoice is
+  generated.
 
 ## Start the batch
 
@@ -53,17 +56,26 @@ period.
    `Bill students with this structure`, which preselects it.
 2. Pick the **Fee structure**. Each option shows its total and currency.
 3. Enter a **Period title**, for example "Spring 2026 Term 1", and optionally a
-   **Due date**.
+   **Due date (optional)**.
 4. Under **Target students**, choose who to bill:
    - `Every enrolled student in the school` (the default),
    - `Students actively enrolled in specific classes`, then tick the classes,
-   - or `Specific students`, then pick each student.
+   - or `Specific students`, then pick each student in **Students to bill**.
 5. Click `Start batch`.
+
+If the structure has its student saved on it, the target switches to
+`Specific students` with that student already picked. You can still change it.
+
+`Every enrolled student in the school` bills every enrolled student with the
+structure you picked, whatever their grade. For a structure made for one
+grade, choose `Students actively enrolled in specific classes` and tick that
+grade's classes. One batch can bill up to 5,000 students.
 
 ## If some students have no family
 
-If any student in the batch has no guardian linked, Studafy asks first. Click
-`Review unlinked students` to link them (see
+If any student in the batch has no guardian linked, Studafy asks first and
+lists them. Click `Review unlinked students` to open the list of unlinked
+students (linking them is the school admin's job, see
 [Link a parent to a student](/help/link-parent)), `Go back` to change the
 batch, or `Generate anyway`.
 
@@ -75,7 +87,15 @@ The progress panel counts **Total**, **Created**, **Already existed** and
 created or the error for each one.
 
 When the batch is `Completed` or `Failed`, click `Start another batch` for the
-next one.
+next one. `Batch history` on the Invoices page lists earlier batches.
+
+The batch creates the invoices in ERPNext but does not submit them there.
+Check their status on the Invoices page: a payment can be recorded only
+against a submitted invoice.
+
+In the setup guide, the step **Generate the first invoices** ticks itself
+once an invoice that is not cancelled has been issued since the current
+school year started.
 
 ## Running a batch again
 

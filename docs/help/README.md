@@ -28,6 +28,17 @@ documents the rules. It is not published to the site (`publish: false`).
 - Slugs are `kebab-case`, lowercase ASCII, one noun phrase, no numbers unless
   they are part of the name (`onboarding-guide`, not `guide-v2`).
 
+## Setup-guide steps
+
+- Every step of the setup guide (`packages/setup-guide/src/steps.ts`) has an
+  article, mapped by step id in
+  `apps/web/src/features/help/setup-step-articles.ts`. `content.test.ts`
+  fails if a step has no published article or the article has no Arabic
+  version, so add both when you add a step.
+- Step articles use four headings: `What it is`, `Why it matters`,
+  `How to do it` and `Common mistakes`, and say in plain words what makes the
+  step show as done.
+
 ## Arabic version
 
 - An article's Arabic text lives beside it in `<slug>.ar.md`

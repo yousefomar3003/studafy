@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { SETUP_STEPS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
@@ -13,6 +14,7 @@ import {
   slugify,
 } from "./content";
 import { ONBOARDING_STEP_ANCHORS } from "./onboarding-guide-links";
+import { SETUP_STEP_ARTICLES } from "./setup-step-articles";
 
 import type { RawArticle } from "./content";
 import type { HelpArticle } from "./content.types";
@@ -368,12 +370,23 @@ describe("published docs", () => {
       "login-slips",
       "link-parent",
       "keep-your-own-lists",
+      "school-profile",
+      "send-announcement",
+      "school-year-and-terms",
+      "grades-and-sections",
+      "give-finance-role",
       "timetable",
       "academic-setup",
       "subjects-and-weights",
       "build-timetable",
       "take-attendance",
       "exam-weeks",
+      "grading-scale",
+      "assign-teachers",
+      "subject-coordinators",
+      "report-card-settings",
+      "lesson-plan-approvals",
+      "graduation-requirements",
       "workflows",
       "create-invoice-batch",
       "fee-structure",
@@ -381,6 +394,8 @@ describe("published docs", () => {
       "issue-refund",
       "correct-invoice-or-payment",
       "payment-plans-and-vat",
+      "discounts-and-scholarships",
+      "student-ai-billing",
       "subscriptions",
     ]);
     for (const article of articles) {
@@ -394,35 +409,53 @@ describe("published docs", () => {
           .map((article) => [article.slug, article.action]),
       ),
     ).toEqual({
+      "invite-staff": "invite-staff",
       "add-student": "add-student",
       "import-students": "import-students",
       "login-slips": "login-slips",
       "link-parent": "link-parent",
-      "invite-staff": "invite-staff",
+      "school-profile": "school-settings",
+      "send-announcement": "create-announcement",
+      "school-year-and-terms": "school-years",
+      "grades-and-sections": "grades-sections",
+      "give-finance-role": "invite-staff",
       "academic-setup": "set-up-academics",
       "subjects-and-weights": "set-up-academics",
       "build-timetable": "build-timetable",
       "take-attendance": "take-attendance",
+      "exam-weeks": "plan-exam-week",
+      "grading-scale": "academic-scales",
+      "assign-teachers": "academic-sections",
+      "subject-coordinators": "academic-coordinators",
+      "report-card-settings": "academic-report-cards",
+      "lesson-plan-approvals": "academic-outcomes",
+      "graduation-requirements": "academic-graduation",
       "create-invoice-batch": "create-invoice-batch",
       "fee-structure": "add-fee-structure",
       "record-payment": "record-payment",
       "issue-refund": "issue-refund",
       "payment-plans-and-vat": "add-fee-structure",
+      "discounts-and-scholarships": "scholarships",
+      "student-ai-billing": "student-ai-billing",
     });
   });
 
-  test("the five setup steps schools get stuck on most are written in Arabic too", async () => {
-    const articles = buildArticles(await readPublishedDocs());
-    const withArabic = articles.filter((article) => article.bodyAr).map((article) => article.slug);
-    expect(withArabic).toEqual(
-      expect.arrayContaining([
-        "import-students",
-        "fee-structure",
-        "subjects-and-weights",
-        "build-timetable",
-        "login-slips",
-      ]),
+  test("every setup-guide step has its article, in English and Arabic", async () => {
+    const bySlug = new Map(
+      buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
     );
+    expect(Object.keys(SETUP_STEP_ARTICLES).sort()).toEqual(
+      SETUP_STEPS.map((step) => step.id).sort(),
+    );
+    for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
+      const article = bySlug.get(slug);
+      expect({ step, slug, published: Boolean(article) }).toEqual({ step, slug, published: true });
+      expect({ step, slug, arabic: Boolean(article?.bodyAr) }).toEqual({
+        step,
+        slug,
+        arabic: true,
+      });
+    }
   });
 
   test("an Arabic version has the same headings, in the same order, as its English article", async () => {
