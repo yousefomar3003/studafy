@@ -21,6 +21,7 @@ import {
 } from "../../../../tests/harness";
 import { withTenantTx } from "../../../db/tenant-tx";
 import { createGradeLevel, createSection } from "../../academics/section-service";
+import { createSubject } from "../../academics/subject-service";
 import { listGradeConfigs, upsertProgram } from "../config-service";
 import { loadProgramDescriptorViews } from "../descriptor-service";
 import { applyQuickSetup, previewQuickSetup } from "../quick-setup-service";
@@ -252,6 +253,26 @@ describeDb("school quick setup", () => {
       `,
     );
     expect(program!.average_rounding_decimals).toBe(1);
+  });
+
+  test("a subject the school has under a former name is reused and keeps its name", async () => {
+    const computer = await admin((tx) =>
+      createSubject(tx, tenant.schoolId, { code: "IT-OLD", name: "Computer", status: "active" }),
+    );
+    const plan = await preview(
+      request({ grades: [{ key: "g8", sections: 1 }], subjects: ["computer"] }),
+    );
+    const subject = plan.grades[0]!.subjects.find((s) => s.key === "computer")!;
+    expect(subject.catalog).toBe("reuse");
+
+    await apply(request({ grades: [{ key: "g8", sections: 1 }], subjects: ["computer"] }));
+    const rows = await admin(
+      (tx) => tx<{ id: string; name: string }[]>`
+        SELECT id, name FROM app.subjects
+        WHERE school_id = ${tenant.schoolId} AND (code LIKE 'COMP%' OR id = ${computer.id})
+      `,
+    );
+    expect([...rows]).toEqual([{ id: computer.id, name: "Computer" }]);
   });
 
   test("offering both religious education subjects makes each an elective", async () => {

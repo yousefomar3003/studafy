@@ -207,7 +207,9 @@ async function buildPlan(
   const usedCodes = new Set(subjectRows.map((row) => fold(row.code)));
   const catalog: BuiltPlan["catalog"] = new Map();
   for (const subject of subjects) {
-    const existing = findByName(subjectRows, subject.name);
+    const existing = [subject.name, ...(subject.formerNames ?? [])]
+      .map((name) => findByName(subjectRows, name))
+      .find((row) => row !== undefined);
     if (existing) {
       catalog.set(subject.key, { id: existing.id, code: existing.code, subject });
       continue;
