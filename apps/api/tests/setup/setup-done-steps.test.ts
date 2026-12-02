@@ -224,6 +224,25 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
   });
 
+  test("records: a draft template does not count, a published one does", async () => {
+    // A template row exists from the first draft field on, with published_version 0 (000170).
+    await seed(
+      (tx) => tx`
+        INSERT INTO app.record_templates (school_id, subject_kind)
+        VALUES (${tenant.schoolId}::uuid, 'student')
+      `,
+    );
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
+
+    await seed(
+      (tx) => tx`
+        UPDATE app.record_templates SET published_version = 1
+        WHERE school_id = ${tenant.schoolId}::uuid AND subject_kind = 'student'
+      `,
+    );
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toContain("records");
+  });
+
   test("another school's data never counts", async () => {
     const other = await createFullTenant(database!.sql);
     const done = await withTenantTx(
