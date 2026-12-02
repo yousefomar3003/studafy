@@ -635,6 +635,11 @@
       "where": "Admin › Import data",
       "keywords": "import, upload, excel, spreadsheet, template, bulk, students, parents, onboarding, get started"
     },
+    "import-structure": {
+      "title": "Import school structure",
+      "where": "Admin › Import data",
+      "keywords": "import grades, sections, subjects, teacher assignments, who teaches what, school structure, excel template, classes"
+    },
     "login-slips": {
       "title": "Print login slips",
       "where": "Admin › Import data",
