@@ -1,0 +1,14 @@
+.structure-import__year {
+  max-inline-size: 24rem;
+  margin-block: var(--space-16);
+}
+
+.structure-import__sheet-title {
+  margin-block: 0 var(--space-8);
+  font-size: var(--font-size-lg);
+}
+
+.structure-import__sheet-counts {
+  margin-block: 0 var(--space-16);
+  color: var(--color-muted-foreground);
+}
