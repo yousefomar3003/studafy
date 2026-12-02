@@ -126,6 +126,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/academics/years/{yearId}",
   "DELETE /api/academics/years/{yearId}",
   "POST /api/academics/years/{yearId}/rollover",
+  "POST /api/academics/years/{yearId}/copy-setup",
   "POST /api/academics/years/{yearId}/terms",
   "PATCH /api/academics/terms/{termId}",
   "DELETE /api/academics/terms/{termId}",

@@ -74,6 +74,8 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/academics/years/{yearId}",
   "DELETE /api/academics/years/{yearId}",
   "POST /api/academics/years/{yearId}/rollover",
+  // Copy-setup also writes grading config: TIMETABLE_MANAGE and ACADEMIC_CONFIG_MANAGE, both required.
+  "POST /api/academics/years/{yearId}/copy-setup",
   "POST /api/academics/years/{yearId}/terms",
   "PATCH /api/academics/terms/{termId}",
   "DELETE /api/academics/terms/{termId}",

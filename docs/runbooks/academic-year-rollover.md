@@ -4,6 +4,63 @@ Operational guide for the `POST /api/academics/years/{yearId}/rollover` action (
 endpoint transitions a target academic year to `active`, closes the prior active year, archives
 enrollments, and writes audit logs — all within a single atomic database transaction.
 
+## Starting a new year: copy setup → review → rollover
+
+The rollover only switches which year is current; it copies nothing. The recommended flow for a new
+year is:
+
+1. **Create the year** as `planned` (`POST /api/academics/years`, or "Add year" on School years &
+   terms). Adding terms is optional: the copy creates them when the year has none.
+2. **Copy last year's setup** into it (`POST /api/academics/years/{yearId}/copy-setup`, or "Copy last
+   year's setup" on the planned year's row). Preview first with `dry_run: true`.
+3. **Review** the new year's terms, sections, subjects, weights and teachers (Academic setup), and
+   adjust what changed.
+4. **Roll over** to it (this runbook's action) once the old year's results are finalized.
+
+### Copy setup
+
+```
+POST /api/academics/years/{yearId}/copy-setup
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "source_year_id": "<last year>", "include_teacher_assignments": true, "dry_run": false }
+```
+
+Requires both `timetable:manage` (as the rollover) and `academicConfig:manage` (as the grading copy,
+since it writes the year's grading configuration); ORG_ADMIN and PRINCIPAL hold both. The target is the path
+year, which must already exist and be `planned`; the call does not create years.
+
+In one `withTenantTx` transaction it:
+
+- **Terms** — if the target has none, creates one per source term (same sequence, code and names,
+  status `planned`). Dates move by the number of days between the two years' `starts_on` and are
+  clamped inside the target year; a term the clamp leaves empty is skipped with a warning. If the
+  target already has terms they are kept, and the grading copy matches onto them by sequence number
+  (an unmatched source term is a warning, and its weights and assessments are not copied).
+- **Grading, sections, subjects, teachers** — runs the grading module's `copyYearConfiguration`
+  (the same copy as `POST /api/grading/years/{yearId}/copy`): grading scales and bands, grade
+  programs, sections (by grade and name), every subject config with categories, term weights and
+  assessments, section overrides, and — unless `include_teacher_assignments` is false — teacher
+  assignments of active teachers.
+- **Reports, copies nothing for** grade levels and record templates: they are school-wide, so every
+  year already shares them (`carried_over` in the response).
+- Writes one `update` audit row on `academic_years` for the target (the grading copy adds its own
+  `insert` row on `subject_configs`).
+
+It never activates the target, never touches enrolments, never changes a row of the source year or
+an existing row of the target. Marks, mark sheets, results, certificates and student placements are
+never copied.
+
+`dry_run: true` runs exactly the same statements and rolls the transaction back, so the preview's
+counts, warnings and refusals are the real ones and nothing (audit included) is written.
+
+| Status | Code                      | Meaning                                                                                                                   |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_FAILED`       | Source and target are the same year.                                                                                      |
+| 404    | `RESOURCE_NOT_FOUND`      | Target or source year not found in this school.                                                                           |
+| 409    | `CONFLICT_STATE_MISMATCH` | Target is not `planned`, already has sections, subjects, teachers or grading set up, or its grading is no longer a draft. |
+
 ## Prerequisites
 
 1. The target academic year must already exist with status `planned` (or `closed`, for re-activation
