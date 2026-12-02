@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PERMISSIONS, ROLES } from "@studafy/constants";
+import { SETUP_STEPS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
@@ -172,6 +173,14 @@ describe("the destinations registry is pinned to the route tree", () => {
         (PAGES.has(pathnameOf(destination)) ? "none" : "no such page"),
     }));
     expect(mismatches).toEqual([]);
+  });
+
+  test("every setup-guide step has a task that opens the step's own page", () => {
+    for (const step of SETUP_STEPS) {
+      const destination = destinationById(`setup-step-${step.id.replaceAll("_", "-")}`);
+      expect(destination?.kind).toBe("action");
+      expect(destination?.to).toBe(step.path);
+    }
   });
 
   test("ids are unique", () => {
@@ -443,6 +452,14 @@ describe("rankDestinations", () => {
     for (const [english, arabic, id] of cases) {
       expect(top3(english, en)).toContain(id);
       expect(top3(arabic)).toContain(id);
+    }
+  });
+
+  test("a setup step is found by its checklist title, in English and Arabic", () => {
+    for (const step of SETUP_STEPS) {
+      const id = `setup-step-${step.id.replaceAll("_", "-")}`;
+      expect(top3(step.title.en, en)).toContain(id);
+      expect(top3(step.title.ar)).toContain(id);
     }
   });
 

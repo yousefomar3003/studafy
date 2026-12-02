@@ -469,6 +469,84 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.AI_REVENUE_SHARE_READ,
     ...SCHOOL,
   }),
+
+  // One task per setup-guide step (`@studafy/setup-guide`), titled as the checklist names it and
+  // opening the page that does the step (the step's own `path`), gated as the other tasks on that
+  // page are. Last in the registry, so a tie goes to the page's own entry. `destinations.test.ts`
+  // checks that every step has one.
+  entry("setup-step-school-profile", "action", "/portal/admin/settings", ADMIN),
+  entry("setup-step-academic-year", "action", "/portal/principal/years", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("setup-step-grades-sections", "action", "/portal/principal/sections", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("setup-step-students-parents", "action", "/portal/admin/students/import", {
+    ...ADMIN,
+    alsoRequires: [P.STUDENT_IMPORT],
+  }),
+  entry("setup-step-teachers-staff", "action", "/portal/admin/teachers", {
+    ...ADMIN,
+    alsoRequires: [P.TEACHER_UPDATE],
+  }),
+  entry("setup-step-finance-access", "action", "/portal/accounts", ADMIN),
+  entry("setup-step-records", "action", "/portal/admin/settings/records", {
+    requiredPermission: P.RECORD_TEMPLATE_MANAGE,
+    ...SCHOOL,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-timetable", "action", "/portal/admin/timetable", ADMIN),
+  entry("setup-step-login-slips", "action", "/portal/admin/import/slips", {
+    requiredPermission: P.USER_UPDATE,
+    ...SCHOOL,
+  }),
+  entry("setup-step-first-announcement", "action", "/portal/admin/announcements", {
+    requiredPermission: P.NOTIFICATION_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("setup-step-grading-system", "action", `${SETUP}/scales`, ACADEMIC),
+  entry("setup-step-subjects", "action", `${SETUP}/subjects`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
+  entry("setup-step-weights", "action", `${SETUP}/subjects`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
+  entry("setup-step-teacher-assignments", "action", `${SETUP}/sections`, ACADEMIC),
+  entry("setup-step-coordinators", "action", `${SETUP}/coordinators`, ACADEMIC),
+  entry("setup-step-report-card", "action", `${SETUP}/report-cards`, {
+    ...ACADEMIC,
+    alsoRequiresAny: [P.ACADEMIC_CONFIG_MANAGE, P.GRADE_UPDATE, P.RESULT_FINALIZE],
+  }),
+  entry("setup-step-exam-weeks", "action", "/portal/principal/exam-weeks", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("setup-step-lesson-plan-approvals", "action", `${SETUP}/learning-outcomes`, ACADEMIC),
+  entry(
+    "setup-step-graduation-requirements",
+    "action",
+    `${SETUP}/graduation-requirements`,
+    ACADEMIC,
+  ),
+  entry("setup-step-fee-structure", "action", "/portal/finance/fees", BILLING_UPDATE),
+  entry("setup-step-instalments", "action", "/portal/finance/fees", BILLING_UPDATE),
+  entry("setup-step-discounts", "action", "/portal/finance/scholarships", BILLING_READ),
+  entry(
+    "setup-step-student-ai-billing",
+    "action",
+    "/portal/finance/settings/student-ai",
+    BILLING_READ,
+  ),
+  entry(
+    "setup-step-first-invoices",
+    "action",
+    "/portal/finance/invoices/batches/new",
+    BILLING_UPDATE,
+  ),
 ];
 
 const BY_ID = new Map(SEARCH_DESTINATIONS.map((destination) => [destination.id, destination]));
