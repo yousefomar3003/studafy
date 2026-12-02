@@ -972,6 +972,24 @@ const GUARD_CASES: GuardCase[] = [
     permission: "student:import",
     source: "imports/routes/import-routes.ts",
   },
+  {
+    method: "GET",
+    path: "/api/imports/structure",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/imports/structure/template",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/imports/structure/{importId}",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
+  },
   // Writing a column into records also needs the records module's own write permission (no GET).
   {
     method: "POST",

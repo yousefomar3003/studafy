@@ -9,13 +9,18 @@ import type { Permission } from "@studafy/constants";
 import "./import-data.css";
 
 interface Step {
-  key: "setup" | "students" | "teachers" | "slips";
+  key: "structure" | "setup" | "students" | "teachers" | "slips";
   to: string;
   /** Hidden when the admin lacks this permission (the page behind it would refuse them). */
   permission?: Permission;
 }
 
 const STEPS: readonly Step[] = [
+  {
+    key: "structure",
+    to: "/portal/admin/import/structure",
+    permission: PERMISSIONS.STUDENT_IMPORT,
+  },
   { key: "setup", to: "/portal/principal/sections", permission: PERMISSIONS.TIMETABLE_MANAGE },
   { key: "students", to: "/portal/admin/students/import" },
   { key: "teachers", to: "/portal/admin/teachers" },
@@ -24,7 +29,8 @@ const STEPS: readonly Step[] = [
 
 /**
  * "Import data" (`/portal/admin/import`): the one place a school starts from to bring its people
- * onto Studafy, in the order that works -- grades and sections first (so students land in their
+ * onto Studafy, in the order that works -- the school structure from Excel (grades, sections,
+ * subjects, who teaches what) or grades and sections by hand first (so students land in their
  * class), then students with their parents from the Excel template, then teachers, then printing
  * everyone's login slips. Each step is a card that links to the page that does it; past imports
  * sit in the header, out of the way of the steps. The same steps are on the school admin's setup

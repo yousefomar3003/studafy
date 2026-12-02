@@ -18,6 +18,10 @@ import { SETUP_STEP_IDS } from "@studafy/setup-guide";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { withTenantTx } from "../../src/db/tenant-tx";
+import {
+  confirmStructureImport,
+  uploadStructureImport,
+} from "../../src/modules/imports/structure-import-service";
 import { applyStarter, publishTemplate } from "../../src/modules/records/template-service";
 import {
   appDatabaseFor,
@@ -226,22 +230,20 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
   });
 
-  test("applying the ready-made student template and publishing it ticks records", async () => {
+  test("records: a draft template does not count, publishing the ready-made one does", async () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
 
     const admin = { schoolId: tenant.schoolId, userId: tenant.users.ORG_ADMIN.id };
     await withTenantTx(appDatabaseFor(database!.sql), admin, async (tx) => {
       const { added } = await applyStarter(tx, tenant.schoolId, "student", admin.userId);
       expect(added.length).toBeGreaterThan(0);
-      await publishTemplate(
-        tx,
-        tenant.schoolId,
-        "student",
-        admin.userId,
-        DEVELOPMENT_RECORD_KEYRING,
-      );
     });
+    // The draft fields created the template row with published_version 0 (000170, 000276).
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
 
+    await withTenantTx(appDatabaseFor(database!.sql), admin, (tx) =>
+      publishTemplate(tx, tenant.schoolId, "student", admin.userId, DEVELOPMENT_RECORD_KEYRING),
+    );
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toContain("records");
   });
 
@@ -256,5 +258,41 @@ describeDb("app.school_setup_done_steps()", () => {
       },
     );
     expect(done).toEqual(["academic_year"]);
+  });
+
+  test("a structure imported from the Excel template ticks grades, subjects and teachers", async () => {
+    const school = await createFullTenant(database!.sql);
+    const admin = { schoolId: school.schoolId, userId: school.users.ORG_ADMIN.id };
+    const asAdmin = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+      withTenantTx(appDatabaseFor(database!.sql), admin, fn);
+    const steps = () =>
+      asAdmin(async (tx) => {
+        const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+        return row!.done;
+      });
+    const teacher = `teacher@primary.test-${school.schoolSlug}.local`;
+
+    const imported = await asAdmin(async (tx) => {
+      const preview = await uploadStructureImport(tx, school.schoolId, admin.userId, {
+        file_name: "structure.xlsx",
+        sheets: {
+          grades: "name_en,name_ar\nGrade 1,الصف الأول\nGrade 2,الصف الثاني\n",
+          sections: "grade,section\nGrade 1,A\nGrade 1,B\nGrade 2,A\n",
+          subjects:
+            "grade,subject_en,subject_ar\nGrade 1,Arabic,اللغة العربية\nGrade 2,Arabic,اللغة العربية\n",
+          teaching:
+            "grade,section,subject,teacher\n" +
+            `Grade 1,A,Arabic,${teacher}\nGrade 1,B,Arabic,${teacher}\nGrade 2,A,Arabic,${teacher}\n`,
+        },
+      });
+      expect(preview.error_rows).toBe(0);
+      return confirmStructureImport(tx, school.schoolId, admin.userId, preview.id);
+    });
+    expect(imported).toMatchObject({ created_rows: 10, failed_rows: 0 });
+
+    const done = await steps();
+    for (const id of ["grades_sections", "subjects", "teacher_assignments"]) {
+      expect(done).toContain(id);
+    }
   });
 });
