@@ -12,11 +12,13 @@
  *   TEST_DATABASE_URL=postgres://... bun test tests/setup/setup-done-steps.test.ts
  */
 
+import { DEVELOPMENT_RECORD_KEYRING } from "@studafy/records";
 import { SETUP_STEP_IDS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { withTenantTx } from "../../src/db/tenant-tx";
+import { applyStarter, publishTemplate } from "../../src/modules/records/template-service";
 import {
   appDatabaseFor,
   assignRole,
@@ -222,6 +224,25 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(done).toContain("weights");
     expect(done).toContain("teacher_assignments");
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
+  });
+
+  test("applying the ready-made student template and publishing it ticks records", async () => {
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
+
+    const admin = { schoolId: tenant.schoolId, userId: tenant.users.ORG_ADMIN.id };
+    await withTenantTx(appDatabaseFor(database!.sql), admin, async (tx) => {
+      const { added } = await applyStarter(tx, tenant.schoolId, "student", admin.userId);
+      expect(added.length).toBeGreaterThan(0);
+      await publishTemplate(
+        tx,
+        tenant.schoolId,
+        "student",
+        admin.userId,
+        DEVELOPMENT_RECORD_KEYRING,
+      );
+    });
+
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toContain("records");
   });
 
   test("another school's data never counts", async () => {

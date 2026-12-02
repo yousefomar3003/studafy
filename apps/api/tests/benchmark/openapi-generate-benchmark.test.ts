@@ -70,6 +70,7 @@ const EXPECTED_PATHS = [
   "/api/record-templates/{subjectKind}/fields",
   "/api/record-templates/{subjectKind}/fields/{fieldId}",
   "/api/record-templates/{subjectKind}/publish",
+  "/api/record-templates/{subjectKind}/starter",
   "/api/records/missing/parents",
   "/api/records/missing/students",
   "/api/records/missing/summary",

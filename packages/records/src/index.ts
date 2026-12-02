@@ -37,6 +37,13 @@ export type {
 } from "./values";
 export { FULL_MASK, maskRecordValue } from "./mask";
 export {
+  RECORD_STARTER_SUBJECT_KINDS,
+  RECORD_STARTER_TEMPLATES,
+  normalizeRecordFieldLabel,
+  recordStarterFor,
+} from "./starters";
+export type { RecordStarterField, RecordStarterSubjectKind } from "./starters";
+export {
   DEVELOPMENT_RECORD_KEYRING,
   DEVELOPMENT_RECORD_KEYS_JSON,
   DEVELOPMENT_RECORD_KEY_ID,

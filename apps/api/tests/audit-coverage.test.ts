@@ -760,6 +760,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/record-templates/{subjectKind}/fields/{fieldId}",
   "PUT /api/record-templates/{subjectKind}/field-order",
   "POST /api/record-templates/{subjectKind}/publish",
+  "POST /api/record-templates/{subjectKind}/starter",
   "PUT /api/students/{studentId}/records",
   "POST /api/students/{studentId}/records/{fieldId}/reveal",
   "PUT /api/students/{studentId}/records/{fieldId}/document",
