@@ -482,6 +482,14 @@ describe("school quick setup", () => {
     ]);
   });
 
+  test("art, music and physical education must be passed but stay out of the average", () => {
+    expect(setup.subjects.filter((s) => s.inAverage === false).map((s) => s.key)).toEqual([
+      "art",
+      "music",
+      "physical_education",
+    ]);
+  });
+
   test("marks: the national scale, pass at 50, 20/20/20/40 per semester, semesters averaged", () => {
     const { marks } = setup;
     expect(marks.scale).toEqual(getCurriculumTemplate("national_percentage")!.scale);

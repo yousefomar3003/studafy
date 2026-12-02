@@ -683,6 +683,11 @@ export interface QuickSetupSubject {
    * picks more than one subject of a group, each becomes an elective a student is enrolled in.
    */
   group?: string;
+  /**
+   * False for a subject a student must pass but that is left out of the grade average (the
+   * Ministry's pass rules: art, music and physical education). Counts by default.
+   */
+  inAverage?: boolean;
 }
 
 export interface SchoolQuickSetup {
@@ -741,10 +746,12 @@ const JORDAN_SEMESTER: TemplateStructure = {
 /**
  * The school quick setup, built on the Jordanian national curriculum.
  *
- * DRAFT — check before release: the subject list, which grades study what, and the weights must be
- * checked against 2–3 real Jordanian private schools and the Ministry of Education's current
- * study plan. The new Tawjihi system for Grades 11–12 especially. Schools change all of it after
- * the quick setup.
+ * Checked on 2026-12-02 against the Ministry's pass/fail rules and the Tawjihi amendments of
+ * 2026-01-13; what was confirmed, changed and still open is in
+ * docs/curriculum/jordan-quick-setup-review.md. Still open: the exact subjects per grade (the
+ * Ministry's study plan was not reachable) and Grades 11–12 under the new Tawjihi, where Grade 12
+ * subjects depend on the student's field, so the list here is a superset a school trims. Schools
+ * change all of it after the quick setup.
  */
 export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
   id: "jordan_private",
@@ -884,6 +891,7 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
       name: text("Art", "التربية الفنية"),
       grades: ALL_GRADES,
       selected: true,
+      inAverage: false,
     },
     {
       key: "music",
@@ -891,6 +899,7 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
       name: text("Music", "التربية الموسيقية"),
       grades: ALL_GRADES,
       selected: true,
+      inAverage: false,
     },
     {
       key: "physical_education",
@@ -898,6 +907,7 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
       name: text("Physical Education", "التربية الرياضية"),
       grades: ALL_GRADES,
       selected: true,
+      inAverage: false,
     },
     {
       key: "french",

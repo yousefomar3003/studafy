@@ -182,6 +182,13 @@ describeDb("school quick setup", () => {
     ]);
     // One assessment per part per semester, each marked out of its weight.
     expect(math.assessments).toHaveLength(8);
+    expect(math.include_in_average).toBe(true);
+    // Art must be passed but stays out of the grade average (the Ministry's pass rules).
+    const art = (await admin((tx) => listGradeConfigs(tx, tenant.schoolId, yearId, grade4))).find(
+      (config) => config.subject.name === "Art",
+    )!;
+    expect(art.include_in_average).toBe(false);
+    expect(art.pass_percentage).toBe(50);
 
     const kg1 = plan.grades.find((g) => g.key === "kg1")!.grade_level_id!;
     const kgSubjects = await admin((tx) => listGradeConfigs(tx, tenant.schoolId, yearId, kg1));
