@@ -16,7 +16,7 @@
  *   TEST_DATABASE_URL=postgres://... bun test src/modules/academics/__tests__/year-setup-copy.integration.test.ts
  */
 
-import { ERROR_CODES } from "@studafy/constants";
+import { ERROR_CODES, PERMISSIONS } from "@studafy/constants";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
@@ -30,6 +30,7 @@ import {
   migrateDatabase,
 } from "../../../../tests/harness";
 import { withTenantTx } from "../../../db/tenant-tx";
+import { observePermissionChecks } from "../../../middleware/authz";
 
 import type { TenantFixture, TestApp, TestDatabase } from "../../../../tests/harness";
 import type { StartYearFromPreviousResult } from "../year-setup-copy-service";
@@ -216,6 +217,24 @@ describeDb("POST /api/academics/years/{yearId}/copy-setup", () => {
     const res = await copySetup(target, { source_year_id: tenant.academicYear.id }, ["INSTRUCTOR"]);
     expect(res.status).toBe(403);
     expect(await yearCounts(target)).toMatchObject({ terms: 0, sections: 0 });
+  });
+
+  test("an allowed caller passes both gates: timetable:manage and academicConfig:manage", async () => {
+    // No built-in role holds one of the two without the other, so the second gate is proven by
+    // watching which permissions the request is actually checked against.
+    const checked: string[] = [];
+    observePermissionChecks((permission) => checked.push(permission));
+    try {
+      // Copying a year onto itself: rejected by the handler (400), so only the gates run.
+      const res = await copySetup(tenant.academicYear.id, {
+        source_year_id: tenant.academicYear.id,
+      });
+      expect(res.status).toBe(400);
+    } finally {
+      observePermissionChecks(undefined);
+    }
+    expect(checked).toContain(PERMISSIONS.TIMETABLE_MANAGE);
+    expect(checked).toContain(PERMISSIONS.ACADEMIC_CONFIG_MANAGE);
   });
 
   test("a dry run reports what would be copied and writes nothing", async () => {

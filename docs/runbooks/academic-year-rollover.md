@@ -27,7 +27,8 @@ Content-Type: application/json
 { "source_year_id": "<last year>", "include_teacher_assignments": true, "dry_run": false }
 ```
 
-Same permission as the rollover (`timetable:manage`: ORG_ADMIN, PRINCIPAL). The target is the path
+Requires both `timetable:manage` (as the rollover) and `academicConfig:manage` (as the grading copy,
+since it writes the year's grading configuration); ORG_ADMIN and PRINCIPAL hold both. The target is the path
 year, which must already exist and be `planned`; the call does not create years.
 
 In one `withTenantTx` transaction it:

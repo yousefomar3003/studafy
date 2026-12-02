@@ -235,7 +235,14 @@ export function academicYearRoutes(database: Database): OpenAPIHono<AppEnv> {
   routes.use("/api/academics/years", onlyMethods(["POST"], manage));
   routes.use("/api/academics/years/:yearId", onlyMethods(["PATCH", "DELETE"], manage));
   routes.use("/api/academics/years/:yearId/rollover", onlyMethods(["POST"], manage));
-  routes.use("/api/academics/years/:yearId/copy-setup", onlyMethods(["POST"], manage));
+  // Copying a set-up also writes the year's grading configuration (scales, programs, subject
+  // configs, teacher assignments), so it needs academicConfig:manage too, as the grading module's
+  // own copy (POST /api/grading/years/:yearId/copy) does. Both are required.
+  routes.use(
+    "/api/academics/years/:yearId/copy-setup",
+    onlyMethods(["POST"], manage),
+    onlyMethods(["POST"], requirePermission(PERMISSIONS.ACADEMIC_CONFIG_MANAGE)),
+  );
 
   // Audit declarations
   routes.use("/api/academics/years", auditAction("insert", "academic_years"));
