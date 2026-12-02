@@ -118,6 +118,15 @@ describe("QuickSetupDialog", () => {
       "checked",
       true,
     );
+    // A subject that skips grades lists each run of grades it is studied in.
+    expect(
+      screen.getByRole("checkbox", { name: "History (Grade 9–Grade 10, Grade 12)" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Computer and Digital Skills (Grade 1–Grade 10, Grade 12)",
+      }),
+    ).toBeTruthy();
     // Optional subjects start unticked.
     expect(screen.getByRole("checkbox", { name: "French (Grade 1–Grade 12)" })).toHaveProperty(
       "checked",
