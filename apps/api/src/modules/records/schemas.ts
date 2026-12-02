@@ -240,7 +240,9 @@ export const recordTemplateVersionSchema = z
 
 export const recordStarterSubjectKindParamSchema = z
   .object({
-    subjectKind: z.enum(RECORD_STARTER_SUBJECT_KINDS).openapi("RecordStarterSubjectKind", {
+    // Inline, not a named component: the mobile client generator (swagger_parser) skips a named enum
+    // used only as a path parameter, and the client it writes then refers to a missing model.
+    subjectKind: z.enum(RECORD_STARTER_SUBJECT_KINDS).openapi({
       param: { name: "subjectKind", in: "path" },
       description: "The subjects with a ready-made template: students and staff.",
     }),
