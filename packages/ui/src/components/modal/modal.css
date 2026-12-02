@@ -94,7 +94,22 @@
   color: var(--color-muted-foreground);
 }
 
+/*
+ * A form wrapped around the body and footer (so the footer's submit button submits it) takes the
+ * dialog's place in the column. Without this the form grows past the dialog's max-height: the body
+ * never scrolls and the footer's buttons fall below the window, where nothing can reach them.
+ */
+.sf-modal > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .sf-modal__body {
+  /* Shrinks to the room left by the header and footer, then scrolls. */
+  flex: 1 1 auto;
+  min-height: 0;
   padding: var(--space-16);
   overflow-y: auto;
   font-size: var(--font-size-sm);
