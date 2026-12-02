@@ -7,6 +7,7 @@ import {
   RECORD_FIELD_SENSITIVITIES,
   RECORD_FIELD_TYPES,
   RECORD_FIELD_VISIBILITIES,
+  RECORD_STARTER_SUBJECT_KINDS,
   RECORD_SUBJECT_KINDS,
 } from "@studafy/records";
 import { dateSchema, dateTimeSchema, uuidSchema } from "@studafy/shared-schemas";
@@ -232,6 +233,57 @@ export const recordTemplateVersionSchema = z
     field_count: z.number().int(),
   })
   .openapi("RecordTemplateVersion");
+
+// ---------------------------------------------------------------------------
+// Starter (ready-made) templates
+// ---------------------------------------------------------------------------
+
+export const recordStarterSubjectKindParamSchema = z
+  .object({
+    subjectKind: z.enum(RECORD_STARTER_SUBJECT_KINDS).openapi("RecordStarterSubjectKind", {
+      param: { name: "subjectKind", in: "path" },
+      description: "The subjects with a ready-made template: students and staff.",
+    }),
+  })
+  .openapi("RecordStarterSubjectKindParam");
+
+export const recordStarterFieldSchema = z
+  .object({
+    key: z.string().openapi({ description: "Stable id of the field within its starter." }),
+    field_type: recordFieldTypeSchema,
+    label_en: z.string(),
+    label_ar: z.string(),
+    help_en: z.string().nullable(),
+    help_ar: z.string().nullable(),
+    options: z.array(recordFieldOptionSchema),
+    visibility: recordFieldVisibilitySchema,
+    sensitivity: recordFieldSensitivitySchema,
+    already_on_template: z.boolean().openapi({
+      description:
+        "A non-archived field with the same English or Arabic label (ignoring case and spacing) " +
+        "is already on the draft, so applying the starter skips this one.",
+    }),
+  })
+  .openapi("RecordStarterField");
+
+export const recordStarterSchema = z
+  .object({
+    subject_kind: recordSubjectKindSchema,
+    fields: z.array(recordStarterFieldSchema),
+  })
+  .openapi("RecordStarter");
+
+export const recordStarterApplyResultSchema = z
+  .object({
+    subject_kind: recordSubjectKindSchema,
+    added: z.array(recordTemplateFieldSchema).openapi({
+      description: "The draft fields created, in form order. Not published.",
+    }),
+    skipped: z.array(recordStarterFieldSchema).openapi({
+      description: "Starter fields left out because the school already has a field so labelled.",
+    }),
+  })
+  .openapi("RecordStarterApplyResult");
 
 // ---------------------------------------------------------------------------
 // Filling in

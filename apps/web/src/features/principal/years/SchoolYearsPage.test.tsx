@@ -61,7 +61,33 @@ const getMock = mock((path: string, _init?: unknown) => {
       return Promise.resolve<unknown>({ data: undefined });
   }
 });
-const postMock = mock((path: string, _init?: unknown) => {
+const copySummary = (dryRun: boolean) => ({
+  source_year_id: "year-1",
+  target_year_id: "year-2",
+  dry_run: dryRun,
+  terms: { created: 2, kept: 0 },
+  grading: {
+    source_year_id: "year-1",
+    target_year_id: "year-2",
+    scales: 1,
+    grade_programs: 3,
+    sections_created: 6,
+    sections_reused: 0,
+    subject_configs: 14,
+    categories: 4,
+    assessments: 9,
+    teacher_assignments: dryRun ? 12 : 11,
+    warnings: [],
+  },
+  carried_over: { grade_levels: 3, record_templates: 2 },
+  warnings: ["Term 3 has no matching term in the new year."],
+});
+
+const postMock = mock((path: string, init?: unknown) => {
+  if (path === "/api/academics/years/{yearId}/copy-setup") {
+    const body = (init as { body: { dry_run: boolean } }).body;
+    return Promise.resolve<unknown>({ data: copySummary(body.dry_run) });
+  }
   if (path === "/api/academics/years/{yearId}/rollover") {
     return Promise.resolve<unknown>({
       data: {
@@ -189,6 +215,65 @@ describe("SchoolYearsPage", () => {
     );
     expect(await screen.findByText("2027–2028 is now the current year")).toBeTruthy();
     expect(screen.getByText("42 enrolments marked completed.")).toBeTruthy();
+  });
+
+  test("copies last year's setup into a planned year after previewing it", async () => {
+    await renderPage();
+
+    // Only the planned year offers it.
+    expect(
+      screen.queryByRole("button", { name: "Copy another year's setup into 2026–2027" }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Copy another year's setup into 2027–2028" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Set up 2027–2028 from another year",
+    });
+
+    // The current year is the default source, and the preview is a dry run of exactly that.
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/years/{yearId}/copy-setup", {
+        params: { path: { yearId: "year-2" } },
+        body: { source_year_id: "year-1", include_teacher_assignments: true, dry_run: true },
+      }),
+    );
+    const preview = await within(dialog).findByRole("region", { name: "What will be copied" });
+    expect(within(preview).getByText("Sections").nextElementSibling?.textContent).toBe("6");
+    expect(within(preview).getByText("Terms created").nextElementSibling?.textContent).toBe("2");
+    expect(within(preview).getByText("Grade levels").nextElementSibling?.textContent).toBe("3");
+    expect(within(preview).getByText("Term 3 has no matching term in the new year.")).toBeTruthy();
+
+    // Leaving teachers out previews again without them.
+    fireEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Also copy teacher assignments" }),
+    );
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/years/{yearId}/copy-setup", {
+        params: { path: { yearId: "year-2" } },
+        body: { source_year_id: "year-1", include_teacher_assignments: false, dry_run: true },
+      }),
+    );
+    const confirm = within(dialog).getByRole("button", { name: "Copy setup" });
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/years/{yearId}/copy-setup", {
+        params: { path: { yearId: "year-2" } },
+        body: { source_year_id: "year-1", include_teacher_assignments: false, dry_run: false },
+      }),
+    );
+    const result = await within(dialog).findByRole("region", { name: "What was copied" });
+    expect(within(result).getByText("Teacher assignments").nextElementSibling?.textContent).toBe(
+      "11",
+    );
+    expect(await screen.findByText("Setup copied into 2027–2028")).toBeTruthy();
+    // Copying never starts the year.
+    expect(postMock).not.toHaveBeenCalledWith(
+      "/api/academics/years/{yearId}/rollover",
+      expect.anything(),
+    );
   });
 
   test("has no accessibility violations", async () => {

@@ -11,7 +11,8 @@ import {
   useReorderRecordFields,
   useUpdateRecordField,
 } from "./mutations";
-import { useRecordTemplateQuery } from "./queries";
+import { hasRecordStarter, useRecordTemplateQuery } from "./queries";
+import { StarterTemplateModal } from "./StarterTemplateModal";
 
 import type { RecordSubjectKind, RecordTemplateField } from "./queries";
 import type { Locale } from "../../../lib/i18n";
@@ -42,6 +43,7 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
   const publish = usePublishRecordTemplate(kind);
   const [editing, setEditing] = useState<RecordTemplateField | null>(null);
   const [adding, setAdding] = useState(false);
+  const [startingFromStarter, setStartingFromStarter] = useState(false);
   const [previewLanguage, setPreviewLanguage] = useState<Locale>("en");
 
   if (template.isPending) {
@@ -56,6 +58,8 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
   }
 
   const fields = template.data.fields;
+  /** Students and staff have a ready-made template; parents and classes start empty. */
+  const starterKind = canManage && hasRecordStarter(kind) ? kind : null;
   const live = fields.filter((field) => !field.archived);
   const archived = fields.filter((field) => field.archived);
   const labelOf = (field: RecordTemplateField) =>
@@ -144,6 +148,11 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
             <Button variant="secondary" onClick={() => setAdding(true)}>
               {t("recordTemplates.editor.addField")}
             </Button>
+            {starterKind && live.length > 0 ? (
+              <Button variant="tertiary" onClick={() => setStartingFromStarter(true)}>
+                {t("recordTemplates.starter.open")}
+              </Button>
+            ) : null}
             <Button
               onClick={handlePublish}
               loading={publish.isPending}
@@ -160,7 +169,18 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
           {t("recordTemplates.editor.fieldsHeading", { count: live.length })}
         </h3>
         {live.length === 0 ? (
-          <p className="record-templates__muted">{t("recordTemplates.editor.empty")}</p>
+          starterKind ? (
+            <div className="record-templates__note" data-tone="info">
+              <p>{t("recordTemplates.starter.emptyPrompt")}</p>
+              <div className="record-templates__actions">
+                <Button onClick={() => setStartingFromStarter(true)}>
+                  {t("recordTemplates.starter.open")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="record-templates__muted">{t("recordTemplates.editor.empty")}</p>
+          )
         ) : (
           <ol className="record-templates__fields">
             {live.map((field, index) => (
@@ -222,6 +242,14 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
         </div>
         <FormPreview fields={live} language={previewLanguage} />
       </section>
+
+      {starterKind ? (
+        <StarterTemplateModal
+          open={startingFromStarter}
+          kind={starterKind}
+          onClose={() => setStartingFromStarter(false)}
+        />
+      ) : null}
 
       {canManage ? (
         <FieldEditorModal

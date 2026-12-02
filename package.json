@@ -69,6 +69,7 @@
     "@grpc/grpc-js": "1.14.7",
     "@fastify/busboy": "3.2.5",
     "fast-xml-parser": "5.12.1",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "websocket-driver": "0.8.1"
   }
 }
