@@ -207,5 +207,29 @@
     "expiring_one": "{{formatted}} document expires within 30 days",
     "expiring_other": "{{formatted}} documents expire within 30 days",
     "link": "See missing information"
+  },
+  "starter": {
+    "open": "Start from a ready-made template",
+    "title": "Start from a ready-made template",
+    "emptyPrompt": "No fields yet. Add your own, or start from a ready-made template with the fields most schools keep, and adjust it before you publish.",
+    "intro": {
+      "student": "Common student record fields: national ID, guardian details, an emergency contact, and medical notes, allergies and medications.",
+      "staff": "Common staff record fields: national ID, an emergency contact, qualifications and medical notes."
+    },
+    "neverOverwrites": "The fields are added as drafts at the end of the form. Nothing you already have is changed, and nothing is published until you publish.",
+    "addHeading_one": "{{count}} field will be added",
+    "addHeading_other": "{{count}} fields will be added",
+    "nothingToAdd": "Every field in this template is already on your form.",
+    "skipHeading_one": "{{count}} field already on your form",
+    "skipHeading_other": "{{count}} fields already on your form",
+    "skipNote": "Your form already has a field with this name, so it is left as it is.",
+    "alreadyOnForm": "Already on the form",
+    "apply_one": "Add {{count}} field",
+    "apply_other": "Add {{count}} fields",
+    "applied_one": "{{count}} field added",
+    "applied_other": "{{count}} fields added",
+    "reviewThenPublish": "Review the new fields, then publish the template.",
+    "applyError": "The ready-made fields could not be added",
+    "loadError": "The ready-made template could not be loaded. Try again in a moment."
   }
 }

@@ -819,13 +819,18 @@
   },
   "importData": {
     "title": "Import data",
-    "intro": "Bring your whole school onto Studafy in four steps. Nobody needs an email: every student, parent and teacher gets a Studafy ID and signs in with it.",
+    "intro": "Bring your whole school onto Studafy step by step. Nobody needs an email: every student, parent and teacher gets a Studafy ID and signs in with it.",
     "history": "Past imports",
     "setupGuide": {
       "body": "These steps are part of your school's setup guide.",
       "link": "See the whole checklist"
     },
     "steps": {
+      "structure": {
+        "title": "School structure",
+        "body": "Import your grades, sections, each grade's subjects and who teaches what from one Excel file. Only what is missing is created; nothing you already have is changed.",
+        "action": "Import school structure"
+      },
       "setup": {
         "title": "Set up grades and sections",
         "body": "Add your grades and their sections for this year, so imported students land straight in their class.",
@@ -846,6 +851,95 @@
         "body": "Print a slip for everyone who hasn't signed in yet, with their ID and a one-time code. They choose their own password the first time they sign in.",
         "action": "Login slips"
       }
+    }
+  },
+  "structureImport": {
+    "title": "Import school structure",
+    "intro": "Grades, sections, the subjects each grade studies and who teaches what, from one Excel file. You see a preview first. Only what is missing is created: grades, sections, subjects and teachers the school already has are kept exactly as they are.",
+    "back": "Back to Import data",
+    "upload": {
+      "region": "Upload the structure file",
+      "downloadTemplate": "Download Excel template",
+      "templateHelp": "The template has a sheet each for grades, sections, subjects and teaching, with instructions and an example. Your existing grades are already listed.",
+      "year": "Academic year",
+      "yearHelp": "Sections, subjects and teacher assignments go into this year.",
+      "activeYear": "{{name}} (current)",
+      "fileLabel": "Structure file (Excel)",
+      "reading": "Reading the file…"
+    },
+    "preview": {
+      "region": "Preview",
+      "summary": "Nothing has been saved yet. This is what the import would do in {{year}}.",
+      "neverOverwrites": "Rows marked Already there are kept unchanged. Rows with an error are left out; the rest can still be imported.",
+      "sheetCounts": "{{create}} to create · {{kept}} already there · {{errors}} with errors",
+      "confirm": "Create what is missing",
+      "uploadDifferent": "Upload a different file"
+    },
+    "result": {
+      "region": "Import result",
+      "done": "The school structure for {{year}} is imported.",
+      "importAnother": "Import another file"
+    },
+    "stats": {
+      "create": "To create",
+      "kept": "Already there",
+      "errors": "With errors",
+      "created": "Created",
+      "skipped": "Already there by now",
+      "failed": "Not created"
+    },
+    "sheets": {
+      "grades": "Grades",
+      "sections": "Sections",
+      "subjects": "Subjects",
+      "teaching": "Teaching"
+    },
+    "columns": {
+      "line": "Row",
+      "row": "In the file",
+      "status": "Status",
+      "note": "Note"
+    },
+    "actions": {
+      "create": "Will be created",
+      "exists": "Already there",
+      "error": "Error"
+    },
+    "outcomes": {
+      "created": "Created",
+      "skipped": "Already there",
+      "failed": "Not created"
+    },
+    "outcomeIssues": {
+      "now_exists": "It was added since the preview, so it was kept as it is.",
+      "dependency_failed": "Not created because the row it depends on was not created."
+    },
+    "notes": {
+      "coTeacher": "Another teacher already teaches this; this teacher is added alongside.",
+      "newSubject": "New subject, code {{code}}."
+    },
+    "issues": {
+      "missing_column": "The sheet is missing columns: {{columns}}.",
+      "missing_value": "A required value is empty.",
+      "value_too_long": "A value is too long.",
+      "invalid_order": "Order must be a whole number from 0 to 10000.",
+      "duplicate_in_file": "This is already in the file on an earlier row.",
+      "name_conflict": "The English and Arabic names match two different existing entries.",
+      "grade_archived": "This grade is archived.",
+      "section_archived": "This section is archived.",
+      "unknown_grade": "No such grade, in the school or in the Grades sheet.",
+      "unknown_section": "No such section of this grade, in the school or in the Sections sheet.",
+      "unknown_subject": "No such subject, in the school or in the Subjects sheet.",
+      "subject_not_in_grade": "This grade or section does not study this subject.",
+      "unknown_teacher": "No teacher has this email or staff number.",
+      "teacher_inactive": "This teacher has left or is archived.",
+      "code_in_use": "Another subject already uses this code."
+    },
+    "errors": {
+      "template": "The template could not be downloaded. Try again.",
+      "noSheets": "The file has no Grades, Sections, Subjects or Teaching sheet. Use the template.",
+      "upload": "The file could not be checked. Try again.",
+      "confirm": "The import could not be confirmed. Try again."
     }
   },
   "loginSlips": {

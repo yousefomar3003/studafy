@@ -326,11 +326,12 @@ function newSubjectInput(
   template: CurriculumTemplate,
   requirement: SubjectRequirement,
   structure: Pick<SubjectConfigInput, "term_weights" | "categories" | "assessments">,
+  includeInAverage = true,
 ): SubjectConfigInput {
   const { subject } = template;
   return normalizeDescriptiveInput({
     requirement,
-    include_in_average: true,
+    include_in_average: includeInAverage,
     include_on_certificate: true,
     average_weight: 1,
     credits: null,
@@ -466,7 +467,7 @@ export async function applyQuickSetup(
     const structure = grade.descriptive ? structures.descriptive : structures.marks;
     for (const subjectPlan of gradePlan.subjects) {
       if (subjectPlan.action !== "create") continue;
-      const subjectId = built.catalog.get(subjectPlan.key)!.id!;
+      const entry = built.catalog.get(subjectPlan.key)!;
       // Each subject saves on its own savepoint: one the rules refuse is reported, the rest go on.
       try {
         await tx.savepoint((sp) =>
@@ -474,8 +475,13 @@ export async function applyQuickSetup(
             sp,
             schoolId,
             userId,
-            { yearId, gradeLevelId: gradeId, sectionId: null, subjectId },
-            newSubjectInput(template, subjectPlan.requirement, structure),
+            { yearId, gradeLevelId: gradeId, sectionId: null, subjectId: entry.id! },
+            newSubjectInput(
+              template,
+              subjectPlan.requirement,
+              structure,
+              entry.subject.inAverage ?? true,
+            ),
           ),
         );
       } catch (error) {

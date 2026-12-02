@@ -127,6 +127,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/imports/students/{importId}/columns/preview",
   "POST /api/imports/students/{importId}/columns/apply",
   "PUT /api/imports/students/settings",
+  // School structure import (000275). Guarded by STUDENT_IMPORT, like the student import.
+  "POST /api/imports/structure/upload",
+  "POST /api/imports/structure/{importId}/confirm",
   // Bulk invitations. Admin dispatches invitations in batches; guarded by USER_INVITE permission.
   "POST /api/invitations/bulk",
   "POST /api/invitations/bulk/{bulkInviteId}/retry",
@@ -669,6 +672,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/record-templates/{subjectKind}/fields/{fieldId}",
   "PUT /api/record-templates/{subjectKind}/field-order",
   "POST /api/record-templates/{subjectKind}/publish",
+  "POST /api/record-templates/{subjectKind}/starter",
   "PUT /api/students/{studentId}/records",
   "POST /api/students/{studentId}/records/{fieldId}/reveal",
   "PUT /api/students/{studentId}/records/{fieldId}/document",

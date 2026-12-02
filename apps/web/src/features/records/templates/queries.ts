@@ -75,3 +75,41 @@ export async function fetchRecordTemplate(kind: RecordSubjectKind): Promise<Reco
 export function useRecordTemplateQuery(kind: RecordSubjectKind) {
   return useQuery({ queryKey: recordTemplateKey(kind), queryFn: () => fetchRecordTemplate(kind) });
 }
+
+export type RecordStarterSubjectKind = components["schemas"]["RecordStarterSubjectKind"];
+export type RecordStarterField = Omit<components["schemas"]["RecordStarterField"], "options"> & {
+  options: RecordFieldOption[];
+};
+export interface RecordStarter {
+  subject_kind: RecordSubjectKind;
+  fields: RecordStarterField[];
+}
+
+/** The subjects with a ready-made template, mirroring RECORD_STARTER_SUBJECT_KINDS (packages/records). */
+export const RECORD_STARTER_SUBJECT_KINDS: readonly RecordStarterSubjectKind[] = [
+  "student",
+  "staff",
+];
+
+export function hasRecordStarter(kind: RecordSubjectKind): kind is RecordStarterSubjectKind {
+  return (RECORD_STARTER_SUBJECT_KINDS as readonly RecordSubjectKind[]).includes(kind);
+}
+
+export function recordStarterKey(kind: RecordSubjectKind) {
+  return ["records", "starter", kind] as const;
+}
+
+/** `GET .../starter` — the ready-made fields, each marked if the draft already has its label. */
+export function useRecordStarterQuery(kind: RecordStarterSubjectKind, enabled: boolean) {
+  return useQuery({
+    queryKey: recordStarterKey(kind),
+    enabled,
+    queryFn: async (): Promise<RecordStarter> => {
+      const { data } = await api.GET("/api/record-templates/{subjectKind}/starter", {
+        params: { path: { subjectKind: kind } },
+      });
+      if (!data) throw new Error("Record starter fetch returned no data.");
+      return data as RecordStarter;
+    },
+  });
+}

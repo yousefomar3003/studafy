@@ -181,6 +181,10 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/imports/students/{importId}/columns/preview",
   "POST /api/imports/students/{importId}/columns/apply",
   "PUT /api/imports/students/settings",
+  // School structure import (000275): upload stages and audits the import; confirm audits the
+  // import, and each grade, section, configuration and assignment its create services write.
+  "POST /api/imports/structure/upload",
+  "POST /api/imports/structure/{importId}/confirm",
   // Bulk invitations. Admin dispatches invitations in batches; audit rows written by
   // auditAction middleware in bulk-invite-routes.ts.
   "POST /api/invitations/bulk",
@@ -761,6 +765,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/record-templates/{subjectKind}/fields/{fieldId}",
   "PUT /api/record-templates/{subjectKind}/field-order",
   "POST /api/record-templates/{subjectKind}/publish",
+  "POST /api/record-templates/{subjectKind}/starter",
   "PUT /api/students/{studentId}/records",
   "POST /api/students/{studentId}/records/{fieldId}/reveal",
   "PUT /api/students/{studentId}/records/{fieldId}/document",
