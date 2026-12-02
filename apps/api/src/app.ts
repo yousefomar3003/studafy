@@ -157,7 +157,7 @@ import {
   gradingTranscriptRoutes,
 } from "./modules/grading";
 import { graduationRequirementRoutes } from "./modules/graduation-requirements";
-import { importRoutes, importSignalRoutes } from "./modules/imports";
+import { importRoutes, importSignalRoutes, structureImportRoutes } from "./modules/imports";
 import { inquiryRoutes } from "./modules/inquiries";
 import {
   platformLicenseBillingRoutes,
@@ -1163,6 +1163,8 @@ export function createApp({
   if (database) {
     app.route("/", importRoutes(database, redis ?? null, storage, recordKeyring));
     app.route("/", importSignalRoutes(database));
+    // School structure import (grades, sections, subjects, who teaches what): additive only.
+    app.route("/", structureImportRoutes(database));
   }
 
   // Teacher profiles (CRUD). Employment data with role-based view scoping. Admin full CRUD,

@@ -8,7 +8,8 @@
  * date-formatted cell becomes YYYY-MM-DD, the format the import accepts). Formatting, merged cells
  * and everything else are ignored.
  *
- * The sheet read is the one named like the template's (Students / الطلاب), else the first one.
+ * xlsxToCsv reads the sheet named like the template's (Students / الطلاب), else the first one;
+ * xlsxSheetsToCsv reads every sheet (the school structure template has four).
  */
 
 import { strFromU8, unzipSync } from "fflate";
@@ -39,18 +40,56 @@ export function isXlsxFile(file: File): boolean {
 
 /** The workbook's chosen sheet as CSV text (RFC 4180 quoting, `\n` line ends). */
 export function xlsxToCsv(bytes: Uint8Array): string {
+  const book = openWorkbook(bytes);
+  const chosen =
+    book.sheets.find((sheet) => PREFERRED_SHEETS.includes(sheet.name.trim().toLowerCase())) ??
+    book.sheets[0];
+  if (!chosen) throw new XlsxReadError("no_sheet", "The workbook has no sheets.");
+  return sheetCsv(book, chosen);
+}
+
+/**
+ * Every sheet of the workbook as CSV text, by the sheet's name as written (a workbook with several
+ * sheets the import reads, like the school structure template).
+ */
+export function xlsxSheetsToCsv(bytes: Uint8Array): Map<string, string> {
+  const book = openWorkbook(bytes);
+  if (book.sheets.length === 0) throw new XlsxReadError("no_sheet", "The workbook has no sheets.");
+  return new Map(book.sheets.map((sheet) => [sheet.name, sheetCsv(book, sheet)]));
+}
+
+interface OpenWorkbook {
+  files: Record<string, Uint8Array>;
+  rels: Document;
+  sheets: { name: string; relId: string }[];
+  sharedStrings: string[];
+  dateStyles: Set<number>;
+}
+
+function openWorkbook(bytes: Uint8Array): OpenWorkbook {
   const files = unpack(bytes);
   const workbook = parseXml(files, "xl/workbook.xml");
-  const rels = parseXml(files, "xl/_rels/workbook.xml.rels");
+  return {
+    files,
+    rels: parseXml(files, "xl/_rels/workbook.xml.rels"),
+    sheets: elements(workbook, "sheet").map((sheet) => ({
+      name: sheet.getAttribute("name") ?? "",
+      relId: sheet.getAttribute("r:id") ?? "",
+    })),
+    sharedStrings:
+      "xl/sharedStrings.xml" in files
+        ? elements(parseXml(files, "xl/sharedStrings.xml"), "si").map(textOf)
+        : [],
+    dateStyles:
+      "xl/styles.xml" in files
+        ? readDateStyles(parseXml(files, "xl/styles.xml"))
+        : new Set<number>(),
+  };
+}
 
-  const sheets = elements(workbook, "sheet").map((sheet) => ({
-    name: sheet.getAttribute("name") ?? "",
-    relId: sheet.getAttribute("r:id") ?? "",
-  }));
-  const chosen =
-    sheets.find((sheet) => PREFERRED_SHEETS.includes(sheet.name.trim().toLowerCase())) ?? sheets[0];
-  if (!chosen) throw new XlsxReadError("no_sheet", "The workbook has no sheets.");
-  const target = elements(rels, "Relationship").find(
+function sheetCsv(book: OpenWorkbook, chosen: { relId: string }): string {
+  const { files, sharedStrings, dateStyles } = book;
+  const target = elements(book.rels, "Relationship").find(
     (rel) => rel.getAttribute("Id") === chosen.relId,
   );
   const targetPath = target?.getAttribute("Target") ?? "";
@@ -58,13 +97,6 @@ export function xlsxToCsv(bytes: Uint8Array): string {
     ? targetPath.slice(1)
     : `xl/${targetPath.replace(/^\.\//, "")}`;
   if (!(sheetPath in files)) throw new XlsxReadError("no_sheet", "The sheet could not be found.");
-
-  const sharedStrings =
-    "xl/sharedStrings.xml" in files
-      ? elements(parseXml(files, "xl/sharedStrings.xml"), "si").map(textOf)
-      : [];
-  const dateStyles =
-    "xl/styles.xml" in files ? readDateStyles(parseXml(files, "xl/styles.xml")) : new Set<number>();
 
   const rows: string[][] = [];
   for (const row of elements(parseXml(files, sheetPath), "row")) {
