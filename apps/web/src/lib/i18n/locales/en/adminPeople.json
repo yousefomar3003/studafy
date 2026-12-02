@@ -940,6 +940,43 @@
       "noSheets": "The file has no Grades, Sections, Subjects or Teaching sheet. Use the template.",
       "upload": "The file could not be checked. Try again.",
       "confirm": "The import could not be confirmed. Try again."
+    },
+    "history": {
+      "link": "Past imports",
+      "title": "Past structure imports",
+      "intro": "Every school structure file uploaded, newest first: the year it was for, who uploaded it, whether it was confirmed and what it created. Open one to see its rows.",
+      "newImport": "Import school structure",
+      "heading": "Structure imports",
+      "caption": "School structure imports",
+      "loading": "Loading…",
+      "loadError": "The import history could not be loaded.",
+      "empty": "No school structure file has been uploaded yet.",
+      "loadMore": "Show more",
+      "unknownUser": "Unknown",
+      "notConfirmed": "Not confirmed",
+      "columns": {
+        "uploaded": "Uploaded",
+        "file": "File",
+        "year": "Year",
+        "status": "Status",
+        "rows": "Rows",
+        "by": "Uploaded by",
+        "confirmed": "Confirmed"
+      },
+      "status": {
+        "validated": "Preview only",
+        "completed": "Imported"
+      },
+      "countsPreview": "{{create}} to create · {{kept}} already there · {{errors}} with errors",
+      "countsCompleted": "{{created}} created · {{kept}} already there · {{errors}} with errors",
+      "detail": {
+        "title": "Structure import: {{name}}",
+        "uploaded": "Uploaded {{date}} by {{name}}",
+        "confirmedOn": "Confirmed {{date}}",
+        "back": "Back to past imports",
+        "loadError": "This import could not be loaded.",
+        "notConfirmed": "This import was previewed but never confirmed, so nothing from it was created. To import it, upload the file again on the import page."
+      }
     }
   },
   "loginSlips": {

@@ -5,6 +5,13 @@ import type { components } from "@studafy/api-client";
 export type StructureImport = components["schemas"]["StructureImport"];
 export type StructureImportRow = components["schemas"]["StructureImportRow"];
 export type StructureSheet = StructureImportRow["sheet"];
+export type StructureImportSummary = components["schemas"]["StructureImportSummary"];
+
+export const STRUCTURE_IMPORT_HISTORY_KEY = ["structure-import", "history"] as const;
+
+export function structureImportDetailKey(importId: string) {
+  return [...STRUCTURE_IMPORT_HISTORY_KEY, "detail", importId] as const;
+}
 
 export const STRUCTURE_SHEETS: readonly StructureSheet[] = [
   "grades",
@@ -68,5 +75,25 @@ export async function confirmStructureImport(
     body: { idempotency_key: idempotencyKey },
   });
   if (!data) throw new Error("Confirm returned no data.");
+  return data as StructureImport;
+}
+
+/** `GET /api/imports/structure` — newest first, keyset-paginated. */
+export async function fetchStructureImportHistoryPage(
+  cursor: string | undefined,
+): Promise<{ imports: StructureImportSummary[]; next_cursor: string | null }> {
+  const { data } = await api.GET("/api/imports/structure", {
+    params: { query: { limit: 20, ...(cursor ? { cursor } : {}) } },
+  });
+  if (!data) throw new Error("Structure import history returned no data.");
+  return { imports: data.imports as StructureImportSummary[], next_cursor: data.next_cursor };
+}
+
+/** `GET /api/imports/structure/{importId}` — one import with all its rows. */
+export async function fetchStructureImport(importId: string): Promise<StructureImport> {
+  const { data } = await api.GET("/api/imports/structure/{importId}", {
+    params: { path: { importId } },
+  });
+  if (!data) throw new Error("Import not found.");
   return data as StructureImport;
 }

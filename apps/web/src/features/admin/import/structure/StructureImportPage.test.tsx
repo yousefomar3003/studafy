@@ -185,6 +185,13 @@ describe("structureSheets", () => {
 });
 
 describe("StructureImportPage", () => {
+  test("links to past imports", async () => {
+    await renderPage();
+    expect(screen.getByRole("link", { name: "Past imports" }).getAttribute("href")).toBe(
+      "/portal/admin/import/structure/history",
+    );
+  });
+
   test("downloads the template", async () => {
     await renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Download Excel template" }));

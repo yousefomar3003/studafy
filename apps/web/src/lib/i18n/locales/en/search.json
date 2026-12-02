@@ -640,6 +640,11 @@
       "where": "Admin › Import data",
       "keywords": "import grades, sections, subjects, teacher assignments, who teaches what, school structure, excel template, classes"
     },
+    "structure-import-history": {
+      "title": "Past structure imports",
+      "where": "Admin › Import data › Import school structure",
+      "keywords": "structure import history, past structure imports, grades, sections, subjects, teacher assignments, uploaded structure files, preview, confirmed imports"
+    },
     "login-slips": {
       "title": "Print login slips",
       "where": "Admin › Import data",
