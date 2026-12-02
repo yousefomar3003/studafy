@@ -12,6 +12,7 @@
  *   TEST_DATABASE_URL=postgres://... bun test tests/setup/setup-done-steps.test.ts
  */
 
+import { DEVELOPMENT_RECORD_KEYRING } from "@studafy/records";
 import { SETUP_STEP_IDS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -21,6 +22,7 @@ import {
   confirmStructureImport,
   uploadStructureImport,
 } from "../../src/modules/imports/structure-import-service";
+import { applyStarter, publishTemplate } from "../../src/modules/records/template-service";
 import {
   appDatabaseFor,
   assignRole,
@@ -228,21 +230,19 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
   });
 
-  test("records: a draft template does not count, a published one does", async () => {
-    // A template row exists from the first draft field on, with published_version 0 (000170).
-    await seed(
-      (tx) => tx`
-        INSERT INTO app.record_templates (school_id, subject_kind)
-        VALUES (${tenant.schoolId}::uuid, 'student')
-      `,
-    );
+  test("records: a draft template does not count, publishing the ready-made one does", async () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
 
-    await seed(
-      (tx) => tx`
-        UPDATE app.record_templates SET published_version = 1
-        WHERE school_id = ${tenant.schoolId}::uuid AND subject_kind = 'student'
-      `,
+    const admin = { schoolId: tenant.schoolId, userId: tenant.users.ORG_ADMIN.id };
+    await withTenantTx(appDatabaseFor(database!.sql), admin, async (tx) => {
+      const { added } = await applyStarter(tx, tenant.schoolId, "student", admin.userId);
+      expect(added.length).toBeGreaterThan(0);
+    });
+    // The draft fields created the template row with published_version 0 (000170, 000276).
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
+
+    await withTenantTx(appDatabaseFor(database!.sql), admin, (tx) =>
+      publishTemplate(tx, tenant.schoolId, "student", admin.userId, DEVELOPMENT_RECORD_KEYRING),
     );
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toContain("records");
   });
