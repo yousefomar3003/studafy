@@ -5,6 +5,7 @@ import { apiErrorDescription } from "../../../lib/api-error";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears, useTerms } from "../school/queries";
 
+import { CopySetupModal } from "./CopySetupModal";
 import { useDeleteTerm, useDeleteYear, useRolloverYear } from "./mutations";
 import { PeriodModal } from "./PeriodModal";
 
@@ -59,6 +60,7 @@ export default function SchoolYearsPage() {
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [rolloverYear, setRolloverYear] = useState<AcademicYear | null>(null);
   const [understood, setUnderstood] = useState(false);
+  const [copyTarget, setCopyTarget] = useState<AcademicYear | null>(null);
   const deleteYear = useDeleteYear();
   const deleteTerm = useDeleteTerm();
   const rollover = useRolloverYear();
@@ -195,6 +197,18 @@ export default function SchoolYearsPage() {
                     >
                       {t("principal.years.edit")}
                     </Button>
+                    {year.status === "planned" && yearList.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        aria-label={t("principal.years.copySetup.startLabel", {
+                          name: year.name,
+                        })}
+                        onClick={() => setCopyTarget(year)}
+                      >
+                        {t("principal.years.copySetup.start")}
+                      </Button>
+                    ) : null}
                     {year.status === "planned" ? (
                       <Button
                         type="button"
@@ -309,6 +323,13 @@ export default function SchoolYearsPage() {
       </section>
 
       <PeriodModal target={modal} onClose={() => setModal(null)} />
+
+      <CopySetupModal
+        target={copyTarget}
+        years={yearList}
+        onCopied={(yearId) => setPickedYearId(yearId)}
+        onClose={() => setCopyTarget(null)}
+      />
 
       <Modal
         open={pendingDelete !== null}

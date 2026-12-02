@@ -466,19 +466,46 @@ describe("school quick setup", () => {
     }
   });
 
-  test("Science up to Grade 8, then Physics, Chemistry, Biology and Earth Science", () => {
+  test("subjects per grade follow the Ministry's 2026/27 textbook lists (NCCD)", () => {
     const grades = (key: string) => setup.subjects.find((s) => s.key === key)!.grades;
-    expect(grades("science")).toContain("g8");
-    expect(grades("science")).not.toContain("g9");
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => `g${from + index}`);
+    expect(grades("science")).toEqual(["kg1", "kg2", ...range(1, 8)]);
     for (const key of ["physics", "chemistry", "biology", "earth_science"]) {
-      expect(grades(key)).toEqual(["g9", "g10", "g11", "g12"]);
+      expect(grades(key)).toEqual(range(9, 12));
     }
-    expect(grades("social_national")).toEqual(["g1", "g2", "g3", "g4", "g5", "g6"]);
-    // French and Financial Culture are optional: unticked until a school picks them.
+    expect(grades("social_studies")).toEqual(range(1, 8));
+    expect(grades("history")).toEqual(["g9", "g10", "g12"]);
+    expect(grades("geography")).toEqual(["g9", "g10", "g12"]);
+    expect(grades("jordan_history")).toEqual(["g11"]);
+    expect(grades("civic_education")).toEqual(range(9, 10));
+    expect(grades("computer")).toEqual([...range(1, 10), "g12"]);
+    expect(grades("vocational_education")).toEqual(range(4, 9));
+    expect(grades("financial_culture")).toEqual(range(7, 12));
+    for (const key of ["art", "music", "physical_education"]) {
+      expect(grades(key)).toEqual(["kg1", "kg2", ...range(1, 10)]);
+    }
+    // Optional: unticked until a school picks them.
     expect(setup.subjects.filter((s) => !s.selected).map((s) => s.key)).toEqual([
       "christian_education",
       "french",
-      "financial_culture",
+      "philosophy",
+      "psychology_sociology",
+    ]);
+  });
+
+  test("renamed subjects still match a school's subject under the old name", () => {
+    const former = (key: string) =>
+      setup.subjects.find((s) => s.key === key)!.formerNames!.map((name) => name.en);
+    expect(former("computer")).toEqual(["Computer", "Digital Skills"]);
+    expect(former("social_studies")).toEqual(["Social and National Education"]);
+  });
+
+  test("art, music and physical education must be passed but stay out of the average", () => {
+    expect(setup.subjects.filter((s) => s.inAverage === false).map((s) => s.key)).toEqual([
+      "art",
+      "music",
+      "physical_education",
     ]);
   });
 

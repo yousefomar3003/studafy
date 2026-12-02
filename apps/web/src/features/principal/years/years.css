@@ -43,3 +43,27 @@
 .years-page__status[data-status="archived"] {
   color: var(--color-muted-foreground);
 }
+
+/* Copy-setup dialog: the preview and result counts as label/number rows. */
+.years-copy__subheading {
+  margin: var(--space-8) 0 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.years-copy__counts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.years-copy__counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.years-copy__counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

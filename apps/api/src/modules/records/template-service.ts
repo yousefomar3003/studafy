@@ -18,6 +18,8 @@ import {
   DEFAULT_SENSITIVE_RETENTION_MONTHS,
   RECORD_SUBJECT_FIELD_RULES,
   labelSuggestsSensitive,
+  normalizeRecordFieldLabel,
+  recordStarterFor,
   sealRecordValue,
 } from "@studafy/records";
 
@@ -30,6 +32,7 @@ import type {
   RecordFieldType,
   RecordFieldVisibility,
   RecordKeyring,
+  RecordStarterField,
   RecordSubjectKind,
   RecordValue,
 } from "@studafy/records";
@@ -463,6 +466,96 @@ export async function updateField(
     newValues: { ...after, archived: archivedAt !== null },
   });
   return toTemplateField(row!);
+}
+
+// ---------------------------------------------------------------------------
+// Starter (ready-made) templates
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether a starter field is already on the draft: its English or its Arabic label matches a
+ * non-archived field's (case- and whitespace-insensitive). An archived field does not count -- the
+ * school removed it from the form, and the preview shows the admin it would come back as a new
+ * draft field (the archived one and its answers stay untouched either way).
+ */
+function starterMatcher(fields: readonly DraftFieldRow[]) {
+  const taken = new Set<string>();
+  for (const field of fields) {
+    if (field.archived_at !== null) continue;
+    taken.add(normalizeRecordFieldLabel(field.label_en));
+    taken.add(normalizeRecordFieldLabel(field.label_ar));
+  }
+  return (field: RecordStarterField) =>
+    taken.has(normalizeRecordFieldLabel(field.label_en)) ||
+    taken.has(normalizeRecordFieldLabel(field.label_ar));
+}
+
+function toStarterField(field: RecordStarterField, exists: boolean) {
+  return {
+    key: field.key,
+    field_type: field.field_type,
+    label_en: field.label_en,
+    label_ar: field.label_ar,
+    help_en: field.help_en,
+    help_ar: field.help_ar,
+    options: [...field.options],
+    visibility: field.visibility,
+    sensitivity: field.sensitivity,
+    already_on_template: exists,
+  };
+}
+
+/** The subject's starter, each field marked with whether applying it now would skip it. */
+export async function getStarter(tx: TransactionSql, schoolId: string, kind: RecordSubjectKind) {
+  const template = await findTemplate(tx, schoolId, kind);
+  const exists = starterMatcher(template ? await draftFields(tx, schoolId, template.id) : []);
+  return {
+    subject_kind: kind,
+    fields: recordStarterFor(kind).map((field) => toStarterField(field, exists(field))),
+  };
+}
+
+/**
+ * Add the subject's starter fields to the draft. Additive only: each field goes through
+ * createField (same validation, same audit row), a field whose label the school already uses is
+ * skipped, and no existing field is edited, reordered or archived. Nothing is published -- the
+ * admin reviews the draft and publishes as usual. Runs in the caller's transaction, under the
+ * template's row lock, so two concurrent applies cannot both add the same field.
+ */
+export async function applyStarter(
+  tx: TransactionSql,
+  schoolId: string,
+  kind: RecordSubjectKind,
+  actorId: string,
+) {
+  const starter = recordStarterFor(kind);
+  if (starter.length === 0) {
+    invalid(`There is no ready-made template for ${kind} records`);
+  }
+  const template = await ensureTemplate(tx, schoolId, kind);
+  const exists = starterMatcher(await draftFields(tx, schoolId, template.id));
+
+  const added: Awaited<ReturnType<typeof createField>>[] = [];
+  const skipped: ReturnType<typeof toStarterField>[] = [];
+  for (const field of starter) {
+    if (exists(field)) {
+      skipped.push(toStarterField(field, true));
+      continue;
+    }
+    added.push(
+      await createField(tx, schoolId, kind, actorId, {
+        field_type: field.field_type,
+        label_en: field.label_en,
+        label_ar: field.label_ar,
+        help_en: field.help_en,
+        help_ar: field.help_ar,
+        options: [...field.options],
+        visibility: field.visibility,
+        sensitivity: field.sensitivity,
+      }),
+    );
+  }
+  return { subject_kind: kind, added, skipped };
 }
 
 /** Set the draft order. The listed ids come first, in order; unlisted fields keep theirs after. */

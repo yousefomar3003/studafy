@@ -5,18 +5,28 @@
  * - a freshly seeded school (createFullTenant) is partly done, and adding the missing data moves the
  *   checks it should and nothing else;
  * - the answer does not depend on who asks: a FINANCE caller's role scopes hide the grading set-up,
- *   but the definer function still sees it.
+ *   but the definer function still sees it;
+ * - a new year started from last year's set-up (copy-setup) and then rolled over to is as done as
+ *   the old year was: the checks follow the copied rows, not anything the old year still holds.
  *
  * Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL:
  *
  *   TEST_DATABASE_URL=postgres://... bun test tests/setup/setup-done-steps.test.ts
  */
 
+import { DEVELOPMENT_RECORD_KEYRING } from "@studafy/records";
 import { SETUP_STEP_IDS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { withTenantTx } from "../../src/db/tenant-tx";
+import { rolloverAcademicYear } from "../../src/modules/academics/rollover-service";
+import { startYearFromPrevious } from "../../src/modules/academics/year-setup-copy-service";
+import {
+  confirmStructureImport,
+  uploadStructureImport,
+} from "../../src/modules/imports/structure-import-service";
+import { applyStarter, publishTemplate } from "../../src/modules/records/template-service";
 import {
   appDatabaseFor,
   assignRole,
@@ -224,6 +234,108 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toEqual(done);
   });
 
+  test("a new year copied from last year's set-up and rolled over to is just as done", async () => {
+    const school = await createFullTenant(database!.sql);
+    const year = school.academicYear.id;
+    const app = appDatabaseFor(database!.sql);
+    const asAdmin = { schoolId: school.schoolId, userId: school.users.ORG_ADMIN.id };
+    const stepsOf = () =>
+      withTenantTx(app, asAdmin, async (tx) => {
+        const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+        return row!.done;
+      });
+
+    // Last year's complete set-up: a grade with a section, a scale, the subject weighted 100% on
+    // the year's term, and its teacher.
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${school.schoolId}, true)`;
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${school.schoolId}::uuid, 'Grade 7', 7) RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid, '7A') RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.grade_scales (school_id, academic_year_id, name)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, 'Letters')
+      `;
+      await tx`
+        INSERT INTO app.grade_programs (school_id, academic_year_id, grade_level_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid)
+      `;
+      const [config] = await tx<{ id: string }[]>`
+        INSERT INTO app.subject_configs (school_id, academic_year_id, grade_level_id, subject_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid, ${school.subject.id}::uuid)
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.subject_config_term_weights
+          (school_id, subject_config_id, academic_year_id, term_id, weight)
+        VALUES (${school.schoolId}::uuid, ${config!.id}::uuid, ${year}::uuid, ${school.term.id}::uuid, 100)
+      `;
+      await tx`
+        INSERT INTO app.section_subject_teachers
+          (school_id, academic_year_id, section_id, subject_id, teacher_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${section!.id}::uuid,
+                ${school.subject.id}::uuid, ${school.teachers[0]!.id}::uuid)
+      `;
+    });
+    const copiedSteps = [
+      "academic_year",
+      "grades_sections",
+      "subjects",
+      "weights",
+      "grading_system",
+      "teacher_assignments",
+    ];
+    const before = await stepsOf();
+    for (const id of copiedSteps) expect(before).toContain(id);
+
+    // Next year: created planned with no terms, set up from this one, then started.
+    const next = new Date().getFullYear() + 1;
+    const [nextYear] = await withTenantTx(
+      app,
+      asAdmin,
+      (tx) => tx<{ id: string }[]>`
+        INSERT INTO app.academic_years (school_id, code, name, starts_on, ends_on, status)
+        VALUES (${school.schoolId}::uuid, ${`AY-NEXT-${school.schoolSlug}`}, 'Next year',
+                ${`${next}-01-01`}::date, ${`${next}-12-31`}::date, 'planned')
+        RETURNING id
+      `,
+    );
+    const copied = await startYearFromPrevious(app, asAdmin, nextYear!.id, {
+      sourceYearId: year,
+      includeTeacherAssignments: true,
+      dryRun: false,
+    });
+    expect(copied.terms.created).toBe(1);
+    expect(copied.warnings).toEqual([]);
+    await rolloverAcademicYear(app, asAdmin, nextYear!.id);
+
+    const after = await stepsOf();
+    for (const id of copiedSteps) expect(after).toContain(id);
+  });
+
+  test("records: a draft template does not count, publishing the ready-made one does", async () => {
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
+
+    const admin = { schoolId: tenant.schoolId, userId: tenant.users.ORG_ADMIN.id };
+    await withTenantTx(appDatabaseFor(database!.sql), admin, async (tx) => {
+      const { added } = await applyStarter(tx, tenant.schoolId, "student", admin.userId);
+      expect(added.length).toBeGreaterThan(0);
+    });
+    // The draft fields created the template row with published_version 0 (000170, 000276).
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("records");
+
+    await withTenantTx(appDatabaseFor(database!.sql), admin, (tx) =>
+      publishTemplate(tx, tenant.schoolId, "student", admin.userId, DEVELOPMENT_RECORD_KEYRING),
+    );
+    expect(await doneSteps(tenant.users.ORG_ADMIN.id)).toContain("records");
+  });
+
   test("another school's data never counts", async () => {
     const other = await createFullTenant(database!.sql);
     const done = await withTenantTx(
@@ -235,5 +347,41 @@ describeDb("app.school_setup_done_steps()", () => {
       },
     );
     expect(done).toEqual(["academic_year"]);
+  });
+
+  test("a structure imported from the Excel template ticks grades, subjects and teachers", async () => {
+    const school = await createFullTenant(database!.sql);
+    const admin = { schoolId: school.schoolId, userId: school.users.ORG_ADMIN.id };
+    const asAdmin = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+      withTenantTx(appDatabaseFor(database!.sql), admin, fn);
+    const steps = () =>
+      asAdmin(async (tx) => {
+        const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+        return row!.done;
+      });
+    const teacher = `teacher@primary.test-${school.schoolSlug}.local`;
+
+    const imported = await asAdmin(async (tx) => {
+      const preview = await uploadStructureImport(tx, school.schoolId, admin.userId, {
+        file_name: "structure.xlsx",
+        sheets: {
+          grades: "name_en,name_ar\nGrade 1,الصف الأول\nGrade 2,الصف الثاني\n",
+          sections: "grade,section\nGrade 1,A\nGrade 1,B\nGrade 2,A\n",
+          subjects:
+            "grade,subject_en,subject_ar\nGrade 1,Arabic,اللغة العربية\nGrade 2,Arabic,اللغة العربية\n",
+          teaching:
+            "grade,section,subject,teacher\n" +
+            `Grade 1,A,Arabic,${teacher}\nGrade 1,B,Arabic,${teacher}\nGrade 2,A,Arabic,${teacher}\n`,
+        },
+      });
+      expect(preview.error_rows).toBe(0);
+      return confirmStructureImport(tx, school.schoolId, admin.userId, preview.id);
+    });
+    expect(imported).toMatchObject({ created_rows: 10, failed_rows: 0 });
+
+    const done = await steps();
+    for (const id of ["grades_sections", "subjects", "teacher_assignments"]) {
+      expect(done).toContain(id);
+    }
   });
 });
