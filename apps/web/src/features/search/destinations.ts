@@ -181,6 +181,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.STUDENT_IMPORT,
     ...SCHOOL,
   }),
+  entry("structure-import-history", "page", "/portal/admin/import/structure/history", {
+    requiredPermission: P.STUDENT_IMPORT,
+    ...SCHOOL,
+  }),
   entry("login-slips", "action", "/portal/admin/import/slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
