@@ -5,6 +5,126 @@
       "where": "Portal › Setup guide",
       "keywords": "setup, set up, onboarding, getting started, checklist, setup progress, first steps, to do, steps, reminders"
     },
+    "setup-step-school-profile": {
+      "title": "Set up the school profile",
+      "where": "Setup guide › School admin",
+      "keywords": "school profile, school details, time zone, language, exam system, school name, logo, setup step, first step"
+    },
+    "setup-step-academic-year": {
+      "title": "Create the school year and its terms",
+      "where": "Setup guide › School admin",
+      "keywords": "school year, academic year, terms, semesters, first term, second term, year dates, new year, setup step"
+    },
+    "setup-step-grades-sections": {
+      "title": "Add grades and sections",
+      "where": "Setup guide › School admin",
+      "keywords": "grades, sections, classes, grade levels, homerooms, add a section, class sections, setup step"
+    },
+    "setup-step-students-parents": {
+      "title": "Import students and link their parents",
+      "where": "Setup guide › School admin",
+      "keywords": "import students, student list, excel, upload students, link parents, parent accounts, families, setup step"
+    },
+    "setup-step-teachers-staff": {
+      "title": "Add teachers and staff",
+      "where": "Setup guide › School admin",
+      "keywords": "teachers, staff, add teacher, employees, teacher accounts, teacher role, hire, setup step"
+    },
+    "setup-step-finance-access": {
+      "title": "Give someone the finance role",
+      "where": "Setup guide › School admin",
+      "keywords": "finance role, accountant, finance officer, finance access, bursar, give access, staff role, setup step"
+    },
+    "setup-step-records": {
+      "title": "Publish a record template",
+      "where": "Setup guide › School admin",
+      "keywords": "record template, student record, health notes, emergency contacts, private record, sensitive fields, publish, setup step"
+    },
+    "setup-step-timetable": {
+      "title": "Publish the timetable",
+      "where": "Setup guide › School admin",
+      "keywords": "timetable, publish timetable, schedule, periods, lessons, weekly schedule, class schedule, setup step"
+    },
+    "setup-step-login-slips": {
+      "title": "Hand out login slips",
+      "where": "Setup guide › School admin",
+      "keywords": "login slips, sign in, one-time code, passwords, print slips, student login, parent login, setup step"
+    },
+    "setup-step-first-announcement": {
+      "title": "Send your first announcement",
+      "where": "Setup guide › School admin",
+      "keywords": "announcement, first announcement, message parents, notice, circular, news, send message, setup step"
+    },
+    "setup-step-grading-system": {
+      "title": "Set the grading scale for the year",
+      "where": "Setup guide › Principal",
+      "keywords": "grading scale, grade scale, grading system, letter grades, grade bands, pass mark, setup step"
+    },
+    "setup-step-subjects": {
+      "title": "Add subjects to every grade",
+      "where": "Setup guide › Principal",
+      "keywords": "subjects, add subjects, courses, grade subjects, curriculum, study plan, setup step"
+    },
+    "setup-step-weights": {
+      "title": "Make every subject's weights add up to 100%",
+      "where": "Setup guide › Principal",
+      "keywords": "weights, assessment weights, 100%, marks distribution, exams weight, coursework, final exam, setup step"
+    },
+    "setup-step-teacher-assignments": {
+      "title": "Give every subject in every section a teacher",
+      "where": "Setup guide › Principal",
+      "keywords": "assign teachers, teacher assignments, teaching load, subject teacher, section teacher, who teaches, setup step"
+    },
+    "setup-step-coordinators": {
+      "title": "Choose subject coordinators",
+      "where": "Setup guide › Principal",
+      "keywords": "subject coordinators, coordinator, head of department, subject lead, department head, setup step"
+    },
+    "setup-step-report-card": {
+      "title": "Set up the report card",
+      "where": "Setup guide › Principal",
+      "keywords": "report card, certificate, report card settings, comments, conduct, attendance on report, layout, setup step"
+    },
+    "setup-step-exam-weeks": {
+      "title": "Plan the first exam week",
+      "where": "Setup guide › Principal",
+      "keywords": "exam week, exam schedule, exam timetable, midterms, finals, exam rooms, invigilators, setup step"
+    },
+    "setup-step-lesson-plan-approvals": {
+      "title": "Set up lesson plan approvals",
+      "where": "Setup guide › Principal",
+      "keywords": "lesson plans, lesson plan approval, plan review, due days, preparation, teacher plans, setup step"
+    },
+    "setup-step-graduation-requirements": {
+      "title": "Set graduation requirements",
+      "where": "Setup guide › Principal",
+      "keywords": "graduation requirements, graduation, credits, required subjects, on track, tawjihi, setup step"
+    },
+    "setup-step-fee-structure": {
+      "title": "Set this year's tuition fees",
+      "where": "Setup guide › Finance",
+      "keywords": "tuition fees, fee structure, school fees, fees, annual fees, fee amounts, setup step"
+    },
+    "setup-step-instalments": {
+      "title": "Create a payment schedule",
+      "where": "Setup guide › Finance",
+      "keywords": "payment schedule, instalments, installments, payment plan, due dates, monthly payments, setup step"
+    },
+    "setup-step-discounts": {
+      "title": "Set sibling discounts and scholarships",
+      "where": "Setup guide › Finance",
+      "keywords": "sibling discount, discounts, scholarships, brothers discount, fee reduction, grant, setup step"
+    },
+    "setup-step-student-ai-billing": {
+      "title": "Decide how Student AI is billed",
+      "where": "Setup guide › Finance",
+      "keywords": "student ai, ai billing, ai fees, ai subscription, bill ai, tuition invoices, setup step"
+    },
+    "setup-step-first-invoices": {
+      "title": "Generate the first invoices",
+      "where": "Setup guide › Finance",
+      "keywords": "first invoices, generate invoices, invoice batch, bill students, issue invoices, billing run, setup step"
+    },
     "home": {
       "title": "Home",
       "where": "Portal",
@@ -634,6 +754,16 @@
       "title": "Import data",
       "where": "Admin › Import data",
       "keywords": "import, upload, excel, spreadsheet, template, bulk, students, parents, onboarding, get started"
+    },
+    "import-structure": {
+      "title": "Import school structure",
+      "where": "Admin › Import data",
+      "keywords": "import grades, sections, subjects, teacher assignments, who teaches what, school structure, excel template, classes"
+    },
+    "structure-import-history": {
+      "title": "Past structure imports",
+      "where": "Admin › Import data › Import school structure",
+      "keywords": "structure import history, past structure imports, grades, sections, subjects, teacher assignments, uploaded structure files, preview, confirmed imports"
     },
     "login-slips": {
       "title": "Print login slips",

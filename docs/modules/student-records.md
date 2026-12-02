@@ -52,6 +52,30 @@ publish transaction.
 **Missing information never blocks anything.** A record is always saveable, and creating,
 enrolling and billing a student never wait on a required field or document.
 
+### Starter templates
+
+A school does not have to build its first form field by field. The student and staff editors offer
+**Start from a ready-made template** (`RECORD_STARTER_TEMPLATES` in `packages/records/src/starters.ts`):
+
+- **Student**: national ID number, guardian name, relationship, phone and national ID number, an
+  emergency contact (name and phone), and medical notes, allergies and medications.
+- **Staff**: national ID number, an emergency contact, qualifications, and medical notes.
+
+Labels come in English and Arabic. ID numbers and medical information are **sensitive**, and so is
+any starter field whose label `labelSuggestsSensitive` flags (a unit test holds both). Nothing is
+required, and every field starts `staff_only`; the school widens a field on purpose. Parents and
+classes have no starter.
+
+**Applying a starter never overwrites what the school has.** Each field goes through the ordinary
+create-field path, with the same validation and one audit row per field, and lands as a draft at the
+end of the form. A starter field is **skipped** when a non-archived field already has the same
+English _or_ Arabic label, compared ignoring case and extra spaces. An archived field does not
+count: the school removed it from the form, so the starter field comes back as a new draft, and the
+preview shows that before anything is added. The archived field and its answers stay as they are.
+No existing field is edited, reordered or archived, and nothing is published. Applying runs in one
+transaction under the template's row lock, so applying twice adds nothing the second time. The
+admin reviews the new fields and publishes as usual.
+
 ## Who sees what
 
 Row scope comes from the database. The new tables reuse the existing predicates: a student's answers
@@ -259,6 +283,7 @@ The student and parent calls are under the "Student and parent records" tag in
 | Endpoint                                                                                   | Needs                                                       |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
 | `GET/POST/PATCH/PUT /api/record-templates/{subjectKind}[/fields…, /field-order, /publish]` | `recordTemplate:manage`                                     |
+| `GET/POST /api/record-templates/{student,staff}/starter` (preview / apply a starter)       | `recordTemplate:manage`                                     |
 | `GET /api/record-forms/{subjectKind}` (the published form, for create screens)             | the subject's update permission                             |
 | `GET /api/students/{id}/records`, `GET /api/parents/{id}/records`                          | `studentRecord:read`                                        |
 | `PUT …/records`, `PUT/PATCH/DELETE …/records/{fieldId}/document`                           | `studentRecord:update`                                      |

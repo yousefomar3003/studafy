@@ -10,7 +10,7 @@ import { useApplyQuickSetup, usePreviewQuickSetup } from "./mutations";
 
 import type { SetupContext } from "./context";
 import type { QuickSetupBody, QuickSetupPlan } from "./mutations";
-import type { SchoolQuickSetup, TemplateLocale } from "@studafy/grading-engine";
+import type { QuickSetupGrade, SchoolQuickSetup, TemplateLocale } from "@studafy/grading-engine";
 
 const SETUP: SchoolQuickSetup = JORDAN_PRIVATE_SCHOOL;
 const MAX_SECTIONS = 12;
@@ -173,15 +173,26 @@ function clampSections(value: string): number {
   return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), MAX_SECTIONS) : 0;
 }
 
-/** "KG1–Grade 8": the first and last grade a subject is studied in. */
+/**
+ * "KG1–Grade 8", or "Grade 9–Grade 10, Grade 12" when a subject skips grades: each run of
+ * consecutive grades it is studied in.
+ */
 function gradeSpan(keys: readonly string[], locale: TemplateLocale): string {
-  const grades = SETUP.grades.filter((grade) => keys.includes(grade.key));
-  const first = grades.at(0);
-  const last = grades.at(-1);
-  if (!first || !last) return "";
-  return first === last
-    ? localize(first.name, locale)
-    : `${localize(first.name, locale)}–${localize(last.name, locale)}`;
+  const runs: { first: QuickSetupGrade; last: QuickSetupGrade }[] = [];
+  let previousIncluded = false;
+  for (const grade of SETUP.grades) {
+    const included = keys.includes(grade.key);
+    if (included && previousIncluded) runs.at(-1)!.last = grade;
+    else if (included) runs.push({ first: grade, last: grade });
+    previousIncluded = included;
+  }
+  return runs
+    .map(({ first, last }) =>
+      first === last
+        ? localize(first.name, locale)
+        : `${localize(first.name, locale)}–${localize(last.name, locale)}`,
+    )
+    .join(locale === "ar" ? "، " : ", ");
 }
 
 /** The weights, scale and descriptors the setup gives marked and descriptive grades. */

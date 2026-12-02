@@ -56,7 +56,58 @@ function newField(body: Record<string, unknown>, index: number): Field {
   };
 }
 
+/** A cut-down starter: what the API's RECORD_STARTER_TEMPLATES.student looks like on the wire. */
+const STARTER = [
+  {
+    key: "national_id",
+    field_type: "short_text",
+    label_en: "National ID number",
+    label_ar: "الرقم الوطني",
+    sensitivity: "sensitive",
+  },
+  {
+    key: "guardian_name",
+    field_type: "short_text",
+    label_en: "Guardian name",
+    label_ar: "اسم ولي الأمر",
+    sensitivity: "standard",
+  },
+  {
+    key: "medical_notes",
+    field_type: "long_text",
+    label_en: "Medical notes",
+    label_ar: "ملاحظات طبية",
+    sensitivity: "sensitive",
+  },
+].map((field) => ({
+  ...field,
+  help_en: null,
+  help_ar: null,
+  options: [],
+  visibility: "staff_only",
+}));
+
+/** Mirrors the API: a starter field is on the template when a live field shares its label. */
+function starterResponse(kind: string) {
+  const taken = new Set(
+    templates[kind]!.fields.filter((field) => !field.archived).flatMap((field) => [
+      String(field.label_en).trim().toLowerCase(),
+      String(field.label_ar).trim(),
+    ]),
+  );
+  return {
+    subject_kind: kind,
+    fields: STARTER.map((field) => ({
+      ...field,
+      already_on_template: taken.has(field.label_en.toLowerCase()) || taken.has(field.label_ar),
+    })),
+  };
+}
+
 const getMock = mock((path: string, init?: RequestInit) => {
+  if (path === "/api/record-templates/{subjectKind}/starter") {
+    return Promise.resolve<unknown>({ data: starterResponse(init!.params!.path!.subjectKind!) });
+  }
   if (path === "/api/record-templates/{subjectKind}") {
     return Promise.resolve<unknown>({ data: templateResponse(init!.params!.path!.subjectKind!) });
   }
@@ -71,6 +122,24 @@ const postMock = mock((path: string, init?: RequestInit) => {
     template.fields.push(field);
     template.changed = true;
     return Promise.resolve<unknown>({ data: field });
+  }
+  if (path === "/api/record-templates/{subjectKind}/starter") {
+    const preview = starterResponse(kind);
+    const added = preview.fields
+      .filter((field) => !field.already_on_template)
+      .map((field) => {
+        const created = newField(field, template.fields.length);
+        template.fields.push(created);
+        return created;
+      });
+    template.changed = template.changed || added.length > 0;
+    return Promise.resolve<unknown>({
+      data: {
+        subject_kind: kind,
+        added,
+        skipped: preview.fields.filter((field) => field.already_on_template),
+      },
+    });
   }
   if (path === "/api/record-templates/{subjectKind}/publish") {
     template.published_version += 1;
@@ -377,5 +446,80 @@ describe("RecordTemplatesPage", () => {
     expect(screen.queryByRole("button", { name: "Add field" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit Bus stop" })).toBeNull();
+  });
+
+  test("an empty student template offers the ready-made fields, then adds them as drafts", async () => {
+    await renderAs(["ORG_ADMIN"], "admin");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start from a ready-made template" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Start from a ready-made template" });
+    const adding = await within(dialog).findByRole("region", { name: "3 fields will be added" });
+    expect(within(adding).getByText("National ID number")).toBeTruthy();
+    expect(within(adding).getByText("Guardian name")).toBeTruthy();
+    expect(within(adding).getAllByText("Sensitive")).toHaveLength(2);
+    expect(within(dialog).getByText(/Nothing you already have is changed/)).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add 3 fields" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/record-templates/{subjectKind}/starter", {
+        params: { path: { subjectKind: "student" } },
+      }),
+    );
+    expect(await screen.findByText("3 fields added")).toBeTruthy();
+    const list = await screen.findByRole("region", { name: "3 fields on the form" });
+    expect(within(list).getByText("Medical notes")).toBeTruthy();
+    // Applying never publishes: the admin reviews, then publishes as usual.
+    expect(postMock.mock.calls.map(([path]) => path)).not.toContain(
+      "/api/record-templates/{subjectKind}/publish",
+    );
+    expect(screen.getByText("Unpublished changes")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  test("fields the school already has are shown as skipped, not added again", async () => {
+    templates.staff!.fields = [
+      newField({ field_type: "short_text", label_en: "guardian NAME", label_ar: "ولي الأمر" }, 0),
+    ];
+    await renderAs(["PRINCIPAL"], "principal");
+    fireEvent.click(await screen.findByRole("tab", { name: "Staff record" }));
+    // With fields on the form, the starter is a secondary action next to "Add field".
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start from a ready-made template" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Start from a ready-made template" });
+    const skipped = await within(dialog).findByRole("region", {
+      name: "1 field already on your form",
+    });
+    expect(within(skipped).getByText("Guardian name")).toBeTruthy();
+    expect(within(skipped).getByText("Already on the form")).toBeTruthy();
+    expect(within(dialog).getByRole("region", { name: "2 fields will be added" })).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add 2 fields" }));
+    expect(await screen.findByText("2 fields added")).toBeTruthy();
+    expect(templates.staff!.fields.map((field) => field.label_en)).toEqual([
+      "guardian NAME",
+      "National ID number",
+      "Medical notes",
+    ]);
+  });
+
+  test("parents and classes have no ready-made template, and read-only callers are not offered one", async () => {
+    await renderAs(["ORG_ADMIN"], "admin");
+    expect(
+      await screen.findByRole("button", { name: "Start from a ready-made template" }),
+    ).toBeTruthy();
+    for (const tab of ["Parent record", "Class record"]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      await screen.findByText("No fields yet. Add the first one.");
+      expect(screen.queryByRole("button", { name: "Start from a ready-made template" })).toBeNull();
+    }
+    cleanup();
+
+    await renderAs(["FINANCE"], "admin");
+    await screen.findByText("No fields yet. Add the first one.");
+    expect(screen.queryByRole("button", { name: "Start from a ready-made template" })).toBeNull();
   });
 });

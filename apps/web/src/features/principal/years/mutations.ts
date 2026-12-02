@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 
@@ -11,6 +11,7 @@ export type UpdateYearInput = components["schemas"]["UpdateAcademicYearBody"];
 export type CreateTermInput = components["schemas"]["CreateTermBody"];
 export type UpdateTermInput = components["schemas"]["UpdateTermBody"];
 export type RolloverResult = components["schemas"]["RolloverResult"];
+export type CopyYearSetupResult = components["schemas"]["CopyYearSetupResult"];
 
 /** Every cache that holds a year or a term: the principal pages, the timetable builder and the fee
  * structure builder each read them under their own key. */
@@ -78,6 +79,60 @@ export function useRolloverYear() {
       return data;
     },
     // Enrolments changed too, so everything built on them (rosters, classes, sections) is stale.
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+export interface CopyYearSetupInput {
+  /** The planned year receiving the setup. */
+  yearId: string;
+  sourceYearId: string;
+  includeTeacherAssignments: boolean;
+}
+
+function postCopyYearSetup(input: CopyYearSetupInput, dryRun: boolean) {
+  return api.POST("/api/academics/years/{yearId}/copy-setup", {
+    params: { path: { yearId: input.yearId } },
+    body: {
+      source_year_id: input.sourceYearId,
+      include_teacher_assignments: input.includeTeacherAssignments,
+      dry_run: dryRun,
+    },
+  });
+}
+
+/** What copying another year's setup would create, worked out by the API without writing anything
+ * (`dry_run`). Disabled until a source year is chosen. */
+export function useCopyYearSetupPreview(input: CopyYearSetupInput | null) {
+  return useQuery({
+    queryKey: [
+      "year-setup-copy-preview",
+      input?.yearId,
+      input?.sourceYearId,
+      input?.includeTeacherAssignments,
+    ],
+    enabled: input !== null,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async (): Promise<CopyYearSetupResult> => {
+      const { data } = await postCopyYearSetup(input!, true);
+      if (!data) throw new Error("Setup preview returned no data.");
+      return data as CopyYearSetupResult;
+    },
+  });
+}
+
+/** Copies another year's terms, sections, subjects, grading and (optionally) teachers into a
+ * planned year, in one transaction. The year stays planned; starting it is the rollover. */
+export function useCopyYearSetup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CopyYearSetupInput): Promise<CopyYearSetupResult> => {
+      const { data } = await postCopyYearSetup(input, false);
+      if (!data) throw new Error("Setup copy returned no data.");
+      return data as CopyYearSetupResult;
+    },
+    // Terms, sections, subjects and grading of the year all changed.
     onSuccess: () => queryClient.invalidateQueries(),
   });
 }

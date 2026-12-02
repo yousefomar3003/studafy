@@ -430,6 +430,21 @@ const GUARD_CASES: GuardCase[] = [
     source: "academics/routes/academic-year-routes.ts",
     allowedRole: ROLES.PRINCIPAL,
   },
+  // Copy-setup writes grading configuration too, so it needs both permissions: one row per gate.
+  {
+    method: "POST",
+    path: "/api/academics/years/{yearId}/copy-setup",
+    permission: "timetable:manage",
+    source: "academics/routes/academic-year-routes.ts",
+    allowedRole: ROLES.PRINCIPAL,
+  },
+  {
+    method: "POST",
+    path: "/api/academics/years/{yearId}/copy-setup",
+    permission: "academicConfig:manage",
+    source: "academics/routes/academic-year-routes.ts",
+    allowedRole: ROLES.PRINCIPAL,
+  },
   {
     method: "POST",
     path: "/api/academics/years/{yearId}/terms",
@@ -971,6 +986,24 @@ const GUARD_CASES: GuardCase[] = [
     path: "/api/imports/students/settings",
     permission: "student:import",
     source: "imports/routes/import-routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/imports/structure",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/imports/structure/template",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/imports/structure/{importId}",
+    permission: "student:import",
+    source: "imports/routes/structure-import-routes.ts",
   },
   // Writing a column into records also needs the records module's own write permission (no GET).
   {

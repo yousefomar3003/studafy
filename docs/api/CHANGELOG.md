@@ -13,6 +13,12 @@ when it required the `version-bump` label.
 
 ### Added
 
+- Ready-made record templates (docs/modules/student-records.md "Starter templates"):
+  `getRecordTemplateStarter` (`GET /api/record-templates/{subjectKind}/starter`; `RecordStarter`
+  of `RecordStarterField` with `already_on_template`) and `applyRecordTemplateStarter`
+  (`POST` same path; `RecordStarterApplyResult` with `added` draft fields and `skipped` starter
+  fields). `subjectKind` is `RecordStarterSubjectKind` (`student` or `staff`). Needs
+  `recordTemplate:manage`; web channel only. Adds draft fields only, and never publishes.
 - Remedial plans (migration 000269; docs/modules/remedial-plans.md), new tag "Remedial plans".
   `listRemedialPlans` (`GET /api/grading/remedial-plans`, query `academic_year_id`,
   `grade_level_id`, `section_id`, `subject_id`, `status`, `overdue`; `RemedialPlanList` with
