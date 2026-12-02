@@ -374,13 +374,17 @@ describe("collected months -> monthly statement -> approval -> payment -> settle
       });
       // Another parent paid only part of theirs (below): nothing is collected for it.
 
-      // The licence in force (its first instalment paid): seats cover their holders.
+      // The licence in force (its first instalment paid): seats cover their holders. Paid once its
+      // grace is over (due on the start day, 30 days' grace), so it earns the school no licence
+      // share and the statement holds only the student-months. Paid at `now` it was late or on time
+      // depending on the day the suite ran, since the licence starts tomorrow.
+      const licencePaidAt = new Date(Math.max(now.getTime(), addDays(f.start, 30).getTime()));
       await as(f.schoolId, operator, (tx) =>
         recordPayment(
           tx,
           f.schoolId,
           f.licenceInvoiceId,
-          { amountMinor: 140_000, receivedAt: now, bankReference: "FT-LICENCE-1" },
+          { amountMinor: 140_000, receivedAt: licencePaidAt, bankReference: "FT-LICENCE-1" },
           operator,
           now,
         ).then((r) => r.result),
