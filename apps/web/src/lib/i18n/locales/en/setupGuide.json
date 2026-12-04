@@ -19,6 +19,8 @@
   },
   "open": "Open",
   "openLabel": "Open: {{step}}",
+  "help": "How to",
+  "helpLabel": "How to: {{step}}",
   "skip": "Not needed",
   "skipLabel": "Mark \"{{step}}\" as not needed",
   "undo": "Undo",

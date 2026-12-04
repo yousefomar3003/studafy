@@ -1,6 +1,6 @@
 import { Button, Checkbox, Modal, Select, Table, useToast } from "@studafy/ui";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 
@@ -59,6 +59,29 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
   const [dialog, setDialog] = useState<
     "publish" | "forward" | "unpublish" | "copy" | "template" | "quick" | null
   >(null);
+  const [params, setParams] = useSearchParams();
+  const wantsQuickSetup = params.get("quickSetup") === "1";
+
+  // `?quickSetup=1` (the setup guide's first principal step) opens the quick setup straight away
+  // when it still has something to add, the same as its checklist button. The flag is dropped from
+  // the address either way, so going back or reloading does not open it again.
+  useEffect(() => {
+    if (!wantsQuickSetup || !overview) return;
+    const grades = overview.grades;
+    const done =
+      overview.counts.grades > 0 &&
+      overview.counts.sections > 0 &&
+      grades.some((grade) => grade.subjects.length > 0);
+    if (!done && ctx.configEditable) setDialog("quick");
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("quickSetup");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wantsQuickSetup, overview, ctx.configEditable, setParams]);
 
   if (!overview || !status) {
     return <QueryState isPending error={null} />;

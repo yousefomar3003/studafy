@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { LinkButton } from "../../components/LinkButton";
 import { usePermissions } from "../../lib/auth";
 import { useFormatters, useTranslation } from "../../lib/i18n";
+import { SETUP_STEP_ARTICLES } from "../help/setup-step-articles";
 
 import {
   IMPORT_DATA_STEP_IDS,
@@ -18,6 +19,13 @@ import {
 import type { SetupProgress, SetupSection, SetupStepProgress } from "./queries";
 
 import "./setup-guide.css";
+
+/** The help article that walks through a step, at `/help/<slug>`; null for a step without one. */
+function helpHref(stepId: string): string | null {
+  // eslint-disable-next-line security/detect-object-injection -- a lookup in a fixed map; unknown ids give undefined
+  const slug = SETUP_STEP_ARTICLES[stepId];
+  return slug ? `/help/${slug}` : null;
+}
 
 type Language = "en" | "ar";
 
@@ -185,6 +193,7 @@ function NextStep({
   language: Language;
 }) {
   const { t } = useTranslation();
+  const help = helpHref(step.id);
   return (
     <section className="setup-guide__next" aria-labelledby="setup-next-heading">
       <p className="setup-guide__next-label">{t("setupGuide.next.label")}</p>
@@ -195,7 +204,12 @@ function NextStep({
       <div>
         <LinkButton href={step.path}>
           {started ? t("setupGuide.next.continue") : t("setupGuide.next.start")}
-        </LinkButton>
+        </LinkButton>{" "}
+        {help ? (
+          <Link className="setup-guide__help-link" to={help}>
+            {t("setupGuide.help")}
+          </Link>
+        ) : null}
       </div>
     </section>
   );
@@ -273,6 +287,7 @@ function ChecklistStep({
   const { formatNumber } = useFormatters();
   // eslint-disable-next-line security/detect-object-injection -- `language` is the closed "en" | "ar" union
   const title = step.title[language];
+  const help = helpHref(step.id);
   const className = [
     "setup-guide__step",
     `setup-guide__step--${step.status}`,
@@ -307,6 +322,15 @@ function ChecklistStep({
             →
           </span>
         </Link>
+        {help ? (
+          <Link
+            className="setup-guide__help-link"
+            to={help}
+            aria-label={t("setupGuide.helpLabel", { step: title })}
+          >
+            {t("setupGuide.help")}
+          </Link>
+        ) : null}
         {step.skippable && step.status === "todo" ? (
           <Button
             type="button"
