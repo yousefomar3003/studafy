@@ -336,3 +336,9 @@
     transition: none;
   }
 }
+
+/* "How to": the step's help article, quieter than the step's own link. */
+.setup-guide__help-link {
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}

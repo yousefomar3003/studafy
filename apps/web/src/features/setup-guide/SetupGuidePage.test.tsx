@@ -99,6 +99,20 @@ describe("SetupGuidePage", () => {
     expect(currentStep?.textContent).toContain("Add grades and sections");
   });
 
+  test("each step, and the next step, links to its help article", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "Add grades and sections" });
+    expect(within(next).getByRole("link", { name: "How to" }).getAttribute("href")).toBe(
+      "/help/grades-and-sections",
+    );
+    const howTo = within(section("School admin")).getByRole("link", {
+      name: "How to: Import students and link their parents",
+    });
+    expect(howTo.getAttribute("href")).toBe("/help/import-students");
+  });
+
   test("says Start when nothing is done yet", async () => {
     await renderPage();
 

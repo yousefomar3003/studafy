@@ -514,7 +514,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.NOTIFICATION_MANAGE,
     ...SCHOOL,
   }),
-  entry("setup-step-grading-system", "action", `${SETUP}/scales`, ACADEMIC),
+  entry("setup-step-grading-system", "action", `${SETUP}?quickSetup=1`, ACADEMIC),
   entry("setup-step-subjects", "action", `${SETUP}/subjects`, {
     ...ACADEMIC,
     alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
