@@ -175,12 +175,18 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     id: "grading_system",
     role: "PRINCIPAL",
     order: 1,
-    path: `${ACADEMIC_SETUP}/scales`,
+    // Academic setup's Overview, opening the Jordan quick setup (grades, sections, subjects,
+    // weights and the grading scale in one step) when it still has something to add. Done once
+    // the year has a grading scale, however it was made.
+    path: `${ACADEMIC_SETUP}?quickSetup=1`,
     skippable: false,
-    title: { en: "Set the grading scale for the year", ar: "حدّد سلّم التقدير للسنة الدراسية" },
+    title: {
+      en: "Set up grading, or use the Jordan quick setup",
+      ar: "أعدّ نظام التقييم، أو استخدم الإعداد السريع للمدارس الأردنية",
+    },
     why: {
-      en: "The scale turns marks into the grades printed on report cards.",
-      ar: "يحوّل السلّم العلامات إلى التقديرات المطبوعة على الشهادات.",
+      en: "One step creates grades, sections, subjects, weights and the grading scale; you can edit all of it after.",
+      ar: "خطوة واحدة تنشئ الصفوف والشعب والمواد والأوزان وسلّم التقدير، ويمكنك تعديلها كلها بعد ذلك.",
     },
   },
   {
