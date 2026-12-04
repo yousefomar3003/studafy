@@ -914,7 +914,7 @@ mock.module("../../../lib/api", () => ({
   api: { GET: getMock, POST: postMock, PUT: putMock, PATCH: patchMock, DELETE: deleteMock },
 }));
 
-async function renderAt(tab: string) {
+async function renderAt(tab: string, query = "") {
   const Page: ComponentType = (await import("./AcademicSetupPage")).default;
   const store = await createTestSessionStore(["PRINCIPAL"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -922,7 +922,9 @@ async function renderAt(tab: string) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter initialEntries={[`/portal/principal/academic-setup${tab}?year=year-1`]}>
+          <MemoryRouter
+            initialEntries={[`/portal/principal/academic-setup${tab}?year=year-1${query}`]}
+          >
             <main>
               <Routes>
                 <Route path="/portal/principal/academic-setup/*" element={<Page />} />
@@ -1342,6 +1344,19 @@ describe("AcademicSetupPage", () => {
     );
     expect(screen.getByText("Set up grades and a grading scale")).toBeTruthy();
     expect(screen.getByText("No issues found.")).toBeTruthy();
+  });
+
+  test("the setup guide's link opens the quick setup when the year still needs it", async () => {
+    await renderAt("", "&quickSetup=1");
+
+    expect(await screen.findByRole("dialog", { name: "Quick setup for 2026-2027" })).toBeTruthy();
+  });
+
+  test("without the setup guide's link the quick setup stays closed", async () => {
+    await renderAt("");
+
+    await screen.findByRole("heading", { name: /Grading for 2026-2027/ });
+    expect(screen.queryByRole("dialog", { name: "Quick setup for 2026-2027" })).toBeNull();
   });
 
   test("returns a submitted mark sheet to its teacher with a reason", async () => {
