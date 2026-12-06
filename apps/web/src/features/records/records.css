@@ -61,6 +61,19 @@
   gap: var(--space-8);
 }
 
+.records-list__answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.records-list__answer > :first-child {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
 .records-document p {
   margin: 0;
 }

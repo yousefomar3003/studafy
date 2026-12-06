@@ -40,7 +40,11 @@
     "archive": "Archive {{label}}",
     "restore": "Restore {{label}}",
     "archived": "{{label}} archived",
-    "restored": "{{label}} restored"
+    "restored": "{{label}} restored",
+    "publishReminder_one": "{{count}} field is not on the records yet. Press Publish to show it on student, parent and staff records.",
+    "publishReminder_other": "{{count}} fields are not on the records yet. Press Publish to show them on student, parent and staff records.",
+    "publishReminderFirst": "No one can fill this record in yet. Press Publish when the fields are ready.",
+    "publishReminderChanges": "Your changes are not on the records yet. Press Publish to apply them."
   },
   "field": {
     "addTitle": "Add a field",
@@ -68,8 +72,8 @@
     "retentionHelp_other": "Months after the person leaves. Leave empty for the default, {{count}} months.",
     "add": "Add field",
     "save": "Save field",
-    "added": "Field added to the draft",
-    "updated": "Field saved to the draft",
+    "added": "Field added to the draft. Press Publish to show it on the records.",
+    "updated": "Field saved to the draft. Press Publish to show the change on the records.",
     "saveError": "The field could not be saved",
     "lockedError": "That change is not allowed on a published field",
     "errors": {

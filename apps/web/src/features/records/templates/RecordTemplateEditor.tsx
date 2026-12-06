@@ -61,6 +61,8 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
   /** Students and staff have a ready-made template; parents and classes start empty. */
   const starterKind = canManage && hasRecordStarter(kind) ? kind : null;
   const live = fields.filter((field) => !field.archived);
+  /** Fields added or changed since the last publish. */
+  const drafts = live.filter((field) => !field.published).length;
   const archived = fields.filter((field) => field.archived);
   const labelOf = (field: RecordTemplateField) =>
     i18n.language === "ar" ? field.label_ar : field.label_en;
@@ -142,6 +144,17 @@ export function RecordTemplateEditor({ kind, canManage }: RecordTemplateEditorPr
             </span>
           ) : null}
         </p>
+        {template.data.has_unpublished_changes ? (
+          // Added and changed fields reach no one's record until the template is published: say so
+          // plainly, or a new field looks broken on the record pages.
+          <p className="record-templates__publish-reminder" role="status">
+            {version === 0
+              ? t("recordTemplates.editor.publishReminderFirst")
+              : drafts > 0
+                ? t("recordTemplates.editor.publishReminder", { count: drafts })
+                : t("recordTemplates.editor.publishReminderChanges")}
+          </p>
+        ) : null}
         <p className="record-templates__muted">{t("recordTemplates.editor.versionsNote")}</p>
         {canManage ? (
           <div className="record-templates__actions">
