@@ -979,3 +979,76 @@ describeDb("updates are audited like the first write", () => {
     expect(keys).toHaveLength(1);
   });
 });
+
+describeDb("fields added after the first publish", () => {
+  test("a second document field and every other type take answers once republished", async () => {
+    const w = await world();
+    const first = await addField(w.admin, "student", {
+      field_type: "document",
+      label_en: "Doc one",
+    });
+    await publish(w.admin);
+    const firstUpload = await stage("record.document", "application/pdf", 2048, w.admin);
+    const attachFirst = await call(
+      w.admin,
+      "PUT",
+      `/api/students/${w.studentId}/records/${first.id}/document`,
+      { storage_key: firstUpload.key },
+    );
+    expect(attachFirst.ok).toBe(true);
+
+    const second = await addField(w.admin, "student", {
+      field_type: "document",
+      label_en: "Doc two",
+    });
+    const options = [
+      { value: "a", label_en: "A", label_ar: "أ" },
+      { value: "b", label_en: "B", label_ar: "ب" },
+    ];
+    const values: Record<string, unknown> = {
+      short_text: "hi",
+      long_text: "long",
+      number: 5,
+      date: "2026-12-01",
+      single_choice: "a",
+      multi_choice: ["a", "b"],
+      yes_no: true,
+      phone: "+962 79 123 4567",
+      email: "x@y.co",
+    };
+    const typed = new Map<string, FieldDto>();
+    for (const type of Object.keys(values)) {
+      const choice = type === "single_choice" || type === "multi_choice";
+      const field = await addField(w.admin, "student", {
+        field_type: type,
+        label_en: `Field ${type}`,
+        ...(choice ? { options } : {}),
+      });
+      typed.set(type, field);
+    }
+    await publish(w.admin);
+
+    const secondUpload = await stage("record.document", "application/pdf", 2048, w.admin);
+    const attachSecond = await call(
+      w.admin,
+      "PUT",
+      `/api/students/${w.studentId}/records/${second.id}/document`,
+      { storage_key: secondUpload.key },
+    );
+    expect(attachSecond.ok).toBe(true);
+
+    const save = await call(w.admin, "PUT", `/api/students/${w.studentId}/records`, {
+      answers: [...typed].map(([type, field]) => ({ field_id: field.id, value: values[type] })),
+    });
+    expect(save.ok).toBe(true);
+
+    const { body } = await entriesFor(w.admin, w.studentId);
+    const byField = new Map(body!.entries.map((entry) => [entry.field.id, entry]));
+    // Each document field holds its own file.
+    expect(byField.get(first.id)?.document?.status).toBe("uploaded");
+    expect(byField.get(second.id)?.document?.status).toBe("uploaded");
+    for (const [type, field] of typed) {
+      expect(byField.get(field.id)?.value).toEqual(values[type] as never);
+    }
+  });
+});

@@ -1,4 +1,4 @@
-import { Checkbox, Input, Select } from "@studafy/ui";
+import { Button, Checkbox, Input, Radio, RadioGroup, Select } from "@studafy/ui";
 import { useId } from "react";
 
 import { useTranslation } from "../../lib/i18n";
@@ -15,6 +15,18 @@ const INPUT_TYPES: Partial<Record<RecordFieldDefinition["field_type"], string>> 
   phone: "tel",
   email: "email",
 };
+
+/** The on-screen keyboard each typed field wants on a phone or tablet. */
+const INPUT_MODES: Partial<
+  Record<RecordFieldDefinition["field_type"], "decimal" | "tel" | "email">
+> = {
+  number: "decimal",
+  phone: "tel",
+  email: "email",
+};
+
+/** Numbers, phone numbers and emails read left to right even on an Arabic page. */
+const LEFT_TO_RIGHT = new Set<RecordFieldDefinition["field_type"]>(["number", "phone", "email"]);
 
 export interface RecordFieldInputProps {
   field: RecordFieldDefinition;
@@ -35,6 +47,7 @@ export function RecordFieldInput({ field, value, onChange, hint, error }: Record
   const label = fieldLabel(field, language);
   const helperText = [fieldHelp(field, language), hint].filter(Boolean).join(" ") || undefined;
   const textareaId = useId();
+  const radioName = useId();
   const optionText = (option: RecordFieldDefinition["options"][number]) =>
     isArabic(language) ? option.label_ar : option.label_en;
 
@@ -78,19 +91,31 @@ export function RecordFieldInput({ field, value, onChange, hint, error }: Record
         />
       );
     case "yes_no":
+      // Two radios, as the template's preview shows them; "Clear" takes the answer away again.
       return (
-        <Select
-          label={label}
-          options={[
-            { value: "", label: t("records.panel.unset") },
-            { value: "yes", label: t("records.panel.yes") },
-            { value: "no", label: t("records.panel.no") },
-          ]}
-          value={value === true ? "yes" : value === false ? "no" : ""}
-          onChange={(next) => onChange(next === "yes" ? true : next === "no" ? false : null)}
-          helperText={helperText}
-          error={error}
-        />
+        <div className="records-choices">
+          <RadioGroup
+            label={label}
+            name={radioName}
+            value={value === true ? "yes" : value === false ? "no" : ""}
+            onChange={(next) => onChange(next === "yes")}
+            error={error}
+          >
+            <Radio value="yes" label={t("records.panel.yes")} />
+            <Radio value="no" label={t("records.panel.no")} />
+          </RadioGroup>
+          {typeof value === "boolean" ? (
+            <Button
+              type="button"
+              variant="tertiary"
+              aria-label={t("records.panel.clearLabel", { label })}
+              onClick={() => onChange(null)}
+            >
+              {t("records.panel.clear")}
+            </Button>
+          ) : null}
+          {helperText ? <p className="sf-field__helper">{helperText}</p> : null}
+        </div>
       );
     case "multi_choice": {
       const chosen = Array.isArray(value) ? value : [];
@@ -121,6 +146,9 @@ export function RecordFieldInput({ field, value, onChange, hint, error }: Record
         <Input
           label={label}
           type={INPUT_TYPES[field.field_type] ?? "text"}
+          inputMode={INPUT_MODES[field.field_type]}
+          step={field.field_type === "number" ? "any" : undefined}
+          dir={LEFT_TO_RIGHT.has(field.field_type) ? "ltr" : undefined}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
           helperText={helperText}

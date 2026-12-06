@@ -59,6 +59,10 @@ function errorDetail(error: unknown): string | undefined {
   return error instanceof ApiError ? (error.detail ?? error.title) : undefined;
 }
 
+function isSensitiveField(field: RecordFieldDefinition): boolean {
+  return field.sensitivity === "sensitive";
+}
+
 function answeredField(entry: RecordEntry): RecordFieldDefinition | null {
   // The generated type intersects the nullable ref oddly; at runtime it is a definition or null.
   return (entry.answered_field as RecordFieldDefinition | null) ?? null;
@@ -228,10 +232,12 @@ function RecordEntryRow({
 }: RecordEntryRowProps) {
   const { t, i18n } = useTranslation();
   const { formatDate } = useFormatters();
+  const [editingRow, setEditingRow] = useState(false);
   const language = i18n.language;
   const field = entry.field;
   const label = fieldLabel(field, language);
-  const sensitive = field.sensitivity === "sensitive";
+  const isSensitive = isSensitiveField(field);
+  const answered = isSensitive ? entry.mask !== null : entry.value !== null;
   const older = answeredField(entry);
   const format = (value: RecordValue) =>
     displayValue(
@@ -253,7 +259,11 @@ function RecordEntryRow({
         canDownload={!entry.document?.sensitive || canRevealSensitive}
       />
     );
-  } else if (sensitive) {
+  } else if (editingRow) {
+    body = (
+      <InlineFieldEditor subject={subject} entry={entry} onDone={() => setEditingRow(false)} />
+    );
+  } else if (isSensitive) {
     body =
       revealed !== undefined ? (
         <span className="records-value">
@@ -285,19 +295,38 @@ function RecordEntryRow({
       );
   } else {
     body = (
-      <span>{entry.value === null ? t("records.panel.notAnswered") : format(entry.value)}</span>
+      <span className="records-value">
+        <span>{entry.value === null ? t("records.panel.notAnswered") : format(entry.value)}</span>
+      </span>
     );
   }
+
+  // Every typed field can be filled in where it is shown, not only from "Edit record".
+  const rowEdit =
+    canEdit && !entry.archived && field.field_type !== "document" && !editingRow ? (
+      <Button
+        variant="tertiary"
+        aria-label={t(answered ? "records.panel.editFieldLabel" : "records.panel.fillFieldLabel", {
+          label,
+        })}
+        onClick={() => setEditingRow(true)}
+      >
+        {answered ? t("records.panel.editField") : t("records.panel.fillField")}
+      </Button>
+    ) : null;
 
   return (
     <div className="records-list__item" data-field-id={field.id}>
       <dt>
         {label}
-        {sensitive ? <Chip variant="outlined">{t("records.sensitive.badge")}</Chip> : null}
+        {isSensitive ? <Chip variant="outlined">{t("records.sensitive.badge")}</Chip> : null}
         {entry.missing ? <Chip>{t("records.panel.missing")}</Chip> : null}
       </dt>
       <dd>
-        {body}
+        <div className="records-list__answer">
+          {body}
+          {rowEdit}
+        </div>
         {older && !entry.archived ? (
           <p className="records-panel__meta">
             {t("records.panel.olderVersion", { label: fieldLabel(older, language) })}
@@ -562,6 +591,72 @@ function RecordsEditForm({ subject, entries, onDone }: RecordsEditFormProps) {
         </Button>
         <Button type="submit" loading={save.isPending}>
           {t("records.panel.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+interface InlineFieldEditorProps {
+  subject: RecordSubject;
+  entry: RecordEntry;
+  onDone: () => void;
+}
+
+/**
+ * One typed field filled in where the record shows it, saved on its own. Like the full form, a
+ * sensitive field starts empty and blank means "keep what is there".
+ */
+function InlineFieldEditor({ subject, entry, onDone }: InlineFieldEditorProps) {
+  const { t, i18n } = useTranslation();
+  const { show } = useToast();
+  const save = useSaveRecordAnswers(subject);
+  const field = entry.field;
+  const isSensitive = isSensitiveField(field);
+  const [draft, setDraft] = useState<RecordDraft>(() =>
+    draftFor(field, isSensitive ? null : entry.value),
+  );
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const next = valueFromDraft(field, draft);
+    if (isSensitive ? next === null : sameValue(next, entry.value)) {
+      onDone();
+      return;
+    }
+    save.mutate([{ field_id: field.id, value: next }], {
+      onSuccess: () => {
+        show({ variant: "success", title: t("records.panel.savedToast") });
+        onDone();
+      },
+      onError: (error) =>
+        show({
+          variant: "error",
+          title: t("records.panel.saveError"),
+          description: errorDetail(error),
+        }),
+    });
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label={t("records.panel.editFieldLabel", { label: fieldLabel(field, i18n.language) })}
+      className="records-form records-form--inline"
+    >
+      <RecordFieldInput
+        field={field}
+        value={draft}
+        onChange={setDraft}
+        hint={isSensitive && entry.masked ? t("records.sensitive.keepHint") : undefined}
+      />
+      <div className="records-form__actions">
+        <Button type="button" variant="tertiary" onClick={onDone}>
+          {t("records.panel.cancel")}
+        </Button>
+        <Button type="submit" loading={save.isPending}>
+          {t("records.panel.saveField")}
         </Button>
       </div>
     </form>

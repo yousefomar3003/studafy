@@ -273,6 +273,36 @@ describe("RecordTemplatesPage", () => {
     });
   }
 
+  test("a field added after a publish says it reaches the records only once published", async () => {
+    templates.student = {
+      published_version: 1,
+      changed: false,
+      fields: [
+        {
+          ...newField({ field_type: "short_text", label_en: "Bus stop", label_ar: "موقف" }, 0),
+          published: true,
+        },
+      ],
+    };
+    await renderAs(["ORG_ADMIN"], "admin");
+    await screen.findByText(/Published version 1/);
+    expect(screen.queryByText(/not on the records yet/)).toBeNull();
+
+    const dialog = await addField("Blood type", "فصيلة الدم");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add field" }));
+
+    expect(
+      await screen.findByText(
+        "1 field is not on the records yet. Press Publish to show it on student, parent and staff records.",
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText(/Press Publish to show it on the records/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(await screen.findByText("Version 2 published")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/not on the records yet/)).toBeNull());
+  });
+
   test("a choice field needs its choices, sent with both labels", async () => {
     await renderAs(["ORG_ADMIN"], "admin");
     const dialog = await addField("Bus route", "خط الحافلة");
