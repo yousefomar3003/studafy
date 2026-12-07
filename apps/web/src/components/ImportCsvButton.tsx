@@ -4,7 +4,6 @@ import { useId, useRef, useState } from "react";
 import { ManagerSheetOffer } from "../features/custom-lists/SheetOffer";
 import { buildCsv, downloadCsv } from "../lib/csv";
 import {
-  buildImportTemplate,
   MAX_IMPORT_ROWS,
   prepareImport,
   recognisesNoColumn,
@@ -76,7 +75,7 @@ export function ImportCsvButton<TRecord>({
   onImported,
   disabled,
 }: ImportCsvButtonProps<TRecord>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -195,6 +194,19 @@ export function ImportCsvButton<TRecord>({
     </>
   );
 
+  // An Excel workbook, not a CSV: Excel opens a CSV's "+962 ..." as a formula and drops a phone's
+  // leading zero, so the template's own example failed its import. See lib/import-template.ts.
+  const downloadTemplate = async () => {
+    const [{ buildImportTemplateXlsx }, { downloadXlsx }] = await Promise.all([
+      import("../lib/import-template"),
+      import("../lib/xlsx-write"),
+    ]);
+    downloadXlsx(
+      buildImportTemplateXlsx(spec.fields, spec.templateName, t, i18n.dir() === "rtl"),
+      `${spec.templateName}-template.xlsx`,
+    );
+  };
+
   const renderBody = () => {
     switch (stage.kind) {
       case "pick":
@@ -224,12 +236,7 @@ export function ImportCsvButton<TRecord>({
               ))}
             </ul>
             <div className="data-transfer__pick">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  downloadCsv(`${spec.templateName}-template.csv`, buildImportTemplate(spec.fields))
-                }
-              >
+              <Button variant="secondary" onClick={() => void downloadTemplate()}>
                 {t("dataTransfer.import.downloadTemplate")}
               </Button>
               <label className="data-transfer__file-label" htmlFor={inputId}>

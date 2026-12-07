@@ -19,7 +19,19 @@ export interface XlsxSheet {
   rows: readonly (readonly string[])[];
   /** Lay the sheet out right to left (Arabic). */
   rightToLeft?: boolean;
+  /**
+   * Format every column as Text, so what someone types later stays as typed: a phone keeps its
+   * "+" and leading zero, a code is never turned into a number or a date. For blank templates.
+   */
+  textColumns?: boolean;
+  /** Pick-from-a-list cells: column (0-based) → the allowed values, below the header row. */
+  lists?: readonly { column: number; values: readonly string[] }[];
 }
+
+/** Rows a list or text format reaches below the header: the import's own row limit, with room. */
+const TEMPLATE_ROWS = 1000;
+/** Excel refuses an inline list longer than this. */
+const MAX_LIST_FORMULA = 255;
 
 /** Whether XML 1.0 allows a character: not a C0 control other than tab, newline and return. */
 function allowedInXml(char: string): boolean {
@@ -61,7 +73,8 @@ function sheetXml(sheet: XlsxSheet): string {
   const width = Math.max(0, ...sheet.rows.map((row) => row.length));
   const cols = Array.from({ length: width }, (_, c) => {
     const longest = Math.max(4, ...sheet.rows.map((row) => (row.at(c) ?? "").length));
-    return `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, longest + 2)}" customWidth="1"/>`;
+    const style = sheet.textColumns ? ' style="2"' : "";
+    return `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, longest + 2)}"${style} customWidth="1"/>`;
   }).join("");
   const rows = sheet.rows
     .map((row, r) => {
@@ -74,6 +87,20 @@ function sheetXml(sheet: XlsxSheet): string {
       return `<row r="${r + 1}">${cells}</row>`;
     })
     .join("");
+  const lists = (sheet.lists ?? [])
+    .map(({ column, values }) => ({ column, formula: `"${values.join(",")}"` }))
+    .filter(({ formula }) => formula.length <= MAX_LIST_FORMULA)
+    .map(({ column, formula }) => {
+      const col = columnName(column);
+      return (
+        `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${col}2:${col}${TEMPLATE_ROWS + 1}">` +
+        `<formula1>${escapeXml(formula)}</formula1></dataValidation>`
+      );
+    });
+  const validations =
+    lists.length > 0
+      ? `<dataValidations count="${lists.length}">${lists.join("")}</dataValidations>`
+      : "";
   const rtl = sheet.rightToLeft ? ' rightToLeft="1"' : "";
   const freeze =
     sheet.rows.length > 1
@@ -85,12 +112,19 @@ function sheetXml(sheet: XlsxSheet): string {
     `<sheetViews><sheetView workbookViewId="0"${rtl}>${freeze}</sheetView></sheetViews>` +
     (width > 0 ? `<cols>${cols}</cols>` : "") +
     `<sheetData>${rows}</sheetData>` +
+    validations +
     "</worksheet>"
   );
 }
 
 /** The workbook's bytes: one sheet, every cell text, the header row bold and frozen. */
 export function buildXlsx(sheet: XlsxSheet): Uint8Array {
+  return buildXlsxWorkbook([sheet]);
+}
+
+/** A workbook of several sheets, in order (the first opens first, and an import reads it). */
+export function buildXlsxWorkbook(sheets: readonly XlsxSheet[]): Uint8Array {
+  const n = sheets.map((_, i) => i + 1);
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -98,7 +132,12 @@ export function buildXlsx(sheet: XlsxSheet): Uint8Array {
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        n
+          .map(
+            (i) =>
+              `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+          )
+          .join("") +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
         "</Types>",
     ),
@@ -111,14 +150,24 @@ export function buildXlsx(sheet: XlsxSheet): Uint8Array {
     "xl/workbook.xml": strToU8(
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-        `<sheets><sheet name="${escapeXml(sheetName(sheet.name))}" sheetId="1" r:id="rId1"/></sheets>` +
+        `<sheets>${sheets
+          .map(
+            (sheet, i) =>
+              `<sheet name="${escapeXml(sheetName(sheet.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+          )
+          .join("")}</sheets>` +
         "</workbook>",
     ),
     "xl/_rels/workbook.xml.rels": strToU8(
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        n
+          .map(
+            (i) =>
+              `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`,
+          )
+          .join("") +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
         "</Relationships>",
     ),
     "xl/styles.xml": strToU8(
@@ -129,12 +178,16 @@ export function buildXlsx(sheet: XlsxSheet): Uint8Array {
         '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>' +
         '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        // 49 is Excel's built-in "@" (Text) format: the style of a `textColumns` sheet's columns.
+        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
         "</styleSheet>",
     ),
-    "xl/worksheets/sheet1.xml": strToU8(sheetXml(sheet)),
   };
+  sheets.forEach((sheet, i) => {
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet));
+  });
   return zipSync(files);
 }
 

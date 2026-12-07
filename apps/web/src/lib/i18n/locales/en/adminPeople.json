@@ -781,7 +781,8 @@
   },
   "teachers": {
     "title": "Teachers",
-    "description": "Each teacher's employment record: employee number, status, and when they started or left. Sign-in and roles are on Users; new teachers are added on Members.",
+    "description": "Each teacher's employment record: employee number, status, and when they started or left. Add teachers one at a time or import a file; sign-in and roles are on Users.",
+    "add": "Add teacher",
     "caption": "Every teacher, by name",
     "columns": {
       "name": "Name",

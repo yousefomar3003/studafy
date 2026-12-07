@@ -249,7 +249,7 @@
   "dataTransfer": {
     "import": {
       "button": "Import file",
-      "intro": "Upload an Excel or CSV file with a header row using the columns below (up to {{max}} rows). Download the template to start from the right format.",
+      "intro": "Upload an Excel or CSV file with a header row using the columns below (up to {{max}} rows). Download the Excel template: it lists every column, with examples, and keeps phone numbers as typed.",
       "required": "required",
       "downloadTemplate": "Download template",
       "chooseFile": "File (Excel or CSV)",
@@ -277,7 +277,7 @@
       "issues": {
         "required": "{{field}} is required.",
         "invalidEmail": "{{field}} must be a valid email address.",
-        "invalidPhone": "{{field}} must be a phone number with 6 to 20 digits, for example +965 5000 1234.",
+        "invalidPhone": "{{field}} must be a phone number with 6 to 20 digits, for example +962 79 123 4567.",
         "invalidDate": "{{field}} must be a date in YYYY-MM-DD format.",
         "invalidTime": "{{field}} must be a time in HH:MM format.",
         "invalidNumber": "{{field}} must be a number.",
@@ -286,7 +286,30 @@
         "invalidOption": "{{field}} must be one of: {{options}}.",
         "tooLong": "{{field}} must be at most {{max}} characters."
       },
-      "notWorkbook": "That file isn't an Excel workbook we can read. Save it as .xlsx or .csv and try again."
+      "notWorkbook": "That file isn't an Excel workbook we can read. Save it as .xlsx or .csv and try again.",
+      "template": {
+        "helpSheet": "How to fill",
+        "column": "Column",
+        "meaning": "What it is",
+        "required": "Required",
+        "format": "Format",
+        "example": "Example",
+        "yes": "Yes",
+        "no": "No",
+        "note": "Fill in the first sheet: one row per record, keep the header row as it is. Every cell there is text, so phone numbers keep their + and leading zero. Then upload the file.",
+        "formats": {
+          "text": "Text",
+          "textMax": "Text, up to {{max}} characters",
+          "email": "An email address",
+          "phone": "A phone number, 6 to 20 digits, e.g. +962 79 123 4567",
+          "date": "A date as YYYY-MM-DD, e.g. 2026-09-01",
+          "time": "A time as HH:MM, e.g. 08:30",
+          "number": "A number",
+          "integer": "A whole number",
+          "boolean": "yes or no",
+          "options": "One of: {{options}} (pick from the list)"
+        }
+      }
     },
     "keepColumn": {
       "ignoredColumns": "These columns are not recognised: {{columns}}. After the import you can keep each one as a record field for the rows it creates.",
