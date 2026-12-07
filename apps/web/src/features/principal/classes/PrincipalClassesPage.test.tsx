@@ -55,6 +55,14 @@ let subjects: Record<string, unknown>[] = [SUBJECT];
 let courses: Record<string, unknown>[] = [COURSE];
 let aiEnabled = true;
 
+const TEACHERS = [
+  {
+    profile: { id: "teacher-1", user_id: "user-1", employee_number: "T-001" },
+    user: { id: "user-1", display_name: "Ada Lovelace" },
+  },
+];
+let teachers = TEACHERS;
+
 const getMock = mock((path: string, init?: { params?: { path?: { subjectId?: string } } }) => {
   switch (path) {
     case "/api/academics/years":
@@ -93,14 +101,11 @@ const getMock = mock((path: string, init?: { params?: { path?: { subjectId?: str
     }
     case "/api/teachers":
       return Promise.resolve<unknown>({
-        data: {
-          teachers: [{ id: "teacher-1", user_id: "user-1", employee_number: "T-001" }],
-          next_cursor: null,
-        },
+        data: { teachers: teachers.map((teacher) => teacher.profile), next_cursor: null },
       });
     case "/api/users":
       return Promise.resolve<unknown>({
-        data: { users: [{ id: "user-1", display_name: "Ada Lovelace" }], next_cursor: null },
+        data: { users: teachers.map((teacher) => teacher.user), next_cursor: null },
       });
     case "/api/academics/classes/{classId}/enrollments":
       return Promise.resolve<unknown>({ data: { enrollments: [], total: 0 } });
@@ -120,6 +125,18 @@ const postMock = mock((path: string, init: { body: Record<string, unknown> }): P
     const course = { id: "course-2", ...init.body };
     courses = [...courses, course];
     return Promise.resolve({ data: course });
+  }
+  if (path === "/api/teachers") {
+    const profile = {
+      id: "teacher-2",
+      user_id: "user-2",
+      employee_number: String(init.body.employee_number),
+    };
+    teachers = [
+      ...teachers,
+      { profile, user: { id: "user-2", display_name: String(init.body.display_name) } },
+    ];
+    return Promise.resolve({ data: profile });
   }
   const created = { id: "class-2", room_id: null, ...init.body };
   classes = [...classes, created];
@@ -174,6 +191,7 @@ afterEach(() => {
   subjects = [SUBJECT];
   courses = [COURSE];
   aiEnabled = true;
+  teachers = TEACHERS;
   getMock.mockClear();
   putMock.mockClear();
   postMock.mockClear();
@@ -403,6 +421,59 @@ describe("AddCourseModal", () => {
         "PHY101 – Mechanics",
       ),
     );
+  });
+
+  test("a school admin adds a teacher from the class form, and the class gets them", async () => {
+    await renderAs("ORG_ADMIN");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add class" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a class" });
+    await choose(dialog, /^Course/, "MATH101 – Algebra I");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add new teacher" }));
+
+    const teacherDialog = await screen.findByRole("dialog", { name: "Add a teacher" });
+    fireEvent.change(within(teacherDialog).getByRole("textbox", { name: /^Full name/ }), {
+      target: { value: " Grace Hopper " },
+    });
+    fireEvent.change(within(teacherDialog).getByRole("textbox", { name: /^Employee number/ }), {
+      target: { value: "T-002" },
+    });
+    fireEvent.click(within(teacherDialog).getByRole("button", { name: "Add teacher" }));
+
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/teachers", {
+        body: {
+          display_name: "Grace Hopper",
+          employee_number: "T-002",
+          employment_status: "active",
+        },
+      }),
+    );
+    await screen.findByText("Teacher added");
+    const teacher = within(dialog).getByRole("combobox", { name: /^Lead teacher/ });
+    await waitFor(() => expect(teacher.textContent).toContain("Grace Hopper"));
+
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Class code/ }), {
+      target: { value: "MATH-103" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add class" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/academics/classes",
+        expect.objectContaining({
+          body: expect.objectContaining({ lead_teacher_id: "teacher-2" }),
+        }),
+      ),
+    );
+  });
+
+  test("a principal, who cannot create teachers, is not offered to add one", async () => {
+    await renderAs("PRINCIPAL");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add class" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a class" });
+    expect(within(dialog).getByRole("button", { name: "Add new course" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Add new teacher" })).toBeNull();
   });
 
   test("adds a course to an existing subject", async () => {

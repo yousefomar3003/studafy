@@ -134,8 +134,10 @@ export function useClassesForTerm(termId: string | undefined) {
   });
 }
 
+export const TEACHER_CONTACTS_KEY = [KEY, "teachers"] as const;
+
 export function useTeacherContacts() {
-  return useQuery({ queryKey: [KEY, "teachers"], queryFn: fetchTeacherContacts });
+  return useQuery({ queryKey: TEACHER_CONTACTS_KEY, queryFn: fetchTeacherContacts });
 }
 
 /** Terms of several years at once — the calendar shows every term overlapping its month. */
