@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Input, Select, useToast } from "@studafy/ui";
+import { Select, useToast } from "@studafy/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
@@ -7,6 +7,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { useUpdateSchoolSettings } from "./mutations";
 import { fieldErrors, LOCALE_LABELS, LOCALE_OPTIONS, localeTimezoneSchema } from "./schema";
 import { SettingsCard } from "./SettingsCard";
+import { timezoneOptions } from "./timezones";
 
 import type { SchoolSettings } from "./queries";
 import type { LocaleTimezoneValues } from "./schema";
@@ -84,10 +85,12 @@ export function LocaleTimezoneSection({ settings, loading }: LocaleTimezoneSecti
         disabled={loading}
         required
       />
-      <Input
+      <Select
         label={t("adminSchool.settings.locale.timezone")}
+        options={timezoneOptions(values.timezone)}
         value={values.timezone}
-        onChange={(e) => setField("timezone", e.target.value)}
+        onChange={(value) => setField("timezone", value)}
+        placeholder={t("adminSchool.settings.locale.timezonePlaceholder")}
         helperText={t("adminSchool.settings.locale.timezoneHelp")}
         error={errors.timezone ? t(errors.timezone) : undefined}
         disabled={loading}
