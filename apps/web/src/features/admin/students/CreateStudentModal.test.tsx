@@ -243,8 +243,8 @@ describe("CreateStudentModal", () => {
     fireEvent.change(within(records).getByLabelText(/National ID/), {
       target: { value: "784-1990-1234567-1" },
     });
-    fireEvent.click(within(records).getByRole("combobox", { name: "Takes the bus" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Yes" }));
+    const bus = within(records).getByRole("group", { name: "Takes the bus" });
+    fireEvent.click(within(bus).getByRole("radio", { name: "Yes" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Create student" }));
 

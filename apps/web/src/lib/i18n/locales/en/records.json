@@ -23,7 +23,14 @@
     "yes": "Yes",
     "no": "No",
     "unset": "Not answered",
-    "choose": "Choose…"
+    "choose": "Choose…",
+    "editField": "Edit",
+    "fillField": "Fill in",
+    "editFieldLabel": "Edit {{label}}",
+    "fillFieldLabel": "Fill in {{label}}",
+    "saveField": "Save",
+    "clear": "Clear",
+    "clearLabel": "Clear the answer to {{label}}"
   },
   "sensitive": {
     "badge": "Sensitive",
