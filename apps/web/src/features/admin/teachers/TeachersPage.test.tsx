@@ -115,6 +115,34 @@ describe("TeachersPage", () => {
     });
   });
 
+  test("adds one teacher by hand", async () => {
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Add teacher" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a teacher" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Full name/ }), {
+      target: { value: "Rana Khaled" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Employee number/ }), {
+      target: { value: "EMP-8" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Phone/ }), {
+      target: { value: "0791234567" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add teacher" }));
+
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/teachers", {
+        body: {
+          display_name: "Rana Khaled",
+          employee_number: "EMP-8",
+          employment_status: "active",
+          phone: "0791234567",
+        },
+      }),
+    );
+    await screen.findByText("Teacher added");
+  });
+
   test("a teacher's phone is required", async () => {
     await renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Import file" }));
