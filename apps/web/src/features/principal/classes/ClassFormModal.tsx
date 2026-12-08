@@ -1,12 +1,15 @@
 import { ApiError } from "@studafy/api-client";
+import { PERMISSIONS } from "@studafy/constants";
 import { Button, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
+import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { useCourses, useTeacherContacts, useTerms } from "../school/queries";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
 import { AddCourseModal } from "./AddCourseModal";
+import { AddTeacherModal } from "./AddTeacherModal";
 import { useClassAiMaterials, useUpdateClassAiMaterials } from "./ai-materials";
 import { useCreateClass, useUpdateClass } from "./mutations";
 
@@ -77,6 +80,9 @@ export function ClassFormModal({
   const [capacity, setCapacity] = useState("");
   const [status, setStatus] = useState<ClassStatus>("planned");
   const [addingCourse, setAddingCourse] = useState(false);
+  const [addingTeacher, setAddingTeacher] = useState(false);
+  // Creating a teacher needs teacher:create (school admins); a principal picks from existing ones.
+  const canAddTeacher = usePermissions().has(PERMISSIONS.TEACHER_CREATE);
   // Edit only: whether the class's materials are used with the AI study assistant (000196). A new
   // class starts with it on (the column default); it is saved through its own endpoint.
   const aiMaterials = useClassAiMaterials(open && klass ? klass.id : undefined);
@@ -93,6 +99,7 @@ export function ClassFormModal({
     setCapacity(klass && klass.capacity !== null ? String(klass.capacity) : "");
     setStatus(klass?.status ?? "planned");
     setAddingCourse(false);
+    setAddingTeacher(false);
   }, [open, klass, defaultYearId, defaultTermId]);
 
   const storedAiEnabled = aiMaterials.data?.enabled;
@@ -248,15 +255,26 @@ export function ClassFormModal({
               disabled={klass !== null || (terms.data ?? []).length === 0}
               required
             />
-            <Select
-              label={t("principal.classes.form.teacher")}
-              options={teacherOptions}
-              value={teacherId}
-              onChange={setTeacherId}
-              placeholder={t("principal.classes.form.teacherPlaceholder")}
-              disabled={teachers.isPending}
-              required
-            />
+            <div className="principal-school__field-action">
+              <Select
+                label={t("principal.classes.form.teacher")}
+                options={teacherOptions}
+                value={teacherId}
+                onChange={setTeacherId}
+                placeholder={
+                  teachers.isSuccess && teacherOptions.length === 0
+                    ? t("principal.classes.form.noTeachers")
+                    : t("principal.classes.form.teacherPlaceholder")
+                }
+                disabled={teachers.isPending}
+                required
+              />
+              {canAddTeacher ? (
+                <Button type="button" variant="tertiary" onClick={() => setAddingTeacher(true)}>
+                  {t("principal.classes.form.addTeacher")}
+                </Button>
+              ) : null}
+            </div>
             <Select
               label={t("principal.classes.section.label")}
               options={sectionOptions}
@@ -332,6 +350,11 @@ export function ClassFormModal({
         open={open && addingCourse}
         onClose={() => setAddingCourse(false)}
         onCreated={(course) => setCourseId(course.id)}
+      />
+      <AddTeacherModal
+        open={open && addingTeacher}
+        onClose={() => setAddingTeacher(false)}
+        onCreated={(teacher) => setTeacherId(teacher.id)}
       />
     </>
   );

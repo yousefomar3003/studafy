@@ -108,7 +108,7 @@
       "description": "These defaults apply across your school and can be changed later from settings.",
       "defaultLanguage": "Default language",
       "timezone": "Timezone",
-      "timezoneHelper": "IANA timezone, e.g. Africa/Casablanca.",
+      "timezoneHelper": "Pick the city whose clock the school follows; type a city's name to jump to it.",
       "attendanceThreshold": "Attendance alert threshold (%)",
       "absenceThreshold": "Absence alert threshold (%)",
       "correctionWindow": "Attendance correction window (hours)",

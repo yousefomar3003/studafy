@@ -200,7 +200,9 @@ describe("SchoolSettingsPage", () => {
 
     expect(await screen.findByDisplayValue("Jamie Admin")).toBeTruthy();
     expect(screen.getByDisplayValue("admin@example.edu")).toBeTruthy();
-    expect(screen.getByDisplayValue("Africa/Casablanca")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Timezone" }).textContent).toContain(
+      "Casablanca — Africa/Casablanca",
+    );
     expect(screen.getByDisplayValue("75")).toBeTruthy();
     expect(screen.getByDisplayValue("25")).toBeTruthy();
     expect(screen.getByDisplayValue("48")).toBeTruthy();
@@ -232,9 +234,13 @@ describe("SchoolSettingsPage", () => {
   test("saves locale and timezone directly, without a confirm dialog", async () => {
     await renderAsOrgAdmin(await loadPage());
 
-    await screen.findByDisplayValue("Africa/Casablanca");
+    const timezone = screen.getByRole("combobox", { name: "Timezone" });
+    await waitFor(() => expect(timezone.textContent).toContain("Africa/Casablanca"));
     fireEvent.click(screen.getByRole("combobox", { name: "Default language" }));
     fireEvent.click(screen.getByRole("option", { name: "Français" }));
+    // The time zone is picked from a list, not typed.
+    fireEvent.click(timezone);
+    fireEvent.click(screen.getByRole("option", { name: /^Amman — Asia\/Amman/ }));
 
     const localeCard = screen.getByRole("region", { name: "Locale and timezone" });
     fireEvent.click(within(localeCard).getByRole("button", { name: "Save changes" }));
@@ -242,7 +248,7 @@ describe("SchoolSettingsPage", () => {
     await waitFor(() => {
       expect(patchMock).toHaveBeenCalledWith(
         "/api/schools/current/settings",
-        expect.objectContaining({ body: { locale: "fr", timezone: "Africa/Casablanca" } }),
+        expect.objectContaining({ body: { locale: "fr", timezone: "Asia/Amman" } }),
       );
     });
     expect(screen.queryByRole("dialog")).toBeNull();

@@ -768,6 +768,8 @@
       "term": "Term",
       "teacher": "Lead teacher",
       "teacherPlaceholder": "Choose a teacher",
+      "noTeachers": "No teachers yet — add one",
+      "addTeacher": "Add new teacher",
       "code": "Class code",
       "codePlaceholder": "e.g. MATH101-A",
       "capacityHelper": "Leave blank for no limit.",
@@ -804,6 +806,20 @@
       "created": "Course added",
       "saveFailed": "Couldn't add the course",
       "duplicateCode": "That code is already in use. Choose another code."
+    },
+    "teacherModal": {
+      "title": "Add a teacher",
+      "description": "The teacher is added to the school straight away. They can sign in once you give them their login slip.",
+      "name": "Full name",
+      "employeeNumber": "Employee number",
+      "employeeNumberPlaceholder": "e.g. T-1024",
+      "employeeNumberHelp": "Must be unique in your school.",
+      "phone": "Phone (optional)",
+      "email": "Email (optional)",
+      "add": "Add teacher",
+      "created": "Teacher added",
+      "saveFailed": "Couldn't add the teacher",
+      "duplicate": "A teacher with that employee number or email already exists."
     },
     "delete": {
       "action": "Delete",

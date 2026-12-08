@@ -7,9 +7,10 @@ import {
   COURSES_KEY,
   ENROLLMENT_COUNTS_KEY_ROOT,
   SUBJECTS_KEY,
+  TEACHER_CONTACTS_KEY,
 } from "../school/queries";
 
-import type { Class } from "../../admin/timetable/queries";
+import type { Class, TeacherContact } from "../../admin/timetable/queries";
 import type { Course, Subject } from "../school/queries";
 import type { components } from "@studafy/api-client";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ export type CreateClassInput = components["schemas"]["CreateClassBody"];
 export type UpdateClassInput = components["schemas"]["UpdateClassBody"];
 export type CreateSubjectInput = components["schemas"]["CreateSubjectBody"];
 export type CreateCourseInput = components["schemas"]["CreateCourseBody"];
+export type CreateTeacherInput = components["schemas"]["CreateTeacherBody"];
 
 /**
  * Everything keyed on classes: the principal's per-term lists, the timetable builder's class
@@ -130,6 +132,32 @@ export function useCreateCourse() {
           : courses,
       );
       return queryClient.invalidateQueries({ queryKey: COURSES_KEY });
+    },
+  });
+}
+
+/** `POST /api/teachers`: a teacher with a linked account and the INSTRUCTOR role (teacher:create). */
+export function useCreateTeacher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateTeacherInput): Promise<TeacherContact> => {
+      const { data } = await api.POST("/api/teachers", { body });
+      if (!data) throw new Error("Teacher creation returned no data.");
+      return {
+        id: data.id,
+        user_id: data.user_id,
+        employee_number: data.employee_number,
+        display_name: body.display_name ?? data.employee_number,
+      };
+    },
+    onSuccess: (teacher) => {
+      // Add it to the cached list right away so a form can select it before the refetch lands.
+      queryClient.setQueryData<TeacherContact[]>(TEACHER_CONTACTS_KEY, (teachers) =>
+        teachers && !teachers.some((existing) => existing.id === teacher.id)
+          ? [...teachers, teacher]
+          : teachers,
+      );
+      return queryClient.invalidateQueries({ queryKey: TEACHER_CONTACTS_KEY });
     },
   });
 }
