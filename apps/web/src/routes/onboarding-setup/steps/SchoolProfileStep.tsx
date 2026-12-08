@@ -2,6 +2,7 @@ import { Button, Card, CardBody, Checkbox, Input, Select } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { timezoneOptions } from "../../../features/admin/settings/timezones";
 import { HelpLink } from "../../../features/help/HelpLink";
 import { onboardingStepHelpPath } from "../../../features/help/onboarding-guide-links";
 import { api } from "../../../lib/api";
@@ -118,10 +119,11 @@ export function SchoolProfileStep({
             required
           />
 
-          <Input
+          <Select
             label={t("onboarding.setup.schoolProfile.timezone")}
+            options={timezoneOptions(values.timezone)}
             value={values.timezone}
-            onChange={(e) => setField("timezone", e.target.value)}
+            onChange={(value) => setField("timezone", value)}
             helperText={
               !errors.timezone ? t("onboarding.setup.schoolProfile.timezoneHelper") : undefined
             }

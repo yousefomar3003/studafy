@@ -9,6 +9,7 @@ import { LinkButton } from "../../../components/LinkButton";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { AddTeacherModal } from "../../principal/classes/AddTeacherModal";
 
 import { TEACHERS_KEY, useTeacherRows, useUpdateTeacher } from "./queries";
 
@@ -198,16 +199,21 @@ function useTeacherImportSpec(): ImportSpec<CreateTeacher> {
         required: true,
         type: "phone",
         maxLength: 50,
-        example: "+965 5000 1234",
+        example: "+962 79 123 4567",
       },
       {
         key: "email",
         label: t("adminPeople.teachers.emailOptional"),
         type: "email",
         maxLength: 320,
-        example: "",
+        example: "sara.haddad@school.edu.jo",
       },
-      { key: "hire_date", label: t("adminPeople.teachers.hireDate"), type: "date" },
+      {
+        key: "hire_date",
+        label: t("adminPeople.teachers.hireDate"),
+        type: "date",
+        example: "2026-09-01",
+      },
       {
         key: "employment_status",
         label: t("adminPeople.teachers.status"),
@@ -241,7 +247,7 @@ function useTeacherImportSpec(): ImportSpec<CreateTeacher> {
  * Teachers (`/portal/admin/teachers`), gated on `organization:manageSettings` (each change also
  * needs `teacher:update` at the API): every teacher's employment record — employee number,
  * status (active, on leave, ...), hire and end dates. Accounts themselves (sign-in, roles) stay
- * on Users; adding a teacher stays on Members.
+ * on Users. A teacher is added here, one at a time or from a file.
  */
 export default function TeachersPage() {
   const { t } = useTranslation();
@@ -253,6 +259,7 @@ export default function TeachersPage() {
   const queryClient = useQueryClient();
   const importSpec = useTeacherImportSpec();
   const [editing, setEditing] = useState<TeacherRow | null>(null);
+  const [adding, setAdding] = useState(false);
   const day = (value: string | null) =>
     value ? formatDate(parseIsoDate(value), { dateStyle: "medium" }) : "—";
 
@@ -265,6 +272,9 @@ export default function TeachersPage() {
         </div>
         {permissions.has(PERMISSIONS.TEACHER_CREATE) ? (
           <div className="users-list__header-actions">
+            <Button type="button" onClick={() => setAdding(true)}>
+              {t("adminPeople.teachers.add")}
+            </Button>
             <ImportCsvButton
               spec={importSpec}
               title={t("adminPeople.teachers.importTitle")}
@@ -331,6 +341,12 @@ export default function TeachersPage() {
           ))}
         </Table.Body>
       </Table>
+
+      <AddTeacherModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        onCreated={() => void queryClient.invalidateQueries({ queryKey: TEACHERS_KEY })}
+      />
 
       <EditTeacherModal teacher={editing} onClose={() => setEditing(null)} />
     </>

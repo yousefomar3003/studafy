@@ -27,7 +27,14 @@
     "yes": "نعم",
     "no": "لا",
     "unset": "لم تتم الإجابة",
-    "choose": "اختر…"
+    "choose": "اختر…",
+    "editField": "تعديل",
+    "fillField": "تعبئة",
+    "editFieldLabel": "تعديل {{label}}",
+    "fillFieldLabel": "تعبئة {{label}}",
+    "saveField": "حفظ",
+    "clear": "مسح",
+    "clearLabel": "مسح الإجابة عن {{label}}"
   },
   "sensitive": {
     "badge": "حساس",

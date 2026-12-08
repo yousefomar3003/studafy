@@ -233,6 +233,64 @@ describe("RecordsPanel", () => {
     expect(init.body).toEqual({ answers: [{ field_id: "field-allergies", value: "Peanuts" }] });
   });
 
+  test("fills in one field where it is shown, saving only that field", async () => {
+    renderPanel(await loadPanel());
+    fireEvent.click(await screen.findByRole("button", { name: "Fill in Allergies" }));
+
+    const form = screen.getByRole("form", { name: "Edit Allergies" });
+    fireEvent.change(within(form).getByLabelText(/Allergies/), { target: { value: "Peanuts" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(callsTo(putMock, "/api/students/{studentId}/records")).toHaveLength(1),
+    );
+    const [, init] = callsTo(putMock, "/api/students/{studentId}/records")[0]!;
+    expect(init.body).toEqual({ answers: [{ field_id: "field-allergies", value: "Peanuts" }] });
+  });
+
+  test("answers a yes/no field with radio buttons and a number field as a number", async () => {
+    const PICKUP = field({
+      id: "field-pickup",
+      field_type: "yes_no",
+      label_en: "Walks home alone",
+      label_ar: "يعود إلى البيت وحده",
+    });
+    const SIBLINGS = field({
+      id: "field-siblings",
+      field_type: "number",
+      label_en: "Siblings at the school",
+      label_ar: "الإخوة في المدرسة",
+    });
+    current = records({ entries: [entry(PICKUP), entry(SIBLINGS)], missing_required: 0 });
+    renderPanel(await loadPanel());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit record" }));
+    const form = screen.getByRole("form", { name: "Edit record" });
+    const group = within(form).getByRole("group", { name: "Walks home alone" });
+    fireEvent.click(within(group).getByRole("radio", { name: "Yes" }));
+    const siblings = within(form).getByLabelText("Siblings at the school");
+    expect(siblings.getAttribute("type")).toBe("number");
+    fireEvent.change(siblings, { target: { value: "2" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save record" }));
+
+    await waitFor(() =>
+      expect(callsTo(putMock, "/api/students/{studentId}/records")).toHaveLength(1),
+    );
+    const [, init] = callsTo(putMock, "/api/students/{studentId}/records")[0]!;
+    expect(init.body).toEqual({
+      answers: [
+        { field_id: "field-pickup", value: true },
+        { field_id: "field-siblings", value: 2 },
+      ],
+    });
+  });
+
+  test("offers no per-field edit without the update permission", async () => {
+    renderPanel(await loadPanel(), { canEdit: false });
+    await screen.findByText("Red route");
+    expect(screen.queryByRole("button", { name: "Fill in Allergies" })).toBeNull();
+  });
+
   test("uploads a document through the record.document class, with its expiry date", async () => {
     renderPanel(await loadPanel());
     await screen.findByText("Red route");

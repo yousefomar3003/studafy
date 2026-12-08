@@ -90,3 +90,18 @@ describe("renderSetupReminderEmail", () => {
     expect(email.html).toContain("&lt;b&gt;Hill&lt;/b&gt; &amp; Co");
   });
 });
+
+describe("Gmail dark mode", () => {
+  test("navy survives Gmail app inversion", () => {
+    const { html } = renderSetupReminderEmail(base);
+    // Gmail's apps invert background colours but not background images.
+    expect(html).toContain("background-image:linear-gradient(#161551,#161551)");
+    // The blend rules need a real <head> and the `body` class Gmail rewrites into `u + .body`.
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(html).toContain('<body class="body"');
+    expect(html).toContain("u + .body .gmail-screen");
+    expect(html).toContain(
+      '<span class="gmail-screen"><span class="gmail-difference">Open the next step</span></span>',
+    );
+  });
+});

@@ -169,13 +169,42 @@ const LOGO_URL = "https://app.studafy.com/email/studafy-logo.png";
  * Studafy logo, the school name as an eyebrow, the body, and a short footer. Table layout and
  * inline styles only, so it holds up in Outlook and Gmail alike.
  */
+/**
+ * Paint the navy as a one-colour gradient as well as a background colour. Gmail's iOS and
+ * Android apps ignore `color-scheme` and invert background colours in dark mode (navy became
+ * lavender), but they leave background images alone. `bgcolor` stays for Outlook, which drops
+ * gradients.
+ */
+const NAVY_FILL = `background-color:${BRAND_NAVY};background-image:linear-gradient(${BRAND_NAVY},${BRAND_NAVY})`;
+
+/**
+ * Gmail's apps also invert white text, which made it dark on the navy. In those apps the body
+ * is rewritten as `<u></u><div class="body">`, so these rules only apply there: the two blend
+ * layers turn the inverted text back to white. Other clients ignore them.
+ */
+const GMAIL_DARK_MODE_STYLE =
+  `<style>` +
+  `u + .body .gmail-screen{background:#000;mix-blend-mode:screen}` +
+  `u + .body .gmail-difference{background:#000;mix-blend-mode:difference}` +
+  `</style>`;
+
+/** White text that stays white on the navy in Gmail's dark mode (see GMAIL_DARK_MODE_STYLE). */
+function keepWhite(html: string): string {
+  return `<span class="gmail-screen"><span class="gmail-difference">${html}</span></span>`;
+}
+
 function shell(schoolName: string, bodyHtml: string): string {
   const safeSchool = escapeHtml(schoolName);
   return (
+    `<!DOCTYPE html><html><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">` +
+    `${GMAIL_DARK_MODE_STYLE}</head>` +
+    `<body class="body" style="margin:0;padding:0">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef0f6;padding:32px 12px">` +
     `<tr><td align="center">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e3e6ef">` +
-    `<tr><td style="background-color:${BRAND_NAVY};padding:22px 32px">` +
+    `<tr><td bgcolor="${BRAND_NAVY}" style="${NAVY_FILL};padding:22px 32px">` +
     `<img src="${LOGO_URL}" alt="Studafy" width="97" height="30" style="display:block;height:30px;width:auto;border:0;outline:none;color:#ffffff;font-family:${FONT_STACK};font-size:20px;font-weight:bold">` +
     `</td></tr>` +
     `<tr><td style="padding:32px 32px 8px;font-family:${FONT_STACK}">` +
@@ -187,7 +216,8 @@ function shell(schoolName: string, bodyHtml: string): string {
     `<tr><td style="padding:20px 32px;font-family:${FONT_STACK};font-size:12px;line-height:1.6;color:#8a91a3;text-align:center">` +
     `Sent by Studafy on behalf of ${safeSchool}.<br>&copy; Studafy. All rights reserved.` +
     `</td></tr></table>` +
-    `</td></tr></table>`
+    `</td></tr></table>` +
+    `</body></html>`
   );
 }
 
@@ -196,8 +226,8 @@ function button(actionUrl: string, label: string): string {
   const safeUrl = escapeHtml(actionUrl);
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0"><tr>` +
-    `<td style="border-radius:10px;background-color:${BRAND_NAVY}">` +
-    `<a href="${safeUrl}" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;border-radius:10px;font-family:${FONT_STACK};font-size:15px;font-weight:600">${escapeHtml(label)}</a>` +
+    `<td bgcolor="${BRAND_NAVY}" style="border-radius:10px;${NAVY_FILL}">` +
+    `<a href="${safeUrl}" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;border-radius:10px;font-family:${FONT_STACK};font-size:15px;font-weight:600">${keepWhite(escapeHtml(label))}</a>` +
     `</td></tr></table>`
   );
 }
