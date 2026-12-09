@@ -1,4 +1,4 @@
-import { Button, DataGrid, Input, Select, useCursorPagination } from "@studafy/ui";
+import { Button, DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -157,33 +157,29 @@ export default function InvoiceListPage() {
         />
       </div>
       <div className="invoices-list__toolbar invoices-list__dates">
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.invoices.list.issuedFrom")}
           value={issuedFrom}
           max={issuedTo || undefined}
-          onChange={(event) => setIssuedFrom(event.target.value)}
+          onCommit={setIssuedFrom}
         />
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.invoices.list.issuedTo")}
           value={issuedTo}
           min={issuedFrom || undefined}
-          onChange={(event) => setIssuedTo(event.target.value)}
+          onCommit={setIssuedTo}
         />
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.invoices.list.dueFrom")}
           value={dueFrom}
           max={dueTo || undefined}
-          onChange={(event) => setDueFrom(event.target.value)}
+          onCommit={setDueFrom}
         />
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.invoices.list.dueTo")}
           value={dueTo}
           min={dueFrom || undefined}
-          onChange={(event) => setDueTo(event.target.value)}
+          onCommit={setDueTo}
         />
       </div>
 

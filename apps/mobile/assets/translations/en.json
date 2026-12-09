@@ -795,6 +795,10 @@
       "unknown": "Something went wrong sending your question.",
       "retry": "Retry",
       "dismiss": "Dismiss"
+    },
+    "jumpToLatest": {
+      "label": "Jump to latest",
+      "tooltip": "Scroll down to the newest message"
     }
   },
   "quiz": {
@@ -1089,6 +1093,14 @@
       "network": "No connection. Check your network and try again.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "aiAnswer": {
+    "graph": {
+      "label": "Graph: {}",
+      "untitled": "Graph",
+      "unavailable": "This graph couldn't be drawn."
+    },
+    "formula": "Formula: {}"
   },
   "aiSources": {
     "tabs": {

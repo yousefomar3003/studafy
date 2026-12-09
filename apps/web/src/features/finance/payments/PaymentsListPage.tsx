@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Select } from "@studafy/ui";
+import { Button, DataGrid, DateFilterInput, Input, Select } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -203,19 +203,17 @@ export default function PaymentsListPage() {
           value={mode}
           onChange={changeFilter(setMode)}
         />
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.payments.list.dateFrom")}
           value={dateFrom}
           max={dateTo || undefined}
-          onChange={(event) => changeFilter(setDateFrom)(event.target.value)}
+          onCommit={changeFilter(setDateFrom)}
         />
-        <Input
-          type="date"
+        <DateFilterInput
           label={t("finance.payments.list.dateTo")}
           value={dateTo}
           min={dateFrom || undefined}
-          onChange={(event) => changeFilter(setDateTo)(event.target.value)}
+          onCommit={changeFilter(setDateTo)}
         />
       </div>
 

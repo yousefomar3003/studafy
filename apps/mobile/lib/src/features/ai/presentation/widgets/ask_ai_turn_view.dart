@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 
 import '../../../../design/tokens/app_radius_tokens.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
+import '../../domain/ai_answer_segments.dart';
 import '../../domain/ask_ai_conversation.dart';
+import 'ai_rich_answer.dart';
 import 'ask_ai_citation_chip.dart';
 
 /// One question-and-answer exchange: the student's question bubble, then the assistant's reply
@@ -151,18 +153,16 @@ class _StreamingAnswer extends StatelessWidget {
   Widget build(BuildContext context) {
     if (text.isEmpty) return const _TypingIndicator();
     final colorScheme = Theme.of(context).colorScheme;
-    // A trailing block marks the answer as still being written, token by token.
-    return Text.rich(
-      TextSpan(
-        text: text,
-        children: [
-          TextSpan(
-            text: ' ▍',
-            style: TextStyle(color: colorScheme.primary),
-          ),
-        ],
-      ),
+    // A trailing block marks the answer as still being written, token by token. An unfinished
+    // formula or graph at the end is held back until it is complete.
+    return AiRichAnswer(
+      text: text,
+      streaming: true,
       style: _answerStyle(context),
+      trailing: TextSpan(
+        text: ' ▍',
+        style: TextStyle(color: colorScheme.primary),
+      ),
     );
   }
 }
@@ -261,7 +261,7 @@ class _CompleteAnswer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableText(text, style: _answerStyle(context)),
+        AiRichAnswer(text: text, style: _answerStyle(context), selectable: true),
         if (citations.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.space12),
           Text(
@@ -305,7 +305,7 @@ class _CompleteAnswer extends StatelessWidget {
   Future<void> _copy(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final copied = 'askAi.copy.done'.tr();
-    await Clipboard.setData(ClipboardData(text: text));
+    await Clipboard.setData(ClipboardData(text: aiAnswerCopyText(text)));
     messenger.showSnackBar(SnackBar(content: Text(copied)));
   }
 }

@@ -241,6 +241,15 @@
   line-height: var(--line-height-sm);
 }
 
+/* "212 of 300 students have a parent linked": a step's own progress, under its why line. */
+.setup-guide__step-counts {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .setup-guide__status {
   display: inline-block;
   padding: 0 var(--space-8);

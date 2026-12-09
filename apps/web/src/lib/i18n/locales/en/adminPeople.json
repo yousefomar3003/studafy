@@ -82,7 +82,9 @@
       "description": "Invite someone to this school.",
       "submit": "Send invite",
       "invitedToast": "Invited {{email}}",
-      "error": "Couldn't create user"
+      "error": "Couldn't create user",
+      "emailTaken": "Someone in your school already uses this email.",
+      "emailInvited": "This email has already been invited and hasn't accepted yet. Pending invitations are listed under Staff accounts."
     },
     "edit": {
       "title": "Edit user",
@@ -125,7 +127,10 @@
       "signInNote": "We email them an invitation link. They open it and sign in with their Google or Microsoft (Outlook) account using this exact email address — there is no password to set.",
       "submit": "Send invitation",
       "sentToast": "Invitation sent to {{email}}.",
-      "error": "Couldn't send the invitation."
+      "error": "Couldn't send the invitation.",
+      "alreadyMember": "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
+      "alreadyInvited": "This email has already been invited and hasn't accepted yet.",
+      "resendExisting": "Resend invitation"
     },
     "list": {
       "caption": "Admin, principal and finance invitations",

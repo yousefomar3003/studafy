@@ -62,10 +62,12 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 2,
     path: "/portal/principal/years",
     skippable: false,
-    title: { en: "Create the school year and its terms", ar: "أنشئ السنة الدراسية وفصولها" },
+    // Done once the year is started (active) and has a term: a year that is only created stays
+    // planned, and every later step works on the started one.
+    title: { en: "Create and start the school year", ar: "أنشئ السنة الدراسية وابدأها" },
     why: {
-      en: "Classes, marks and fees all belong to a school year.",
-      ar: "الصفوف والعلامات والرسوم كلها مرتبطة بالسنة الدراسية.",
+      en: "Classes, marks and fees all belong to a school year. Add the year and its terms, then click Start this year: a year that is only created stays planned and doesn't count.",
+      ar: "الصفوف والعلامات والرسوم كلها مرتبطة بالسنة الدراسية. أضف السنة وفصولها، ثم اضغط «بدء هذه السنة»: السنة التي أُنشئت فقط تبقى مخطَّطًا لها ولا تُحتسب.",
     },
   },
   {
@@ -74,31 +76,19 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 3,
     path: "/portal/principal/sections",
     skippable: false,
-    title: { en: "Add grades and sections", ar: "أضف الصفوف والشُّعب" },
-    why: {
-      en: "Students, timetables and marks are organised by section.",
-      ar: "يُنظَّم الطلبة والجداول والعلامات حسب الشُّعب.",
-    },
-  },
-  {
-    id: "students_parents",
-    role: "ORG_ADMIN",
-    order: 4,
-    path: "/portal/admin/students/import",
-    skippable: false,
     title: {
-      en: "Import students and link their parents",
-      ar: "استورد الطلبة واربط أولياء أمورهم",
+      en: "Add grades and sections, or import them from Excel",
+      ar: "أضف الصفوف والشُّعب، أو استوردها من ملف Excel",
     },
     why: {
-      en: "Parents see marks, attendance and fees only once they are linked to their children.",
-      ar: "لا يرى أولياء الأمور العلامات والحضور والرسوم إلا بعد ربطهم بأبنائهم.",
+      en: "Students, timetables and marks are organised by section. Import data has an Excel template for the whole structure.",
+      ar: "يُنظَّم الطلبة والجداول والعلامات حسب الشُّعب. في «استيراد البيانات» نموذج Excel للهيكل كاملًا.",
     },
   },
   {
     id: "teachers_staff",
     role: "ORG_ADMIN",
-    order: 5,
+    order: 4,
     path: "/portal/admin/teachers",
     skippable: false,
     title: { en: "Add teachers and staff", ar: "أضف المعلمين والموظفين" },
@@ -108,21 +98,9 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     },
   },
   {
-    id: "finance_access",
-    role: "ORG_ADMIN",
-    order: 6,
-    path: "/portal/accounts",
-    skippable: true,
-    title: { en: "Give someone the finance role", ar: "امنح أحد الموظفين دور المالية" },
-    why: {
-      en: "The finance officer sets up fees, discounts and invoices.",
-      ar: "يتولى المسؤول المالي إعداد الرسوم والخصومات والفواتير.",
-    },
-  },
-  {
     id: "records",
     role: "ORG_ADMIN",
-    order: 7,
+    order: 5,
     path: "/portal/admin/settings/records",
     skippable: false,
     title: { en: "Publish a record template", ar: "انشر نموذج السجلات" },
@@ -132,9 +110,25 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     },
   },
   {
+    id: "students_parents",
+    role: "ORG_ADMIN",
+    order: 6,
+    path: "/portal/admin/students/import",
+    skippable: false,
+    title: {
+      en: "Import students and link their parents",
+      ar: "استورد الطلبة واربط أولياء أمورهم",
+    },
+    // Done once at least 80% of enrolled students have a parent linked; the API sends the counts.
+    why: {
+      en: "Parents see marks, attendance and fees only once they are linked to their children. Done when at least 8 in 10 students have a parent linked.",
+      ar: "لا يرى أولياء الأمور العلامات والحضور والرسوم إلا بعد ربطهم بأبنائهم. تكتمل الخطوة عندما يكون لـ8 من كل 10 طلاب على الأقل وليّ أمر مرتبط.",
+    },
+  },
+  {
     id: "timetable",
     role: "ORG_ADMIN",
-    order: 8,
+    order: 7,
     path: "/portal/admin/timetable",
     skippable: false,
     title: { en: "Publish the timetable", ar: "اعتمد الجدول الدراسي" },
@@ -144,15 +138,29 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     },
   },
   {
+    id: "finance_access",
+    role: "ORG_ADMIN",
+    order: 8,
+    path: "/portal/accounts",
+    skippable: true,
+    title: { en: "Give someone the finance role", ar: "امنح أحد الموظفين دور المالية" },
+    why: {
+      en: "The finance officer sets up fees, discounts and invoices.",
+      ar: "يتولى المسؤول المالي إعداد الرسوم والخصومات والفواتير.",
+    },
+  },
+  {
     id: "login_slips",
     role: "ORG_ADMIN",
     order: 9,
     path: "/portal/admin/import/slips",
     skippable: false,
     title: { en: "Hand out login slips", ar: "وزّع بطاقات الدخول" },
+    // Done once slips were generated for students, parents and teachers (a group the school has
+    // nobody in yet does not hold it back), or once most of them have signed in (000277).
     why: {
-      en: "Students, parents and teachers get nothing from the app until they sign in.",
-      ar: "لا يستفيد الطلبة وأولياء الأمور والمعلمون من التطبيق قبل تسجيل الدخول.",
+      en: "Students, parents and teachers get nothing from the app until they sign in. Done once you have prepared slips for each of the three.",
+      ar: "لا يستفيد الطلبة وأولياء الأمور والمعلمون من التطبيق قبل تسجيل الدخول. تكتمل الخطوة بعد تجهيز البطاقات لكل فئة من الثلاث.",
     },
   },
   {

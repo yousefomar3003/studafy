@@ -64,3 +64,16 @@ describe("isExplanationGrounded", () => {
     expect(isExplanationGrounded("Anything at all.", "")).toBe(true);
   });
 });
+
+describe("LaTeX in an explanation", () => {
+  test("LaTeX command names are notation, not vocabulary", () => {
+    const explanation =
+      "The cell turns glucose into energy: $$\\frac{\\text{glucose}}{\\times 2}$$.";
+    expect(isExplanationGrounded(explanation, SOURCE)).toBe(true);
+  });
+
+  test("words inside a formula still have to come from the passage", () => {
+    const explanation = "Respiration in a cell. $\\text{photosynthesis chlorophyll}$.";
+    expect(firstUngroundedSentence(explanation, SOURCE)).toContain("photosynthesis");
+  });
+});

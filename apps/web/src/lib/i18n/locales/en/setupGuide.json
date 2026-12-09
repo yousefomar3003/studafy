@@ -17,6 +17,10 @@
     "skipped": "Not needed",
     "todo": "To do"
   },
+  "counts": {
+    "studentsParents_one": "{{done}} of {{total}} student has a parent linked",
+    "studentsParents_other": "{{done}} of {{total}} students have a parent linked"
+  },
   "open": "Open",
   "openLabel": "Open: {{step}}",
   "help": "How to",

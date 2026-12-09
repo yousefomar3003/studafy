@@ -65,6 +65,7 @@
   "ACADEMIC_YEAR_ACTIVE_EXISTS": "يوجد بالفعل سنة أكاديمية نشطة لهذه المدرسة",
   "ACADEMIC_YEAR_DATE_OVERLAP": "نطاق التاريخ يتداخل مع سنة أكاديمية موجودة",
   "USER_EMAIL_DUPLICATE": "يوجد بالفعل مستخدم بهذا البريد الإلكتروني في هذه المدرسة",
+  "INVITATION_ALREADY_PENDING": "تمت دعوة هذا البريد الإلكتروني إلى هذه المدرسة بالفعل ولم تُقبل الدعوة بعد",
   "INVALID_ROLE_ASSIGNMENT": "الدور المحدد غير صالح لهذه المدرسة",
   "STUDENT_ADMISSION_DUPLICATE": "رقم القيد هذا مستخدم بالفعل",
   "TEACHER_EMPLOYEE_NUMBER_DUPLICATE": "مدرّس بهذا الرقم الوظيفي موجود بالفعل في هذه المدرسة",

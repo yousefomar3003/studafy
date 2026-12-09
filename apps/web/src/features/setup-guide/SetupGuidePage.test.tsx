@@ -82,7 +82,9 @@ describe("SetupGuidePage", () => {
     current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
     await renderPage();
 
-    const next = await screen.findByRole("region", { name: "Add grades and sections" });
+    const next = await screen.findByRole("region", {
+      name: "Add grades and sections, or import them from Excel",
+    });
     expect(next.textContent).toContain("Next step");
     expect(next.textContent).toContain("Students, timetables and marks are organised by section.");
     const button = within(next).getByRole("link", { name: "Continue" });
@@ -96,14 +98,18 @@ describe("SetupGuidePage", () => {
       regions.indexOf("setup-section-ORG_ADMIN"),
     );
     const currentStep = section("School admin").querySelector('[aria-current="step"]');
-    expect(currentStep?.textContent).toContain("Add grades and sections");
+    expect(currentStep?.textContent).toContain(
+      "Add grades and sections, or import them from Excel",
+    );
   });
 
   test("each step, and the next step, links to its help article", async () => {
     current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
     await renderPage();
 
-    const next = await screen.findByRole("region", { name: "Add grades and sections" });
+    const next = await screen.findByRole("region", {
+      name: "Add grades and sections, or import them from Excel",
+    });
     expect(within(next).getByRole("link", { name: "How to" }).getAttribute("href")).toBe(
       "/help/grades-and-sections",
     );
@@ -128,8 +134,90 @@ describe("SetupGuidePage", () => {
     const items = within(admin).getAllByRole("listitem");
     expect(items[0]!.textContent).toContain("✓");
     expect(items[0]!.textContent).toContain("Done");
-    expect(items[5]!.textContent).toContain("Not needed");
-    expect(items[6]!.textContent).toContain("To do");
+    expect(items[7]!.textContent).toContain("Not needed");
+    expect(items[8]!.textContent).toContain("To do");
+  });
+
+  test("lists the school admin's steps in the approved order", async () => {
+    await renderPage();
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    const titles = within(admin)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent?.replace(/\s*To do$/, ""));
+    expect(titles).toEqual([
+      "Set up the school profile",
+      "Create and start the school year",
+      "Add grades and sections, or import them from Excel",
+      "Add teachers and staff",
+      "Publish a record template",
+      "Import students and link their parents",
+      "Publish the timetable",
+      "Give someone the finance role",
+      "Hand out login slips",
+      "Send your first announcement",
+    ]);
+  });
+
+  test("shows how many students have a parent linked", async () => {
+    const before = [
+      "school_profile",
+      "academic_year",
+      "grades_sections",
+      "teachers_staff",
+      "records",
+    ];
+    current = progressFixture(
+      ["ORG_ADMIN"],
+      Object.fromEntries(before.map((id) => [id, "done" as const])),
+      {},
+      { students_parents: { done: 212, total: 300 } },
+    );
+    await renderPage();
+
+    // On the next-step card and on the step in the list.
+    const next = await screen.findByRole("region", {
+      name: "Import students and link their parents",
+    });
+    expect(next.textContent).toContain("212 of 300 students have a parent linked");
+    expect(section("School admin").textContent).toContain(
+      "212 of 300 students have a parent linked",
+    );
+  });
+
+  test("says one student in the singular, and nothing when there are no students", async () => {
+    current = progressFixture(["ORG_ADMIN"], {}, {}, { students_parents: { done: 0, total: 1 } });
+    const { unmount } = await renderPage();
+    expect((await screen.findByRole("region", { name: "School admin" })).textContent).toContain(
+      "0 of 1 student has a parent linked",
+    );
+    unmount();
+
+    current = progressFixture(["ORG_ADMIN"], {}, {}, { students_parents: { done: 0, total: 0 } });
+    await renderPage();
+    expect((await screen.findByRole("region", { name: "School admin" })).textContent).not.toMatch(
+      /of 0 students?/,
+    );
+  });
+
+  test("the parents progress uses Arabic plurals", async () => {
+    await act(() => i18next.changeLanguage("ar"));
+    const counted = (done: number, total: number) =>
+      progressFixture(["ORG_ADMIN"], {}, {}, { students_parents: { done, total } });
+    const cases: [number, number, RegExp][] = [
+      [1, 1, /من أصل طالب واحد وليّ أمر مرتبط/],
+      [1, 2, /من أصل طالبَين وليّ أمر مرتبط/],
+      [3, 5, /من أصل 5 طلاب وليّ أمر مرتبط/],
+      [10, 12, /من أصل 12 طالبًا وليّ أمر مرتبط/],
+      [212, 300, /من أصل 300 طالب وليّ أمر مرتبط/],
+    ];
+    for (const [done, total, expected] of cases) {
+      current = counted(done, total);
+      const { unmount } = await renderPage();
+      const admin = await screen.findByRole("region", { name: "مسؤول المدرسة" });
+      expect(admin.textContent).toMatch(expected);
+      unmount();
+    }
   });
 
   test("Not needed skips a step, and Undo puts it back, using the returned progress", async () => {

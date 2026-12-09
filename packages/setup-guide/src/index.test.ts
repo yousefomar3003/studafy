@@ -38,6 +38,44 @@ describe("SETUP_STEPS", () => {
     }
   });
 
+  test("the school admin's steps come in the approved order", () => {
+    expect(stepsForRoles(["ORG_ADMIN"]).map((step) => step.id)).toEqual([
+      "school_profile",
+      "academic_year",
+      "grades_sections",
+      "teachers_staff",
+      "records",
+      "students_parents",
+      "timetable",
+      "finance_access",
+      "login_slips",
+      "first_announcement",
+    ]);
+    // The year step says the year has to be started, not only created.
+    expect(findSetupStep("academic_year")?.title.en).toBe("Create and start the school year");
+  });
+
+  test("the principal's and finance's orders are unchanged", () => {
+    expect(stepsForRoles(["PRINCIPAL"]).map((step) => step.id)).toEqual([
+      "grading_system",
+      "subjects",
+      "weights",
+      "teacher_assignments",
+      "coordinators",
+      "report_card",
+      "exam_weeks",
+      "lesson_plan_approvals",
+      "graduation_requirements",
+    ]);
+    expect(stepsForRoles(["FINANCE"]).map((step) => step.id)).toEqual([
+      "fee_structure",
+      "instalments",
+      "discounts",
+      "student_ai_billing",
+      "first_invoices",
+    ]);
+  });
+
   test("findSetupStep finds by id", () => {
     expect(findSetupStep("weights")?.role).toBe("PRINCIPAL");
     expect(findSetupStep("nope")).toBeUndefined();
