@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { ERROR_CODES, ROLES } from "@studafy/constants";
+import { ROLES } from "@studafy/constants";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
@@ -7,6 +7,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { answersFromDrafts, RecordsFormSection } from "../../records/RecordsFormSection";
 import { ChildrenPicker } from "../people-links/LinkPickers";
 
+import { emailConflictKey } from "./emailConflict";
 import { useCreateUser } from "./mutations";
 import { ASSIGNABLE_ROLES, createUserSchema, fieldErrors, ROLE_LABEL_KEYS } from "./schema";
 
@@ -19,16 +20,6 @@ import type { SelectOption } from "@studafy/ui";
 import type { FormEvent } from "react";
 
 const EMPTY_VALUES = { email: "", display_name: "", role: ASSIGNABLE_ROLES[0]! };
-
-/** The email field's message (a catalog key) for a 409 the API refused the email with. */
-function emailConflictKey(error: unknown): string | undefined {
-  if (!(error instanceof ApiError)) return undefined;
-  if (error.code === ERROR_CODES.USER_EMAIL_DUPLICATE) return "adminPeople.users.create.emailTaken";
-  if (error.code === ERROR_CODES.INVITATION_ALREADY_PENDING) {
-    return "adminPeople.users.create.emailInvited";
-  }
-  return undefined;
-}
 
 export interface CreateUserModalProps {
   open: boolean;
