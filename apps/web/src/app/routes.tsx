@@ -186,6 +186,11 @@ const TeachersPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/teachers/TeachersPage"),
 );
+// Shows finance's unlinked lists (features/finance/unlinked), with their finance strings.
+const FamilyLinksPage = lazyWithCatalogs(
+  [...ADMIN_CATALOGS, "finance"],
+  () => import("../features/admin/family-links/FamilyLinksPage"),
+);
 const AiReportsListPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/ai-reports/AiReportsListPage"),
@@ -896,6 +901,17 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
                 <StudentsListPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Students with no guardian and parents with no children. `parent:link`, one of the two
+            // permissions the API reads these lists with (finance/unlinked/routes.ts): fixing a row
+            // is linking it.
+            path: "admin/family-links",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PARENT_LINK}>
+                <FamilyLinksPage />
               </RequirePermission>
             ),
           },

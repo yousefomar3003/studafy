@@ -243,6 +243,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...ADMIN,
     alsoRequires: [P.TEACHER_UPDATE],
   }),
+  // The admin's view of finance's Unlinked lists (features/admin/family-links).
+  entry("family-links", "page", "/portal/admin/family-links", {
+    requiredPermission: P.PARENT_LINK,
+    ...SCHOOL,
+  }),
   entry("audit-log", "page", "/portal/admin/audit", {
     requiredPermission: P.AUDIT_LOG_READ,
     ...SCHOOL,
