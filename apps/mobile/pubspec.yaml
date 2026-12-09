@@ -53,6 +53,10 @@ dependencies:
   record: ^7.2.0
   audioplayers: ^6.8.1
   local_auth: ^3.0.2
+  # Typesets the LaTeX formulas in AI tutor answers (features/ai/presentation/widgets/
+  # ai_rich_answer.dart). Pure Dart, no native code; Apache-2.0. Pinned exactly: a renderer change
+  # can move how every formula in every answer looks, so an upgrade is a deliberate, reviewed bump.
+  flutter_math_fork: 0.7.4
 
 dev_dependencies:
   flutter_test:

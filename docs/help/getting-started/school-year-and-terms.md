@@ -1,5 +1,5 @@
 ---
-title: "Create the school year and its terms"
+title: "Create and start the school year"
 description: "Add the academic year, add its two semesters, and start the year so it becomes your school's current year."
 keywords:
   [
@@ -15,7 +15,7 @@ keywords:
     "term dates",
     "setup guide",
   ]
-title_ar: "إنشاء السنة الدراسية وفصولها"
+title_ar: "إنشاء السنة الدراسية وبدؤها"
 description_ar: "أضف السنة الدراسية وفصليها الدراسيين، ثم ابدأ السنة لتصبح السنة الحالية لمدرستك."
 keywords_ar:
   [
@@ -36,7 +36,7 @@ action: school-years
 order: 9
 ---
 
-# Create the school year and its terms
+# Create and start the school year
 
 Everything the school records belongs to a school year: sections, classes,
 marks and fees. You add the year and its terms on the `School years & terms`
@@ -67,7 +67,7 @@ second step of the school admin's `Setup guide`.
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Create the school year and its terms**. You can also open `Principal` and
+   **Create and start the school year**. You can also open `Principal` and
    click `School years & terms →`.
 2. If the table under **Academic years** already lists this year, skip to
    step 5. Otherwise click `Add year`.
@@ -83,9 +83,10 @@ second step of the school admin's `Setup guide`.
    dates. Click `Add term`.
 7. Click `Add term` again for the second semester, with **Order in the year**
    `2` and code `T2`.
-8. On the year's row, click `Start this year`. Read the dialog, tick
-   `I understand` and click `Start the year`. The year's status changes to
-   `Current`.
+8. On the year's row, click `Start this year`. While the school has no
+   current year, the same button also sits in a box above the table that says
+   the year **hasn't started yet**. Read the dialog, tick `I understand` and
+   click `Start the year`. The year's status changes to `Current`.
 9. Go back to `Setup guide`. The step shows `Done`.
 
 You can set a term's **Status** to `Current` while it is running and to

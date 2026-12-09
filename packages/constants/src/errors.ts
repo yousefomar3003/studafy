@@ -105,6 +105,8 @@ export const ERROR_CODES = {
 
   // User management — duplicate email or invalid role assignment within a school.
   USER_EMAIL_DUPLICATE: "USER_EMAIL_DUPLICATE",
+  // The email already has an open invitation in this school (sent, not yet accepted or revoked).
+  INVITATION_ALREADY_PENDING: "INVITATION_ALREADY_PENDING",
   INVALID_ROLE_ASSIGNMENT: "INVALID_ROLE_ASSIGNMENT",
 
   // Student — duplicate admission number within a school.

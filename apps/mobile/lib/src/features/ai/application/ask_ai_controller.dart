@@ -237,6 +237,26 @@ class AskAiController extends ChangeNotifier {
     _ => 'aiLlmUnavailable',
   };
 
+  /// Stops the answer that is streaming: cancels the stream (closing the connection, so the server
+  /// cancels the model call) and keeps what arrived, marked as stopped. No-op when nothing streams.
+  void stop() {
+    if (!_state.isStreaming) return;
+    _dropStream();
+    final turns = _state.turns;
+    final last = turns.isNotEmpty ? turns.last.answer : null;
+    _emit(
+      _state.copyWith(
+        turns: last is AskAiAnswerStreaming
+            ? [
+                ...turns.sublist(0, turns.length - 1),
+                turns.last.copyWith(answer: AskAiAnswerStopped(last.text)),
+              ]
+            : turns,
+        isStreaming: false,
+      ),
+    );
+  }
+
   /// Starts a fresh chat: cancels any answer still streaming and forgets the conversation id, so
   /// the next question opens a new conversation server-side. The material scope is kept — it is
   /// the student's choice, shown in the composer, and removable there.

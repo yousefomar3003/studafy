@@ -17,6 +17,7 @@ import {
   renderAiSubscriptionPausedEmail,
   renderAiSubscriptionResumedEmail,
   renderInvitationEmail,
+  renderLicenseChangeRequestEmail,
   renderLicensePaymentEmail,
   renderSeatDriftEmail,
   renderSetupReminderEmail,
@@ -25,6 +26,7 @@ import {
 } from "./templates";
 
 import type { EmailTemplate, LicensePaymentEmailData, RenderedEmail } from "./templates";
+import type { TransactionSql } from "postgres";
 
 export interface ClaimedOutboxRow {
   id: string;
@@ -60,6 +62,8 @@ const LICENSE_INVOICE_PATH = "/portal/license/invoices/{invoiceId}";
 // a mail scanner's GET must not unsubscribe anyone; the page calls the API when the person confirms.
 const SETUP_GUIDE_PATH = "/portal/setup";
 const SETUP_REMINDER_UNSUBSCRIBE_PATH = "/setup-reminders/unsubscribe#token={token}";
+// The platform console's licences page, which holds the change request inbox (apps/web).
+const LICENSE_CONSOLE_PATH = "/portal/platform/licenses";
 
 /** The licence billing email payload the licence reminder job writes (000233). */
 type LicensePaymentPayload = Omit<LicensePaymentEmailData, "schoolName" | "invoiceUrl"> & {
@@ -78,6 +82,24 @@ interface SetupReminderPayload {
   totalCount: number;
   nextStepId: string | null;
   unsubscribeToken: string;
+}
+
+/**
+ * A school's licence change request (000278), written by the API's createChangeRequest. schoolId,
+ * requestId and requestedByUserId are correlation handles.
+ */
+interface LicenseChangeRequestPayload {
+  note: string;
+  studentSeats: number | null;
+  teacherSeats: number | null;
+  parentSeats: number | null;
+  includeFamilyPlus: boolean | null;
+  studentTier: string | null;
+  teacherTier: string | null;
+  parentTier: string | null;
+  months: number | null;
+  startsOn: string | null;
+  paymentPlan: "monthly" | "yearly" | "custom" | null;
 }
 
 interface InvitationPayload {
@@ -154,11 +176,14 @@ interface AiStorePurchaseConfirmedPayload {
 
 /**
  * Resolve one claimed row to the email to send. `frontendUrl` and `schoolName` come from the
- * caller (the dispatcher resolves the school name once per poll cycle) so this stays pure.
+ * caller (the dispatcher resolves the school name once per poll cycle) so this stays pure, and so
+ * does `platformInbox` (the onboarding inbox platform setting), which only the staff-facing events
+ * need: one that finds it unset throws, so the dispatcher retries it on its backoff and
+ * dead-letters it if the setting stays empty.
  */
 export function resolveEmail(
   row: ClaimedOutboxRow,
-  context: { frontendUrl: string; schoolName: string },
+  context: { frontendUrl: string; schoolName: string; platformInbox?: string | null },
 ): ResolvedEmail {
   switch (row.event_name) {
     case DOMAIN_EVENTS.INVITATION_SENT: {
@@ -303,6 +328,32 @@ export function resolveEmail(
         }),
       };
     }
+    case DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED: {
+      const payload = row.payload as unknown as LicenseChangeRequestPayload;
+      if (!context.platformInbox) {
+        throw new Error(`platform setting ${PLATFORM_INBOX_SETTING} is not set`);
+      }
+      return {
+        template: "license-change-request",
+        recipient: context.platformInbox,
+        content: renderLicenseChangeRequestEmail({
+          schoolName: context.schoolName,
+          note: payload.note,
+          studentSeats: payload.studentSeats,
+          teacherSeats: payload.teacherSeats,
+          parentSeats: payload.parentSeats,
+          includeFamilyPlus: payload.includeFamilyPlus,
+          studentTier: payload.studentTier,
+          teacherTier: payload.teacherTier,
+          parentTier: payload.parentTier,
+          months: payload.months,
+          startsOn: payload.startsOn,
+          paymentPlan: payload.paymentPlan,
+          requestedAt: new Date(row.created_at).toISOString(),
+          consoleUrl: `${context.frontendUrl}${LICENSE_CONSOLE_PATH}`,
+        }),
+      };
+    }
     default:
       throw new Error(`no email template for outbox event ${row.event_name}`);
   }
@@ -340,4 +391,20 @@ export const EMAIL_EVENT_NAMES: readonly string[] = [
   DOMAIN_EVENTS.LICENSE_PAYMENT_EMAIL,
   // Guided-setup reminders (000274), written by the setup reminder job (../setup-reminders.ts).
   DOMAIN_EVENTS.SETUP_REMINDER_EMAIL,
+  // A school's licence change request, to the onboarding inbox (000278).
+  DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED,
 ];
+
+/**
+ * The platform setting naming the onboarding inbox: new applications (school-applications.ts) and
+ * licence change requests are emailed there.
+ */
+export const PLATFORM_INBOX_SETTING = "onboarding.application_notification_email";
+
+/** The onboarding inbox, or null when the setting is empty. */
+export async function loadPlatformInbox(tx: TransactionSql): Promise<string | null> {
+  const [row] = await tx<{ text_value: string | null }[]>`
+    SELECT text_value FROM app.platform_settings WHERE key = ${PLATFORM_INBOX_SETTING}
+  `;
+  return row?.text_value?.trim() || null;
+}

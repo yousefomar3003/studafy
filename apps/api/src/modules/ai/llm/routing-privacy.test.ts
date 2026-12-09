@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { assembleGeneralPrompt, assembleGroundedPrompt } from "../ask/prompt";
-import { PLAIN_TEXT_RULE } from "../language";
+import { GRAPH_RULE, MATH_TEXT_RULE } from "../language";
 
 import { routingPrivacy } from "./openai-compatible";
 import { createAnthropicProvider } from "./provider";
@@ -41,11 +41,13 @@ describe("routingPrivacy", () => {
   });
 });
 
-describe("answers shown as written are asked for plain text", () => {
-  test("grounded and general chat prompts carry the plain-text rule", () => {
+describe("chat answers are asked for plain text with LaTeX formulas", () => {
+  test("grounded and general chat prompts carry the math and graph rules", () => {
     const grounded = assembleGroundedPrompt("ما هو البناء الضوئي؟", [], "b0", { language: "ar" });
     const general = assembleGeneralPrompt("ساعدني", "high", { language: "ar" }, "b0");
-    expect(grounded.system).toContain(PLAIN_TEXT_RULE);
-    expect(general.system).toContain(PLAIN_TEXT_RULE);
+    expect(grounded.system).toContain(MATH_TEXT_RULE);
+    expect(general.system).toContain(MATH_TEXT_RULE);
+    expect(grounded.system).toContain(GRAPH_RULE);
+    expect(general.system).toContain(GRAPH_RULE);
   });
 });

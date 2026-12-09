@@ -1,7 +1,14 @@
 import { LIVE_STATUSES } from "@studafy/billing";
-import { ERROR_CODES, FEATURE_KEYS, FEATURES, isLicensableAudience } from "@studafy/constants";
+import {
+  DOMAIN_EVENTS,
+  ERROR_CODES,
+  FEATURE_KEYS,
+  FEATURES,
+  isLicensableAudience,
+} from "@studafy/constants";
 import { addMonthsUtc, proposalErrors } from "@studafy/license-pricing";
 
+import { emit } from "../../lib/events";
 import { usagePeriodStart } from "../features/resolve";
 import {
   invalidateEntitlementEntry,
@@ -1782,7 +1789,25 @@ export async function createChangeRequest(
       payment_proposal: row!.payment_proposal,
     },
   });
-  return (await toChangeRequestViews(tx, [row!]))[0]!;
+  const view = (await toChangeRequestViews(tx, [row!]))[0]!;
+  // Studafy's staff hear of it: in-app for every super admin, and the onboarding inbox by email.
+  await emit(tx, DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED, {
+    schoolId,
+    requestId: view.id,
+    requestedByUserId: actor.userId,
+    note: view.note,
+    studentSeats: view.studentSeats,
+    teacherSeats: view.teacherSeats,
+    parentSeats: view.parentSeats,
+    includeFamilyPlus: view.includeFamilyPlus,
+    studentTier: view.studentTier?.displayName ?? null,
+    teacherTier: view.teacherTier?.displayName ?? null,
+    parentTier: view.parentTier?.displayName ?? null,
+    months: view.months,
+    startsOn: view.startsOn,
+    paymentPlan: view.paymentPlan,
+  });
+  return view;
 }
 
 /** The armed school's change requests (newest first, the latest 200), as one statement. */

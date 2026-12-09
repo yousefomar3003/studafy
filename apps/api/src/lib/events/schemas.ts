@@ -464,6 +464,32 @@ export const eventPayloadSchemas = {
     unsubscribeToken: z.string().regex(/^[0-9a-f]{64}$/),
   }),
 
+  // ── Licence change requests (000278) ───────────────────────────────
+  // Raised by createChangeRequest (apps/api/src/modules/licensing/service.ts) in the transaction
+  // that inserts the request. The notify consumer tells the super admins in-app; the email
+  // dispatcher emails the onboarding inbox, rendering from the payload alone (the school's name it
+  // reads itself). Seat counts are the totals asked for, null meaning "no change"; tiers are the
+  // display names of the tiers asked for.
+  [DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED]: z.object({
+    schoolId: uid,
+    requestId: uid,
+    requestedByUserId: uid,
+    note: z.string().min(1),
+    studentSeats: z.number().int().nonnegative().nullable(),
+    teacherSeats: z.number().int().nonnegative().nullable(),
+    parentSeats: z.number().int().nonnegative().nullable(),
+    includeFamilyPlus: z.boolean().nullable(),
+    studentTier: z.string().min(1).nullable(),
+    teacherTier: z.string().min(1).nullable(),
+    parentTier: z.string().min(1).nullable(),
+    months: z.number().int().positive().nullable(),
+    startsOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+    paymentPlan: z.enum(["monthly", "yearly", "custom"]).nullable(),
+  }),
+
   [DOMAIN_EVENTS.AI_STORE_PURCHASE_CONFIRMED]: z.object({
     schoolId: uid,
     aiSubscriptionId: uid,

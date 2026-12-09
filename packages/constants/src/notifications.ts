@@ -113,6 +113,13 @@ export const NOTIFICATION_TYPES = {
   AI_OPTIN_AVAILABLE: "AI_OPTIN_AVAILABLE",
   AI_OPTIN_CONFIRMED: "AI_OPTIN_CONFIRMED",
   AI_OPTIN_SUMMARY: "AI_OPTIN_SUMMARY",
+  // A school asked to take part (000278), to every active super admin, in-app and push: a new
+  // sign-up application (the workers' email dispatcher, from app.school_applications.staff_alerted_at)
+  // and a licence change request from a school (the workers' outbox notify consumer, from
+  // licenseChangeRequest.created). The onboarding inbox is emailed about both as well. Optional and
+  // immediate-only. Mirrored in app.notification_type by migration 000278.
+  SCHOOL_APPLICATION_SUBMITTED: "SCHOOL_APPLICATION_SUBMITTED",
+  LICENSE_CHANGE_REQUESTED: "LICENSE_CHANGE_REQUESTED",
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];

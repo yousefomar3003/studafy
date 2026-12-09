@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -35,6 +36,22 @@ class _FakeAskAiClient implements AskAiClient {
     String? materialId,
     String level = 'high',
   }) => _events();
+}
+
+/// Answers each question with the next stream in [_answers], in order.
+class _QueuedAskAiClient implements AskAiClient {
+  _QueuedAskAiClient(this._answers);
+
+  final List<Stream<AskAiEvent>> _answers;
+
+  @override
+  Stream<AskAiEvent> ask({
+    required String studentId,
+    required String question,
+    String? conversationId,
+    String? materialId,
+    String level = 'high',
+  }) => _answers.removeAt(0);
 }
 
 class _RecordingAskAiClient implements AskAiClient {
@@ -121,8 +138,10 @@ Widget _screen({
   AiPhotoPicker? picker,
   AiPhotoTextClient? photoClient,
   List<dynamic> extraOverrides = const [],
+  Locale locale = const Locale('en'),
 }) {
   return wrapWithLocalization(
+    startLocale: locale,
     ProviderScope(
       overrides: [
         askAiClientProvider.overrideWithValue(client),
@@ -353,6 +372,62 @@ void main() {
     expect(find.text(prompt), findsOneWidget);
   });
 
+  group('while an answer streams', () {
+    /// Asks a question whose answer streams 'Partial answer' and then stays open.
+    Future<StreamController<AskAiEvent>> askAndStream(WidgetTester tester) async {
+      final events = StreamController<AskAiEvent>(onCancel: () {});
+      await tester.pumpWidget(_screen(client: _FakeAskAiClient(() => events.stream)));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'How does photosynthesis work?');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('askAiSendButton')));
+      events
+        ..add(const AskAiSourcesEvent(conversationId: 'conv-1', sources: []))
+        ..add(const AskAiDeltaEvent('Partial answer'));
+      // Not pumpAndSettle: the open stream keeps the answer's cursor on screen.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return events;
+    }
+
+    testWidgets('the button is Stop and the field still takes the next question', (tester) async {
+      final events = await askAndStream(tester);
+
+      expect(find.byKey(const Key('askAiStopButton')), findsOneWidget);
+      expect(find.byTooltip('Stop answering'), findsOneWidget);
+      expect(find.byKey(const Key('askAiSendButton')), findsNothing);
+
+      final field = find.byType(TextField).first;
+      expect(tester.widget<TextField>(field).enabled, isNot(false));
+      await tester.enterText(field, 'And the dark reactions?');
+      await tester.pump();
+      expect(find.text('And the dark reactions?'), findsOneWidget);
+      await events.close();
+    });
+
+    testWidgets('Stop keeps the partial answer, marks it stopped, and brings Send back', (
+      tester,
+    ) async {
+      final events = await askAndStream(tester);
+      await tester.enterText(find.byType(TextField).first, 'Next question');
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('askAiStopButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Partial answer'), findsOneWidget);
+      expect(find.byKey(const Key('askAiStoppedMark')), findsOneWidget);
+      expect(find.text('Stopped'), findsOneWidget);
+      expect(find.byKey(const Key('askAiStopButton')), findsNothing);
+      // What the student typed meanwhile is still there, ready to send.
+      expect(find.text('Next question'), findsOneWidget);
+      final send = tester.widget<IconButton>(find.byKey(const Key('askAiSendButton')));
+      expect(send.onPressed, isNotNull);
+      unawaited(events.close());
+    });
+  });
+
   testWidgets('streams an answer and renders its citation chip and report action', (tester) async {
     final client = _FakeAskAiClient(
       () => Stream.fromIterable([
@@ -416,5 +491,147 @@ void main() {
     await _ask(tester, 'anything');
 
     expect(find.text("You've used up this month's AI questions."), findsOneWidget);
+  });
+
+  group('scrolling while an answer streams', () {
+    String paragraphs(String prefix, int count) =>
+        List.generate(count, (i) => '$prefix paragraph ${i + 1}.').join('\n\n');
+
+    AskAiEvent doneAnswer(String id) =>
+        AskAiDoneEvent(messageId: id, text: paragraphs('Earlier answer', 20), citations: const []);
+
+    ScrollPosition chatPosition(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+        )
+        .position;
+
+    // The typing indicator pulses for as long as the answer streams, so these tests step the
+    // clock instead of waiting for the screen to settle.
+    Future<void> pumpFrames(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    /// A chat taller than the screen whose last answer is still streaming; returns its stream.
+    Future<StreamController<AskAiEvent>> openLongChat(
+      WidgetTester tester, {
+      Locale locale = const Locale('en'),
+    }) async {
+      final live = StreamController<AskAiEvent>();
+      addTearDown(live.close);
+      final client = _QueuedAskAiClient([
+        Stream.value(doneAnswer('msg-1')),
+        Stream.value(doneAnswer('msg-2')),
+        live.stream,
+      ]);
+      await tester.pumpWidget(_screen(client: client, locale: locale));
+      await tester.pumpAndSettle();
+      await _ask(tester, 'First question');
+      await _ask(tester, 'Second question');
+
+      await tester.enterText(find.byType(TextField).first, 'Third question');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      live.add(AskAiDeltaEvent(paragraphs('Streaming', 5)));
+      await pumpFrames(tester);
+      return live;
+    }
+
+    Future<void> scrollUp(WidgetTester tester) async {
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await pumpFrames(tester);
+    }
+
+    testWidgets('at the bottom, streamed text keeps the view at the bottom', (tester) async {
+      final live = await openLongChat(tester);
+      final position = chatPosition(tester);
+      expect(position.pixels, position.maxScrollExtent);
+      final extentBefore = position.maxScrollExtent;
+
+      live.add(AskAiDeltaEvent('\n\n${paragraphs('More', 10)}'));
+      await pumpFrames(tester);
+
+      expect(position.maxScrollExtent, greaterThan(extentBefore));
+      expect(position.pixels, position.maxScrollExtent);
+      expect(find.byKey(const Key('askAiJumpToLatest')), findsNothing);
+    });
+
+    testWidgets('scrolled up, streamed text leaves the view alone and offers Jump to latest', (
+      tester,
+    ) async {
+      final live = await openLongChat(tester);
+      final position = chatPosition(tester);
+      await scrollUp(tester);
+      final readingAt = position.pixels;
+      expect(position.maxScrollExtent - readingAt, greaterThan(askAiFollowThreshold));
+      final extentBefore = position.maxScrollExtent;
+
+      live.add(AskAiDeltaEvent('\n\n${paragraphs('More', 10)}'));
+      await pumpFrames(tester);
+
+      expect(position.maxScrollExtent, greaterThan(extentBefore));
+      expect(position.pixels, readingAt);
+      expect(find.text('Jump to latest'), findsOneWidget);
+      expect(find.byTooltip('Scroll down to the newest message'), findsOneWidget);
+    });
+
+    testWidgets('Jump to latest returns to the bottom and follows the answer again', (
+      tester,
+    ) async {
+      final live = await openLongChat(tester);
+      final position = chatPosition(tester);
+      await scrollUp(tester);
+      live.add(AskAiDeltaEvent('\n\n${paragraphs('More', 10)}'));
+      await pumpFrames(tester);
+
+      await tester.tap(find.byKey(const Key('askAiJumpToLatest')));
+      await pumpFrames(tester);
+
+      expect(position.pixels, position.maxScrollExtent);
+      expect(find.byKey(const Key('askAiJumpToLatest')), findsNothing);
+
+      // Following again: the next piece of the answer keeps the view at the bottom.
+      final extentBefore = position.maxScrollExtent;
+      live.add(AskAiDeltaEvent('\n\n${paragraphs('Even more', 5)}'));
+      await pumpFrames(tester);
+      expect(position.maxScrollExtent, greaterThan(extentBefore));
+      expect(position.pixels, position.maxScrollExtent);
+    });
+
+    testWidgets('a new question scrolls to the bottom even when scrolled up', (tester) async {
+      final client = _QueuedAskAiClient([
+        for (var i = 1; i <= 3; i++) Stream<AskAiEvent>.value(doneAnswer('msg-$i')),
+      ]);
+      await tester.pumpWidget(_screen(client: client));
+      await tester.pumpAndSettle();
+      await _ask(tester, 'First question');
+      await _ask(tester, 'Second question');
+      final position = chatPosition(tester);
+      await scrollUp(tester);
+      expect(position.pixels, lessThan(position.maxScrollExtent - askAiFollowThreshold));
+
+      await _ask(tester, 'Third question');
+
+      expect(position.pixels, position.maxScrollExtent);
+      expect(find.byKey(const Key('askAiJumpToLatest')), findsNothing);
+    });
+
+    testWidgets('works the same right to left, in Arabic', (tester) async {
+      final live = await openLongChat(tester, locale: const Locale('ar'));
+      final position = chatPosition(tester);
+      expect(Directionality.of(tester.element(find.byType(ListView))).name, 'rtl');
+      await scrollUp(tester);
+      final readingAt = position.pixels;
+
+      live.add(AskAiDeltaEvent('\n\n${paragraphs('More', 10)}'));
+      await pumpFrames(tester);
+      expect(position.pixels, readingAt);
+
+      await tester.tap(find.text('الانتقال إلى الأحدث'));
+      await pumpFrames(tester);
+      expect(position.pixels, position.maxScrollExtent);
+    });
   });
 }

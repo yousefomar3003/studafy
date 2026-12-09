@@ -240,6 +240,22 @@ a.home-shortcut-group__trigger {
   text-align: center;
 }
 
+/* Things waiting on a section (the platform console's pending applications and requests). */
+.home-shortcut-group__badge {
+  min-width: 1.5em;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background-color: var(--color-danger);
+  color: var(--color-danger-foreground);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+}
+
+.home-shortcut-group__link .home-shortcut-group__badge {
+  margin-inline-start: var(--space-8);
+}
+
 .home-shortcut-group__chevron {
   transition: transform 120ms ease;
 }

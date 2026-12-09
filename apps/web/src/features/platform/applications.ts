@@ -23,6 +23,11 @@ export function applicationsListKey(filters: ApplicationListFilters) {
   return [...APPLICATIONS_KEY, "list", filters] as const;
 }
 
+/** The number of applications waiting for a decision (the console menu's badge). */
+export function applicationsPendingCountKey() {
+  return [...APPLICATIONS_KEY, "pending-count"] as const;
+}
+
 export function applicationDetailKey(applicationId: string) {
   return [...APPLICATIONS_KEY, "detail", applicationId] as const;
 }

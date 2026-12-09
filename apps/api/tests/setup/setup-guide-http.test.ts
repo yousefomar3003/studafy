@@ -11,11 +11,13 @@ import { SETUP_STEPS } from "@studafy/setup-guide";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { AUTH_CHANNELS } from "../../src/modules/auth/channels";
 import {
   appDatabaseFor,
   assignRole,
   authenticatedRequest,
   createSchool,
+  createStudent,
   createTestApp,
   createTestDatabase,
   createUser,
@@ -51,6 +53,7 @@ interface Step {
   skippable: boolean;
   path: string;
   title: { en: string; ar: string };
+  counts: { done: number; total: number } | null;
 }
 interface Section {
   role: string;
@@ -154,6 +157,48 @@ describeDb("GET /api/setup/progress", () => {
     const school = await createSchool(database!.sql);
     const teacher = await person(school.id, [ROLES.INSTRUCTOR]);
     expect((await call(teacher, "GET", "/api/setup/progress")).status).toBe(403);
+  });
+
+  test("the parents step carries its counts; other steps carry none", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+    await createStudent(database!.sql, school.id);
+    await createStudent(database!.sql, school.id);
+
+    const body = await progress(admin);
+    expect(stepOf(body, "students_parents").counts).toEqual({ done: 0, total: 2 });
+    expect(stepOf(body, "students_parents").status).toBe("todo");
+    expect(stepOf(body, "login_slips").counts).toBeNull();
+  });
+
+  test("preparing login slips for students, parents and teachers ticks the slips step", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+    for (const role of [ROLES.STUDENT, ROLES.PARENT, ROLES.INSTRUCTOR]) {
+      await person(school.id, [role]);
+    }
+    // The Login slips page, which only a web session reaches.
+    const prepare = (role: string) =>
+      authenticatedRequest(
+        harness!,
+        "POST",
+        "/api/users/member-setup-codes",
+        { ...admin, channel: AUTH_CHANNELS.WEB },
+        { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) },
+      );
+
+    for (const role of ["STUDENT", "INSTRUCTOR"]) expect((await prepare(role)).status).toBe(200);
+    expect(stepOf(await progress(admin), "login_slips").status).toBe("todo");
+
+    const parents = await prepare("PARENT");
+    expect(parents.status).toBe(200);
+    expect(((await parents.json()) as { issued: unknown[] }).issued).toHaveLength(1);
+    expect(stepOf(await progress(admin), "login_slips").status).toBe("done");
+
+    // Preparing again finds nobody left needing a slip: still fine, still done.
+    const again = await prepare("PARENT");
+    expect(((await again.json()) as { issued: unknown[] }).issued).toEqual([]);
+    expect(stepOf(await progress(admin), "login_slips").status).toBe("done");
   });
 });
 

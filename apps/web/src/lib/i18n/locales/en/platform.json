@@ -17,6 +17,12 @@
     "activity": "Staff activity",
     "health": "System health",
     "flags": "Feature switches",
+    "pendingApplications_one": "{{count}} application waiting for review",
+    "pendingApplications_other": "{{count}} applications waiting for review",
+    "openRequests_one": "{{count}} licence change request waiting",
+    "openRequests_other": "{{count}} licence change requests waiting",
+    "waiting_one": "{{count}} waiting for you",
+    "waiting_other": "{{count}} waiting for you",
     "groups": {
       "schools": "Schools & accounts",
       "billing": "Billing",
@@ -481,7 +487,12 @@
     "integerError": "Enter a whole number.",
     "saved": "Setting saved.",
     "restartNotice": "This setting takes effect after the next deploy or restart.",
-    "saveError": "Couldn't save the setting."
+    "saveError": "Couldn't save the setting.",
+    "inboxMissing": {
+      "title": "No onboarding inbox is set",
+      "description": "New school applications and licence change requests are emailed to {{key}}, which is empty, so nobody gets those emails. Super admins still see them in the app.",
+      "action": "Set the address"
+    }
   },
   "users": {
     "title": "Account lookup",

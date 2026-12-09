@@ -70,8 +70,8 @@ mock.module("../../lib/api", () => ({ api: { GET: getMock } }));
 const loadAdminDashboardPage = async (): Promise<ComponentType> =>
   (await import("./AdminDashboardPage")).default;
 
-async function renderPage(Page: ComponentType) {
-  const store = await createTestSessionStore(["ORG_ADMIN"]);
+async function renderPage(Page: ComponentType, roles: readonly string[] = ["ORG_ADMIN"]) {
+  const store = await createTestSessionStore(roles);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <AuthProvider store={store}>
@@ -100,7 +100,7 @@ describe("AdminDashboardPage", () => {
         case "/api/approvals/queue":
           return Promise.resolve({ data: { items: [], total: 3 } });
         case "/api/users/status-counts":
-          return Promise.resolve({ data: { invited: 5, active: 12, suspended: 0, archived: 0 } });
+          return Promise.resolve({ data: { invited: 9, active: 12, suspended: 0, archived: 0 } });
         case "/api/attendance/reports/summary":
           return Promise.resolve({
             data: {
@@ -144,14 +144,14 @@ describe("AdminDashboardPage", () => {
 
     expect(await screen.findByText("3")).toBeTruthy();
     expect(screen.getByText("Invited")).toBeTruthy();
-    expect(screen.getByText("5")).toBeTruthy();
+    expect(screen.getByText("9")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
     expect(screen.getByText("80%")).toBeTruthy();
     expect(screen.getByText("8 present of 10 records")).toBeTruthy();
     expect(screen.getByText("500.0 MB of 1000.0 MB used")).toBeTruthy();
     expect(
       screen.getByText(
-        "3 grade approvals are waiting on you and 5 invited users haven't activated yet.",
+        "3 grade approvals are waiting on you and 9 invited users haven't activated yet.",
       ),
     ).toBeTruthy();
   });
@@ -185,7 +185,7 @@ describe("AdminDashboardPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "School overview" })).toBeTruthy();
   });
 
-  test("sorts the twelve shortcuts into three groups on one line, each opening its links", async () => {
+  test("sorts the shortcuts into three groups on one line, each opening its links", async () => {
     getMock.mockImplementation(emptyResponsesFor);
     const { container } = await renderPage(await loadAdminDashboardPage());
     await screen.findByText("Nothing needs your attention right now.");
@@ -202,6 +202,7 @@ describe("AdminDashboardPage", () => {
     for (const [name, href] of [
       ["Manage users", "/portal/admin/users"],
       ["Manage students", "/portal/admin/students"],
+      ["Family links", "/portal/admin/family-links"],
       ["Teachers' employment", "/portal/admin/teachers"],
       ["Import data", "/portal/admin/import"],
     ] as const) {
@@ -212,5 +213,16 @@ describe("AdminDashboardPage", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("link", { name: "Manage users" })).toBeNull();
     expect(people.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("offers Family links only to a session that can link parents (parent:link)", async () => {
+    getMock.mockImplementation(emptyResponsesFor);
+    // PRINCIPAL lacks parent:link; the page itself is gated at the route, so render it directly.
+    await renderPage(await loadAdminDashboardPage(), ["PRINCIPAL"]);
+    await screen.findByRole("heading", { level: 1, name: "School overview" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Users & students/ }));
+    expect(screen.getByRole("link", { name: "Manage students" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Family links" })).toBeNull();
   });
 });

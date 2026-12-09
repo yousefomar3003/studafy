@@ -79,6 +79,13 @@ slip is sorted by their first child's name, so a family's slips sit together.
 - A slip is a key to an account. Anyone who holds it can sign in as that
   person and set the password. Keep the codes private: hand each slip only to
   its owner, and never post the list or share it in a group chat.
+- The `Setup guide` step **Hand out login slips** shows `Done` once you have
+  clicked `Prepare slips` for `Students`, `Parents` and `Teachers`, even if
+  the page says nobody in a role needs a slip. A role your school has nobody
+  in yet doesn't hold the step back. When the first people of that role are
+  added, the step opens again until you prepare their slips. Attendance
+  officers are optional. A school where most people have already signed in
+  also has the step done.
 
 ## How to do it
 

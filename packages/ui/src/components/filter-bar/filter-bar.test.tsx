@@ -62,7 +62,11 @@ describe("FilterBar", () => {
     const onDateRangeChange = mock();
     render(<FilterBar dateRange={{ to: "2026-01-31" }} onDateRangeChange={onDateRangeChange} />);
 
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    const from = screen.getByLabelText("From");
+    fireEvent.change(from, { target: { value: "2026-01-01" } });
+    // A typed date is reported once it settles; leaving the field reports it at once.
+    expect(onDateRangeChange).not.toHaveBeenCalled();
+    fireEvent.blur(from);
 
     expect(onDateRangeChange).toHaveBeenCalledWith({ to: "2026-01-31", from: "2026-01-01" });
   });

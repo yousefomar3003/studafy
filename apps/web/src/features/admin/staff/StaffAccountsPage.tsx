@@ -1,4 +1,5 @@
 import { ApiError } from "@studafy/api-client";
+import { ERROR_CODES } from "@studafy/constants";
 import { Button, Card, DataGrid, Input, Select, useToast } from "@studafy/ui";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -45,6 +46,9 @@ export default function StaffAccountsPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRole>(STAFF_ROLES[0]);
   const [emailError, setEmailError] = useState<string | undefined>();
+  // The listed invitation a refused invite collided with (409 INVITATION_ALREADY_PENDING), offered
+  // for resending in place of a second invitation.
+  const [existingInvitation, setExistingInvitation] = useState<StaffInvitation | undefined>();
 
   // `?invite=1` (the global search's "Invite staff") lands on the invite form ready to type into.
   // The form is inline rather than a modal, so the parameter is dropped once it has been focused.
@@ -67,8 +71,31 @@ export default function StaffAccountsPage() {
     return error instanceof ApiError ? (error.detail ?? error.title) : undefined;
   }
 
+  /** A 409 for an email the school already has is explained on the field, not in a toast. */
+  function explainConflict(error: unknown, invitedEmail: string): boolean {
+    if (!(error instanceof ApiError)) return false;
+    if (error.code === ERROR_CODES.USER_EMAIL_DUPLICATE) {
+      setEmailError(t("adminPeople.staff.invite.alreadyMember"));
+      return true;
+    }
+    if (error.code === ERROR_CODES.INVITATION_ALREADY_PENDING) {
+      setEmailError(t("adminPeople.staff.invite.alreadyInvited"));
+      const normalized = invitedEmail.toLowerCase();
+      setExistingInvitation(
+        data?.find(
+          (row) =>
+            row.email.toLowerCase() === normalized &&
+            (row.status === "pending" || row.status === "expired"),
+        ),
+      );
+      return true;
+    }
+    return false;
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    setExistingInvitation(undefined);
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
       setEmailError(t("adminPeople.validation.emailInvalid"));
@@ -84,23 +111,31 @@ export default function StaffAccountsPage() {
           });
           setEmail("");
         },
-        onError: (error) =>
+        onError: (error) => {
+          if (explainConflict(error, parsed.data)) return;
           show({
             variant: "error",
             title: t("adminPeople.staff.invite.error"),
             description: apiErrorDescription(error),
-          }),
+          });
+        },
       },
     );
   }
 
   function handleResend(invitation: StaffInvitation) {
     resend.mutate(invitation.id, {
-      onSuccess: () =>
+      onSuccess: () => {
         show({
           variant: "success",
           title: t("adminPeople.staff.list.resentToast", { email: invitation.email }),
-        }),
+        });
+        if (invitation.id === existingInvitation?.id) {
+          setExistingInvitation(undefined);
+          setEmailError(undefined);
+          setEmail("");
+        }
+      },
       onError: (error) =>
         show({
           variant: "error",
@@ -211,6 +246,7 @@ export default function StaffAccountsPage() {
                 onChange={(event) => {
                   setEmail(event.target.value);
                   setEmailError(undefined);
+                  setExistingInvitation(undefined);
                 }}
                 error={emailError}
                 required
@@ -225,6 +261,16 @@ export default function StaffAccountsPage() {
               <Button type="submit" loading={invite.isPending}>
                 {t("adminPeople.staff.invite.submit")}
               </Button>
+              {existingInvitation ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={resend.isPending}
+                  onClick={() => handleResend(existingInvitation)}
+                >
+                  {t("adminPeople.staff.invite.resendExisting")}
+                </Button>
+              ) : null}
             </form>
           </Card.Body>
         </Card>

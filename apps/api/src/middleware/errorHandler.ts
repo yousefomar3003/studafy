@@ -113,8 +113,27 @@ function mapError(error: unknown): MappedError {
     };
   }
 
+  if (isUniqueViolation(error)) {
+    // Safety net for an INSERT/UPDATE the service did not pre-check (or a race past its check):
+    // the row would duplicate one that exists. Services that know which value collided throw their
+    // own coded 409 first; this generic one only stops it from surfacing as a 500. The constraint
+    // name stays on the log line only.
+    return {
+      status: 409,
+      code: ERROR_CODES.CONFLICT_DUPLICATE_ENTRY,
+      detail: "This would duplicate something that already exists.",
+    };
+  }
+
   // Unknown errors: nothing reaches the client. Full details are logged.
   return { status: 500, code: ERROR_CODES.INTERNAL_ERROR };
+}
+
+/** Postgres unique_violation (23505). */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && (error as { code?: unknown }).code === "23505"
+  );
 }
 
 /**

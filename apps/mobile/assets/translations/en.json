@@ -744,6 +744,7 @@
     },
     "signedOut": "Sign in to ask Studafy Assistant a question.",
     "thinking": "Thinking…",
+    "stopped": "Stopped",
     "empty": {
       "title": "Ask about your study materials",
       "hint": "Answers are drawn from your school's materials and cite where they came from.",
@@ -758,6 +759,7 @@
     "composer": {
       "hint": "Ask a question…",
       "send": "Send",
+      "stop": "Stop answering",
       "tooLong": "That question is too long."
     },
     "citation": {
@@ -795,6 +797,10 @@
       "unknown": "Something went wrong sending your question.",
       "retry": "Retry",
       "dismiss": "Dismiss"
+    },
+    "jumpToLatest": {
+      "label": "Jump to latest",
+      "tooltip": "Scroll down to the newest message"
     }
   },
   "quiz": {
@@ -1080,6 +1086,14 @@
       "network": "No connection. Check your network and try again.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "aiAnswer": {
+    "graph": {
+      "label": "Graph: {}",
+      "untitled": "Graph",
+      "unavailable": "This graph couldn't be drawn."
+    },
+    "formula": "Formula: {}"
   },
   "aiSources": {
     "tabs": {

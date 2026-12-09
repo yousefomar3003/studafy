@@ -39,12 +39,14 @@
  * such a school still needs.
  */
 
+import { DOMAIN_EVENTS } from "@studafy/constants";
+
 import { withSystemTenantTx, withSystemTx } from "../../../db/tenant-tx";
 import { pendingSchoolIdsFragment } from "../../outbox-discovery";
 import { startPollLoop } from "../../poll-loop";
 
 import { claimEmailRows } from "./claim";
-import { RETIRED_EMAIL_EVENT_NAMES, resolveEmail } from "./resolve";
+import { loadPlatformInbox, RETIRED_EMAIL_EVENT_NAMES, resolveEmail } from "./resolve";
 import { pendingSalesInquiriesExist, processSalesInquiries } from "./sales-inquiries";
 import { pendingSchoolApplicationsExist, processSchoolApplications } from "./school-applications";
 import { isRetryableSendError } from "./sender";
@@ -296,6 +298,11 @@ async function processRow(
       attempt.resolved = resolveEmail(row, {
         frontendUrl: ctx.config.frontendUrl,
         schoolName: await schoolName(sp),
+        // Staff-facing mail goes to the onboarding inbox, read when such a row is claimed.
+        platformInbox:
+          row.event_name === DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED
+            ? await loadPlatformInbox(sp)
+            : undefined,
       });
       return deliverRow(sp, ctx, row, attempt.resolved);
     });
