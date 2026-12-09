@@ -1,4 +1,4 @@
-import type { ExamItemType } from "./grading";
+import type { ExamGradingMethod, ExamItemType } from "./grading";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -142,8 +142,39 @@ export interface ExamItemView {
   order: number;
   type: ExamItemType;
   prompt: string;
-  options: { id: string; text: string }[] | null;
+  options: ExamOptionView[] | null;
   citation: ExamItemCitation;
+}
+
+export interface ExamOptionView {
+  id: string;
+  text: string;
+}
+
+/**
+ * Every MCQ option in a session, by item id, in generation order -- shared by the in-progress item
+ * list (`loadExamItems`) and the submitted review (`report.ts`), which render the same choices.
+ */
+export async function loadExamItemOptions(
+  tx: TransactionSql,
+  input: { examSessionId: string; schoolId: string },
+): Promise<Map<string, ExamOptionView[]>> {
+  const optionRows = await tx<
+    { exam_item_id: string; option_order: number; option_key: string; option_text: string }[]
+  >`
+    SELECT eio.exam_item_id, eio.option_order, eio.option_key, eio.option_text
+    FROM app.exam_item_options eio
+    JOIN app.exam_items ei ON ei.id = eio.exam_item_id
+    WHERE ei.exam_session_id = ${input.examSessionId}::uuid AND eio.school_id = ${input.schoolId}::uuid
+    ORDER BY eio.exam_item_id, eio.option_order ASC
+  `;
+  const optionsByItem = new Map<string, ExamOptionView[]>();
+  for (const option of optionRows) {
+    const list = optionsByItem.get(option.exam_item_id) ?? [];
+    list.push({ id: option.option_key, text: option.option_text });
+    optionsByItem.set(option.exam_item_id, list);
+  }
+  return optionsByItem;
 }
 
 /**
@@ -179,21 +210,7 @@ export async function loadExamItems(
     ORDER BY ei.item_order ASC
   `;
 
-  const optionRows = await tx<
-    { exam_item_id: string; option_order: number; option_key: string; option_text: string }[]
-  >`
-    SELECT eio.exam_item_id, eio.option_order, eio.option_key, eio.option_text
-    FROM app.exam_item_options eio
-    JOIN app.exam_items ei ON ei.id = eio.exam_item_id
-    WHERE ei.exam_session_id = ${input.examSessionId}::uuid AND eio.school_id = ${input.schoolId}::uuid
-    ORDER BY eio.exam_item_id, eio.option_order ASC
-  `;
-  const optionsByItem = new Map<string, { id: string; text: string }[]>();
-  for (const option of optionRows) {
-    const list = optionsByItem.get(option.exam_item_id) ?? [];
-    list.push({ id: option.option_key, text: option.option_text });
-    optionsByItem.set(option.exam_item_id, list);
-  }
+  const optionsByItem = await loadExamItemOptions(tx, input);
 
   return itemRows.map((row) => ({
     id: row.id,
@@ -239,6 +256,8 @@ export interface GradableExamItemRow {
   id: string;
   order: number;
   type: ExamItemType;
+  /** The question, for the AI judge (`answer-judge.ts`) to read the key in context. */
+  prompt: string;
   correctOptionId: string | null;
   correctAnswer: string | null;
 }
@@ -253,11 +272,12 @@ export async function loadExamItemsForGrading(
       id: string;
       item_order: number;
       item_type: ExamItemType;
+      prompt: string;
       correct_option_id: string | null;
       correct_answer: string | null;
     }[]
   >`
-    SELECT id, item_order, item_type, correct_option_id, correct_answer
+    SELECT id, item_order, item_type, prompt, correct_option_id, correct_answer
     FROM app.exam_items
     WHERE exam_session_id = ${input.examSessionId}::uuid AND school_id = ${input.schoolId}::uuid
     ORDER BY item_order ASC
@@ -266,6 +286,7 @@ export async function loadExamItemsForGrading(
     id: row.id,
     order: row.item_order,
     type: row.item_type,
+    prompt: row.prompt,
     correctOptionId: row.correct_option_id,
     correctAnswer: row.correct_answer,
   }));
@@ -275,13 +296,16 @@ export interface PersistExamAnswerInput {
   itemId: string;
   submittedAnswer: string | null;
   isCorrect: boolean;
+  gradedBy: ExamGradingMethod;
 }
 
 /**
- * `in_progress -> submitted`: persists one `exam_item_answers` row per item, then flips the session,
- * atomically. Guarded by `status = 'in_progress'` so a double `submit` call cannot re-score (the
- * route checks status and expiry before calling this, but the guard is repeated here as the last
- * word, the same defense-in-depth `persistExamItemsAndMarkReady`'s worker-side guard takes).
+ * `in_progress -> submitted`: flips the session, then persists one `exam_item_answers` row per item,
+ * atomically. Guarded by `status = 'in_progress'` so a double `submit` call cannot re-score: the
+ * route checks status and expiry when the request arrives, but grades outside any transaction (the
+ * AI judge can take seconds), so two concurrent submits can both reach this point. The guarded
+ * UPDATE runs first and is the last word -- the second submit's UPDATE waits on the first's row
+ * lock, finds the session already `submitted`, and returns false before inserting anything.
  */
 export async function submitExamAnswers(
   tx: TransactionSql,
@@ -292,16 +316,6 @@ export async function submitExamAnswers(
     correctCount: number;
   },
 ): Promise<boolean> {
-  for (const answer of input.answers) {
-    await tx`
-      INSERT INTO app.exam_item_answers (school_id, exam_item_id, submitted_answer, is_correct)
-      VALUES (
-        ${input.schoolId}::uuid, ${answer.itemId}::uuid, ${answer.submittedAnswer},
-        ${answer.isCorrect}
-      )
-    `;
-  }
-
   const [row] = await tx<{ id: string }[]>`
     UPDATE app.exam_sessions
     SET status = 'submitted', submitted_at = clock_timestamp(), correct_count = ${input.correctCount}
@@ -309,5 +323,17 @@ export async function submitExamAnswers(
       AND status = 'in_progress'
     RETURNING id
   `;
-  return row !== undefined;
+  if (!row) return false;
+
+  for (const answer of input.answers) {
+    await tx`
+      INSERT INTO app.exam_item_answers (
+        school_id, exam_item_id, submitted_answer, is_correct, graded_by
+      ) VALUES (
+        ${input.schoolId}::uuid, ${answer.itemId}::uuid, ${answer.submittedAnswer},
+        ${answer.isCorrect}, ${answer.gradedBy}
+      )
+    `;
+  }
+  return true;
 }

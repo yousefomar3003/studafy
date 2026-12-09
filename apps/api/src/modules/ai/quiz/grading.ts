@@ -1,3 +1,5 @@
+import { shortAnswerMatches } from "../short-answer";
+
 import type { QuizQuestionType } from "./schema";
 
 /**
@@ -6,10 +8,13 @@ import type { QuizQuestionType } from "./schema";
  * A pure function of the persisted answer key and the submitted answers: same inputs, same score,
  * every time -- no model call, no randomness, no clock. That is the acceptance criterion "grading
  * endpoint scores deterministically". MCQ grading is exact-match against `correctOptionId`.
- * Short-answer grading is normalized-string equality (trim, casefold, collapse internal whitespace):
- * deterministic and honest about its limits, not a semantic judgement -- a synonym or a rephrasing
- * of the right answer is marked wrong. Documented as a known limitation in the schema doc rather than
- * quietly promising more than exact-match delivers.
+ * Short-answer grading is normalized-string equality (`../short-answer.ts`: casefold, whitespace,
+ * punctuation that does not change a number, and the Arabic spelling variants -- tashkeel, tatweel,
+ * alef forms, taa marbuta, alef maqsura, Arabic-Indic digits -- a keyboard produces without the
+ * writer choosing them): deterministic and honest about its limits, not a semantic judgement -- a
+ * synonym or a rephrasing of the right answer is marked wrong. Exam submit adds an AI judge for
+ * exactly those mismatches (`exam/answer-judge.ts`); quiz grading deliberately does not -- it is a
+ * free, repeatable check a student runs per question, and stays a pure function.
  *
  * A question with no submitted answer is graded wrong, not skipped, so `results` always covers every
  * question in the quiz and `totalQuestions` never depends on what the student bothered to answer.
@@ -47,11 +52,6 @@ export interface QuizGradeResult {
   results: QuizQuestionResult[];
 }
 
-/** Normalize a short-answer submission for exact-match comparison: trim, casefold, collapse whitespace. */
-function normalizeShortAnswer(text: string): string {
-  return text.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
 /**
  * Grade a quiz. `answers` may omit questions (graded wrong) and, if it names the same `questionId`
  * twice, the later entry in the array wins -- the same "last write wins" rule a client would expect
@@ -82,8 +82,7 @@ export function gradeQuiz(
     const correctAnswer = question.correctAnswer!;
     return {
       questionId: question.id,
-      correct:
-        answer !== null && normalizeShortAnswer(answer) === normalizeShortAnswer(correctAnswer),
+      correct: answer !== null && shortAnswerMatches(answer, correctAnswer),
       submittedAnswer: answer,
       correctAnswer,
     };

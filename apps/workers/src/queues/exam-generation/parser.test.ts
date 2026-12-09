@@ -21,6 +21,20 @@ describe("parseExamGeneration", () => {
     expect(parsed[0]).toMatchObject({ type: "mcq", source_id: 1 });
   });
 
+  test("carries each item's explanation through, null when the model left it out", () => {
+    const parsed = parseExamGeneration(
+      JSON.stringify([
+        { ...mcqItem, explanation: "Photosynthesis stores light energy in glucose." },
+        mcqItem,
+      ]),
+      2,
+    );
+    expect(parsed.map((item) => item.explanation)).toEqual([
+      "Photosynthesis stores light energy in glucose.",
+      null,
+    ]);
+  });
+
   test("strips a ```json fenced block despite being told not to send one", () => {
     const fenced = "```json\n" + JSON.stringify([mcqItem]) + "\n```";
     const parsed = parseExamGeneration(fenced, 2);

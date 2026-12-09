@@ -202,6 +202,50 @@ describe("AnthropicProvider.generate failure taxonomy", () => {
     expect(error.status).toBe(504);
   });
 
+  test("a caller's aborted signal cancels the request and is never retried", async () => {
+    let calls = 0;
+    const controller = new AbortController();
+    const fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      calls += 1;
+      // The caller gives up while the request is in flight.
+      controller.abort();
+      if (init?.signal?.aborted) {
+        const err = new Error("aborted") as Error & { name: string };
+        err.name = "AbortError";
+        throw err;
+      }
+      return okGeneration();
+    }) as unknown as typeof globalThis.fetch;
+
+    const error = await providerWith(fetch)
+      .generate({ ...GENERATE_INPUT, signal: controller.signal })
+      .catch((e) => e);
+
+    expect(calls).toBe(1);
+    expect(error).toBeInstanceOf(LlmProviderError);
+    expect(error.kind).toBe("timeout");
+  });
+
+  test("a signal already aborted before the call never reaches a live request", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const seen: (AbortSignal | null | undefined)[] = [];
+    const fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      seen.push(init?.signal);
+      const err = new Error("aborted") as Error & { name: string };
+      err.name = "AbortError";
+      throw err;
+    }) as unknown as typeof globalThis.fetch;
+
+    const error = await providerWith(fetch)
+      .generate({ ...GENERATE_INPUT, signal: controller.signal })
+      .catch((e) => e);
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.aborted).toBe(true);
+    expect(error.kind).toBe("timeout");
+  });
+
   test("classifies a thrown fetch error as a network failure", async () => {
     const { fetch } = stubFetch(() => {
       throw new TypeError("fetch failed");

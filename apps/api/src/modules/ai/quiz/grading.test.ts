@@ -67,6 +67,22 @@ describe("gradeQuiz", () => {
     expect(synonym.results[1]!.correct).toBe(false);
   });
 
+  test("short-answer grading forgives punctuation and Arabic spelling variants", () => {
+    const arabic: GradableQuestion[] = [
+      { id: "q1", type: "short_answer", correctOptionId: null, correctAnswer: "الطاقة الشمسية" },
+      { id: "q2", type: "short_answer", correctOptionId: null, correctAnswer: "25" },
+    ];
+    const result = gradeQuiz(arabic, [
+      { questionId: "q1", answer: "الطَّاقَةُ الشَّمْسِيه." },
+      { questionId: "q2", answer: "٢٥" },
+    ]);
+    expect(result.results.map((r) => r.correct)).toEqual([true, true]);
+
+    // Punctuation inside a number is never stripped: 2.5 is not 25.
+    const decimal = gradeQuiz(arabic, [{ questionId: "q2", answer: "2.5" }]);
+    expect(decimal.results[1]!.correct).toBe(false);
+  });
+
   test("mcq grading is exact-match on the option id, not case-insensitive", () => {
     const result = gradeQuiz(questions, [{ questionId: "q1", answer: "a" }]);
     expect(result.results[0]!.correct).toBe(false);
