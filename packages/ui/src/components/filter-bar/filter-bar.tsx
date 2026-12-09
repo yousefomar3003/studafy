@@ -2,7 +2,7 @@ import { useUiStrings } from "../../internal/ui-strings";
 import { useControllableState } from "../../internal/use-controllable-state";
 import { Button } from "../button";
 import { Chip } from "../chip";
-import { Input } from "../input";
+import { DateFilterInput, Input } from "../input";
 
 import type { DateRangeValue } from "./filter-bar-params";
 
@@ -90,23 +90,17 @@ export function FilterBar({
       <fieldset className="sf-filter-bar__date-range">
         <legend className="sf-field__label">{dateRangeLabel ?? strings.filterDateRange}</legend>
         <div className="sf-filter-bar__date-inputs">
-          <Input
+          <DateFilterInput
             label={strings.filterDateFrom}
-            type="date"
             value={resolvedDateRange.from ?? ""}
             max={resolvedDateRange.to || undefined}
-            onChange={(event) =>
-              setDateRange({ ...resolvedDateRange, from: event.target.value || undefined })
-            }
+            onCommit={(from) => setDateRange({ ...resolvedDateRange, from: from || undefined })}
           />
-          <Input
+          <DateFilterInput
             label={strings.filterDateTo}
-            type="date"
             value={resolvedDateRange.to ?? ""}
             min={resolvedDateRange.from || undefined}
-            onChange={(event) =>
-              setDateRange({ ...resolvedDateRange, to: event.target.value || undefined })
-            }
+            onCommit={(to) => setDateRange({ ...resolvedDateRange, to: to || undefined })}
           />
         </div>
       </fieldset>

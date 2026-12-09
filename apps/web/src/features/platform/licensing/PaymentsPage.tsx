@@ -1,4 +1,4 @@
-import { Button, Card, Input, Select } from "@studafy/ui";
+import { Button, Card, DateFilterInput, Input, Select } from "@studafy/ui";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -91,17 +91,15 @@ export default function PaymentsPage() {
               ...schoolOptions,
             ]}
           />
-          <Input
+          <DateFilterInput
             label={t("platformLicensing.payments.fromFilter")}
-            type="date"
             value={filters.from}
-            onChange={(event) => setFilters((prev) => ({ ...prev, from: event.target.value }))}
+            onCommit={(from) => setFilters((prev) => ({ ...prev, from }))}
           />
-          <Input
+          <DateFilterInput
             label={t("platformLicensing.payments.toFilter")}
-            type="date"
             value={filters.to}
-            onChange={(event) => setFilters((prev) => ({ ...prev, to: event.target.value }))}
+            onCommit={(to) => setFilters((prev) => ({ ...prev, to }))}
           />
         </div>
         {invoices.isPending ? <p role="status">{t("site.common.loading")}</p> : null}
