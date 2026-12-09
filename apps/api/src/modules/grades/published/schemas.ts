@@ -51,11 +51,15 @@ export const publishedGradeSchema = z
     }),
     gpa_points: z.number().nullable(),
     published_at: dateTimeSchema,
-    grade_source: gradeSourceSchema,
-    display: gradeDisplaySchema.openapi({
-      description:
-        "This classwork grade ready to show: score out of max, percentage, the setup's letter and pass/fail against the subject's pass mark.",
-    }),
+    // grade_source and display are always sent. They are optional in the contract so the Dart models
+    // generated from these schemas (which the mobile grades screens and their tests build) stay
+    // constructible without the new fields.
+    grade_source: gradeSourceSchema.optional(),
+    /**
+     * This classwork grade ready to show: score out of max, percentage, the setup's letter and
+     * pass/fail against the subject's pass mark.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("PublishedGrade");
 
@@ -89,11 +93,14 @@ export const publishedTermSummarySchema = z
     calculated_at: dateTimeSchema.nullable().openapi({
       description: "academic_setup: when the term was finalized.",
     }),
-    source: gradeSourceSchema,
-    display: gradeDisplaySchema.nullable().openapi({
-      description:
-        "academic_setup: the finalized term result ready to show, in the grade's format (16.5 / 20, 3.25 / 4, 82.5%) with its academic status. Null until finalized, and always null for gradebook.",
-    }),
+    /** Always sent; optional in the contract for the generated Dart models (see PublishedGrade). */
+    source: gradeSourceSchema.optional(),
+    /**
+     * academic_setup: the finalized term result ready to show, in the grade's format (16.5 / 20,
+     * 3.25 / 4, 82.5%) with its academic status. Absent until finalized, and always absent for
+     * gradebook.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("PublishedTermSummary");
 
@@ -105,7 +112,8 @@ export const cumulativeGradeSummarySchema = z
     }),
     total_credits: z.number().min(0),
     through_term_id: uuidSchema,
-    source: gradeSourceSchema,
+    /** Always sent; optional in the contract for the generated Dart models (see PublishedGrade). */
+    source: gradeSourceSchema.optional(),
   })
   .openapi("CumulativeGradeSummary");
 
@@ -116,9 +124,9 @@ export const publishedGradeSnapshotSchema = z
     grades: z.array(publishedGradeSchema),
     term_summary: publishedTermSummarySchema,
     cumulative_summary: cumulativeGradeSummarySchema,
-    subject_results: z.array(setupSubjectResultSchema).openapi({
+    subject_results: z.array(setupSubjectResultSchema).optional().openapi({
       description:
-        "The academic setup's finalized term result per subject (empty until leadership finalizes the term, and for gradebook). Show these instead of averaging the classwork grades on the device.",
+        "The academic setup's finalized term result per subject (empty until leadership finalizes the term, and for gradebook). Show these instead of averaging the classwork grades on the device. Always sent.",
     }),
   })
   .openapi("PublishedGradeSnapshot");

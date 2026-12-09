@@ -57,7 +57,8 @@ export interface StudentSubjectMarks {
    */
   display: GradeDisplay;
   /** This term's grade ready to show; null without a term or marks in it. */
-  term_display: GradeDisplay | null;
+  /** Absent without a term or marks in it. */
+  term_display?: GradeDisplay;
   assessments: {
     id: string;
     name: string;
@@ -192,7 +193,6 @@ export async function getStudentSubjectMarks(
       passed: null,
       term_percentage: null,
       display: liveSubjectDisplay(display, emptyResult(), true),
-      term_display: null,
     };
   }
 
@@ -225,7 +225,7 @@ export async function getStudentSubjectMarks(
         (term.provisionalPercentage === null ? null : round2(term.provisionalPercentage)))
       : null,
     display: liveSubjectDisplay(display, result),
-    term_display: term ? livePeriodDisplay(display, term) : null,
+    term_display: term ? livePeriodDisplay(display, term) : undefined,
   };
 }
 

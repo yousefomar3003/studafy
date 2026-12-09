@@ -530,7 +530,6 @@ redisIntegrationTest(
         total_credits: 0,
         calculated_at: null,
         source: "gradebook" as const,
-        display: null,
       },
       cumulative_summary: {
         cumulative_gpa: null,

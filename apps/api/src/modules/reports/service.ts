@@ -48,7 +48,7 @@ export interface GradeTrendPoint {
   term_average_percentage: number | null;
   term_gpa: number | null;
   source: GradeSource;
-  display: GradeDisplay | null;
+  display?: GradeDisplay;
 }
 
 export interface AssignmentCompletion {
@@ -65,7 +65,7 @@ export interface ChildComparisonMetrics {
     term_gpa: number | null;
     total_credits: number;
     source: GradeSource;
-    display: GradeDisplay | null;
+    display?: GradeDisplay;
   };
   grade_trend: GradeTrendPoint[];
   attendance: AttendanceMetrics;
@@ -83,7 +83,7 @@ export interface ChildBreakdownData {
       total_credits: number;
       calculated_at: string | null;
       source: GradeSource;
-      display: GradeDisplay | null;
+      display?: GradeDisplay;
     };
     subject_results: SetupSubjectResult[];
   };
@@ -213,7 +213,6 @@ export async function queryStudentTermGradeTrend(
         : round2(Number(row.term_average_percentage as string)),
     term_gpa: row.term_gpa === null ? null : round2(Number(row.term_gpa as string)),
     source: "gradebook" as const,
-    display: null,
   }));
 }
 
@@ -249,7 +248,7 @@ function setupSummary(current: SetupTermResult | null) {
     term_gpa: current?.gpa ?? null,
     total_credits: current?.credits_attempted ?? 0,
     source: "academic_setup" as const,
-    display: current?.display ?? null,
+    display: current?.display,
   };
 }
 
@@ -326,7 +325,6 @@ function mapTermSummary(summary: {
     total_credits: round2(Number(summary.total_credits)),
     calculated_at: summary.calculated_at.toISOString(),
     source: "gradebook" as const,
-    display: null,
   };
 }
 
@@ -368,14 +366,12 @@ export async function collectChildComparison(
           term_gpa: summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
           total_credits: round2(Number(summary.total_credits)),
           source: "gradebook" as const,
-          display: null,
         }
       : {
           term_average_percentage: null,
           term_gpa: null,
           total_credits: 0,
           source: "gradebook" as const,
-          display: null,
         },
     grade_trend: gradeTrend,
     attendance: attendance.summary.totals,
@@ -429,7 +425,6 @@ export async function collectChildBreakdown(
               total_credits: 0,
               calculated_at: null,
               source: "gradebook" as const,
-              display: null,
             },
       subject_results: setup?.current?.subjects ?? [],
     },

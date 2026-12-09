@@ -132,7 +132,7 @@ export async function setupTermSummary(
       total_credits: current?.credits_attempted ?? 0,
       calculated_at: current?.finalized_at.toISOString() ?? null,
       source: "academic_setup",
-      display: current?.display ?? null,
+      display: current?.display,
     },
     cumulative_summary: {
       cumulative_gpa: cumulative.cumulative_gpa,
@@ -215,7 +215,6 @@ export async function getPublishedGradeSnapshot(
       total_credits: summary ? round2(Number(summary.total_credits)) : 0,
       calculated_at: summary?.calculated_at.toISOString() ?? null,
       source: "gradebook",
-      display: null,
     },
     cumulative_summary: {
       cumulative_gpa: cumulativeGpa === null ? null : round2(cumulativeGpa),

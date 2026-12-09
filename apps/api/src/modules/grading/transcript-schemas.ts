@@ -67,10 +67,8 @@ const transcriptSubjectSchema = z
           .openapi("TranscriptSkill"),
       )
       .optional(),
-    display: gradeDisplaySchema.optional().openapi({
-      description:
-        "The subject ready to show, as issued. Absent on transcripts issued before plan item 12.",
-    }),
+    /** The subject ready to show, as issued. Absent on transcripts issued before plan item 12. */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("TranscriptSubject");
 
@@ -153,10 +151,8 @@ const transcriptCumulativeShape = z.object({
   }),
   years_covered: z.number().int(),
   subjects_counted: z.number().int(),
-  display: gradeDisplaySchema.optional().openapi({
-    description:
-      "The cumulative result in the latest year's chosen format beside average_percentage: rescaled for an out-of grade (16.5 / 20), the cumulative GPA for a GPA grade, the percentage otherwise. Absent on transcripts issued before plan item 12.",
-  }),
+  /** The cumulative result in the latest year's chosen format beside average_percentage: rescaled for an out-of grade (16.5 / 20), the cumulative GPA for a GPA grade, the percentage otherwise. Absent on transcripts issued before plan item 12. */
+  display: gradeDisplaySchema.optional(),
 });
 
 export const transcriptCumulativeSchema = transcriptCumulativeShape.openapi("TranscriptCumulative");

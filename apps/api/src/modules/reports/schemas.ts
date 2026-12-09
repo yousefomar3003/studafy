@@ -69,11 +69,12 @@ export const gradeTrendPointSchema = z
     term_name: z.string(),
     term_average_percentage: z.number().min(0).max(100).nullable(),
     term_gpa: z.number().nullable(),
-    source: gradeSourceSchema,
-    display: gradeDisplaySchema.nullable().openapi({
-      description:
-        "academic_setup: the finalized term result ready to show, in the grade's format. Null for gradebook.",
-    }),
+    source: gradeSourceSchema.optional(),
+    /**
+     * academic_setup: the finalized term result ready to show, in the grade's format. Absent for
+     * gradebook.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("GradeTrendPoint");
 
@@ -93,11 +94,13 @@ export const childComparisonItemSchema = z
             "academic_setup: the finalized GPA when the grade shows a GPA; null for other formats.",
         }),
         total_credits: z.number().min(0),
-        source: gradeSourceSchema,
-        display: gradeDisplaySchema.nullable().openapi({
-          description:
-            "academic_setup: the finalized term result ready to show (16.5 / 20, 3.25 / 4, 82.5%), with its academic status and tone. Show this instead of rounding term_average_percentage. Null until finalized, and for gradebook.",
-        }),
+        source: gradeSourceSchema.optional(),
+        /**
+         * academic_setup: the finalized term result ready to show (16.5 / 20, 3.25 / 4, 82.5%),
+         * with its academic status and tone. Show this instead of rounding term_average_percentage.
+         * Absent until finalized, and for gradebook.
+         */
+        display: gradeDisplaySchema.optional(),
       })
       .openapi("ChildComparisonGrade"),
     grade_trend: z.array(gradeTrendPointSchema),
@@ -118,7 +121,7 @@ export const childGradeSnapshotSchema = z
   .object({
     grades: z.array(publishedGradeSchema),
     term_summary: publishedTermSummarySchema,
-    subject_results: z.array(setupSubjectResultSchema).openapi({
+    subject_results: z.array(setupSubjectResultSchema).optional().openapi({
       description:
         "The academic setup's finalized term result per subject (empty until finalized, and for gradebook).",
     }),
@@ -243,10 +246,12 @@ export const childRecentGradeSchema = z
     descriptor_label: z.string().nullable().openapi({
       description: "Descriptive subjects: the descriptor the skill was given.",
     }),
-    display: gradeDisplaySchema.openapi({
-      description:
-        "The mark ready to show under the academic setup: for an exam, the attempt that counts under the retake policy; the setup's letter, pass/fail against the subject's pass mark and a tone to colour by.",
-    }),
+    /**
+     * The mark ready to show under the academic setup: for an exam, the attempt that counts under
+     * the retake policy; the setup's letter, pass/fail against the subject's pass mark and a tone
+     * to colour by.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("ChildRecentGrade");
 

@@ -103,6 +103,15 @@ export const resultDisplaySchema = z
     description:
       "The final result in the grade's format. value is null when it can't be worked out (a GPA with a subject that has no GPA points).",
   });
+/**
+ * Use it as a field only as `gradeDisplaySchema` or `gradeDisplaySchema.optional()`, with the
+ * field's description in a code comment, never `.openapi({ description })` or `.nullable()` on it.
+ * Either makes the OpenAPI document wrap the reference in an allOf (the description even leaks
+ * onto other fields' references), and the mobile client generator turns each wrapped reference
+ * into its own model, non-null even where the field may be absent, which does not compile.
+ * Fields added to an existing response are optional (absent rather than null), so Dart models
+ * and fixtures built from the older contract keep parsing.
+ */
 export const gradeDisplaySchema = z
   .object({
     format: z.enum(["percentage", "out_of", "gpa", "points_total", "marks", "descriptor"]).openapi({
@@ -169,8 +178,9 @@ export const gradeDisplaySchema = z
  * An issued document's overall result: a ResultDisplay that, from plan item 12, also carries the
  * GradeDisplay fields (text, letter, status...). Older documents have only format, value and max.
  */
-export const documentResultDisplaySchema = resultDisplaySchema
-  .extend({
+export const documentResultDisplaySchema = z
+  .object({
+    ...resultDisplaySchema.shape,
     percentage: z.number().nullable().optional(),
     decimals: z.number().int().optional(),
     text: z.string().nullable().optional(),
@@ -935,16 +945,13 @@ const previewSchema = z
           term_id: uuidSchema.nullable(),
           percentage: z.number().nullable(),
           incomplete: z.boolean(),
-          display: gradeDisplaySchema.optional().openapi({
-            description: "This term's grade ready to show, in the grade's result format.",
-          }),
+          /** This term's grade ready to show, in the grade's result format. */
+          display: gradeDisplaySchema.optional(),
         })
         .openapi("GradingPreviewTerm"),
     ),
-    display: gradeDisplaySchema.optional().openapi({
-      description:
-        "The subject preview ready to show, in the grade's result format: provisional (no pass/fail) while incomplete.",
-    }),
+    /** The subject preview ready to show, in the grade's result format: provisional (no pass/fail) while incomplete. */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("MarkPreview");
 
@@ -1068,10 +1075,11 @@ export const markSheetSchema = z
                 descriptor_id: uuidSchema.nullable(),
                 remarks: z.string().nullable(),
                 updated_at: dateTimeSchema,
-                display: gradeDisplaySchema.openapi({
-                  description:
-                    "The mark ready to show: raw out of the assessment, percentage, the setup's letter and pass/fail against the subject's pass mark.",
-                }),
+                /**
+                 * The mark ready to show: raw out of the assessment, percentage, the setup's letter
+                 * and pass/fail against the subject's pass mark.
+                 */
+                display: gradeDisplaySchema.optional(),
               })
               .openapi("MarkSheetMark"),
           ),
@@ -1269,9 +1277,8 @@ export const resultPreviewSchema = z
           total_max: z.number().nullable(),
           grade_label: z.string().nullable(),
           result_display: resultDisplaySchema.nullable(),
-          display: gradeDisplaySchema.openapi({
-            description: "The overall result ready to show, with its academic status.",
-          }),
+          /** The overall result ready to show, with its academic status. */
+          display: gradeDisplaySchema.optional(),
           ...creditFields,
           ...diplomaField,
           subjects_failed: z.number().int(),
@@ -1292,10 +1299,11 @@ export const resultPreviewSchema = z
                 grade_label: z.string().nullable(),
                 passed: z.boolean().nullable(),
                 missing_assessments: z.array(z.string()),
-                display: gradeDisplaySchema.openapi({
-                  description:
-                    "The subject ready to show, in the grade's result format (provisional while incomplete).",
-                }),
+                /**
+                 * The subject ready to show, in the grade's result format (provisional while
+                 * incomplete).
+                 */
+                display: gradeDisplaySchema.optional(),
                 is_descriptive: z.boolean(),
               })
               .openapi("ResultPreviewSubject"),
@@ -1453,9 +1461,8 @@ const storedSubjectResultSchema = z
         .object({
           term_id: uuidSchema.nullable(),
           percentage: z.number().nullable(),
-          display: gradeDisplaySchema.openapi({
-            description: "This term's grade ready to show, in the grade's result format.",
-          }),
+          /** This term's grade ready to show, in the grade's result format. */
+          display: gradeDisplaySchema.optional(),
         })
         .openapi("GradingStoredSubjectResultTerm"),
     ),
@@ -1490,10 +1497,11 @@ const storedSubjectResultSchema = z
       description:
         "Learning outcome achievement as finalized, in catalogue order. Empty unless the school shows outcomes on report cards (and on results finalized before 000268).",
     }),
-    display: gradeDisplaySchema.openapi({
-      description:
-        "The subject result ready to show, under the rules it was finalized with: in the grade's result format, with the setup's letter and pass/fail.",
-    }),
+    /**
+     * The subject result ready to show, under the rules it was finalized with: in the grade's
+     * result format, with the setup's letter and pass/fail.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("FinalizedSubjectResult");
 
@@ -1520,10 +1528,12 @@ export const storedStudentResultSchema = z
         "Report card notes and attendance as finalized, minus any section the school's report card options switch off now. Null for results finalized before report card notes.",
     }),
     ...classRankField,
-    display: gradeDisplaySchema.openapi({
-      description:
-        "The overall result ready to show: the finalized value in the grade's format (16.5 / 20, 3.25 / 4, 82.5%), the average percentage, the letter and the academic status (pass = promoted, supplementary, fail = retained, incomplete).",
-    }),
+    /**
+     * The overall result ready to show: the finalized value in the grade's format (16.5 / 20, 3.25
+     * / 4, 82.5%), the average percentage, the letter and the academic status (pass = promoted,
+     * supplementary, fail = retained, incomplete).
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("FinalizedStudentResult");
 
@@ -1606,10 +1616,11 @@ export const topStudentsSchema = z
                   description:
                     "The value ranked by, as compared after the grade's rounding: the average percentage, or the GPA.",
                 }),
-                display: gradeDisplaySchema.openapi({
-                  description:
-                    "The student's result in the grade's chosen format (16.5 / 20, 3.25 / 4, 38 / 45, 82.5%) with its average percentage. Status none: no pass/fail here.",
-                }),
+                /**
+                 * The student's result in the grade's chosen format (16.5 / 20, 3.25 / 4, 38 / 45,
+                 * 82.5%) with its average percentage. Status none: no pass/fail here.
+                 */
+                display: gradeDisplaySchema.optional(),
               })
               .openapi("TopStudent"),
           ),
@@ -1690,17 +1701,21 @@ export const studentReleasedMarksSchema = z
                                   status: markStatusSchema,
                                   score: z.number().nullable(),
                                   descriptor_label: z.string().nullable(),
-                                  display: gradeDisplaySchema.openapi({
-                                    description:
-                                      "This attempt ready to show: the raw mark out of the assessment, its percentage, the setup's letter and pass/fail against the subject's pass mark.",
-                                  }),
+                                  /**
+                                   * This attempt ready to show: the raw mark out of the assessment,
+                                   * its percentage, the setup's letter and pass/fail against the
+                                   * subject's pass mark.
+                                   */
+                                  display: gradeDisplaySchema.optional(),
                                 })
                                 .openapi("ReleasedMarkAttempt"),
                             ),
-                            display: gradeDisplaySchema.openapi({
-                              description:
-                                "The attempt that counts under the subject's retake policy, ready to show (the original when there is no retake, or when retakes do not count).",
-                            }),
+                            /**
+                             * The attempt that counts under the subject's retake policy, ready to
+                             * show (the original when there is no retake, or when retakes do not
+                             * count).
+                             */
+                            display: gradeDisplaySchema.optional(),
                           })
                           .openapi("ReleasedAssessment"),
                       ),
@@ -1894,17 +1909,13 @@ export const certificateContentSchema = z
                 term_name: z.string().nullable(),
                 term_name_ar: z.string().optional(),
                 percentage: z.number().nullable(),
-                display: gradeDisplaySchema.optional().openapi({
-                  description:
-                    "The term's grade ready to show. Absent on documents issued before plan item 12.",
-                }),
+                /** The term's grade ready to show. Absent on documents issued before plan item 12. */
+                display: gradeDisplaySchema.optional(),
               })
               .openapi("CertificateContentSubjectTerm"),
           ),
-          display: gradeDisplaySchema.optional().openapi({
-            description:
-              "The subject ready to show, as issued: the grade's result format, the setup's letter and pass/fail. Absent on documents issued before plan item 12.",
-          }),
+          /** The subject ready to show, as issued: the grade's result format, the setup's letter and pass/fail. Absent on documents issued before plan item 12. */
+          display: gradeDisplaySchema.optional(),
           comment: z.string().optional(),
           descriptive: z.boolean().optional().openapi({
             description:
@@ -1950,10 +1961,12 @@ export const certificateContentSchema = z
         total_obtained: z.number().nullable(),
         total_max: z.number().nullable(),
         grade_label: z.string().nullable(),
-        display: documentResultDisplaySchema.nullable().optional().openapi({
-          description:
-            "The final result in the grade's format (with its text, letter and status from plan item 12). Absent on certificates issued before result formats existed: those show average_percentage.",
-        }),
+        /**
+         * The final result in the grade's format (with its text, letter and status from plan item
+         * 12). Absent on certificates issued before result formats existed: those show
+         * average_percentage.
+         */
+        display: documentResultDisplaySchema.nullable().optional(),
         weighted_gpa: z.number().nullable().optional().openapi({
           description:
             "The GPA with boosted subjects' weighted points. Absent on certificates issued before credits existed.",
