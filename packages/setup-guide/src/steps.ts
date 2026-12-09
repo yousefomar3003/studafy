@@ -113,7 +113,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     id: "students_parents",
     role: "ORG_ADMIN",
     order: 6,
-    path: "/portal/admin/students/import",
+    path: "/portal/admin/family-links?show=students",
     skippable: false,
     title: {
       en: "Import students and link their parents",

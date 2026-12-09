@@ -496,9 +496,9 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
-  entry("setup-step-students-parents", "action", "/portal/admin/students/import", {
-    ...ADMIN,
-    alsoRequires: [P.STUDENT_IMPORT],
+  entry("setup-step-students-parents", "action", "/portal/admin/family-links?show=students", {
+    requiredPermission: P.PARENT_LINK,
+    ...SCHOOL,
   }),
   entry("setup-step-teachers-staff", "action", "/portal/admin/teachers", {
     ...ADMIN,
