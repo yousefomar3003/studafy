@@ -3,6 +3,7 @@ import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { emailConflictKey } from "../users/emailConflict";
 
 import { useCreateMember } from "./mutations";
 import { MEMBER_KINDS } from "./queries";
@@ -51,6 +52,8 @@ export function AddMemberModal({ open, defaultRole, onClose }: AddMemberModalPro
   const [values, setValues] = useState<NewMemberValues>({ ...EMPTY, role: defaultRole });
   const [missing, setMissing] = useState<Set<FieldKey>>(new Set());
   const [created, setCreated] = useState<CreatedMember | null>(null);
+  /** Catalog key for an email the school already has, shown on the email field. */
+  const [emailError, setEmailError] = useState<string | undefined>(undefined);
 
   const roleOptions: SelectOption<MemberRole>[] = MEMBER_KINDS.map((kind) => ({
     value: kind.role,
@@ -64,11 +67,13 @@ export function AddMemberModal({ open, defaultRole, onClose }: AddMemberModalPro
       next.delete(key as FieldKey);
       return next;
     });
+    if (key === "email") setEmailError(undefined);
   }
 
   function close() {
     setValues({ ...EMPTY, role: defaultRole });
     setMissing(new Set());
+    setEmailError(undefined);
     setCreated(null);
     onClose();
   }
@@ -84,12 +89,19 @@ export function AddMemberModal({ open, defaultRole, onClose }: AddMemberModalPro
     }
     create.mutate(values, {
       onSuccess: (result) => setCreated(result),
-      onError: (error) =>
+      onError: (error) => {
+        // An email the school already has is explained on the field, and the form stays open.
+        const conflictKey = emailConflictKey(error);
+        if (conflictKey) {
+          setEmailError(conflictKey);
+          return;
+        }
         show({
           variant: "error",
           title: t("adminPeople.members.add.error"),
           description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
-        }),
+        });
+      },
     });
   }
 
@@ -155,6 +167,7 @@ export function AddMemberModal({ open, defaultRole, onClose }: AddMemberModalPro
                 type="email"
                 value={values.email}
                 onChange={(event) => set("email", event.target.value)}
+                error={emailError && t(emailError)}
               />
             )}
           </Modal.Body>
