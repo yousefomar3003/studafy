@@ -78,6 +78,14 @@ class AskAiAnswerComplete extends AskAiAnswer {
   final List<AskAiCitation> citations;
 }
 
+/// The student stopped the answer while it streamed. [text] is what had arrived — kept, and shown
+/// with a "stopped" mark — and may be empty when it was stopped before the first token. There is
+/// no message id: the client never received the `done` event, so the answer can't be reported.
+class AskAiAnswerStopped extends AskAiAnswer {
+  const AskAiAnswerStopped(this.text);
+  final String text;
+}
+
 /// Retrieval couldn't ground the question. No answer was generated; [nearestTopics] is the
 /// "try one of these" list.
 class AskAiAnswerRefused extends AskAiAnswer {

@@ -744,6 +744,7 @@
     },
     "signedOut": "Sign in to ask Studafy Assistant a question.",
     "thinking": "Thinking…",
+    "stopped": "Stopped",
     "empty": {
       "title": "Ask about your study materials",
       "hint": "Answers are drawn from your school's materials and cite where they came from.",
@@ -758,6 +759,7 @@
     "composer": {
       "hint": "Ask a question…",
       "send": "Send",
+      "stop": "Stop answering",
       "tooLong": "That question is too long."
     },
     "citation": {
