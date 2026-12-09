@@ -38,7 +38,6 @@ const COUNTS_KEYS: Readonly<Record<string, string>> = {
 function StepCounts({ step }: { step: SetupStepProgress }) {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
-   
   const key = COUNTS_KEYS[step.id];
   if (!key || !step.counts || step.counts.total === 0) return null;
   return (
