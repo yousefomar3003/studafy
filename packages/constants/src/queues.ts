@@ -156,6 +156,13 @@ export const JOB_NAMES = {
   // id: the worker reads storage_key/mime_type from the row, so a retry never acts on stale payload
   // data. A duplicate job is a no-op (the worker only derives while thumbnail_key is NULL).
   DERIVE_MATERIAL_PREVIEWS: "derive-material-previews",
+  // One PDF page of a material rendered to a JPEG, for the page an Ask AI answer cites. Carried by
+  // the derivations queue; enqueued by the API (GET .../materials/{materialId}/pages/{page}/image)
+  // the first time a student asks for a page that is not rendered yet. Carries the school,
+  // material and page; the worker reads storage_key/mime_type from the row. Its job id is
+  // materialPageRenderJobId (material-page-images.ts), so concurrent asks for one page queue one
+  // render, and a re-render is a harmless overwrite of the same key.
+  RENDER_MATERIAL_PAGE: "render-material-page",
   // Scheduled purge of report artifacts whose 7-day window has elapsed. Carries no payload: the
   // sweep reads completed report rows older than the retention window from both report job tables
   // and deletes their stored objects. Registered on the reports queue via Job Scheduler.

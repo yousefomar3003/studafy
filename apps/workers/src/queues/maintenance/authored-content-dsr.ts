@@ -30,12 +30,12 @@
  *
  * The student's own AI sources (000232) -- the files and photos they uploaded for the AI study
  * tools -- are deleted outright with their text, and their stored files returned for removal like
- * message images. They are the student's private study notes: nothing in the school depends on them.
+ * message images (with the prefix of the page images rendered from them for Ask AI). They are the student's private study notes: nothing in the school depends on them.
  *
  * A tenant closure (no subject) applies the same rules to everyone in the school.
  */
 
-import { NOTIFICATION_TYPES } from "@studafy/constants";
+import { NOTIFICATION_TYPES, materialPageImagePrefix } from "@studafy/constants";
 
 import { AUTHORED_CONTENT_TABLES, AUTHORED_TEXT_ERASED_MARKER } from "./retention-registry";
 
@@ -69,6 +69,11 @@ export interface AuthoredContentErasure {
   retained: RetainedTableEntry[];
   /** Message images to delete once the erasure transaction has committed. */
   storageKeys: string[];
+  /**
+   * Prefixes to empty once it has committed: the rendered page images of the deleted AI sources
+   * (the pages Ask AI answers cited), which no column records.
+   */
+  storagePrefixes: string[];
 }
 
 function entry(table: string, rows: number): RedactedTableEntry {
@@ -93,6 +98,7 @@ export async function eraseAuthoredContent(
     ),
     retained: [...messages.retained, ...ai.retained],
     storageKeys: [...messages.storageKeys, ...sources.storageKeys],
+    storagePrefixes: sources.storagePrefixes,
   };
 }
 
@@ -100,7 +106,7 @@ async function eraseMessages(
   tx: TransactionSql,
   schoolId: string,
   subject: SubjectIdentifiers | undefined,
-): Promise<AuthoredContentErasure> {
+): Promise<Omit<AuthoredContentErasure, "storagePrefixes">> {
   const bySender = () => (subject ? tx`AND m.sender_user_id = ${subject.userId}::uuid` : tx``);
   const heldByOpenReport = () => tx`
     (EXISTS (
@@ -210,7 +216,7 @@ async function eraseAiContent(
   tx: TransactionSql,
   schoolId: string,
   subject: SubjectIdentifiers | undefined,
-): Promise<Omit<AuthoredContentErasure, "storageKeys">> {
+): Promise<Omit<AuthoredContentErasure, "storageKeys" | "storagePrefixes">> {
   // The AI study assistant is a student's: a person with no student record has nothing here.
   if (subject && !subject.studentId) return { redacted: [], retained: [] };
   const studentId = subject?.studentId ?? null;
@@ -369,20 +375,29 @@ export async function erasePersonalAiSources(
   tx: TransactionSql,
   schoolId: string,
   subject: SubjectIdentifiers | undefined,
-): Promise<{ redacted: RedactedTableEntry[]; storageKeys: string[] }> {
-  if (subject && !subject.studentId) return { redacted: [], storageKeys: [] };
+): Promise<{ redacted: RedactedTableEntry[]; storageKeys: string[]; storagePrefixes: string[] }> {
+  if (subject && !subject.studentId) return { redacted: [], storageKeys: [], storagePrefixes: [] };
   const removed = await tx<
-    { storage_key: string | null; thumbnail_key: string | null; preview_key: string | null }[]
+    {
+      id: string;
+      storage_key: string | null;
+      thumbnail_key: string | null;
+      preview_key: string | null;
+    }[]
   >`
     DELETE FROM app.materials AS m
     WHERE m.school_id = ${schoolId}::uuid AND m.source_kind = 'personal'
       ${subject ? tx`AND m.owner_student_id = ${subject.studentId!}::uuid` : tx``}
-    RETURNING m.storage_key, m.thumbnail_key, m.preview_key
+    RETURNING m.id, m.storage_key, m.thumbnail_key, m.preview_key
   `;
   return {
     redacted: [{ table: "materials", action: "hard_deleted", columns: [], rows: removed.length }],
     storageKeys: removed
       .flatMap((row) => [row.storage_key, row.thumbnail_key, row.preview_key])
       .filter((key): key is string => key !== null),
+    // Only a source with a file of its own can have rendered pages.
+    storagePrefixes: removed
+      .filter((row) => row.storage_key !== null)
+      .map((row) => materialPageImagePrefix(schoolId, row.id)),
   };
 }

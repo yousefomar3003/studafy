@@ -82,7 +82,7 @@ const JPEG_QUALITY = 0.8;
 // cap mirrors CLAMAV_MAX_FILE_BYTES: anything a scan would not stream is not worth rasterizing.
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 
-const PDF_MIME_TYPES = new Set(["application/pdf", "application/x-pdf", "text/pdf"]);
+export const PDF_MIME_TYPES = new Set(["application/pdf", "application/x-pdf", "text/pdf"]);
 // Rasters the @napi-rs/canvas rasterizer can decode. TIFF is deliberately absent: skia has no
 // verified TIFF decoder, so it degrades to the type icon like any unsupported type.
 const RASTER_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/bmp"]);
@@ -116,7 +116,7 @@ export function previewKeyOf(schoolId: string, materialId: string): string {
  * unsupported, corrupt, missing, or too large to buffer. Thrown only after the material row was
  * claimed, so it always resolves to a graceful NULL-key skip rather than a failed material.
  */
-class DerivationSkipError extends Error {
+export class DerivationSkipError extends Error {
   constructor(reason: string) {
     super(reason);
     this.name = "DerivationSkipError";
@@ -128,7 +128,7 @@ function isNotFound(error: unknown): boolean {
 }
 
 /** Read an object's bytes, bounding memory with MAX_SOURCE_BYTES. An oversized object is a skip. */
-async function readObject(
+export async function readObject(
   s3: DerivationS3Client,
   bucket: string,
   key: string,
@@ -193,31 +193,62 @@ export async function deriveRaster(bytes: Uint8Array): Promise<DerivedArtifacts>
   return { thumbnail: encodeJpeg(image, THUMBNAIL_MAX_DIM), preview: null };
 }
 
-export async function derivePdf(bytes: Uint8Array): Promise<DerivedArtifacts> {
-  let proxy: Awaited<ReturnType<typeof getDocumentProxy>>;
+type PdfProxy = Awaited<ReturnType<typeof getDocumentProxy>>;
+
+async function openPdf(bytes: Uint8Array): Promise<PdfProxy> {
   try {
-    proxy = await getDocumentProxy(bytes);
+    return await getDocumentProxy(bytes);
   } catch {
     throw new DerivationSkipError("file is not a valid PDF");
   }
+}
 
+/**
+ * Render one 1-based page at scale 2 and decode it. The render path is the one parsers/pdf.ts
+ * already proves: unpdf's renderPageAsImage over @napi-rs/canvas. Shared by the first-page preview
+ * and the on-demand page render (page-render.worker.ts), so both come out at the same resolution.
+ */
+async function renderPdfPage(proxy: PdfProxy, pageNumber: number): Promise<Image> {
+  const rendered = await renderPageAsImage(proxy, pageNumber, {
+    canvasImport: () => import("@napi-rs/canvas"),
+    scale: 2,
+  });
   try {
-    // One render at scale 2 feeds both outputs, so a PDF never pays for the page twice. The render
-    // path is the one parsers/pdf.ts already proves: unpdf's renderPageAsImage over @napi-rs/canvas.
-    const rendered = await renderPageAsImage(proxy, 1, {
-      canvasImport: () => import("@napi-rs/canvas"),
-      scale: 2,
-    });
-    let image: Image;
-    try {
-      image = await loadImage(new Uint8Array(rendered));
-    } catch {
-      throw new DerivationSkipError("first page could not be decoded");
-    }
+    return await loadImage(new Uint8Array(rendered));
+  } catch {
+    throw new DerivationSkipError(`page ${pageNumber} could not be decoded`);
+  }
+}
+
+export async function derivePdf(bytes: Uint8Array): Promise<DerivedArtifacts> {
+  const proxy = await openPdf(bytes);
+  try {
+    // One render at scale 2 feeds both outputs, so a PDF never pays for the page twice.
+    const image = await renderPdfPage(proxy, 1);
     return {
       thumbnail: encodeJpeg(image, THUMBNAIL_MAX_DIM),
       preview: encodeJpeg(image, PREVIEW_MAX_DIM),
     };
+  } finally {
+    await proxy.loadingTask.destroy();
+  }
+}
+
+/**
+ * Render page `pageNumber` (1-based) of a PDF as a JPEG at the first-page preview's size: the same
+ * scale-2 render, fit within PREVIEW_MAX_DIM. A page past the document's end is a skip -- the API
+ * only asks for pages a citation names, but the PDF's own page count is the last word.
+ */
+export async function renderPdfPageJpeg(
+  bytes: Uint8Array,
+  pageNumber: number,
+): Promise<Uint8Array> {
+  const proxy = await openPdf(bytes);
+  try {
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > proxy.numPages) {
+      throw new DerivationSkipError("page is out of range");
+    }
+    return encodeJpeg(await renderPdfPage(proxy, pageNumber), PREVIEW_MAX_DIM);
   } finally {
     await proxy.loadingTask.destroy();
   }

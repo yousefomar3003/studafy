@@ -31,6 +31,8 @@
  * the sweep's audit trail (app.audit_logs rows are written by request handlers, with an actor).
  */
 
+import { materialPageImagePrefix } from "@studafy/constants";
+
 import { withSystemTenantTx } from "../../db/tenant-tx";
 import { loadSchoolIds } from "../notifications/email/schools";
 
@@ -54,6 +56,8 @@ export interface MaterialObjectStore {
   /** The stored size, or null when the object does not exist. */
   head(key: string): Promise<{ sizeBytes: number } | null>;
   remove(key: string): Promise<void>;
+  /** Every key under a prefix: a material's rendered pages, which no column records. */
+  list(prefix: string): Promise<string[]>;
 }
 
 export interface MaterialSweepLogger {
@@ -203,6 +207,29 @@ export async function purgeAbandonedMaterials(
 }
 
 /**
+ * The rendered page images (the pages Ask AI answers cite, @studafy/constants
+ * material-page-images.ts) of the deleted rows that could have any: only a material that was once
+ * `ready` with a file of its own is rendered, so an unconfirmed upload is not listed. A listing
+ * that fails leaves those pages to the orphan sweep, like any other removal that fails.
+ */
+async function renderedPageKeys(
+  storage: MaterialObjectStore,
+  schoolId: string,
+  deleted: readonly DeletedMaterial[],
+): Promise<string[]> {
+  const keys: string[] = [];
+  for (const row of deleted) {
+    if (row.reason === "uploaded" || row.storage_key === null) continue;
+    try {
+      keys.push(...(await storage.list(materialPageImagePrefix(schoolId, row.id))));
+    } catch {
+      // Reported by the orphan sweep once its material is gone.
+    }
+  }
+  return keys;
+}
+
+/**
  * Remove the deleted rows' objects and release what was removed. Runs after the delete committed,
  * so a failure here can only leave an unreferenced object, never a row pointing at a missing file.
  */
@@ -214,8 +241,12 @@ async function freeObjects(
 ): Promise<{ objects: number; bytes: number }> {
   if (!storage || deleted.length === 0) return { objects: 0, bytes: 0 };
   const prefix = `permanent/${schoolId}/`;
+  const pages = await renderedPageKeys(storage, schoolId, deleted);
   const candidates = [
-    ...new Set(deleted.flatMap((row) => [row.storage_key, row.thumbnail_key, row.preview_key])),
+    ...new Set([
+      ...deleted.flatMap((row) => [row.storage_key, row.thumbnail_key, row.preview_key]),
+      ...pages,
+    ]),
   ].filter((key): key is string => typeof key === "string" && key.startsWith(prefix));
   if (candidates.length === 0) return { objects: 0, bytes: 0 };
 

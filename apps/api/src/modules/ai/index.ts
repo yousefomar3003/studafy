@@ -53,6 +53,7 @@ export { aiRetrievalRoutes } from "./routes/retrieval-routes";
 export { aiGatewayRoutes } from "./routes/gateway-routes";
 export { aiAskRoutes } from "./routes/ask-routes";
 export { aiAskHistoryRoutes } from "./routes/ask-history-routes";
+export { aiPageImageRoutes } from "./routes/page-image-routes";
 export { aiSourceRoutes } from "./routes/source-routes";
 export { aiSummaryRoutes } from "./routes/summary-routes";
 export { aiConceptsRoutes } from "./routes/concepts-routes";
@@ -145,6 +146,9 @@ export {
   type PersistedQuizQuestion,
 } from "./quiz/persistence";
 export {
+  AI_EXAM_GENERATION_RESERVE_TOKENS,
+  AI_EXAM_GRADING_RESERVE_TOKENS,
+  AI_EXAM_GRADING_TIMEOUT_MS,
   AI_EXAM_MAX_RESERVE_TOKENS,
   AI_EXAM_OUTPUT_TOKEN_BUFFER,
   AI_EXAM_OUTPUT_TOKENS_CEILING,

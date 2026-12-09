@@ -17,7 +17,8 @@
  *      and hands the verified identity to {@link completeWebActivation} below.
  *   3. On success the refresh cookie is delivered and the browser lands on
  *      `/invite/{token}/complete`. An admin-approval divergence lands on the same route with
- *      `?outcome=requires_admin_approval`. Every other failure redirects back to `/invite/{token}`,
+ *      `?outcome=requires_admin_approval`. An account already linked to another Studafy account lands on
+ *      `/auth/error?code=OAUTH_IDENTITY_EXISTS`. Every other failure redirects back to `/invite/{token}`,
  *      where the page re-verifies the invitation and renders its current lifecycle state — the
  *      failure-rendering logic lives in exactly one place.
  *
@@ -39,6 +40,7 @@ import { AUTH_CHANNELS } from "../channels";
 import { deliverTokenPair } from "../delivery";
 import { bindBrowser } from "../oauth/browser-binding";
 import { GOOGLE_AUTH_ENDPOINT, GOOGLE_SCOPES, getGoogleOAuthConfig } from "../oauth/config";
+import { oauthErrorUrl } from "../oauth/error-redirect";
 import {
   MICROSOFT_AUTH_ENDPOINT,
   MICROSOFT_SCOPES,
@@ -185,9 +187,10 @@ export interface WebActivationInput {
 /**
  * Finish a browser activation once the provider callback has verified the identity.
  *
- * A lifecycle rejection (expired/revoked/consumed/suspended invitation, duplicate identity) bounces
- * back to the invite page, which re-verifies and renders the current state — the failure UI lives
- * in one place. Anything else propagates to the caller.
+ * A lifecycle rejection (expired/revoked/consumed/suspended invitation) bounces back to the invite
+ * page, which re-verifies and renders the current state. An account already linked elsewhere
+ * (OAUTH_IDENTITY_EXISTS) goes to the sign-in error page instead: the invitation is still valid, so
+ * the invite page would just offer the same buttons again. Anything else propagates to the caller.
  */
 export async function completeWebActivation(
   c: Context<AppEnv>,
@@ -207,6 +210,12 @@ export async function completeWebActivation(
       logger,
     });
   } catch (error) {
+    // The chosen Google/Microsoft account already signs in to another Studafy account. The
+    // invitation is still valid, so the invite page would offer the same buttons again and the user
+    // would loop; the error page says to pick a different account instead.
+    if (error instanceof CodedHttpException && error.code === ERROR_CODES.OAUTH_IDENTITY_EXISTS) {
+      return c.redirect(oauthErrorUrl(base, error.code), 302);
+    }
     if (error instanceof CodedHttpException) {
       return c.redirect(new URL(`/invite/${token}`, base).toString(), 302);
     }

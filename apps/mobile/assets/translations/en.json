@@ -768,6 +768,13 @@
       "withPage": "{title} · p.{page}",
       "openError": "Couldn't open that material."
     },
+    "pageImage": {
+      "caption": "From {title}, page {page}",
+      "loading": "Loading the cited page",
+      "openHint": "Opens the page full screen",
+      "close": "Close",
+      "error": "Couldn't load this page."
+    },
     "refusal": {
       "title": "Not enough to answer that",
       "body": "Nothing in your school's materials covers this closely enough for a grounded answer.",
@@ -938,7 +945,16 @@
       "topics": "By topic",
       "weak": "Needs review",
       "studyReferences": "Study these to catch up",
-      "newExam": "New exam"
+      "newExam": "New exam",
+      "review": "Review your answers",
+      "questionNumber": "Question {number}",
+      "correct": "Correct",
+      "incorrect": "Incorrect",
+      "yourAnswer": "Your answer: {answer}",
+      "notAnswered": "Not answered",
+      "correctAnswer": "Correct answer: {answer}",
+      "acceptedByMeaning": "Marked correct: your answer means the same as the expected one.",
+      "explanation": "Why"
     },
     "failed": {
       "title": "Couldn't build this exam",

@@ -21,6 +21,7 @@ import {
   failDsrRequest,
 } from "./dsr-store";
 import { createMaintenanceS3 } from "./export-storage";
+import { createMaterialObjectStore } from "./material-object-store";
 import { resolveSubjectIdentifiers } from "./subject-resolver";
 import { runTenantErasure } from "./tenant-erasure.worker";
 import { runTenantExport } from "./tenant-export.worker";
@@ -76,17 +77,37 @@ function createMaintenanceStorage(config: MaintenanceRunnerConfig): MaintenanceS
 }
 
 /**
- * Delete the files an erasure released: record documents, import sources and message images. A
+ * Delete the files an erasure released: record documents, import sources and message images, and
+ * every object under the released prefixes (the page images rendered from erased AI sources). A
  * failure leaves an unreferenced object, never a dangling row.
  */
-async function removeObjects(config: MaintenanceRunnerConfig, keys: readonly string[]) {
-  if (keys.length === 0 || !config.s3Region || !config.bucket) return;
+async function removeObjects(
+  config: MaintenanceRunnerConfig,
+  keys: readonly string[],
+  prefixes: readonly string[],
+) {
+  if ((keys.length === 0 && prefixes.length === 0) || !config.s3Region || !config.bucket) return;
   const s3 = createReportS3({
     region: config.s3Region,
     endpoint: config.s3Endpoint,
     bucket: config.bucket,
   });
-  for (const key of keys) {
+  const listed: string[] = [];
+  if (prefixes.length > 0) {
+    const store = createMaterialObjectStore({
+      region: config.s3Region,
+      endpoint: config.s3Endpoint,
+      bucket: config.bucket,
+    });
+    for (const prefix of prefixes) {
+      try {
+        listed.push(...(await store.list(prefix)));
+      } catch {
+        // Unreferenced once the erasure committed; storage-quota reconciliation reports them.
+      }
+    }
+  }
+  for (const key of [...keys, ...listed]) {
     try {
       await s3.remove(key);
     } catch {
@@ -119,6 +140,7 @@ async function runDsrJob(
 ): Promise<DsrJobResult> {
   try {
     let orphanedStorageKeys: string[] = [];
+    let orphanedStoragePrefixes: string[] = [];
     const result = await withSystemTenantTx(
       sql,
       { schoolId },
@@ -147,6 +169,7 @@ async function runDsrJob(
             : undefined;
         const erasure = await runTenantErasure(tx, schoolId, subject);
         orphanedStorageKeys = erasure.orphanedStorageKeys;
+        orphanedStoragePrefixes = erasure.orphanedStoragePrefixes;
         await completeDsrErasure(
           tx,
           schoolId,
@@ -158,7 +181,7 @@ async function runDsrJob(
       },
     );
     // Only after the erasure committed: a rolled-back erasure must leave its files in place.
-    await removeObjects(config, orphanedStorageKeys);
+    await removeObjects(config, orphanedStorageKeys, orphanedStoragePrefixes);
     return result;
   } catch (error) {
     if (isFinalAttempt(job.attemptsMade, job.opts.attempts)) {

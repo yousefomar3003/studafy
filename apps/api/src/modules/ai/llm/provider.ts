@@ -123,9 +123,15 @@ export interface LlmGenerateInput {
   /** Breaker key — one circuit per school. Omitted when no breaker is wired in. */
   circuitKey?: string;
   /**
-   * stream(): the caller's cancellation (the client closed the connection). Aborting it cancels
-   * the upstream request, so a stopped answer stops costing tokens, and ends the stream with a
-   * `done` event carrying what arrived (stop reason `"cancelled"`), like a truncated stream.
+   * The caller's cancellation, honored by both entry points:
+   *
+   * - generate(): the caller's own deadline, on top of the provider's `timeoutMs`. Once it aborts,
+   *   generate() cancels the request in flight and makes no further retry -- for a caller that has
+   *   already given up and fallen back (exam grading at submit), a retry would only spend tokens
+   *   nobody reads. Surfaces as a `timeout` LlmProviderError.
+   * - stream(): the client closed the connection. Aborting it cancels the upstream request, so a
+   *   stopped answer stops costing tokens, and ends the stream with a `done` event carrying what
+   *   arrived (stop reason `"cancelled"`), like a truncated stream.
    */
   signal?: AbortSignal;
 }
@@ -366,7 +372,13 @@ export class AnthropicProvider implements LlmProvider {
           return await this.attemptGenerate(input);
         } catch (error) {
           lastError = error;
-          if (!isTransientLlmFailure(error) || attempt === AI_LLM_MAX_ATTEMPTS) throw error;
+          if (
+            !isTransientLlmFailure(error) ||
+            attempt === AI_LLM_MAX_ATTEMPTS ||
+            input.signal?.aborted
+          ) {
+            throw error;
+          }
 
           const delay = backoffDelayMs(attempt);
           this.logger?.warn(
@@ -546,6 +558,10 @@ export class AnthropicProvider implements LlmProvider {
   private async attemptGenerate(input: LlmGenerateInput): Promise<LlmGeneration> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    // The caller's deadline aborts the same request; it is reported the same way as our own timeout.
+    const abortForCaller = () => controller.abort();
+    if (input.signal?.aborted) controller.abort();
+    input.signal?.addEventListener("abort", abortForCaller, { once: true });
 
     // The timeout covers the whole call -- the body as well as the headers. A provider that sends
     // headers and then stalls would otherwise hold the socket and the caller's request open.
@@ -576,6 +592,7 @@ export class AnthropicProvider implements LlmProvider {
       }
     } finally {
       clearTimeout(timeoutId);
+      input.signal?.removeEventListener("abort", abortForCaller);
     }
 
     if (this.apiFormat === "openai-compatible") {

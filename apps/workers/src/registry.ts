@@ -15,7 +15,11 @@ import { createTenantSemaphore } from "./queues/ai-ingestion/semaphore";
 import { processIngestJob } from "./queues/ai-ingestion/worker";
 import { publishDueAnnouncements } from "./queues/announcements";
 import { billingDeadLetterListener, processBillingJob } from "./queues/billing";
-import { createDerivationS3, processMaterialDerivation } from "./queues/derivations";
+import {
+  createDerivationS3,
+  processMaterialDerivation,
+  processMaterialPageRender,
+} from "./queues/derivations";
 import { createAnthropicClient } from "./queues/exam-generation/anthropic-client";
 import { processExamGeneration } from "./queues/exam-generation/worker";
 import { purgeAbandonedStudentImports } from "./queues/imports/abandoned-import-sweep";
@@ -580,8 +584,10 @@ export const QUEUE_REGISTRY: QueueDefinition[] = [
     // or unreadable content degrades to a NULL-key skip, never a failed material. Concurrency 2
     // mirrors the scan queue: each job holds the whole source in memory while rasterizing, so two
     // in flight keeps peak memory modest without making thumbnails trail availability.
-    processor: (job: Job) =>
-      processMaterialDerivation(job, {
+    // The same queue carries the on-demand render of one cited PDF page (render-material-page,
+    // enqueued by the API's page-image route), which shares this pool's memory bound.
+    processor: (job: Job) => {
+      const config = {
         databaseUrl,
         sql: db(),
         databaseCaCert: workerEnv.DATABASE_CA_CERT,
@@ -589,7 +595,11 @@ export const QUEUE_REGISTRY: QueueDefinition[] = [
           ? createDerivationS3({ region: workerEnv.S3_REGION, endpoint: workerEnv.S3_ENDPOINT })
           : null,
         bucket: workerEnv.S3_APP_FILES_BUCKET,
-      }),
+      };
+      return job.name === JOB_NAMES.RENDER_MATERIAL_PAGE
+        ? processMaterialPageRender(job, config)
+        : processMaterialDerivation(job, config);
+    },
   },
   {
     name: QUEUE_NAMES.BILLING,

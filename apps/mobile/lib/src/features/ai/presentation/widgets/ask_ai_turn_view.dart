@@ -8,6 +8,7 @@ import '../../domain/ai_answer_segments.dart';
 import '../../domain/ask_ai_conversation.dart';
 import 'ai_rich_answer.dart';
 import 'ask_ai_citation_chip.dart';
+import 'ask_ai_cited_pages.dart';
 
 /// One question-and-answer exchange: the student's question bubble, then the assistant's reply
 /// in whichever state it's currently in — streaming text, a finished answer with citation
@@ -312,6 +313,7 @@ class _CompleteAnswer extends StatelessWidget {
             runSpacing: AppSpacing.space4,
             children: [for (final citation in citations) AskAiCitationChip(citation: citation)],
           ),
+          AskAiCitedPages(text: text, citations: citations),
         ],
         const SizedBox(height: AppSpacing.space4),
         Row(

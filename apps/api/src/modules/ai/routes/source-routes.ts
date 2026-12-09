@@ -12,7 +12,7 @@ import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
 import { getFeatureService } from "../../features/middleware";
-import { freeStoredObjects } from "../../storage/free-objects";
+import { freeMaterialPageImages, freeStoredObjects } from "../../storage/free-objects";
 import { assertStorageUploadQuota } from "../../storage/quota-service";
 import { AI_REFUSAL_CODES, aiStudentSubject } from "../gate/token-budget";
 import { moderateInput } from "../moderation/moderate";
@@ -589,12 +589,10 @@ export function aiSourceRoutes(deps: {
     const { storageKeys } = await withTenantTx(database, tenantFrom(c), (tx) =>
       deletePersonalSource(tx, auth.schoolId, studentId, sourceId),
     );
-    await freeStoredObjects(
-      storage,
-      tenantTxRunner(database, tenantFrom(c)),
-      auth.schoolId,
-      storageKeys,
-    );
+    const runTx = tenantTxRunner(database, tenantFrom(c));
+    await freeStoredObjects(storage, runTx, auth.schoolId, storageKeys);
+    // The pages Ask AI answers cited from it, rendered on demand; no column records them.
+    await freeMaterialPageImages(storage, runTx, auth.schoolId, [sourceId]);
     return c.body(null, 204);
   });
 

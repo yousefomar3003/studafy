@@ -45,6 +45,7 @@ function fakeBucket(): MaterialObjectStore & { objects: Map<string, number> } {
     remove: async (key) => {
       objects.delete(key);
     },
+    list: async (prefix) => [...objects.keys()].filter((key) => key.startsWith(prefix)),
   };
 }
 

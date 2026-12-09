@@ -30,6 +30,11 @@ export interface ErasureResult {
    * after commit.
    */
   orphanedStorageKeys: string[];
+  /**
+   * Key prefixes to empty after commit: the page images rendered from erased AI sources (one
+   * prefix per source, @studafy/constants material-page-images.ts), which no column records.
+   */
+  orphanedStoragePrefixes: string[];
 }
 
 /**
@@ -168,5 +173,6 @@ export async function runTenantErasure(
     redactedTables: redacted,
     retainedTables: retained,
     orphanedStorageKeys: [...records.storageKeys, ...imports.storageKeys, ...authored.storageKeys],
+    orphanedStoragePrefixes: authored.storagePrefixes,
   };
 }
