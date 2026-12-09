@@ -64,6 +64,8 @@ export const MINISTRY_EXPORT_FIELDS = [
   "gpa",
   "status",
   "constant",
+  "result",
+  "result_max",
 ] as const;
 export type MinistryExportField = (typeof MINISTRY_EXPORT_FIELDS)[number];
 
@@ -80,6 +82,8 @@ export const MINISTRY_EXPORT_NUMERIC_FIELDS: readonly MinistryExportField[] = [
   "max_mark",
   "percentage",
   "gpa",
+  "result",
+  "result_max",
 ];
 
 /** What the `term` field holds for a whole-year (annual) result; a value map can rename it. */
@@ -288,6 +292,14 @@ export interface MinistryExportSourceRow {
   percentage: number | null;
   gradeLabel: string | null;
   gpa: number | null;
+  /**
+   * The result in the grade's chosen format (plan item 12): the percentage, the mark out of the
+   * grade's maximum, the GPA or the IB points total; a subject row's in the same format (an IB
+   * subject's points). Null when there is none. Absent: none (older callers).
+   */
+  result?: number | null;
+  /** That format's maximum (100, 20, 4, 45...). */
+  resultMax?: number | null;
 }
 
 export type MinistryExportIssueCode =
@@ -386,6 +398,10 @@ function rawValue(
       return formatExportNumber(row.gpa, decimals);
     case "status":
       return row.status;
+    case "result":
+      return formatExportNumber(row.result ?? null, decimals);
+    case "result_max":
+      return formatExportNumber(row.resultMax ?? null, decimals);
     case "constant":
       return column.constantValue?.trim() ?? "";
   }
