@@ -1,19 +1,21 @@
 import { ERROR_CODES } from "@studafy/constants";
-import { calculateRanks, topRanked } from "@studafy/grading-engine";
+import { calculateRanks, displayOverallResult, topRanked } from "@studafy/grading-engine";
 
 import { CodedHttpException } from "../../coded-http-exception";
 
 import { requireYear } from "./access";
-import { requireProgram } from "./engine-config";
+import { programResultFormat, requireProgram } from "./engine-config";
 
 import type { RankVisibility } from "./engine-config";
 import type { StoredStudentResult } from "./results-service";
 import type {
+  GradeDisplay,
   RankBasis,
   RankCandidate,
   RankOutcome,
   RankScope,
   RankedStudent,
+  ResultFormat,
   RoundingMode,
   RoundingRule,
 } from "@studafy/grading-engine";
@@ -401,6 +403,41 @@ export interface TopStudent {
   percentile: number;
   /** The value ranked by, as compared: the average percentage or the GPA. */
   value: number;
+  /**
+   * The student's result in the grade's chosen format (16.5 / 20, 3.25 / 4, 38 / 45, 82.5%) beside
+   * the ranked value, with its average percentage. Status `none`: a ranking shows no pass/fail.
+   */
+  display: GradeDisplay;
+}
+
+/**
+ * A ranked row's result in the grade's format, without a pass/fail of its own. The cohort carries
+ * the finalized format and value; the maximum is the grade's (a result finalized under another
+ * format than the grade's current one reads as its average percentage).
+ */
+function rankedDisplay(
+  row: CohortRow,
+  rounding: RankSettings["rounding"],
+  format: ResultFormat,
+): GradeDisplay {
+  const average = num(row.average_percentage);
+  const sameFormat = row.result_format === format.format && format.format !== "percentage";
+  const formatted = displayOverallResult(
+    {
+      status: row.status,
+      averagePercentage: average,
+      display:
+        row.status !== "complete"
+          ? null
+          : sameFormat
+            ? { format: format.format, value: num(row.result_value), max: format.max }
+            : { format: "percentage", value: average, max: 100 },
+      gradeLabel: null,
+      academicStatus: row.status === "complete" ? "promoted" : "incomplete",
+    },
+    { rounding },
+  );
+  return { ...formatted, status: "none", passed: null, tone: "neutral" };
 }
 
 export interface TopStudentsGroup {
@@ -562,6 +599,7 @@ export async function topStudents(
             rank: ranked.rank,
             percentile: ranked.percentile,
             value: ranked.value,
+            display: rankedDisplay(row, settings.rounding, programResultFormat(program)),
           };
         })
         // Best first; tied students by name.

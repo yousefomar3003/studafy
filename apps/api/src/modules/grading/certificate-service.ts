@@ -19,7 +19,7 @@ import type { DiplomaResultView } from "./diploma-service";
 import type { DocumentLanguage } from "./document-language-service";
 import type { ReportNotes } from "./report-card-service";
 import type { FinalizationRow, StoredStudentResult } from "./results-service";
-import type { ResultDisplay } from "@studafy/grading-engine";
+import type { GradeDisplay, ResultDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -83,7 +83,14 @@ export interface CertificateContent {
       term_name: string | null;
       term_name_ar?: string;
       percentage: number | null;
+      /** The term's grade ready to show (absent on documents issued before plan item 12). */
+      display?: GradeDisplay;
     }[];
+    /**
+     * The subject ready to show, in the grade's result format with the setup's letter and
+     * pass/fail, as issued. Absent on documents issued before plan item 12.
+     */
+    display?: GradeDisplay;
     /** The subject teacher's comment. Absent on certificates issued before report card notes. */
     comment?: string;
     /** Graded with descriptors instead of marks (absent on certificates issued before). */
@@ -113,8 +120,12 @@ export interface CertificateContent {
     total_obtained: number | null;
     total_max: number | null;
     grade_label: string | null;
-    /** The final result in the grade's format; absent on certificates issued before formats. */
-    display?: ResultDisplay | null;
+    /**
+     * The final result in the grade's format; absent on certificates issued before formats, null
+     * while incomplete. From plan item 12 it is a full GradeDisplay (a superset of ResultDisplay:
+     * the same format, value and max, plus the text, letter and status to show).
+     */
+    display?: DocumentResultDisplay | null;
     /** Weighted GPA and credit totals: present only when the result has them (from 000253). */
     weighted_gpa?: number;
     credits_attempted?: number;
@@ -282,6 +293,20 @@ async function loadRenderContext(
 }
 
 /** The class rank an issued document keeps, as an optional field (absent without one). */
+/**
+ * An issued document's overall result: the ResultDisplay it has always carried (null while
+ * incomplete), with the GradeDisplay fields added (plan item 12).
+ */
+export type DocumentResultDisplay = ResultDisplay &
+  Partial<Omit<GradeDisplay, "format" | "value" | "max">>;
+
+export function documentDisplay(
+  result: Pick<StoredStudentResult, "result_display" | "display">,
+): DocumentResultDisplay | null {
+  if (result.result_display === null) return null;
+  return { ...result.display, ...result.result_display };
+}
+
 export function withDocumentRank(result: StoredStudentResult): { class_rank?: DocumentClassRank } {
   const rank = documentClassRank(result.class_rank);
   return rank ? { class_rank: rank } : {};
@@ -358,8 +383,10 @@ function renderContent(
             term_name: named?.name ?? null,
             ...optionalText("term_name_ar", named?.name_ar),
             percentage: term.percentage,
+            display: term.display,
           };
         }),
+        display: subject.display,
         ...(subject.comment ? { comment: subject.comment } : {}),
         ...(subject.is_descriptive
           ? {
@@ -391,7 +418,7 @@ function renderContent(
       total_obtained: result.total_obtained,
       total_max: result.total_max,
       grade_label: result.grade_label,
-      display: result.result_display,
+      display: documentDisplay(result),
       ...(result.weighted_gpa !== null ? { weighted_gpa: result.weighted_gpa } : {}),
       ...(result.credits_attempted !== null
         ? { credits_attempted: result.credits_attempted, credits_earned: result.credits_earned! }

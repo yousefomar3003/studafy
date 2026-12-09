@@ -121,7 +121,10 @@ interface MarksResponse {
             status: string;
             score: number | null;
             descriptor_label: string | null;
+            display: Record<string, unknown>;
           }[];
+          /** The attempt that counts, ready to show (plan item 12). */
+          display: Record<string, unknown>;
         }[];
       }[];
     }[];
@@ -346,9 +349,16 @@ describeDb("one assessment of a term released on its own, read by the family", (
     expect(assessment!.assessment_date).toMatch(/^\d{4}-02-01$/);
     expect(Number.isNaN(Date.parse(assessment!.released_at))).toBe(false);
     expect(Date.now() - Date.parse(assessment!.released_at)).toBeLessThan(60 * 60 * 1000);
+    const display = expect.objectContaining({
+      format: "marks",
+      text: "17.5 / 20",
+      percentage: 87.5,
+      status: "pass",
+    });
     expect(assessment!.attempts).toEqual([
-      { attempt: 1, status: "graded", score: 17.5, descriptor_label: null },
+      { attempt: 1, status: "graded", score: 17.5, descriptor_label: null, display },
     ]);
+    expect(assessment!.display).toEqual(display);
   });
 
   test("the linked parent reads the same; another parent and the classmate are refused", async () => {

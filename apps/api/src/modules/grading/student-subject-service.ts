@@ -2,6 +2,12 @@ import { calculateSubjectResult } from "@studafy/grading-engine";
 
 import { assertCanGradeSectionSubject } from "./access";
 import {
+  contextFromLoaded,
+  livePeriodDisplay,
+  liveSubjectDisplay,
+  markDisplayFor,
+} from "./display-service";
+import {
   loadConfigDetail,
   loadMarks,
   loadRoster,
@@ -12,7 +18,7 @@ import {
   toMarkInputs,
 } from "./engine-config";
 
-import type { MarkStatus, ResultFormatKind } from "@studafy/grading-engine";
+import type { GradeDisplay, MarkStatus, ResultFormatKind } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -45,6 +51,13 @@ export interface StudentSubjectMarks {
   passed: boolean | null;
   /** This term's percentage within the subject, when the subject has marks in it. */
   term_percentage: number | null;
+  /**
+   * The subject result ready to show (#12): the same text, letter and pass/fail the mark sheet,
+   * the family's app and the report card show. Provisional while incomplete.
+   */
+  display: GradeDisplay;
+  /** This term's grade ready to show; null without a term or marks in it. */
+  term_display: GradeDisplay | null;
   assessments: {
     id: string;
     name: string;
@@ -56,6 +69,8 @@ export interface StudentSubjectMarks {
     score: number | null;
     /** A descriptive subject's mark: the descriptor's label instead of a score. */
     descriptor_label: string | null;
+    /** The mark that counts, ready to show under the subject's rules. */
+    display: GradeDisplay;
   }[];
 }
 
@@ -116,6 +131,9 @@ export async function getStudentSubjectMarks(
     [studentId],
   );
   const descriptorLabels = new Map(loaded.descriptors.map((d) => [d.id, d.label]));
+  const notAchieved = new Map(loaded.descriptors.map((d) => [d.id, d.notAchieved]));
+  const display = contextFromLoaded(loaded, program);
+  const categoryKind = new Map(loaded.categories.map((category) => [category.id, category.kind]));
   const assessments = visible
     .slice()
     .sort((a, b) =>
@@ -128,17 +146,30 @@ export async function getStudentSubjectMarks(
       const own = marks
         .filter((mark) => mark.assessment_id === assessment.id)
         .sort((a, b) => b.attempt - a.attempt)[0];
+      const status = own?.status ?? ("pending" as const);
+      const score = own?.score === null || own?.score === undefined ? null : Number(own.score);
+      const descriptorLabel = own?.descriptor_id
+        ? (descriptorLabels.get(own.descriptor_id) ?? null)
+        : null;
       return {
         id: assessment.id,
         name: assessment.name,
         term_id: assessment.term_id,
         max_marks: Number(assessment.max_marks),
         assessment_date: assessment.assessment_date,
-        status: own?.status ?? ("pending" as const),
-        score: own?.score === null || own?.score === undefined ? null : Number(own.score),
-        descriptor_label: own?.descriptor_id
-          ? (descriptorLabels.get(own.descriptor_id) ?? null)
-          : null,
+        status,
+        score,
+        descriptor_label: descriptorLabel,
+        display: markDisplayFor(display, {
+          status,
+          score,
+          maxMarks: Number(assessment.max_marks),
+          categoryKind: categoryKind.get(assessment.category_id) ?? "",
+          descriptorLabel,
+          descriptorNotAchieved: own?.descriptor_id
+            ? (notAchieved.get(own.descriptor_id) ?? null)
+            : null,
+        }),
       };
     });
 
@@ -160,6 +191,8 @@ export async function getStudentSubjectMarks(
       grade_label: null,
       passed: null,
       term_percentage: null,
+      display: liveSubjectDisplay(display, emptyResult(), true),
+      term_display: null,
     };
   }
 
@@ -191,5 +224,26 @@ export async function getStudentSubjectMarks(
       ? (term.percentage ??
         (term.provisionalPercentage === null ? null : round2(term.provisionalPercentage)))
       : null,
+    display: liveSubjectDisplay(display, result),
+    term_display: term ? livePeriodDisplay(display, term) : null,
+  };
+}
+
+/** A result with nothing in it, for an exempt student's display. */
+function emptyResult(): Parameters<typeof liveSubjectDisplay>[1] {
+  return {
+    status: "incomplete",
+    termId: null,
+    percentage: null,
+    provisionalPercentage: null,
+    marksObtained: null,
+    maxMarks: 0,
+    gradeLabel: null,
+    gpaPoints: null,
+    passed: null,
+    failReasons: [],
+    missingAssessments: [],
+    terms: [],
+    annualCategories: [],
   };
 }

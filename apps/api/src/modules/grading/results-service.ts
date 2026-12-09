@@ -12,6 +12,12 @@ import { requireYear } from "./access";
 import { attachClassRanks } from "./class-rank-service";
 import { diplomaView, loadFinalDiplomaCore, storedDiploma } from "./diploma-service";
 import {
+  overallDisplay,
+  snapshotOverallRules,
+  storedPeriodDisplay,
+  storedSubjectDisplay,
+} from "./display-service";
+import {
   buildSnapshot,
   effectiveSubjects,
   loadConfigDetails,
@@ -43,6 +49,7 @@ import type { OutcomeAchievementView } from "../academic-planning/report-snapsho
 import type {
   DiplomaCoreInput,
   FailReason,
+  GradeDisplay,
   MarkInput,
   OverallResult,
   ResultDisplay,
@@ -860,7 +867,7 @@ export interface StoredSubjectResult {
   include_in_average: boolean;
   include_on_certificate: boolean;
   requirement: string;
-  terms: { term_id: string | null; percentage: number | null }[];
+  terms: { term_id: string | null; percentage: number | null; display: GradeDisplay }[];
   fail_reasons: StoredFailReason[];
   /** The subject teacher's report card comment, as finalized; null when there is none. */
   comment: string | null;
@@ -871,6 +878,8 @@ export interface StoredSubjectResult {
   skills: DescriptiveSkill[];
   /** Learning outcome achievement as finalized (000268); empty when the school does not show it. */
   outcomes: OutcomeAchievementView[];
+  /** The subject result ready to show, under the rules it was finalized with. */
+  display: GradeDisplay;
 }
 
 export interface DescriptiveSkill {
@@ -943,6 +952,8 @@ export interface StoredStudentResult {
    * the grade does not rank, or when the reader may not see it.
    */
   class_rank: ClassRank | null;
+  /** The overall result ready to show, in the grade's format with its academic status. */
+  display: GradeDisplay;
 }
 
 const n = (value: string | null): number | null => (value === null ? null : Number(value));
@@ -1055,6 +1066,18 @@ export async function readFinalizationResults(
   );
   const outcomeSnapshot = await readOutcomeSnapshot(tx, schoolId, finalizationId, filter.studentId);
   return overall.map((row) => ({
+    display: overallDisplay(
+      {
+        status: row.status,
+        average_percentage: n(row.average_percentage),
+        result_display: storedDisplay(row),
+        grade_label: row.grade_label,
+        academic_status: row.academic_status,
+      },
+      snapshotOverallRules(
+        subjects.find((subject) => subject.student_id === row.student_id)?.config_snapshot,
+      ),
+    ),
     report: report.notes.get(row.student_id) ?? null,
     class_rank: null,
     student_id: row.student_id,
@@ -1100,6 +1123,7 @@ export async function readFinalizationResults(
         terms: (subject.breakdown.terms ?? []).map((term) => ({
           term_id: term.termId,
           percentage: term.percentage,
+          display: storedPeriodDisplay(subject.config_snapshot, term),
         })),
         fail_reasons: (subject.breakdown.failReasons ?? []).map(failReasonView),
         comment: report.subjectComments.get(`${row.student_id}|${subject.subject_id}`) ?? null,
@@ -1107,6 +1131,14 @@ export async function readFinalizationResults(
         average_points: subject.breakdown.descriptor?.averagePoints ?? null,
         skills: descriptiveSkills(subject.breakdown),
         outcomes: outcomeSnapshot.get(`${row.student_id}|${subject.subject_id}`) ?? [],
+        display: storedSubjectDisplay(subject.config_snapshot, {
+          status: subject.status,
+          percentage: n(subject.percentage),
+          grade_label: subject.grade_label,
+          gpa_points: n(subject.gpa_points),
+          passed: subject.passed,
+          is_descriptive: subject.breakdown.descriptive === true,
+        }),
       }))
       .sort((a, b) => a.subject_name.localeCompare(b.subject_name)),
   }));
@@ -1256,6 +1288,16 @@ export function computationView(computation: SectionComputation) {
       computation.unapproved_sheets.length === 0 &&
       computation.students.every((s) => s.overall.status === "complete"),
     students: computation.students.map((student) => ({
+      display: overallDisplay(
+        {
+          status: student.overall.status,
+          average_percentage: student.overall.averagePercentage,
+          result_display: student.overall.display,
+          grade_label: student.overall.gradeLabel,
+          academic_status: student.overall.academicStatus,
+        },
+        snapshotOverallRules(student.subjects[0]?.snapshot),
+      ),
       student_id: student.student.id,
       first_name: student.student.first_name,
       last_name: student.student.last_name,
@@ -1292,6 +1334,18 @@ export function computationView(computation: SectionComputation) {
         passed: subject.result?.passed ?? null,
         missing_assessments: subject.result?.missingAssessments.map((m) => m.name) ?? [],
         is_descriptive: subject.snapshot.engine.method === "descriptive",
+        display: storedSubjectDisplay(
+          subject.snapshot,
+          {
+            status: subject.exempt ? "exempt" : (subject.result?.status ?? "incomplete"),
+            percentage: subject.result?.percentage ?? null,
+            grade_label: subject.result?.gradeLabel ?? subject.result?.descriptor?.label ?? null,
+            gpa_points: subject.result?.gpaPoints ?? null,
+            passed: subject.result?.passed ?? null,
+            is_descriptive: subject.snapshot.engine.method === "descriptive",
+          },
+          subject.result?.provisionalPercentage ?? null,
+        ),
       })),
     })),
   };
