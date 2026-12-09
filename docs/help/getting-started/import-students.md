@@ -106,6 +106,10 @@ accounts and guardian links were created. Click `Back to students` or
   student is still imported, but without a parent link, and the preview counts
   them under **Parents to link by hand**. Link them yourself afterwards (see
   [Link a parent to a student](/help/link-parent)).
+- The `Setup guide` step **Import students and link their parents** shows how
+  far along you are, for example `212 of 300 students have a parent linked`,
+  counting enrolled students. It shows `Done` once at least 8 in 10 of them
+  have a parent linked.
 
 ## Past imports and columns Studafy did not use
 

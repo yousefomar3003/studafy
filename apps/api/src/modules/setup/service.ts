@@ -50,6 +50,14 @@ export async function getSetupProgress(
   const skips = await tx<{ step_id: string }[]>`
     SELECT step_id FROM app.school_setup_skips WHERE school_id = ${caller.schoolId}::uuid
   `;
+  // "212 of 300" for the steps measured over people (app.school_setup_step_counts, 000277).
+  const counts = new Map(
+    (
+      await tx<{ step_id: string; done_count: number; total_count: number }[]>`
+        SELECT step_id, done_count, total_count FROM app.school_setup_step_counts()
+      `
+    ).map((row) => [row.step_id, { done: row.done_count, total: row.total_count }]),
+  );
 
   const sections = summarize(
     state?.done ?? [],
@@ -74,6 +82,7 @@ export async function getSetupProgress(
         status: step.status,
         title: { en: step.title.en, ar: step.title.ar },
         why: { en: step.why.en, ar: step.why.ar },
+        counts: counts.get(step.id) ?? null,
       })),
     })),
     // No settings row yet: the column's default.

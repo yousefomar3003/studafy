@@ -39,7 +39,7 @@ import {
   userStatusCountsSchema,
   userWithRolesSchema,
 } from "../schemas";
-import { loginSlipContext } from "../slip-context";
+import { loginSlipContext, recordLoginSlipGeneration } from "../slip-context";
 import {
   assertManageableTarget,
   createUser as createUserService,
@@ -301,7 +301,8 @@ const issueSetupCodesRoute = createRoute({
     "Issues a one-time setup code to every active or invited member of `role` who has never set a " +
     "password and holds no unexpired code — up to 500 per call; repeat while `remaining` is " +
     "above zero. Members with a live code are skipped, so a sheet already handed out stays valid. " +
-    "The codes appear only in this response.",
+    "The codes appear only in this response. Every call also records that slips were generated " +
+    "for `role`, which the setup guide's login slips step counts.",
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -553,6 +554,7 @@ export function userRoutes(
   });
 
   routes.openapi(issueSetupCodesRoute, async (c) => {
+    const auth = requireAuth(c);
     const { role, include_pending, after } = c.req.valid("json");
 
     // Only accounts that have never set a password are touched, so no one is signed out.
@@ -565,6 +567,8 @@ export function userRoutes(
         tx,
         issued.issued.map((member) => member.userId),
       );
+      // The setup guide's login_slips step (000277).
+      await recordLoginSlipGeneration(tx, role, auth.userId);
       return { batch: issued, context: slips };
     });
 

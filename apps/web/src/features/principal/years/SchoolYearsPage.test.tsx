@@ -51,10 +51,15 @@ const TERM_1 = {
   ...STAMP,
 };
 
+/** The years the API lists; a test may replace them (reset after each). */
+let yearsListed: (typeof CURRENT)[] = [CURRENT, NEXT];
+
 const getMock = mock((path: string, _init?: unknown) => {
   switch (path) {
     case "/api/academics/years":
-      return Promise.resolve<unknown>({ data: { academic_years: [CURRENT, NEXT], total: 2 } });
+      return Promise.resolve<unknown>({
+        data: { academic_years: yearsListed, total: yearsListed.length },
+      });
     case "/api/academics/years/{yearId}/terms":
       return Promise.resolve<unknown>({ data: { terms: [TERM_1], total: 1 } });
     default:
@@ -128,9 +133,38 @@ afterEach(() => {
   cleanup();
   getMock.mockClear();
   postMock.mockClear();
+  yearsListed = [CURRENT, NEXT];
 });
 
 describe("SchoolYearsPage", () => {
+  test("after the first year is created, offers to start it", async () => {
+    // A new school: its only year was just added, so it is still planned.
+    yearsListed = [NEXT];
+    const { container } = await renderPage();
+
+    const prompt = await screen.findByRole("region", { name: "2027–2028 hasn't started yet" });
+    expect(prompt.textContent).toContain("Your school has no current year.");
+    await expectNoA11yViolations(container);
+    fireEvent.click(within(prompt).getByRole("button", { name: "Start this year" }));
+
+    // The same confirmation as the row's button; with no current year nothing is closed.
+    const dialog = await screen.findByRole("dialog", { name: "Start 2027–2028?" });
+    expect(within(dialog).getByText("2027–2028 becomes the school's current year.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "I understand" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start the year" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/years/{yearId}/rollover", {
+        params: { path: { yearId: "year-2" } },
+      }),
+    );
+  });
+
+  test("offers no start prompt while the school has a current year", async () => {
+    await renderPage();
+    await screen.findByRole("button", { name: "Edit Term 1" });
+    expect(screen.queryByRole("region", { name: /hasn't started yet/ })).toBeNull();
+  });
+
   test("shows the current year's terms and adds the next term", async () => {
     await renderPage();
 

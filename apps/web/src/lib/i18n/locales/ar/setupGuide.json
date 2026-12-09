@@ -17,6 +17,14 @@
     "skipped": "غير مطلوبة",
     "todo": "لم تُنجز بعد"
   },
+  "counts": {
+    "studentsParents_zero": "لا يوجد طلبة مسجَّلون بعد",
+    "studentsParents_one": "لدى {{done}} من أصل طالب واحد وليّ أمر مرتبط",
+    "studentsParents_two": "لدى {{done}} من أصل طالبَين وليّ أمر مرتبط",
+    "studentsParents_few": "لدى {{done}} من أصل {{total}} طلاب وليّ أمر مرتبط",
+    "studentsParents_many": "لدى {{done}} من أصل {{total}} طالبًا وليّ أمر مرتبط",
+    "studentsParents_other": "لدى {{done}} من أصل {{total}} طالب وليّ أمر مرتبط"
+  },
   "open": "فتح",
   "openLabel": "فتح: {{step}}",
   "help": "طريقة العمل",

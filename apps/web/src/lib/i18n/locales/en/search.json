@@ -11,14 +11,14 @@
       "keywords": "school profile, school details, time zone, language, exam system, school name, logo, setup step, first step"
     },
     "setup-step-academic-year": {
-      "title": "Create the school year and its terms",
+      "title": "Create and start the school year",
       "where": "Setup guide › School admin",
-      "keywords": "school year, academic year, terms, semesters, first term, second term, year dates, new year, setup step"
+      "keywords": "school year, academic year, terms, semesters, first term, second term, year dates, new year, start this year, current year, setup step"
     },
     "setup-step-grades-sections": {
-      "title": "Add grades and sections",
+      "title": "Add grades and sections, or import them from Excel",
       "where": "Setup guide › School admin",
-      "keywords": "grades, sections, classes, grade levels, homerooms, add a section, class sections, setup step"
+      "keywords": "grades, sections, classes, grade levels, homerooms, add a section, class sections, import structure, excel, setup step"
     },
     "setup-step-students-parents": {
       "title": "Import students and link their parents",
