@@ -1,6 +1,7 @@
 /// Domain model for the exam mode item bank and its scoring report (ST-232, the mobile
 /// counterpart to the API's ST-171): what `ExamClient.startExam` reveals once the timer begins,
-/// and the per-topic weakness report `ExamClient.submitExam` returns once it's over.
+/// and the report `ExamClient.submitExam` returns once it's over — per-topic weaknesses plus a
+/// per-question review with the right answer and why it's right.
 ///
 /// Mirrors `quiz.dart`'s split between the wire shape (`data/exam_client.dart` parses it,
 /// snake_case JSON keys and all) and this on-screen model.
@@ -160,14 +161,110 @@ class ExamTopicReport {
   );
 }
 
-/// The exam's scoring report, available once submitted: overall score plus a per-topic
-/// breakdown with study links for anything weak.
+/// How an item's verdict was reached — mirrors `EXAM_GRADING_METHODS` in
+/// `apps/api/src/modules/ai/exam/grading.ts`.
+enum ExamGradingMethod {
+  /// The chosen option, the normalized text of a short answer, or no answer at all.
+  exact,
+
+  /// A short answer worded differently from the key, judged for meaning by the AI at submit.
+  ai,
+}
+
+/// Unrecognized or missing input reads as [ExamGradingMethod.exact] — the conservative reading,
+/// and what every answer graded before the AI judge existed was.
+ExamGradingMethod examGradingMethodFromWire(String? wire) => switch (wire) {
+  'ai' => ExamGradingMethod.ai,
+  _ => ExamGradingMethod.exact,
+};
+
+/// One question as the student reviews it after submitting: what they answered against the right
+/// answer, why the right answer is right, and where to re-read it. The only place the answer key
+/// ever reaches the app — the server sends it once the exam is submitted, never before.
+class ExamReviewItem {
+  const ExamReviewItem({
+    required this.itemId,
+    required this.order,
+    required this.type,
+    required this.prompt,
+    required this.options,
+    required this.submittedAnswer,
+    required this.correctOptionId,
+    required this.correctAnswer,
+    required this.isCorrect,
+    required this.gradedBy,
+    required this.explanation,
+    required this.citation,
+  });
+
+  final String itemId;
+
+  /// 1-based position within the exam.
+  final int order;
+  final ExamItemType type;
+  final String prompt;
+
+  /// Choices for [ExamItemType.mcq], in generation order. Null for [ExamItemType.shortAnswer].
+  final List<ExamOption>? options;
+
+  /// What the student sent — an option id for [ExamItemType.mcq] — or null when unanswered.
+  final String? submittedAnswer;
+
+  /// The right option's id for [ExamItemType.mcq]; null for [ExamItemType.shortAnswer].
+  final String? correctOptionId;
+
+  /// The right answer as text: the right option's text, or the short-answer key.
+  final String correctAnswer;
+  final bool isCorrect;
+  final ExamGradingMethod gradedBy;
+
+  /// Why the right answer is right. Null for exams generated before explanations existed — the
+  /// review simply leaves it out.
+  final String? explanation;
+  final ExamCitation citation;
+
+  /// What the student answered, as text: the chosen option's text for [ExamItemType.mcq] (its id
+  /// when the option is somehow missing), the typed answer otherwise; null when unanswered.
+  String? get submittedAnswerText {
+    final answer = submittedAnswer;
+    if (answer == null || type != ExamItemType.mcq) return answer;
+    for (final option in options ?? const <ExamOption>[]) {
+      if (option.id == answer) return option.text;
+    }
+    return answer;
+  }
+
+  factory ExamReviewItem.fromJson(Map<String, Object?> json) {
+    final optionsJson = json['options'] as List<Object?>?;
+    final explanation = (json['explanation'] as String?)?.trim();
+    return ExamReviewItem(
+      itemId: json['item_id']! as String,
+      order: json['order']! as int,
+      type: examItemTypeFromWire(json['type']! as String),
+      prompt: json['prompt']! as String,
+      options: optionsJson
+          ?.map((option) => ExamOption.fromJson(option! as Map<String, Object?>))
+          .toList(),
+      submittedAnswer: json['submitted_answer'] as String?,
+      correctOptionId: json['correct_option_id'] as String?,
+      correctAnswer: json['correct_answer']! as String,
+      isCorrect: json['is_correct']! as bool,
+      gradedBy: examGradingMethodFromWire(json['graded_by'] as String?),
+      explanation: explanation == null || explanation.isEmpty ? null : explanation,
+      citation: ExamCitation.fromJson(json['citation']! as Map<String, Object?>),
+    );
+  }
+}
+
+/// The exam's scoring report, available once submitted: overall score, a per-topic breakdown
+/// with study links for anything weak, and a per-question review.
 class ExamReport {
   const ExamReport({
     required this.correctCount,
     required this.totalItems,
     required this.percentage,
     required this.topics,
+    this.items = const [],
   });
 
   final int correctCount;
@@ -177,6 +274,9 @@ class ExamReport {
   final int percentage;
   final List<ExamTopicReport> topics;
 
+  /// Every question, in exam order. Empty against a server that predates the review.
+  final List<ExamReviewItem> items;
+
   factory ExamReport.fromJson(Map<String, Object?> json) => ExamReport(
     correctCount: json['correct_count']! as int,
     totalItems: json['total_items']! as int,
@@ -184,5 +284,10 @@ class ExamReport {
     topics: (json['topics']! as List<Object?>)
         .map((topic) => ExamTopicReport.fromJson(topic! as Map<String, Object?>))
         .toList(),
+    items:
+        (json['items'] as List<Object?>?)
+            ?.map((item) => ExamReviewItem.fromJson(item! as Map<String, Object?>))
+            .toList() ??
+        const [],
   );
 }
