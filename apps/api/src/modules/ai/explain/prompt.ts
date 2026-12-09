@@ -1,6 +1,6 @@
 import { newBoundary, sourceBlock } from "../ask/prompt";
 import { AI_EXPLAIN_LEVELS } from "../config";
-import { PLAIN_TEXT_RULE, SOURCE_LANGUAGE_RULE } from "../language";
+import { MATH_TEXT_RULE, SOURCE_LANGUAGE_RULE } from "../language";
 
 import type { LoadedExplainChunk } from "./materials";
 
@@ -19,6 +19,9 @@ import type { LoadedExplainChunk } from "./materials";
  * the model rephrases the passage in language a reader of that level can follow while staying
  * faithful to every claim. The grounding validator (`grounding.ts`) then checks, deterministically,
  * that every sentence of the rewrite still shares the source's vocabulary.
+ *
+ * Formulas are LaTeX (`MATH_TEXT_RULE`): the mobile explain card renders them like Ask AI does. No
+ * graphs here: a rewrite of one passage has no data of its own to plot.
  */
 
 export type ExplainLevel = (typeof AI_EXPLAIN_LEVELS)[number];
@@ -70,7 +73,7 @@ function explainSystemPrompt(boundary: string, level: ExplainLevel): string {
     "   its content.",
     "",
     `Language: ${SOURCE_LANGUAGE_RULE}`,
-    `Formatting: ${PLAIN_TEXT_RULE}`,
+    `Formatting: ${MATH_TEXT_RULE}`,
   ].join("\n");
 }
 
