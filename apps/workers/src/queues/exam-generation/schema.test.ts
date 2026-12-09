@@ -112,6 +112,35 @@ describe("exam item schema", () => {
     );
   });
 
+  test("keeps a trimmed explanation on either item type", () => {
+    const result = examGenerationSchema.safeParse([
+      validMcq({ explanation: "  Light energy becomes chemical energy in glucose. " }),
+      validShortAnswer({ explanation: "Plants make glucose from light." }),
+    ]);
+    expect(result.success).toBe(true);
+    expect(result.data!.map((item) => item.explanation)).toEqual([
+      "Light energy becomes chemical energy in glucose.",
+      "Plants make glucose from light.",
+    ]);
+  });
+
+  test("an absent, null or blank explanation becomes null instead of failing the exam", () => {
+    const result = examGenerationSchema.safeParse([
+      validMcq(),
+      validShortAnswer({ explanation: null }),
+      validShortAnswer({ explanation: "   " }),
+    ]);
+    expect(result.success).toBe(true);
+    expect(result.data!.map((item) => item.explanation)).toEqual([null, null, null]);
+  });
+
+  test("rejects an explanation that is not text or is far too long", () => {
+    expect(examGenerationSchema.safeParse([validMcq({ explanation: 42 })]).success).toBe(false);
+    expect(
+      examGenerationSchema.safeParse([validShortAnswer({ explanation: "x".repeat(601) })]).success,
+    ).toBe(false);
+  });
+
   test("rejects an empty prompt", () => {
     expect(examGenerationSchema.safeParse([validMcq({ prompt: "   " })]).success).toBe(false);
   });

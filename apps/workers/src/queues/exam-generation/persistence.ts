@@ -85,7 +85,7 @@ export async function persistExamItemsAndMarkReady(
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO app.exam_items (
         school_id, exam_session_id, item_order, item_type, prompt,
-        correct_option_id, correct_answer, material_chunk_id
+        correct_option_id, correct_answer, material_chunk_id, explanation
       ) VALUES (
         ${input.schoolId}::uuid,
         ${input.examSessionId}::uuid,
@@ -94,7 +94,8 @@ export async function persistExamItemsAndMarkReady(
         ${item.prompt},
         ${correctOptionId},
         ${correctAnswer},
-        ${source.chunkId}::uuid
+        ${source.chunkId}::uuid,
+        ${item.explanation}
       )
       RETURNING id
     `;
