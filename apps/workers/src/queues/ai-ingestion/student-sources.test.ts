@@ -18,6 +18,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
+import { materialPageImageKey, materialPageImagePrefix } from "@studafy/constants";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import postgres from "postgres";
@@ -446,9 +447,14 @@ describeDb("retention and erasure of a student's own sources", () => {
       fileName: "fresh.pdf",
       mimeType: "application/pdf",
     });
+    // Pages Ask AI answers cited from each, rendered on demand: no column records them.
+    const oldPage = materialPageImageKey(school.schoolId, old.id, 2);
+    const freshPage = materialPageImageKey(school.schoolId, fresh.id, 2);
     const objects = new Map<string, number>([
       [old.storageKey, 2048],
       [fresh.storageKey, 2048],
+      [oldPage, 512],
+      [freshPage, 512],
     ]);
 
     const result = await purgeAbandonedMaterials(sql, {
@@ -456,10 +462,13 @@ describeDb("retention and erasure of a student's own sources", () => {
       remove: async (key) => {
         objects.delete(key);
       },
+      list: async (prefix) => [...objects.keys()].filter((key) => key.startsWith(prefix)),
     });
     expect(result.expiredPersonalSources).toBeGreaterThanOrEqual(1);
     expect(objects.has(old.storageKey)).toBe(false);
     expect(objects.has(fresh.storageKey)).toBe(true);
+    expect(objects.has(oldPage)).toBe(false);
+    expect(objects.has(freshPage)).toBe(true);
     const left = await asSystem(
       school.schoolId,
       (tx) => tx<{ id: string }[]>`
@@ -489,6 +498,8 @@ describeDb("retention and erasure of a student's own sources", () => {
       }),
     );
     expect(erased.storageKeys).toEqual([mine.storageKey]);
+    // And the prefix of the pages rendered from it, for the DSR processor to empty after commit.
+    expect(erased.storagePrefixes).toEqual([materialPageImagePrefix(school.schoolId, mine.id)]);
     expect(erased.redacted).toEqual([
       { table: "materials", action: "hard_deleted", columns: [], rows: 1 },
     ]);

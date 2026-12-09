@@ -8,6 +8,7 @@
  * is set (and migrated).
  */
 
+import { materialPageImageKey } from "@studafy/constants";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import postgres from "postgres";
@@ -172,6 +173,60 @@ describe("orphaned files in the storage reconciliation", () => {
       expect(await readMeterBytes(schoolId)).toBe(13_500);
     },
   );
+});
+
+/** A material of `schoolId` (a student's own AI source: the fewest rows to seed). */
+async function seedMaterial(schoolId: string): Promise<string> {
+  return db!.begin(async (tx) => {
+    await tx.unsafe("SET LOCAL ROLE studafy_admin");
+    await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+    const tag = crypto.randomUUID().slice(0, 8);
+    const [user] = await tx<{ id: string }[]>`
+      INSERT INTO app.users (school_id, email, normalized_email, display_name, status)
+      VALUES (${schoolId}::uuid, ${`s-${tag}@t.local`}, ${`s-${tag}@t.local`}, 'Student', 'active')
+      RETURNING id
+    `;
+    const [student] = await tx<{ id: string }[]>`
+      INSERT INTO app.students (school_id, user_id, admission_number, first_name, last_name, status)
+      VALUES (${schoolId}::uuid, ${user!.id}::uuid, ${`ADM-${tag}`}, 'Sara', 'Student', 'enrolled')
+      RETURNING id
+    `;
+    const [material] = await tx<{ id: string }[]>`
+      INSERT INTO app.materials (
+        school_id, class_id, source_kind, owner_student_id, uploaded_by_user_id,
+        last_edited_by_user_id, title, storage_key, original_file_name, mime_type, size_bytes,
+        ingest_status, ingested_at
+      ) VALUES (
+        ${schoolId}::uuid, NULL, 'personal', ${student!.id}::uuid, ${user!.id}::uuid,
+        ${user!.id}::uuid, 'Notes', ${`permanent/${schoolId}/${crypto.randomUUID()}/notes.pdf`},
+        'notes.pdf', 'application/pdf', 2048, 'ready', now()
+      )
+      RETURNING id
+    `;
+    return material!.id;
+  });
+}
+
+describe("rendered page images (the pages Ask AI answers cite)", () => {
+  dbTest("are kept while their material exists, and are orphans once it is gone", async () => {
+    const schoolId = await seedSchoolWithExpenseKey((id) => `permanent/${id}/receipt/r.pdf`);
+    const materialId = await seedMaterial(schoolId);
+    const deletedMaterialId = crypto.randomUUID();
+    const storage = new FakeStorage();
+    const live = materialPageImageKey(schoolId, materialId, 3);
+    const dead = materialPageImageKey(schoolId, deletedMaterialId, 3);
+    storage.put(live, 700, 30);
+    storage.put(dead, 900, 30);
+
+    const result = await runStorageQuotaReconciliation(db!, storage, silentLogger, {
+      now: NOW,
+      removeOrphans: true,
+    });
+
+    expect(result.orphans).toBeGreaterThanOrEqual(1);
+    expect(storage.removed).toEqual([dead]);
+    expect(storage.objects.has(live)).toBe(true);
+  });
 });
 
 describe("orphan removal switch", () => {
