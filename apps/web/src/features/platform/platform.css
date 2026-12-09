@@ -514,3 +514,25 @@ section.platform-stack {
   flex: 1 1 20rem;
   margin: 0;
 }
+
+/* A setting the platform needs is missing (PlatformSettingsPage's onboarding inbox). */
+.platform-warning {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin-block-end: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.platform-warning p {
+  margin: 0;
+}
+
+.platform-warning__title {
+  font-weight: var(--font-weight-semibold);
+}

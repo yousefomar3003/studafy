@@ -1,4 +1,4 @@
-import { Button, Checkbox, Modal, Table, useToast } from "@studafy/ui";
+import { Button, Card, Checkbox, Modal, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { apiErrorDescription } from "../../../lib/api-error";
@@ -47,7 +47,9 @@ function parseIsoDate(value: string): Date {
  * School years & terms (`/portal/principal/years`), gated on `timetable:manage` (ORG_ADMIN,
  * PRINCIPAL): every academic year with its terms, adding and correcting them, and starting a new
  * year. Starting one (rollover) closes the current year and marks every enrolment in it completed,
- * so it sits behind its own confirmation. Every row offers Edit and Delete; only a planned year or
+ * so it sits behind its own confirmation. While the school has no current year, a prompt above the
+ * table offers to start the planned one: a created year only counts once it is started (the setup
+ * guide's year step among them). Every row offers Edit and Delete; only a planned year or
  * term can be deleted, and the delete dialog says why when one cannot.
  */
 export default function SchoolYearsPage() {
@@ -67,6 +69,11 @@ export default function SchoolYearsPage() {
 
   const yearList = [...(years.data ?? [])].sort((a, b) => b.starts_on.localeCompare(a.starts_on));
   const activeYear = yearList.find((year) => year.status === "active");
+  // No current year yet (a new school's first year was only created): the earliest planned year
+  // waits to be started, and nothing that uses "the current year" counts it until it is.
+  const yearToStart = activeYear
+    ? undefined
+    : yearList.filter((year) => year.status === "planned").at(-1);
   const selected =
     yearList.find((year) => year.id === pickedYearId) ?? pickCurrentYear(yearList) ?? undefined;
   const terms = useTerms(selected?.id);
@@ -141,6 +148,24 @@ export default function SchoolYearsPage() {
         <h1>{t("principal.years.title")}</h1>
       </div>
       <p>{t("principal.years.description")}</p>
+
+      {yearToStart ? (
+        <div className="sections-page__block">
+          <Card as="section" aria-labelledby="years-start-heading">
+            <Card.Header>
+              <h2 id="years-start-heading">
+                {t("principal.years.startPrompt.title", { name: yearToStart.name })}
+              </h2>
+            </Card.Header>
+            <Card.Body>
+              <p>{t("principal.years.startPrompt.body", { name: yearToStart.name })}</p>
+              <Button type="button" onClick={() => openRollover(yearToStart)}>
+                {t("principal.years.rollover.start")}
+              </Button>
+            </Card.Body>
+          </Card>
+        </div>
+      ) : null}
 
       <section className="sections-page__block" aria-labelledby="years-heading">
         <div className="sections-page__head">

@@ -6,6 +6,12 @@ import { withTenantTx } from "../../db/tenant-tx";
 import { decodeKeysetCursor, encodeKeysetCursor } from "../../lib/keyset-cursor";
 import { likeContains } from "../../lib/sql/like";
 import { emitAuditLog } from "../../middleware/auditEmitter";
+import {
+  assertEmailAvailable,
+  emailTakenError,
+  isUniqueViolationOn,
+  USERS_EMAIL_UNIQUE,
+} from "../auth/invitation/email-availability";
 import { MEMBER_PASSWORD_ROLES } from "../auth/services/member-password-service";
 import { adminRevokeUserSessions, REVOCATION_REASONS } from "../auth/services/revocation-service";
 
@@ -335,6 +341,10 @@ export async function createUser(
   const email = params.email?.trim() || null;
   const normalizedEmail = email?.toLowerCase() ?? null;
 
+  // 409 for an email already on an account or an open invitation in this school, instead of the
+  // unique index's 500; the catch below covers a concurrent create that slips between the two.
+  if (normalizedEmail) await assertEmailAvailable(tx, normalizedEmail);
+
   const [row] = await tx<{ id: string }[]>`
     INSERT INTO app.users (school_id, email, normalized_email, display_name, phone, status)
     VALUES (
@@ -346,7 +356,10 @@ export async function createUser(
       'invited'::app.user_status
     )
     RETURNING id
-  `;
+  `.catch((error: unknown) => {
+    if (isUniqueViolationOn(error, USERS_EMAIL_UNIQUE)) throw emailTakenError();
+    throw error;
+  });
 
   if (!row) {
     throw new HTTPException(500, { message: "Failed to create user" });

@@ -122,6 +122,12 @@ export interface LlmGenerateInput {
   userId?: string;
   /** Breaker key — one circuit per school. Omitted when no breaker is wired in. */
   circuitKey?: string;
+  /**
+   * stream(): the caller's cancellation (the client closed the connection). Aborting it cancels
+   * the upstream request, so a stopped answer stops costing tokens, and ends the stream with a
+   * `done` event carrying what arrived (stop reason `"cancelled"`), like a truncated stream.
+   */
+  signal?: AbortSignal;
 }
 
 export interface LlmGeneration {
@@ -288,7 +294,12 @@ interface ChunkReader {
 /** The deadlines of one stream: whichever fires first names the timeout. */
 interface StreamDeadline {
   controller: AbortController;
-  reason: "connect" | "idle" | "total" | null;
+  reason: "connect" | "idle" | "total" | "cancelled" | null;
+}
+
+/** The codebase's four-characters-per-token estimate, for usage a provider never reported. */
+function estimateTokens(chars: number): number {
+  return Math.ceil(chars / 4);
 }
 
 /** `promise`, or a rejection as soon as `signal` aborts -- whichever comes first. */
@@ -408,8 +419,13 @@ export class AnthropicProvider implements LlmProvider {
     };
     const connectTimer = setTimeout(abortFor("connect"), this.timeoutMs);
     const totalTimer = setTimeout(abortFor("total"), this.streamTotalTimeoutMs);
+    const onCallerAbort = abortFor("cancelled");
+    if (input.signal?.aborted) onCallerAbort();
+    else input.signal?.addEventListener("abort", onCallerAbort, { once: true });
 
     try {
+      // Cancelled before the request went out: nothing was asked for, so nothing to report.
+      if (input.signal?.aborted) return;
       let response: Response;
       try {
         response = await this.fetchFn(this.endpoint(), {
@@ -419,6 +435,8 @@ export class AnthropicProvider implements LlmProvider {
           signal: controller.signal,
         });
       } catch (error) {
+        // The caller left while the request was in flight: no answer was received to report.
+        if (input.signal?.aborted) return;
         throw this.transportError(error, controller, input);
       } finally {
         clearTimeout(connectTimer);
@@ -431,10 +449,11 @@ export class AnthropicProvider implements LlmProvider {
 
       yield* this.apiFormat === "openai-compatible"
         ? this.readOpenAiSse(response.body, input, deadline)
-        : this.readSse(response.body, deadline);
+        : this.readSse(response.body, input, deadline);
     } finally {
       clearTimeout(connectTimer);
       clearTimeout(totalTimer);
+      input.signal?.removeEventListener("abort", onCallerAbort);
     }
   }
 
@@ -447,8 +466,12 @@ export class AnthropicProvider implements LlmProvider {
     const { signal } = deadline.controller;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let onAbort: (() => void) | undefined;
-    const stalled = new Promise<never>((_, reject) => {
-      onAbort = () => reject(this.streamTimeoutError(deadline));
+    const stalled = new Promise<Chunk>((resolve, reject) => {
+      // The caller's cancellation is not a failure: end the body so the reader reports what arrived.
+      onAbort = () =>
+        deadline.reason === "cancelled"
+          ? resolve({ done: true })
+          : reject(this.streamTimeoutError(deadline));
       if (signal.aborted) {
         onAbort();
         return;
@@ -627,6 +650,7 @@ export class AnthropicProvider implements LlmProvider {
    */
   private async *readSse(
     body: ReadableStream<Uint8Array>,
+    input: LlmGenerateInput,
     deadline: StreamDeadline,
   ): AsyncGenerator<LlmStreamEvent> {
     const reader = body.getReader();
@@ -691,13 +715,20 @@ export class AnthropicProvider implements LlmProvider {
         }
       }
 
-      // A truncated stream (no message_stop) still yields what it received.
+      // A truncated stream (no message_stop) still yields what it received. A cancelled one never
+      // got the final output count (it arrives with message_delta), so it is estimated rather than
+      // committing zero for tokens the provider did generate.
       if (!finished) {
+        const cancelled = deadline.reason === "cancelled";
+        if (cancelled) {
+          inputTokens ||= estimateTokens((input.system?.length ?? 0) + input.prompt.length);
+          outputTokens ||= estimateTokens(text.length);
+        }
         yield {
           type: "done",
           text,
           usage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
-          stopReason,
+          stopReason: cancelled ? "cancelled" : stopReason,
           model: model ?? "unknown",
         };
       }
@@ -726,14 +757,14 @@ export class AnthropicProvider implements LlmProvider {
     let model: string | null = null;
 
     const done = (): LlmStreamEvent => {
-      const estimate = (chars: number): number => Math.ceil(chars / 4);
       const final = usage ?? {
-        inputTokens: estimate((input.system?.length ?? 0) + input.prompt.length),
-        outputTokens: estimate(text.length),
+        inputTokens: estimateTokens((input.system?.length ?? 0) + input.prompt.length),
+        outputTokens: estimateTokens(text.length),
         totalTokens: 0,
       };
       final.totalTokens = final.inputTokens + final.outputTokens;
-      return { type: "done", text, usage: final, stopReason, model: model ?? input.model };
+      const reason = deadline.reason === "cancelled" ? "cancelled" : stopReason;
+      return { type: "done", text, usage: final, stopReason: reason, model: model ?? input.model };
     };
 
     try {

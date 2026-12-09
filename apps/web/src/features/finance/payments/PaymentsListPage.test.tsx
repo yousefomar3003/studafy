@@ -1,3 +1,4 @@
+import { DATE_FILTER_SETTLE_MS } from "@studafy/ui";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
@@ -88,6 +89,28 @@ describe("PaymentsListPage", () => {
         offset: 0,
       }),
     );
+  });
+
+  test("typing a date reloads the list once, and clearing it reloads at once", async () => {
+    const Page = await loadPage();
+    await renderFinance(<Page />);
+    await screen.findByText("Omar Saleh");
+    const listCalls = () =>
+      getMock.mock.calls.filter(([path]) => path === "/api/finance/payments").length;
+    const before = listCalls();
+    const from = screen.getByLabelText("Paid from");
+
+    // What the browser reports while the year is typed one digit at a time.
+    for (const value of ["0002-10-01", "0020-10-01", "0202-10-01", "2026-10-01"]) {
+      fireEvent.change(from, { target: { value } });
+    }
+    await waitFor(() => expect(lastQuery()).toMatchObject({ date_from: "2026-10-01" }));
+    await new Promise((resolve) => setTimeout(resolve, DATE_FILTER_SETTLE_MS));
+    expect(listCalls()).toBe(before + 1);
+
+    fireEvent.change(from, { target: { value: "" } });
+    await waitFor(() => expect(listCalls()).toBe(before + 2));
+    expect(lastQuery().date_from).toBeUndefined();
   });
 
   test("finance asks to reverse a confirmed payment, with a reason", async () => {

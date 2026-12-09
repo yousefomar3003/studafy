@@ -1,5 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 
+import { findUnavailableEmails } from "./email-availability";
+
 import type { BulkInviteStatus, BulkInviteRecipientStatus } from "./schemas";
 import type { Role } from "@studafy/constants";
 import type { JSONValue, TransactionSql } from "postgres";
@@ -46,26 +48,45 @@ interface RecipientInput {
 // Service functions
 // ---------------------------------------------------------------------------
 
+export interface CreatedBulkInvite {
+  batch: BulkInviteRecord;
+  /**
+   * Emails left out because the same address (ignoring case and surrounding spaces) appears
+   * earlier in the request, as they were typed. That address is invited once.
+   */
+  duplicateEmails: string[];
+}
+
 /**
- * Create a bulk invitation batch. Inserts the bulk_invites record and all recipients
- * in pending state. Returns the batch for immediate queue dispatch.
+ * Create a bulk invitation batch. Inserts the bulk_invites record and one recipient per distinct
+ * email. Returns the batch for immediate queue dispatch.
+ *
+ * An email the school already has is never invited (the same rule as a single invitation): its
+ * recipient row is written as `failed` with the reason code as its `error_message` --
+ * USER_EMAIL_DUPLICATE for an account in this school, INVITATION_ALREADY_PENDING for an open
+ * invitation -- so the worker skips it and sends no email. The worker checks again before it
+ * sends, for anything that changed in between.
  */
 export async function createBulkInvite(
   tx: TransactionSql,
   schoolId: string,
   userId: string,
   params: { role: Role; expiryDays?: number; recipients: RecipientInput[] },
-): Promise<BulkInviteRecord> {
+): Promise<CreatedBulkInvite> {
   const expiryDays = params.expiryDays ?? 7;
   const normalizedRecipients = params.recipients.map((r) => ({
     email: r.email,
     normalizedEmail: r.email.toLowerCase().trim(),
   }));
 
-  // Deduplicate by normalized email within this request.
+  // Deduplicate by normalized email within this request; the extras are reported, not invited.
   const seen = new Set<string>();
+  const duplicateEmails: string[] = [];
   const unique = normalizedRecipients.filter((r) => {
-    if (seen.has(r.normalizedEmail)) return false;
+    if (seen.has(r.normalizedEmail)) {
+      duplicateEmails.push(r.email);
+      return false;
+    }
     seen.add(r.normalizedEmail);
     return true;
   });
@@ -74,18 +95,28 @@ export async function createBulkInvite(
     throw new HTTPException(400, { message: "All recipient emails are duplicates." });
   }
 
-  // Insert the batch.
+  const unavailable = await findUnavailableEmails(
+    tx,
+    unique.map((r) => r.normalizedEmail),
+  );
+  const rows = unique.map((r) => ({
+    email: r.email,
+    reason: unavailable.get(r.normalizedEmail) ?? null,
+  }));
+
+  // Insert the batch. Skipped recipients count as failed from the start.
   const [batch] = await tx<BulkInviteRecord[]>`
     INSERT INTO app.bulk_invites (
       school_id, created_by, role, expiry_days,
-      target_mode, total_count
+      target_mode, total_count, failed_count
     ) VALUES (
       ${schoolId},
       ${userId},
       ${params.role}::app.user_role,
       ${expiryDays},
       'explicit',
-      ${unique.length}
+      ${unique.length},
+      ${unavailable.size}
     )
     RETURNING id, school_id, created_by, status, role, expiry_days,
               target_mode, target_ref, total_count, sent_count, failed_count,
@@ -97,16 +128,21 @@ export async function createBulkInvite(
   }
 
   // Insert recipients in batches of 100.
-  for (let i = 0; i < unique.length; i += 100) {
-    const chunk = unique.slice(i, i + 100);
+  for (let i = 0; i < rows.length; i += 100) {
+    const chunk = rows.slice(i, i + 100);
     await tx`
-      INSERT INTO app.bulk_invite_recipients (bulk_invite_id, school_id, email, normalized_email)
-      SELECT ${batch.id}::uuid, ${schoolId}, value->>'email', LOWER(TRIM(value->>'email'))
+      INSERT INTO app.bulk_invite_recipients (
+        bulk_invite_id, school_id, email, normalized_email, status, error_message
+      )
+      SELECT ${batch.id}::uuid, ${schoolId}, value->>'email', LOWER(TRIM(value->>'email')),
+             CASE WHEN value->>'reason' IS NULL THEN 'pending' ELSE 'failed' END
+               ::app.bulk_invite_recipient_status,
+             value->>'reason'
       FROM jsonb_array_elements(${tx.json(chunk as unknown as JSONValue)}::jsonb) AS value
     `;
   }
 
-  return batch;
+  return { batch, duplicateEmails };
 }
 
 /**

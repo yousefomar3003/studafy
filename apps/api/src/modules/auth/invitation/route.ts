@@ -7,6 +7,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 
+import { assertEmailAvailable } from "./email-availability";
 import {
   createInvitationBodySchema,
   createInvitationResponseSchema,
@@ -40,7 +41,10 @@ const createInvitationRoute = createRoute({
     "Issues a new invitation for a given email and role. Returns a one-time-use token that " +
     "must be delivered to the invitee (e.g. via email). The raw token is never persisted " +
     "server-side; only its SHA-256 hash is stored. An `invitation.sent` event is emitted " +
-    "into the outbox for downstream email dispatch.",
+    "into the outbox for downstream email dispatch. 409 USER_EMAIL_DUPLICATE when an account in " +
+    "this school already has the email; 409 INVITATION_ALREADY_PENDING when the email already has " +
+    "an invitation that is neither accepted nor revoked (resend it with " +
+    "`/api/invitations/{id}/regenerate` instead). A refused request emails no one.",
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -248,6 +252,10 @@ export function invitationRoutes(db: Database, _logger: Logger): OpenAPIHono<App
       db,
       { schoolId: auth.schoolId, userId: auth.userId },
       async (tx) => {
+        // An admin inviting from the dashboard never re-invites an existing account or stacks a
+        // second invitation: both are refused before anything is written or emailed.
+        await assertEmailAvailable(tx, body.email.toLowerCase().trim());
+
         const service = createInvitationService({
           defaultExpiryDays: 7,
         });

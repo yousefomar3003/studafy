@@ -7,6 +7,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { answersFromDrafts, RecordsFormSection } from "../../records/RecordsFormSection";
 import { ChildrenPicker } from "../people-links/LinkPickers";
 
+import { emailConflictKey } from "./emailConflict";
 import { useCreateUser } from "./mutations";
 import { ASSIGNABLE_ROLES, createUserSchema, fieldErrors, ROLE_LABEL_KEYS } from "./schema";
 
@@ -119,6 +120,12 @@ export function CreateUserModal({
           handleClose();
         },
         onError: (error) => {
+          // An email the school already has is explained on the field, and the form stays open.
+          const conflictKey = emailConflictKey(error);
+          if (conflictKey) {
+            setErrors({ email: conflictKey });
+            return;
+          }
           show({
             variant: "error",
             title: t("adminPeople.users.create.error"),

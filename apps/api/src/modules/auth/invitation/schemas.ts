@@ -294,6 +294,17 @@ export const bulkInviteResponseSchema = z
   })
   .openapi("BulkInviteResponse");
 
+export const bulkInviteCreateResponseSchema = bulkInviteResponseSchema
+  .extend({
+    duplicate_emails: z.array(z.string()).openapi({
+      description:
+        "Emails left out because the same address (ignoring case and surrounding spaces) " +
+        "appears earlier in the list, as they were sent. That address is invited once.",
+      example: ["Student@Example.com"],
+    }),
+  })
+  .openapi("BulkInviteCreateResponse");
+
 export const bulkInviteRecipientSchema = z
   .object({
     id: z.string().uuid().openapi({ description: "Recipient row identifier." }),
@@ -307,7 +318,13 @@ export const bulkInviteRecipientSchema = z
     error_message: z
       .string()
       .nullable()
-      .openapi({ description: "Failure reason (null on success)." }),
+      .openapi({
+        description:
+          "Failure reason (null on success). A recipient the school already has is skipped " +
+          "with status `failed` and no email, and this is its reason code: " +
+          "`USER_EMAIL_DUPLICATE` (an account in this school has the email) or " +
+          "`INVITATION_ALREADY_PENDING` (an invitation to it is neither accepted nor revoked).",
+      }),
     created_at: z.string().datetime().openapi({ description: "Row creation timestamp." }),
     updated_at: z.string().datetime().openapi({ description: "Last state change." }),
   })

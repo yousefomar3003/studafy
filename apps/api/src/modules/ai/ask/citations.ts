@@ -1,3 +1,5 @@
+import { proseOnly } from "./answer-text";
+
 import type { GroundedSource } from "./prompt";
 
 /**
@@ -33,14 +35,18 @@ export interface Citation {
  * This is the raw extractor: it accepts any positive integer and leaves the resolve/validate step
  * to {@link resolveCitations}, which bounds the ids against the actual source set. Negative and
  * zero ids are dropped here because no source order can ever be valid for them.
+ *
+ * Only the prose is read: a formula (`$\sqrt[3]{x}$`) or a graph block (`"values":[4]`) can hold a
+ * bracketed number that is not a citation (see `answer-text.ts`).
  */
 export function parseCitationOrders(text: string): number[] {
   const orders: number[] = [];
   const seen = new Set<number>();
   const pattern = /\[(\d+)\]/g;
+  const prose = proseOnly(text);
 
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text)) !== null) {
+  while ((match = pattern.exec(prose)) !== null) {
     const order = Number(match[1]);
     if (order >= 1 && !seen.has(order)) {
       seen.add(order);

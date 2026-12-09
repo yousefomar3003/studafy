@@ -199,12 +199,22 @@ function sentenceIsGrounded(
  */
 export class ExplainGenerationInvalidError extends Error {}
 
+/**
+ * LaTeX command names (`\frac`, `\sqrt`, `\times`) are notation, not vocabulary: the explanation
+ * writes formulas in LaTeX (`MATH_TEXT_RULE`) and the passage it rewrites does not, so a formula
+ * sentence would otherwise fail on "frac". Only the command names go; the words a formula holds
+ * (`\text{speed}`) still have to come from the passage.
+ */
+function withoutLatexCommands(text: string): string {
+  return text.replace(/\\[A-Za-z]+/g, " ");
+}
+
 /** The first ungrounded sentence, or null when every sentence of the explanation is grounded. */
 export function firstUngroundedSentence(explanation: string, sourceText: string): string | null {
   const sourceWords = significantWords(sourceText);
   if (sourceWords.length === 0) return null;
 
-  for (const sentence of explanation.split(/[.!?]+/)) {
+  for (const sentence of withoutLatexCommands(explanation).split(/[.!?]+/)) {
     const words = significantWords(sentence);
     if (!sentenceIsGrounded(words, sourceWords)) return sentence.trim();
   }

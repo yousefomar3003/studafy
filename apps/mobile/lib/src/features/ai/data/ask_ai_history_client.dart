@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api/api_exception.dart';
 
+import '../../messaging/domain/messaging.dart' show decodeHtmlEntities;
 import '../domain/ask_ai_conversation.dart';
 import '../domain/ask_ai_history.dart';
 
@@ -65,10 +66,12 @@ class AskAiHistoryClient {
           for (final item in raw)
             if (item is Map<String, dynamic>)
               AskAiTurn(
-                question: item['question'] as String? ?? '',
+                // Stored turns come back HTML-escaped by the server's sanitizer (`<` as `&lt;`),
+                // which a formula like `$x < 3$` would otherwise show literally.
+                question: decodeHtmlEntities(item['question'] as String? ?? ''),
                 answer: AskAiAnswerComplete(
                   messageId: item['id']! as String,
-                  text: item['answer'] as String? ?? '',
+                  text: decodeHtmlEntities(item['answer'] as String? ?? ''),
                   citations: _citations(item['citations']),
                 ),
               ),

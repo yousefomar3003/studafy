@@ -1,9 +1,12 @@
+import { ApiError } from "@studafy/api-client";
 import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter, useLocation } from "react-router-dom";
+
+import { i18next } from "../../../lib/i18n/i18next";
 
 import type { ComponentType } from "react";
 
@@ -85,6 +88,31 @@ async function renderPage(initialEntry = "/portal/accounts") {
       </ToastProvider>
     </QueryClientProvider>,
   );
+}
+
+/** The 409 the API answers an email the school already has with. */
+function conflict(code: string) {
+  return new ApiError({
+    status: 409,
+    title: "Conflict",
+    code: code as ApiError["code"],
+    detail: "refused",
+    instance: null,
+    type: null,
+    request_id: null,
+    problem: null,
+  });
+}
+
+async function submitInvite(email: string) {
+  const form = await screen.findByRole("form", {
+    name: /Invite an admin, principal or finance staff member|دعوة مسؤول/,
+  });
+  // The list must have loaded for a refused invite to find the invitation it collided with.
+  await screen.findByText("money@alpha.test");
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: email } });
+  fireEvent.submit(form);
+  return form;
 }
 
 afterEach(() => {
@@ -182,5 +210,84 @@ describe("StaffAccountsPage", () => {
 
     const email = await screen.findByRole("textbox", { name: /email/i });
     expect(document.activeElement).not.toBe(email);
+  });
+
+  describe("an email the school already has", () => {
+    test("an existing member is explained on the field, with no resend offered", async () => {
+      postMock.mockImplementationOnce(() => Promise.reject(conflict("USER_EMAIL_DUPLICATE")));
+      await renderPage();
+      const form = await submitInvite("head@alpha.test");
+
+      expect(
+        await within(form).findByText(
+          "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
+        ),
+      ).toBeTruthy();
+      expect(within(form).queryByRole("button", { name: "Resend invitation" })).toBeNull();
+      expect(screen.queryByText("Couldn't send the invitation.")).toBeNull();
+    });
+
+    test("a pending invitation offers to resend it instead", async () => {
+      postMock.mockImplementationOnce(() => Promise.reject(conflict("INVITATION_ALREADY_PENDING")));
+      await renderPage();
+      const form = await submitInvite("Money@Alpha.test");
+
+      expect(
+        await within(form).findByText(
+          "This email has already been invited and hasn't accepted yet.",
+        ),
+      ).toBeTruthy();
+      fireEvent.click(within(form).getByRole("button", { name: "Resend invitation" }));
+      await waitFor(() =>
+        expect(postMock).toHaveBeenCalledWith("/api/invitations/{id}/regenerate", {
+          params: { path: { id: PENDING_ID } },
+        }),
+      );
+      await waitFor(() =>
+        expect(within(form).queryByRole("button", { name: "Resend invitation" })).toBeNull(),
+      );
+    });
+
+    test("a pending invitation not in this list is still explained, without a resend", async () => {
+      postMock.mockImplementationOnce(() => Promise.reject(conflict("INVITATION_ALREADY_PENDING")));
+      await renderPage();
+      const form = await submitInvite("teacher@alpha.test");
+
+      expect(
+        await within(form).findByText(
+          "This email has already been invited and hasn't accepted yet.",
+        ),
+      ).toBeTruthy();
+      expect(within(form).queryByRole("button", { name: "Resend invitation" })).toBeNull();
+    });
+
+    test("in Arabic, both messages and the resend action are translated", async () => {
+      await i18next.changeLanguage("ar");
+      try {
+        postMock.mockImplementationOnce(() => Promise.reject(conflict("USER_EMAIL_DUPLICATE")));
+        await renderPage();
+        let form = await submitInvite("head@alpha.test");
+        expect(
+          await within(form).findByText(
+            "يستخدم أحد أعضاء مدرستك هذا البريد الإلكتروني بالفعل، فلا حاجة إلى دعوته. يمكنك إدارة حسابه من صفحة الإدارة.",
+          ),
+        ).toBeTruthy();
+        cleanup();
+
+        postMock.mockImplementationOnce(() =>
+          Promise.reject(conflict("INVITATION_ALREADY_PENDING")),
+        );
+        await renderPage();
+        form = await submitInvite("money@alpha.test");
+        expect(
+          await within(form).findByText(
+            "تمت دعوة هذا البريد الإلكتروني بالفعل ولم تُقبل الدعوة بعد.",
+          ),
+        ).toBeTruthy();
+        expect(within(form).getByRole("button", { name: "إعادة إرسال الدعوة" })).toBeTruthy();
+      } finally {
+        await i18next.changeLanguage("en");
+      }
+    });
   });
 });

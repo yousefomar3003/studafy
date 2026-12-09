@@ -20,6 +20,7 @@ import {
 } from "./bulk-invite-service";
 import {
   bulkInviteBodySchema,
+  bulkInviteCreateResponseSchema,
   bulkInviteIdPathParams,
   bulkInviteListResponseSchema,
   bulkInviteRecipientsQuerySchema,
@@ -75,7 +76,12 @@ const createBulkInviteRoute = createRoute({
   description:
     "Issues invitations to a list of email addresses in one batch. Each recipient is " +
     "individually tracked; failures are retriable. Dispatches async processing to " +
-    "the notifications worker queue.",
+    "the notifications worker queue. An email that appears more than once (ignoring case) " +
+    "is invited once and the extras are listed in `duplicate_emails`. An email the school " +
+    "already has is not invited and emails no one: its recipient is `failed` with " +
+    "`error_message` USER_EMAIL_DUPLICATE (an account in this school has it) or " +
+    "INVITATION_ALREADY_PENDING (an invitation to it is neither accepted nor revoked), and " +
+    "counts toward `failed_count`.",
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -87,7 +93,7 @@ const createBulkInviteRoute = createRoute({
     {
       201: {
         description: "Bulk invite batch created and queued for processing.",
-        schema: bulkInviteResponseSchema,
+        schema: bulkInviteCreateResponseSchema,
       },
     },
     [400, 401, 403, 429, 500],
@@ -171,7 +177,8 @@ const retryBulkInviteRoute = createRoute({
   summary: "Retry failed invitations in a bulk batch",
   description:
     "Resets all failed recipients back to pending and re-dispatches the batch to " +
-    "the notifications worker queue for processing.",
+    "the notifications worker queue for processing. A recipient the school still has is " +
+    "skipped again with the same reason.",
   security: [{ bearerAuth: [] }],
   request: { params: bulkInviteIdPathParams },
   responses: standardResponses(
@@ -219,7 +226,7 @@ export function bulkInviteRoutes(
     const log = c.get("log");
     const body = c.req.valid("json");
 
-    const batch = await withTenantTx(database, tenantFrom(c), (tx) =>
+    const { batch, duplicateEmails } = await withTenantTx(database, tenantFrom(c), (tx) =>
       createBulkInvite(tx, auth.schoolId, auth.userId, {
         role: body.role,
         expiryDays: body.expiry_days,
@@ -241,9 +248,17 @@ export function bulkInviteRoutes(
       );
     }
 
-    log.info({ bulk_invite_id: batch.id, total: batch.total_count }, "bulk invite created");
+    log.info(
+      {
+        bulk_invite_id: batch.id,
+        total: batch.total_count,
+        skipped: batch.failed_count,
+        duplicates: duplicateEmails.length,
+      },
+      "bulk invite created",
+    );
 
-    return c.json(toBulkInviteResponse(batch), 201);
+    return c.json({ ...toBulkInviteResponse(batch), duplicate_emails: duplicateEmails }, 201);
   });
 
   routes.openapi(listBulkInvitesRoute, async (c) => {

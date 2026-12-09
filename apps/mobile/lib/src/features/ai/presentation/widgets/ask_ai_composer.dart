@@ -28,16 +28,21 @@ const int _counterThreshold = askAiQuestionMaxChars - 200;
 /// above the field until it is removed.
 class AskAiComposer extends ConsumerStatefulWidget {
   const AskAiComposer({
-    required this.enabled,
+    required this.streaming,
     required this.onSend,
+    required this.onStop,
     this.materialScope,
     this.onMaterialScopeChanged,
     super.key,
   });
 
-  /// False while an answer is streaming — the field and buttons are disabled then.
-  final bool enabled;
+  /// True while an answer is streaming. The field stays editable, so the next question can be
+  /// typed meanwhile, but the button is Stop rather than Send: one question is answered at a time.
+  final bool streaming;
   final ValueChanged<String> onSend;
+
+  /// Stops the answer that is streaming (the button while [streaming]).
+  final VoidCallback onStop;
 
   /// The material questions are limited to, or null for every material.
   final AskAiMaterialScope? materialScope;
@@ -72,7 +77,7 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
   }
 
   bool get _canSend =>
-      widget.enabled &&
+      !widget.streaming &&
       _controller.text.trim().isNotEmpty &&
       _controller.text.trim().length <= askAiQuestionMaxChars;
 
@@ -229,10 +234,8 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                           'askAi.material.chip'.tr(namedArgs: {'title': scope.title}),
                           overflow: TextOverflow.ellipsis,
                         ),
-                        onPressed: widget.enabled ? _pickMaterial : null,
-                        onDeleted: widget.enabled
-                            ? () => widget.onMaterialScopeChanged?.call(null)
-                            : null,
+                        onPressed: _pickMaterial,
+                        onDeleted: () => widget.onMaterialScopeChanged?.call(null),
                         deleteButtonTooltipMessage: 'askAi.material.clear'.tr(),
                       ),
                       null => ActionChip(
@@ -243,7 +246,7 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                           color: colorScheme.primary,
                         ),
                         label: Text('askAi.material.allChip'.tr()),
-                        onPressed: widget.enabled ? _pickMaterial : null,
+                        onPressed: _pickMaterial,
                       ),
                     },
                   ),
@@ -274,7 +277,7 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.all(_fieldInset),
                 decoration: BoxDecoration(
-                  color: widget.enabled ? colorScheme.surface : colorScheme.surfaceContainerHighest,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: borderColor, width: _focusNode.hasFocus ? 1.5 : 1),
                 ),
@@ -284,7 +287,7 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                     SizedBox.square(
                       dimension: _sendButtonSize,
                       child: IconButton(
-                        onPressed: widget.enabled && !_readingPhoto ? _attach : null,
+                        onPressed: _readingPhoto ? null : _attach,
                         tooltip: 'askAi.attach.tooltip'.tr(),
                         padding: EdgeInsets.zero,
                         color: colorScheme.primary,
@@ -296,7 +299,6 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                       child: TextField(
                         controller: _controller,
                         focusNode: _focusNode,
-                        enabled: widget.enabled,
                         minLines: 1,
                         maxLines: 5,
                         textInputAction: TextInputAction.newline,
@@ -318,7 +320,10 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.space4),
-                    _SendButton(enabled: _canSend, busy: !widget.enabled, onPressed: _send),
+                    if (widget.streaming)
+                      _StopButton(onPressed: widget.onStop)
+                    else
+                      _SendButton(enabled: _canSend, onPressed: _send),
                   ],
                 ),
               ),
@@ -358,13 +363,10 @@ class _AskAiComposerState extends ConsumerState<AskAiComposer> {
   }
 }
 
-/// A round send button inside the field. While an answer streams ([busy]) it shows a small
-/// spinner rather than a dead greyed-out arrow.
-class _SendButton extends StatelessWidget {
-  const _SendButton({required this.enabled, required this.busy, required this.onPressed});
+/// Takes the send button's place while an answer streams: stops it, keeping what arrived.
+class _StopButton extends StatelessWidget {
+  const _StopButton({required this.onPressed});
 
-  final bool enabled;
-  final bool busy;
   final VoidCallback onPressed;
 
   @override
@@ -373,6 +375,34 @@ class _SendButton extends StatelessWidget {
     return SizedBox.square(
       dimension: _sendButtonSize,
       child: IconButton.filled(
+        key: const Key('askAiStopButton'),
+        onPressed: onPressed,
+        tooltip: 'askAi.composer.stop'.tr(),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: colorScheme.onSurface,
+          foregroundColor: colorScheme.surface,
+        ),
+        icon: const Icon(Icons.stop_rounded, size: 22),
+      ),
+    );
+  }
+}
+
+/// A round send button inside the field.
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.enabled, required this.onPressed});
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: _sendButtonSize,
+      child: IconButton.filled(
+        key: const Key('askAiSendButton'),
         onPressed: enabled ? onPressed : null,
         tooltip: 'askAi.composer.send'.tr(),
         padding: EdgeInsets.zero,
@@ -382,15 +412,7 @@ class _SendButton extends StatelessWidget {
           disabledBackgroundColor: colorScheme.outlineVariant,
           disabledForegroundColor: colorScheme.onSurfaceVariant,
         ),
-        icon: busy
-            ? SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              )
-            : const Icon(Icons.arrow_upward_rounded, size: 22),
+        icon: const Icon(Icons.arrow_upward_rounded, size: 22),
       ),
     );
   }

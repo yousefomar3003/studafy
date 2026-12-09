@@ -1,6 +1,15 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid, Input, Select, useCursorPagination, useToast } from "@studafy/ui";
+import {
+  Button,
+  Card,
+  DataGrid,
+  DateFilterInput,
+  Input,
+  Select,
+  useCursorPagination,
+  useToast,
+} from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -281,19 +290,17 @@ export default function AuditLogExplorerPage() {
           onChange={(event) => setTargetTableInput(event.target.value)}
         />
         <div className="audit-explorer__date-range">
-          <Input
+          <DateFilterInput
             label={t("adminSchool.audit.filters.from")}
-            type="date"
             value={dateFrom}
             max={dateTo || undefined}
-            onChange={(event) => setDateFrom(event.target.value)}
+            onCommit={setDateFrom}
           />
-          <Input
+          <DateFilterInput
             label={t("adminSchool.audit.filters.to")}
-            type="date"
             value={dateTo}
             min={dateFrom || undefined}
-            onChange={(event) => setDateTo(event.target.value)}
+            onCommit={setDateTo}
           />
         </div>
         {hasActiveFilters ? (

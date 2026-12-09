@@ -84,11 +84,41 @@ export function SummaryStrip({ items }: { items: readonly SummaryItem[] }) {
  */
 const TRAILING_ARROW = /\s*[→←]\s*$/u;
 
+/** A count of things waiting on a link's page, shown as a badge; `label` says what it counts. */
+export interface ShortcutBadge {
+  count: number;
+  label: string;
+}
+
 export interface ShortcutGroup {
   key: string;
   label: string;
   /** `end` matches the link's route exactly (NavLink's `end`), for a section with sibling sub-routes. */
-  links: readonly { key: string; to: string; label: string; end?: boolean }[];
+  links: readonly {
+    key: string;
+    to: string;
+    label: string;
+    end?: boolean;
+    /** Shown when its count is above zero. */
+    badge?: ShortcutBadge;
+  }[];
+  /** What the group's own badge (the sum of its links' badges) says, given that sum. */
+  badgeLabel?: (count: number) => string;
+}
+
+/**
+ * A count badge: the number on screen, and what it counts for a screen reader (the number alone is
+ * hidden from it, so the link or button reads "Applications, 3 waiting for review").
+ */
+function CountBadge({ badge }: { badge: ShortcutBadge }) {
+  return (
+    <>
+      <span className="home-shortcut-group__badge" aria-hidden="true">
+        {badge.count}
+      </span>
+      <span className="sf-visually-hidden">, {badge.label}</span>
+    </>
+  );
 }
 
 /**
@@ -146,6 +176,8 @@ function ShortcutGroupMenu({ group }: { group: ShortcutGroup }) {
   const current = group.links.some((link) =>
     matchPath({ path: link.to, end: link.end ?? false }, pathname),
   );
+  // The group shows what its links are waiting on, so the count is seen without opening it.
+  const waiting = group.links.reduce((sum, link) => sum + Math.max(0, link.badge?.count ?? 0), 0);
   return (
     <div className="home-shortcut-group">
       <button
@@ -159,6 +191,9 @@ function ShortcutGroupMenu({ group }: { group: ShortcutGroup }) {
       >
         {group.label}
         <span className="home-shortcut-group__count">{group.links.length}</span>
+        {waiting > 0 && group.badgeLabel ? (
+          <CountBadge badge={{ count: waiting, label: group.badgeLabel(waiting) }} />
+        ) : null}
         <svg
           className="home-shortcut-group__chevron"
           width="12"
@@ -189,6 +224,7 @@ function ShortcutGroupMenu({ group }: { group: ShortcutGroup }) {
                   onClick={close}
                 >
                   {link.label.replace(TRAILING_ARROW, "")}
+                  {link.badge && link.badge.count > 0 ? <CountBadge badge={link.badge} /> : null}
                 </NavLink>
               </li>
             ))}

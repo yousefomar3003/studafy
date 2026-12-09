@@ -1,8 +1,11 @@
+import { ApiError } from "@studafy/api-client";
 import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
+
+import { i18next } from "../../../lib/i18n/i18next";
 
 import type { CreateUserModalProps } from "./CreateUserModal";
 import type { ComponentType } from "react";
@@ -185,5 +188,84 @@ describe("CreateUserModal", () => {
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
     expect(postedBody().records).toEqual([{ field_id: "field-phone", value: "+971 50 123 4567" }]);
+  });
+
+  describe("an email the school already has", () => {
+    function refuseWith(code: string) {
+      postMock.mockImplementationOnce(() =>
+        Promise.reject(
+          new ApiError({
+            status: 409,
+            title: "Conflict",
+            code: code as ApiError["code"],
+            detail: "refused",
+            instance: null,
+            type: null,
+            request_id: null,
+            problem: null,
+          }),
+        ),
+      );
+    }
+
+    async function submit(submitLabel: string) {
+      fireEvent.change(screen.getByRole("textbox", { name: /Email|البريد/ }), {
+        target: { value: "rana@example.edu" },
+      });
+      fireEvent.change(screen.getByRole("textbox", { name: /Display name|الاسم المعروض/ }), {
+        target: { value: "Rana Haddad" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: submitLabel }));
+      await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    }
+
+    test("an existing member is explained on the email field and the form stays open", async () => {
+      refuseWith("USER_EMAIL_DUPLICATE");
+      renderModal(await loadModal(), false);
+      await submit("Send invite");
+
+      expect(
+        await screen.findByText("Someone in your school already uses this email."),
+      ).toBeTruthy();
+      expect(screen.getByRole("form", { name: "New user" })).toBeTruthy();
+      expect(screen.queryByText("Couldn't create user")).toBeNull();
+    });
+
+    test("a pending invitation points to where invitations are listed", async () => {
+      refuseWith("INVITATION_ALREADY_PENDING");
+      renderModal(await loadModal(), false);
+      await submit("Send invite");
+
+      expect(
+        await screen.findByText(
+          "This email has already been invited and hasn't accepted yet. Pending invitations are listed under Staff accounts.",
+        ),
+      ).toBeTruthy();
+    });
+
+    test("in Arabic, both messages are translated", async () => {
+      await i18next.changeLanguage("ar");
+      try {
+        refuseWith("USER_EMAIL_DUPLICATE");
+        renderModal(await loadModal(), false);
+        await submit("إرسال الدعوة");
+        expect(
+          await screen.findByText("يستخدم أحد أعضاء مدرستك هذا البريد الإلكتروني بالفعل."),
+        ).toBeTruthy();
+        cleanup();
+        postMock.mockClear();
+
+        refuseWith("INVITATION_ALREADY_PENDING");
+        renderModal(await loadModal(), false);
+        await submit("إرسال الدعوة");
+        expect(
+          await screen.findByText(
+            "تمت دعوة هذا البريد الإلكتروني بالفعل ولم تُقبل الدعوة بعد. تجد الدعوات المعلّقة في صفحة حسابات الموظفين.",
+          ),
+        ).toBeTruthy();
+      } finally {
+        await i18next.changeLanguage("en");
+      }
+    });
   });
 });

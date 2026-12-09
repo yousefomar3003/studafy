@@ -21,6 +21,9 @@ when it required the `version-bump` label.
   AI on for its class (or their own personal source), ready, and the page cited by its chunks;
   anything else is 404. PDF pages are rendered on demand by the derivations worker; raster
   images return the original.
+- Alerts when a school asks to take part (migration 000278): notification types
+  `SCHOOL_APPLICATION_SUBMITTED` and `LICENSE_CHANGE_REQUESTED` (to super admins, in-app and push;
+  `metadata.route` is the platform console page). No new routes.
 - Ready-made record templates (docs/modules/student-records.md "Starter templates"):
   `getRecordTemplateStarter` (`GET /api/record-templates/{subjectKind}/starter`; `RecordStarter`
   of `RecordStarterField` with `already_on_template`) and `applyRecordTemplateStarter`

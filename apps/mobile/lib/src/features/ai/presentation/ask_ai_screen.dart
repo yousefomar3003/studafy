@@ -14,6 +14,11 @@ import 'widgets/ask_ai_history_sheet.dart';
 import 'widgets/ask_ai_turn_view.dart';
 import '../../../core/features/feature_gate.dart';
 
+/// How close (logical pixels) to the newest message the student must be for a streamed answer
+/// to keep the view following it.
+@visibleForTesting
+const double askAiFollowThreshold = 80;
+
 /// Ask AI: a streaming chat grounded in the school's study materials. The student asks a
 /// question, the answer streams in token by token with tappable citation chips, and grounding
 /// refusals / quota limits / moderation blocks each render as their own distinct state.
@@ -40,9 +45,19 @@ class _AskAiScreenState extends ConsumerState<AskAiScreen> {
   /// True while a chat picked from history is being fetched.
   bool _openingChat = false;
 
+  /// True while the student is reading earlier messages, away from the newest one.
+  bool _awayFromLatest = false;
+
+  /// True while the list is animating down to the newest message (a new question, or the
+  /// "Jump to latest" button), so content arriving mid-animation keeps following.
+  bool _scrollingToLatest = false;
+
+  int _turnCount = 0;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     final studentId = _studentId = ref.read(askAiStudentIdProvider);
     if (studentId != null) {
       _controller = AskAiController(client: ref.read(askAiClientProvider), studentId: studentId)
@@ -51,25 +66,74 @@ class _AskAiScreenState extends ConsumerState<AskAiScreen> {
     }
   }
 
+  bool get _isNearLatest {
+    if (!_scrollController.hasClients) return true;
+    return _scrollController.position.extentAfter <= askAiFollowThreshold;
+  }
+
+  /// True while the student's finger (or the fling it left behind) is moving the list; the
+  /// answer never pulls the list out from under them.
+  bool get _studentScrolling =>
+      _scrollController.hasClients && _scrollController.position.isScrollingNotifier.value;
+
   void _onChange() {
     if (!mounted) return;
+    final turnCount = _controller?.state.turns.length ?? 0;
+    // A new question (or a different chat) always goes to the newest message; a streamed piece
+    // of an answer follows only if the student was already there, measured before it lays out.
+    final newTurns = turnCount != _turnCount;
+    _turnCount = turnCount;
+    final wasNearLatest = _isNearLatest;
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
+      if (!mounted || !_scrollController.hasClients) return;
+      if (newTurns) {
+        _scrollToLatest();
+      } else if (_scrollingToLatest || (wasNearLatest && !_studentScrolling)) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       }
+      _updateAwayFromLatest();
     });
+  }
+
+  void _onScroll() => _updateAwayFromLatest();
+
+  void _updateAwayFromLatest() {
+    final away = !_scrollingToLatest && !_isNearLatest;
+    if (away != _awayFromLatest && mounted) setState(() => _awayFromLatest = away);
+  }
+
+  /// Animates to the newest message and resumes following the answer as it streams.
+  Future<void> _scrollToLatest() async {
+    if (!_scrollController.hasClients) return;
+    setState(() {
+      _scrollingToLatest = true;
+      _awayFromLatest = false;
+    });
+    final position = _scrollController.position;
+    final target = position.maxScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(target);
+    } else {
+      await position.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+    if (!mounted) return;
+    _scrollingToLatest = false;
+    // The answer may have grown while the animation ran; land on its true end — unless the
+    // student grabbed the list mid-way, in which case it stays where they put it.
+    if (_scrollController.hasClients && _scrollController.position.pixels >= target - 1) {
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    }
+    _updateAwayFromLatest();
   }
 
   @override
   void dispose() {
     _controller?.removeListener(_onChange);
     _controller?.dispose();
-    _scrollController.dispose();
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
     super.dispose();
   }
 
@@ -147,13 +211,26 @@ class _AskAiScreenState extends ConsumerState<AskAiScreen> {
           : Column(
               children: [
                 Expanded(
-                  child: _Conversation(
-                    state: controller.state,
-                    scrollController: _scrollController,
-                    onReport: _reportAnswer,
-                    onRetryTurn: controller.retryLastFailed,
-                    onSuggestion: controller.send,
-                    materialScope: controller.materialScope,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: _Conversation(
+                          state: controller.state,
+                          scrollController: _scrollController,
+                          onReport: _reportAnswer,
+                          onRetryTurn: controller.retryLastFailed,
+                          onSuggestion: controller.send,
+                          materialScope: controller.materialScope,
+                        ),
+                      ),
+                      if (_awayFromLatest && !controller.state.isEmpty)
+                        PositionedDirectional(
+                          start: 0,
+                          end: 0,
+                          bottom: AppSpacing.space12,
+                          child: Center(child: _JumpToLatestButton(onPressed: _scrollToLatest)),
+                        ),
+                    ],
                   ),
                 ),
                 if (controller.state.sendError != null)
@@ -165,8 +242,9 @@ class _AskAiScreenState extends ConsumerState<AskAiScreen> {
                     onDismiss: controller.dismissSendError,
                   ),
                 AskAiComposer(
-                  enabled: !controller.state.isStreaming,
+                  streaming: controller.state.isStreaming,
                   onSend: controller.send,
+                  onStop: controller.stop,
                   materialScope: controller.materialScope,
                   onMaterialScopeChanged: (scope) => controller.materialScope = scope,
                 ),
@@ -209,6 +287,37 @@ class _Conversation extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.space24),
       itemBuilder: (context, index) =>
           AskAiTurnView(turn: state.turns[index], onReport: onReport, onRetry: onRetryTurn),
+    );
+  }
+}
+
+/// Shown while the student is reading earlier messages: takes them back to the newest one and
+/// resumes following the answer as it streams.
+class _JumpToLatestButton extends StatelessWidget {
+  const _JumpToLatestButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'askAi.jumpToLatest.tooltip'.tr(),
+      child: FilledButton.icon(
+        key: const Key('askAiJumpToLatest'),
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          elevation: 2,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.fullRadius),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.space12,
+            AppSpacing.space8,
+            AppSpacing.space16,
+            AppSpacing.space8,
+          ),
+        ),
+        icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+        label: Text('askAi.jumpToLatest.label'.tr()),
+      ),
     );
   }
 }

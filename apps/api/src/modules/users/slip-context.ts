@@ -55,3 +55,23 @@ export async function loginSlipContext(
 
   return context;
 }
+
+/**
+ * Notes that the administrator generated login slips for `role` (app.login_slip_generations,
+ * 000277), which ticks the setup guide's `login_slips` step once every group has them. Called on
+ * every batch, including one that finds nobody left needing a slip: the group has been gone
+ * through either way.
+ */
+export async function recordLoginSlipGeneration(
+  tx: TransactionSql,
+  role: string,
+  userId: string,
+): Promise<void> {
+  await tx`
+    INSERT INTO app.login_slip_generations (school_id, role, last_generated_by)
+    VALUES (current_setting('app.school_id')::uuid, ${role}::app.user_role, ${userId}::uuid)
+    ON CONFLICT (school_id, role) DO UPDATE
+    SET last_generated_at = GREATEST(CURRENT_TIMESTAMP, app.login_slip_generations.last_generated_at),
+        last_generated_by = EXCLUDED.last_generated_by
+  `;
+}
