@@ -8,6 +8,12 @@ import { decodeKeysetCursor, encodeKeysetCursor } from "../../../lib/keyset-curs
 import { likeContains } from "../../../lib/sql/like";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 
+import {
+  INVITATIONS_ACTIVE_UNIQUE,
+  invitationPendingError,
+  isUniqueViolationOn,
+} from "./email-availability";
+
 import type { InvitationStatus } from "./schemas";
 import type { Logger } from "../../../logger";
 import type { Role } from "@studafy/constants";
@@ -131,7 +137,8 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
      * 5. Emits `invitation.sent` into the outbox for email dispatch.
      *
      * @returns The raw token (returned once) + invitation metadata.
-     * @throws HTTPException(409) if an active invitation already exists for this email+role.
+     * @throws CodedHttpException(409 INVITATION_ALREADY_PENDING) if an open invitation already
+     *   exists for this email+role. Nothing is emailed: the outbox event is never written.
      */
     async create(
       tx: TransactionSql,
@@ -149,8 +156,9 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
       const now = options.now?.() ?? Date.now();
       const expiresAt = new Date(now + expiryDays * 24 * 60 * 60 * 1000);
 
-      // Insert the invitation, relying on the partial unique index uq_invitations_active to
-      // reject duplicate active invitations for the same (school, email, role).
+      // Callers that must refuse an existing member check `assertEmailAvailable` first; this
+      // insert only relies on the partial unique index uq_invitations_active to reject a second
+      // open invitation for the same (school, email, role) — e.g. two concurrent requests.
       const result = await tx`
         INSERT INTO app.invitations (
           school_id,
@@ -170,7 +178,10 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           ${expiresAt.toISOString()}::timestamptz
         )
         RETURNING id, email, role, expires_at
-      `;
+      `.catch((error: unknown) => {
+        if (isUniqueViolationOn(error, INVITATIONS_ACTIVE_UNIQUE)) throw invitationPendingError();
+        throw error;
+      });
 
       if (result.length === 0) {
         throw new HTTPException(500, { message: "Failed to create invitation" });
