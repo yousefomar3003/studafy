@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -351,6 +352,62 @@ void main() {
     expect(asked, prompt);
     expect(find.text('Ask about your study materials'), findsNothing);
     expect(find.text(prompt), findsOneWidget);
+  });
+
+  group('while an answer streams', () {
+    /// Asks a question whose answer streams 'Partial answer' and then stays open.
+    Future<StreamController<AskAiEvent>> askAndStream(WidgetTester tester) async {
+      final events = StreamController<AskAiEvent>(onCancel: () {});
+      await tester.pumpWidget(_screen(client: _FakeAskAiClient(() => events.stream)));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'How does photosynthesis work?');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('askAiSendButton')));
+      events
+        ..add(const AskAiSourcesEvent(conversationId: 'conv-1', sources: []))
+        ..add(const AskAiDeltaEvent('Partial answer'));
+      // Not pumpAndSettle: the open stream keeps the answer's cursor on screen.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return events;
+    }
+
+    testWidgets('the button is Stop and the field still takes the next question', (tester) async {
+      final events = await askAndStream(tester);
+
+      expect(find.byKey(const Key('askAiStopButton')), findsOneWidget);
+      expect(find.byTooltip('Stop answering'), findsOneWidget);
+      expect(find.byKey(const Key('askAiSendButton')), findsNothing);
+
+      final field = find.byType(TextField).first;
+      expect(tester.widget<TextField>(field).enabled, isNot(false));
+      await tester.enterText(field, 'And the dark reactions?');
+      await tester.pump();
+      expect(find.text('And the dark reactions?'), findsOneWidget);
+      await events.close();
+    });
+
+    testWidgets('Stop keeps the partial answer, marks it stopped, and brings Send back', (
+      tester,
+    ) async {
+      final events = await askAndStream(tester);
+      await tester.enterText(find.byType(TextField).first, 'Next question');
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('askAiStopButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Partial answer'), findsOneWidget);
+      expect(find.byKey(const Key('askAiStoppedMark')), findsOneWidget);
+      expect(find.text('Stopped'), findsOneWidget);
+      expect(find.byKey(const Key('askAiStopButton')), findsNothing);
+      // What the student typed meanwhile is still there, ready to send.
+      expect(find.text('Next question'), findsOneWidget);
+      final send = tester.widget<IconButton>(find.byKey(const Key('askAiSendButton')));
+      expect(send.onPressed, isNotNull);
+      unawaited(events.close());
+    });
   });
 
   testWidgets('streams an answer and renders its citation chip and report action', (tester) async {

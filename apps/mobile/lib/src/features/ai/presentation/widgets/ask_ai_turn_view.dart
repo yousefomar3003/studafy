@@ -108,6 +108,7 @@ class _AnswerView extends StatelessWidget {
         citations: citations,
         onReport: onReport,
       ),
+      AskAiAnswerStopped(:final text) => _StoppedAnswer(text: text),
       AskAiAnswerRefused(:final nearestTopics) => _RefusalCard(topics: nearestTopics),
       AskAiAnswerBlocked(:final guidance) => _NoticeCard(
         icon: Icons.shield_outlined,
@@ -163,6 +164,41 @@ class _StreamingAnswer extends StatelessWidget {
         ],
       ),
       style: _answerStyle(context),
+    );
+  }
+}
+
+/// An answer the student stopped: what arrived, then a small "Stopped" mark so it doesn't read as
+/// a finished answer. Just the mark when it was stopped before the first token.
+class _StoppedAnswer extends StatelessWidget {
+  const _StoppedAnswer({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (text.isNotEmpty) ...[
+          Text(text, style: _answerStyle(context)),
+          const SizedBox(height: AppSpacing.space8),
+        ],
+        Row(
+          key: const Key('askAiStoppedMark'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.stop_circle_outlined, size: 16, color: muted),
+            const SizedBox(width: AppSpacing.space4),
+            Text(
+              'askAi.stopped'.tr(),
+              style: theme.textTheme.labelMedium?.copyWith(color: muted, fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

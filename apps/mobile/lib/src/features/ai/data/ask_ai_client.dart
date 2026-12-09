@@ -35,6 +35,9 @@ class AskAiClient {
   /// [conversationId] threads a follow-up onto an existing conversation. [materialId] answers
   /// from that one study material only. [level] is the student's age band for moderation
   /// strictness (`elementary` | `middle` | `high`).
+  ///
+  /// Cancelling the subscription (the Stop button) aborts the request, closing the connection;
+  /// the endpoint then cancels the model call so a stopped answer stops costing tokens.
   Stream<AskAiEvent> ask({
     required String studentId,
     required String question,
@@ -46,26 +49,36 @@ class AskAiClient {
     if (conversationId != null) payload['conversation_id'] = conversationId;
     if (materialId != null) payload['material_id'] = materialId;
 
-    final response = await _dio.post<ResponseBody>(
-      '/api/ai/students/$studentId/ask',
-      data: payload,
-      options: Options(
-        responseType: ResponseType.stream,
-        headers: {'Accept': 'text/event-stream'},
-        // Take the response whatever the status: a non-2xx here is a problem+json body we want
-        // to read and rethrow with its code intact, not a bare DioException.
-        validateStatus: (_) => true,
-      ),
-    );
+    final cancelToken = CancelToken();
+    var finished = false;
+    try {
+      final response = await _dio.post<ResponseBody>(
+        '/api/ai/students/$studentId/ask',
+        data: payload,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: {'Accept': 'text/event-stream'},
+          // Take the response whatever the status: a non-2xx here is a problem+json body we want
+          // to read and rethrow with its code intact, not a bare DioException.
+          validateStatus: (_) => true,
+        ),
+      );
 
-    final body = response.data!;
-    if (response.statusCode != 200) {
-      throw await _problemFromStream(response);
-    }
+      final body = response.data!;
+      if (response.statusCode != 200) {
+        throw await _problemFromStream(response);
+      }
 
-    await for (final frame in parseSseFrames(body.stream)) {
-      final event = decodeAskAiEvent(frame.event, frame.data);
-      if (event != null) yield event;
+      await for (final frame in parseSseFrames(body.stream)) {
+        final event = decodeAskAiEvent(frame.event, frame.data);
+        if (event != null) yield event;
+      }
+      finished = true;
+    } finally {
+      // Reached early only when the listener cancelled (or the stream failed): drop the
+      // connection rather than leave the server streaming to nobody.
+      if (!finished) cancelToken.cancel('Ask AI stream cancelled');
     }
   }
 
