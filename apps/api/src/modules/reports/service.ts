@@ -24,12 +24,16 @@ import { ERROR_CODES } from "@studafy/constants";
 import {
   calculateGradeBreakdown,
   loadPublishedGradeRows,
+  loadSetupTermResults,
   queryStudentTermSummary,
   round2,
+  studentHasSetup,
 } from "@studafy/grades-reporting";
 
 import { CodedHttpException } from "../../coded-http-exception";
 
+import type { GradeSource, SetupSubjectResult, SetupTermResult } from "@studafy/grades-reporting";
+import type { GradeDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 export interface ChildIdentity {
@@ -43,6 +47,8 @@ export interface GradeTrendPoint {
   term_name: string;
   term_average_percentage: number | null;
   term_gpa: number | null;
+  source: GradeSource;
+  display: GradeDisplay | null;
 }
 
 export interface AssignmentCompletion {
@@ -58,6 +64,8 @@ export interface ChildComparisonMetrics {
     term_average_percentage: number | null;
     term_gpa: number | null;
     total_credits: number;
+    source: GradeSource;
+    display: GradeDisplay | null;
   };
   grade_trend: GradeTrendPoint[];
   attendance: AttendanceMetrics;
@@ -74,7 +82,10 @@ export interface ChildBreakdownData {
       term_gpa: number | null;
       total_credits: number;
       calculated_at: string | null;
+      source: GradeSource;
+      display: GradeDisplay | null;
     };
+    subject_results: SetupSubjectResult[];
   };
   attendance: {
     totals: AttendanceMetrics;
@@ -201,7 +212,45 @@ export async function queryStudentTermGradeTrend(
         ? null
         : round2(Number(row.term_average_percentage as string)),
     term_gpa: row.term_gpa === null ? null : round2(Number(row.term_gpa as string)),
+    source: "gradebook" as const,
+    display: null,
   }));
+}
+
+/**
+ * The child's grades from the academic setup for a term: the finalized term results through it
+ * (the trend), and the term's own. Null when the child's grade has no academic setup for the
+ * term's year, where the older gradebook summaries still apply.
+ */
+async function setupGrades(
+  tx: TransactionSql,
+  schoolId: string,
+  studentId: string,
+  termId: string,
+): Promise<{ trend: GradeTrendPoint[]; current: SetupTermResult | null } | null> {
+  if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
+  const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
+  return {
+    trend: results.map((result) => ({
+      term_id: result.term_id,
+      term_name: result.term_name,
+      term_average_percentage: result.average_percentage,
+      term_gpa: result.gpa,
+      source: "academic_setup" as const,
+      display: result.display,
+    })),
+    current: results.find((result) => result.term_id === termId) ?? null,
+  };
+}
+
+function setupSummary(current: SetupTermResult | null) {
+  return {
+    term_average_percentage: current?.average_percentage ?? null,
+    term_gpa: current?.gpa ?? null,
+    total_credits: current?.credits_attempted ?? 0,
+    source: "academic_setup" as const,
+    display: current?.display ?? null,
+  };
 }
 
 const HANDED_IN_STATUSES = ["submitted", "late", "graded", "returned"] as const;
@@ -276,6 +325,8 @@ function mapTermSummary(summary: {
     term_gpa: summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
     total_credits: round2(Number(summary.total_credits)),
     calculated_at: summary.calculated_at.toISOString(),
+    source: "gradebook" as const,
+    display: null,
   };
 }
 
@@ -290,12 +341,22 @@ export async function collectChildComparison(
   termId: string,
   filter: ResolvedReportFilter,
 ): Promise<ChildComparisonMetrics> {
-  const [summary, gradeTrend, attendance, assignments] = await Promise.all([
+  const [summary, gradeTrend, attendance, assignments, setup] = await Promise.all([
     queryStudentTermSummary(tx, schoolId, studentId, termId),
     queryStudentTermGradeTrend(tx, schoolId, studentId, termId),
     queryCompleteAttendanceReport(tx, schoolId, { ...filter, studentId }, "student", "week"),
     queryAssignmentCompletion(tx, schoolId, studentId, termId),
+    setupGrades(tx, schoolId, studentId, termId),
   ]);
+
+  if (setup) {
+    return {
+      grade: setupSummary(setup.current),
+      grade_trend: setup.trend,
+      attendance: attendance.summary.totals,
+      assignments,
+    };
+  }
 
   return {
     grade: summary
@@ -306,11 +367,15 @@ export async function collectChildComparison(
               : round2(Number(summary.term_average_percentage)),
           term_gpa: summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
           total_credits: round2(Number(summary.total_credits)),
+          source: "gradebook" as const,
+          display: null,
         }
       : {
           term_average_percentage: null,
           term_gpa: null,
           total_credits: 0,
+          source: "gradebook" as const,
+          display: null,
         },
     grade_trend: gradeTrend,
     attendance: attendance.summary.totals,
@@ -329,14 +394,16 @@ export async function collectChildBreakdown(
   termId: string,
   filter: ResolvedReportFilter,
 ): Promise<ChildBreakdownData> {
-  const [student, gradeTrend, summary, gradeRows, attendance, assignments] = await Promise.all([
-    queryChildIdentity(tx, schoolId, studentId),
-    queryStudentTermGradeTrend(tx, schoolId, studentId, termId),
-    queryStudentTermSummary(tx, schoolId, studentId, termId),
-    loadPublishedGradeRows(tx, schoolId, studentId, termId),
-    queryCompleteAttendanceReport(tx, schoolId, { ...filter, studentId }, "student", "week"),
-    queryAssignmentCompletion(tx, schoolId, studentId, termId),
-  ]);
+  const [student, gradeTrend, summary, gradeRows, attendance, assignments, setup] =
+    await Promise.all([
+      queryChildIdentity(tx, schoolId, studentId),
+      queryStudentTermGradeTrend(tx, schoolId, studentId, termId),
+      queryStudentTermSummary(tx, schoolId, studentId, termId),
+      loadPublishedGradeRows(tx, schoolId, studentId, termId),
+      queryCompleteAttendanceReport(tx, schoolId, { ...filter, studentId }, "student", "week"),
+      queryAssignmentCompletion(tx, schoolId, studentId, termId),
+      setupGrades(tx, schoolId, studentId, termId),
+    ]);
 
   if (!student) {
     throw new CodedHttpException(404, ERROR_CODES.RESOURCE_NOT_FOUND, "Student not found");
@@ -346,17 +413,25 @@ export async function collectChildBreakdown(
 
   return {
     student,
-    grade_trend: gradeTrend,
+    grade_trend: setup ? setup.trend : gradeTrend,
     grade: {
       grades,
-      term_summary: summary
-        ? mapTermSummary(summary)
-        : {
-            term_average_percentage: null,
-            term_gpa: null,
-            total_credits: 0,
-            calculated_at: null,
-          },
+      term_summary: setup
+        ? {
+            ...setupSummary(setup.current),
+            calculated_at: setup.current?.finalized_at.toISOString() ?? null,
+          }
+        : summary
+          ? mapTermSummary(summary)
+          : {
+              term_average_percentage: null,
+              term_gpa: null,
+              total_credits: 0,
+              calculated_at: null,
+              source: "gradebook" as const,
+              display: null,
+            },
+      subject_results: setup?.current?.subjects ?? [],
     },
     attendance: {
       totals: attendance.summary.totals,

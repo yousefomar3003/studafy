@@ -4,8 +4,11 @@ import {
   calculateGradeBreakdown,
   calculateTermSummary,
   loadPublishedGradeRows,
+  loadSetupTermResults,
   queryStudentTermSummary,
   round2,
+  setupCumulative,
+  studentHasSetup,
 } from "@studafy/grades-reporting";
 
 import { CodedHttpException } from "../../../coded-http-exception";
@@ -104,6 +107,43 @@ export async function refreshStudentTermSummary(
   `;
 }
 
+/**
+ * The term summary, cumulative summary and per-subject results from the academic setup: the
+ * student's current finalized term results. Null when the student's grade has no academic setup
+ * for the term's year, where the older gradebook summaries still apply.
+ */
+export async function setupTermSummary(
+  tx: TransactionSql,
+  schoolId: string,
+  studentId: string,
+  termId: string,
+): Promise<Pick<
+  PublishedGradeSnapshot,
+  "term_summary" | "cumulative_summary" | "subject_results"
+> | null> {
+  if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
+  const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
+  const current = results.find((result) => result.term_id === termId) ?? null;
+  const cumulative = setupCumulative(results);
+  return {
+    term_summary: {
+      term_average_percentage: current?.average_percentage ?? null,
+      term_gpa: current?.gpa ?? null,
+      total_credits: current?.credits_attempted ?? 0,
+      calculated_at: current?.finalized_at.toISOString() ?? null,
+      source: "academic_setup",
+      display: current?.display ?? null,
+    },
+    cumulative_summary: {
+      cumulative_gpa: cumulative.cumulative_gpa,
+      total_credits: cumulative.total_credits,
+      through_term_id: termId,
+      source: "academic_setup",
+    },
+    subject_results: current?.subjects ?? [],
+  };
+}
+
 export async function getPublishedGradeSnapshot(
   tx: TransactionSql,
   schoolId: string,
@@ -112,6 +152,8 @@ export async function getPublishedGradeSnapshot(
 ): Promise<PublishedGradeSnapshot> {
   const rows = await loadPublishedGradeRows(tx, schoolId, studentId, termId);
   const { grades } = await calculateGradeBreakdown(tx, schoolId, rows);
+  const setup = await setupTermSummary(tx, schoolId, studentId, termId);
+  if (setup) return { student_id: studentId, term_id: termId, grades, ...setup };
 
   const summary = await queryStudentTermSummary(tx, schoolId, studentId, termId);
 
@@ -172,11 +214,15 @@ export async function getPublishedGradeSnapshot(
         summary === null || summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
       total_credits: summary ? round2(Number(summary.total_credits)) : 0,
       calculated_at: summary?.calculated_at.toISOString() ?? null,
+      source: "gradebook",
+      display: null,
     },
     cumulative_summary: {
       cumulative_gpa: cumulativeGpa === null ? null : round2(cumulativeGpa),
       total_credits: round2(cumulativeCredits),
       through_term_id: termId,
+      source: "gradebook",
     },
+    subject_results: [],
   };
 }

@@ -331,6 +331,7 @@
       "name": "@studafy/grades-reporting",
       "version": "0.0.0",
       "dependencies": {
+        "@studafy/grading-engine": "workspace:*",
         "postgres": "3.4.9",
       },
       "devDependencies": {

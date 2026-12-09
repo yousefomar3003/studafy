@@ -529,12 +529,16 @@ redisIntegrationTest(
         term_gpa: null,
         total_credits: 0,
         calculated_at: null,
+        source: "gradebook" as const,
+        display: null,
       },
       cumulative_summary: {
         cumulative_gpa: null,
         total_credits: 0,
         through_term_id: termId,
+        source: "gradebook" as const,
       },
+      subject_results: [],
     });
 
     const subscriber = await startGradePublishedSubscriber({ redis, logger });

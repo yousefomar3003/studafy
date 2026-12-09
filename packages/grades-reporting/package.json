@@ -18,6 +18,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@studafy/grading-engine": "workspace:*",
     "postgres": "3.4.9"
   },
   "devDependencies": {

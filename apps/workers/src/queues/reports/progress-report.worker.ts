@@ -10,7 +10,10 @@
  *
  * Grades and attendance delegate to the shared @studafy/grades-reporting and
  * @studafy/attendance-reporting packages, guaranteeing the report reconciles with the published
- * grades API and the attendance summary API.
+ * grades API and the attendance summary API: classwork letters come from the academic setup's
+ * grade scale, and the term result from the setup's finalized term result, printed as the
+ * grading engine formats it (the grade's result format and rounding). The school's report card
+ * options apply: attendance and subject teachers' comments are left out when switched off.
  */
 
 import notoSansArabic from "@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff" with { type: "file" };
@@ -24,8 +27,10 @@ import {
 import {
   calculateGradeBreakdown,
   loadPublishedGradeRows,
+  loadSetupTermResults,
   queryStudentTermSummary,
   round2,
+  studentHasSetup,
   type PublishedGradeItem,
 } from "@studafy/grades-reporting";
 import {
@@ -61,6 +66,17 @@ export interface TermSummaryDisplay {
   term_average_percentage: number | null;
   term_gpa: number | null;
   total_credits: number;
+  /**
+   * The academic setup's finalized term result as text ("16.5 / 20 (82.5%) — Merit — pass"); absent
+   * for a student whose grade has no academic setup, null until the term is finalized.
+   */
+  result_text?: string | null;
+}
+
+/** Which report card sections the school shows (report_card_settings; no row: all of them). */
+export interface ReportSectionsShown {
+  attendance: boolean;
+  comments: boolean;
 }
 
 export interface ProgressReportRenderInput {
@@ -71,6 +87,8 @@ export interface ProgressReportRenderInput {
   termSummary: TermSummaryDisplay;
   attendance: { summary: AttendanceSummaryResult; trends: AttendanceTrendPoint[] };
   comments: TeacherTermComment[];
+  /** Absent: every section is shown. */
+  sections?: ReportSectionsShown;
 }
 
 const bidi = bidiFactory();
@@ -168,41 +186,49 @@ export async function renderProgressReportPdf(
     for (const grade of input.grades) {
       const line =
         `${grade.course.name} (${grade.class.code}) — ${grade.label} — ` +
-        `${grade.percentage === null ? "n/a" : `${grade.percentage}%`} — ` +
+        `${grade.display.percentage_text ?? (grade.percentage === null ? "n/a" : `${grade.percentage}%`)} — ` +
         `Grade ${grade.grade_label ?? "n/a"}` +
         (grade.gpa_points === null ? "" : ` — GPA ${grade.gpa_points}`) +
         ` — ${grade.course.credit_hours} credit${grade.course.credit_hours === 1 ? "" : "s"}`;
       bodyText(line);
     }
     const summaryLine =
-      `Term average: ${input.termSummary.term_average_percentage === null ? "n/a" : `${input.termSummary.term_average_percentage}%`} | ` +
-      `Term GPA: ${input.termSummary.term_gpa ?? "n/a"} | ` +
-      `Credits: ${input.termSummary.total_credits}`;
+      input.termSummary.result_text !== undefined
+        ? `Term result: ${input.termSummary.result_text ?? "not finalized yet"} | ` +
+          `Credits: ${input.termSummary.total_credits}`
+        : `Term average: ${input.termSummary.term_average_percentage === null ? "n/a" : `${input.termSummary.term_average_percentage}%`} | ` +
+          `Term GPA: ${input.termSummary.term_gpa ?? "n/a"} | ` +
+          `Credits: ${input.termSummary.total_credits}`;
     nextRow();
     drawLine(summaryLine, 9, true);
     nextRow();
   }
 
-  section("Attendance");
-  const totals = input.attendance.summary.totals;
-  const attendanceLine =
-    `Total records: ${totals.total_records} | ` +
-    `Present: ${totals.present_count} (${totals.present_percent}%) | ` +
-    `Absent: ${totals.absent_count} (${totals.absent_percent}%) | ` +
-    `Late: ${totals.late_count} (${totals.late_percent}%) | ` +
-    `Excused: ${totals.excused_count} (${totals.excused_percent}%)`;
-  bodyText(attendanceLine);
-  if (totals.total_records === 0) bodyText("No attendance records in this term.");
+  const shown = input.sections ?? { attendance: true, comments: true };
+  if (shown.attendance) {
+    section("Attendance");
+    const totals = input.attendance.summary.totals;
+    const attendanceLine =
+      `Total records: ${totals.total_records} | ` +
+      `Present: ${totals.present_count} (${totals.present_percent}%) | ` +
+      `Absent: ${totals.absent_count} (${totals.absent_percent}%) | ` +
+      `Late: ${totals.late_count} (${totals.late_percent}%) | ` +
+      `Excused: ${totals.excused_count} (${totals.excused_percent}%)`;
+    bodyText(attendanceLine);
+    if (totals.total_records === 0) bodyText("No attendance records in this term.");
+  }
 
-  section("Teacher Comments");
-  if (input.comments.length === 0) {
-    bodyText("No teacher comments for this term.");
-  } else {
-    for (const comment of input.comments) {
-      drawLine(`${comment.courseName} (${comment.classCode}) — ${comment.authorName}`, 9, true);
-      nextRow(12);
-      bodyText(comment.comment);
-      nextRow(8);
+  if (shown.comments) {
+    section("Teacher Comments");
+    if (input.comments.length === 0) {
+      bodyText("No teacher comments for this term.");
+    } else {
+      for (const comment of input.comments) {
+        drawLine(`${comment.courseName} (${comment.classCode}) — ${comment.authorName}`, 9, true);
+        nextRow(12);
+        bodyText(comment.comment);
+        nextRow(8);
+      }
     }
   }
 
@@ -216,6 +242,44 @@ interface ProgressReportData {
   termSummary: TermSummaryDisplay;
   attendance: { summary: AttendanceSummaryResult; trends: AttendanceTrendPoint[] };
   comments: TeacherTermComment[];
+  sections: ReportSectionsShown;
+}
+
+async function reportSectionsShown(
+  tx: TransactionSql,
+  schoolId: string,
+): Promise<ReportSectionsShown> {
+  const [row] = await tx<{ show_attendance: boolean; show_subject_comments: boolean }[]>`
+    SELECT show_attendance, show_subject_comments
+    FROM app.report_card_settings
+    WHERE school_id = ${schoolId}::uuid
+  `;
+  return {
+    attendance: row?.show_attendance ?? true,
+    comments: row?.show_subject_comments ?? true,
+  };
+}
+
+/** The setup's finalized term result as one line of text, or null until finalized. */
+async function setupResultText(
+  tx: TransactionSql,
+  schoolId: string,
+  studentId: string,
+  termId: string,
+): Promise<{ text: string | null; credits: number } | null> {
+  if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
+  const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
+  const current = results.find((result) => result.term_id === termId);
+  if (!current?.display.text) return { text: null, credits: current?.credits_attempted ?? 0 };
+  const display = current.display;
+  const parts = [
+    display.format === "percentage" || display.percentage_text === null
+      ? display.text
+      : `${display.text} (${display.percentage_text})`,
+    ...(display.label ? [display.label] : []),
+    display.status,
+  ];
+  return { text: parts.join(" — "), credits: current.credits_attempted ?? 0 };
 }
 
 async function collectProgressReport(
@@ -233,6 +297,8 @@ async function collectProgressReport(
   const rows = await loadPublishedGradeRows(tx, schoolId, studentId, termId);
   const { grades } = await calculateGradeBreakdown(tx, schoolId, rows);
   const summary = await queryStudentTermSummary(tx, schoolId, studentId, termId);
+  const setup = await setupResultText(tx, schoolId, studentId, termId);
+  const sections = await reportSectionsShown(tx, schoolId);
 
   const attendanceFilter: ResolvedReportFilter = {
     termId,
@@ -253,17 +319,25 @@ async function collectProgressReport(
     student,
     term,
     grades,
-    termSummary: {
-      term_average_percentage:
-        summary === null || summary.term_average_percentage === null
-          ? null
-          : round2(Number(summary.term_average_percentage)),
-      term_gpa:
-        summary === null || summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
-      total_credits: summary ? round2(Number(summary.total_credits)) : 0,
-    },
+    termSummary: setup
+      ? {
+          term_average_percentage: null,
+          term_gpa: null,
+          total_credits: setup.credits,
+          result_text: setup.text,
+        }
+      : {
+          term_average_percentage:
+            summary === null || summary.term_average_percentage === null
+              ? null
+              : round2(Number(summary.term_average_percentage)),
+          term_gpa:
+            summary === null || summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
+          total_credits: summary ? round2(Number(summary.total_credits)) : 0,
+        },
     attendance,
     comments,
+    sections,
   };
 }
 
