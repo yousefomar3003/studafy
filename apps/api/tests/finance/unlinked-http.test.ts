@@ -2,7 +2,8 @@
  * Unlinked people and the invoice batch preflight: enrolled students no guardian is linked to,
  * PARENT accounts linked to no child, and how many of a batch's targets have no family. All three
  * read through the finance identity transaction, so FINANCE (billing:read, no student:read) sees
- * them; nothing here links anyone. Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL
+ * them; the two lists are also open to the school admin (parent:link), who fixes them. Nothing here
+ * links anyone. Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL
  * like every other integration suite.
  *
  *   TEST_DATABASE_URL=postgres://... bun test tests/finance/unlinked-http.test.ts
@@ -101,6 +102,12 @@ async function link(schoolId: string, parentUserId: string, studentId: string) {
     VALUES (${schoolId}::uuid, ${family!.id}::uuid, ${parentUserId}::uuid, ${studentId}::uuid, 'mother')
   `;
 }
+
+const UNLINKED_PATHS = [
+  "/api/finance/unlinked/students",
+  "/api/finance/unlinked/parents",
+  "/api/finance/unlinked/summary",
+] as const;
 
 async function get(actor: Actor, path: string) {
   return authenticatedRequest(harness!, "GET", path, actor);
@@ -215,15 +222,53 @@ describeDb("unlinked students and parents", () => {
     });
   });
 
-  test("a role without billing:read is refused", async () => {
+  test("the school admin (parent:link) reads the same lists as finance", async () => {
     const fixture = await createFullTenant(database!.sql);
-    const teacher = teacherOf(fixture);
-    for (const path of [
-      "/api/finance/unlinked/students",
-      "/api/finance/unlinked/parents",
-      "/api/finance/unlinked/summary",
-    ]) {
-      expect((await get(teacher, path)).status).toBe(403);
+    const finance = await financeOf(fixture);
+    const admin: Actor = {
+      schoolId: fixture.schoolId,
+      userId: fixture.users.ORG_ADMIN.id,
+      roles: [ROLES.ORG_ADMIN],
+    };
+    for (const path of UNLINKED_PATHS) {
+      const asAdmin = await get(admin, path);
+      const asFinance = await get(finance, path);
+      expect(asAdmin.status).toBe(200);
+      expect(asFinance.status).toBe(200);
+      expect(await asAdmin.json()).toEqual(await asFinance.json());
+    }
+  });
+
+  test("a role with neither billing:read nor parent:link is refused", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const principal = await createUser(database!.sql, fixture.schoolId, {
+      email: `principal-${crypto.randomUUID().slice(0, 8)}@test.local`,
+    });
+    await assignRole(database!.sql, fixture.schoolId, principal.id, ROLES.PRINCIPAL);
+    const officer = await createUser(database!.sql, fixture.schoolId, {
+      email: `officer-${crypto.randomUUID().slice(0, 8)}@test.local`,
+    });
+    await assignRole(database!.sql, fixture.schoolId, officer.id, ROLES.ATTENDANCE_OFFICER);
+    const refused: Actor[] = [
+      teacherOf(fixture),
+      { schoolId: fixture.schoolId, userId: principal.id, roles: [ROLES.PRINCIPAL] },
+      {
+        schoolId: fixture.schoolId,
+        userId: officer.id,
+        roles: [ROLES.ATTENDANCE_OFFICER],
+      },
+      { schoolId: fixture.schoolId, userId: fixture.users.PARENT.id, roles: [ROLES.PARENT] },
+      { schoolId: fixture.schoolId, userId: fixture.users.STUDENT.id, roles: [ROLES.STUDENT] },
+      { schoolId: fixture.schoolId, userId: fixture.users.GUEST.id, roles: [ROLES.GUEST] },
+    ];
+    for (const actor of refused) {
+      for (const path of UNLINKED_PATHS) {
+        expect({ role: actor.roles[0], path, status: (await get(actor, path)).status }).toEqual({
+          role: actor.roles[0],
+          path,
+          status: 403,
+        });
+      }
     }
   });
 });

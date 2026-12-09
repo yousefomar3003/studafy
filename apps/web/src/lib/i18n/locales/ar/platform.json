@@ -17,6 +17,24 @@
     "activity": "نشاط الفريق",
     "health": "حالة النظام",
     "flags": "مفاتيح الميزات",
+    "pendingApplications_zero": "لا توجد طلبات انضمام بانتظار المراجعة",
+    "pendingApplications_one": "طلب انضمام واحد بانتظار المراجعة",
+    "pendingApplications_two": "طلبا انضمام بانتظار المراجعة",
+    "pendingApplications_few": "{{count}} طلبات انضمام بانتظار المراجعة",
+    "pendingApplications_many": "{{count}} طلب انضمام بانتظار المراجعة",
+    "pendingApplications_other": "{{count}} طلب انضمام بانتظار المراجعة",
+    "openRequests_zero": "لا توجد طلبات تعديل ترخيص بانتظارك",
+    "openRequests_one": "طلب تعديل ترخيص واحد بانتظارك",
+    "openRequests_two": "طلبا تعديل ترخيص بانتظارك",
+    "openRequests_few": "{{count}} طلبات تعديل ترخيص بانتظارك",
+    "openRequests_many": "{{count}} طلب تعديل ترخيص بانتظارك",
+    "openRequests_other": "{{count}} طلب تعديل ترخيص بانتظارك",
+    "waiting_zero": "لا شيء بانتظارك",
+    "waiting_one": "عنصر واحد بانتظارك",
+    "waiting_two": "عنصران بانتظارك",
+    "waiting_few": "{{count}} عناصر بانتظارك",
+    "waiting_many": "{{count}} عنصرًا بانتظارك",
+    "waiting_other": "{{count}} عنصر بانتظارك",
     "groups": {
       "schools": "المدارس والحسابات",
       "billing": "الفوترة",
@@ -525,7 +543,12 @@
     "integerError": "أدخل عددًا صحيحًا.",
     "saved": "تم حفظ الإعداد.",
     "restartNotice": "يسري هذا الإعداد بعد النشر أو إعادة التشغيل التالية.",
-    "saveError": "تعذّر حفظ الإعداد."
+    "saveError": "تعذّر حفظ الإعداد.",
+    "inboxMissing": {
+      "title": "لم يُحدَّد بريد استقبال طلبات الانضمام",
+      "description": "تُرسَل طلبات انضمام المدارس الجديدة وطلبات تعديل التراخيص بالبريد إلى {{key}}، وهو فارغ، فلا يصل هذا البريد إلى أحد. يظل المشرفون العامون يرونها في التطبيق.",
+      "action": "تحديد العنوان"
+    }
   },
   "users": {
     "title": "البحث عن حساب",

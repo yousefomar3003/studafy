@@ -103,7 +103,9 @@ describe("ManualGrantsPage", () => {
     expect(await screen.findByText("Storage: 100 GB")).toBeTruthy();
     expect(screen.getByText("Student Plus")).toBeTruthy();
     expect(screen.getByText("Sara Student")).toBeTruthy();
-    expect(getMock.mock.calls[0]?.[1]?.params?.query).toEqual({ filter: "active" });
+    // The section menu's badges (pending-counts.ts) make their own reads, so look for the page's.
+    const grantsCall = getMock.mock.calls.find(([path]) => path === "/api/platform/grants");
+    expect(grantsCall?.[1]?.params?.query).toEqual({ filter: "active" });
 
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     fireEvent.click(within(rows[1]!).getByRole("button", { name: "Revoke" }));

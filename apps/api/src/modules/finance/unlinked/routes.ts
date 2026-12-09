@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { PERMISSIONS } from "@studafy/constants";
 
 import { requireAuth } from "../../../middleware/authContext";
-import { requirePermission } from "../../../middleware/authz";
+import { requireAnyPermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 import { withStudentIdentityTx } from "../students/service";
@@ -69,13 +69,18 @@ const summaryDef = createRoute({
 
 /**
  * Who finance cannot reach through a family. Read-only and gated on billing:read, like the family
- * accounts list it complements: it is the gap in that list. Finance holds billing:read but not
- * student:read, so the reads run through the identity transaction and return identity columns only.
+ * accounts list it complements (it is the gap in that list), or on parent:link: the school admin
+ * fixes the gap by linking, and reads the same lists from the admin console's family links page.
+ * Finance holds billing:read but not student:read, so the reads run through the identity
+ * transaction and return identity columns only.
  */
 export function financeUnlinkedRoutes(database: Database): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
-  routes.use("/api/finance/unlinked/*", requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use(
+    "/api/finance/unlinked/*",
+    requireAnyPermission(PERMISSIONS.BILLING_READ, PERMISSIONS.PARENT_LINK),
+  );
 
   routes.openapi(studentsDef, async (c) => {
     const { schoolId } = requireAuth(c);

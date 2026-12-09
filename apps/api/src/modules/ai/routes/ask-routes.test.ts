@@ -598,6 +598,95 @@ describe("POST /api/ai/students/{studentId}/ask", () => {
     expect(quota.releases).toEqual([1]);
   });
 
+  describe("the client closes the stream (Stop)", () => {
+    /**
+     * A provider that sends `deltas`, then waits until the caller's signal aborts and ends the way
+     * the real provider does on cancellation: a `done` carrying what arrived. Records the signal.
+     */
+    function cancellableProvider(deltas: string[]) {
+      const seen: { signal?: AbortSignal } = {};
+      const provider: LlmProvider = {
+        generate: async () => {
+          throw new Error("generate should not be called by the ask route");
+        },
+        stream: (input) =>
+          (async function* () {
+            seen.signal = input.signal;
+            let text = "";
+            for (const delta of deltas) {
+              text += delta;
+              yield { type: "delta", delta, text } as LlmStreamEvent;
+            }
+            await new Promise<void>((resolve) => {
+              if (input.signal?.aborted) resolve();
+              input.signal?.addEventListener("abort", () => resolve(), { once: true });
+            });
+            yield {
+              type: "done",
+              text,
+              usage: { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+              stopReason: "cancelled",
+              model: "test-model",
+            } as LlmStreamEvent;
+          })(),
+      };
+      return { provider, seen };
+    }
+
+    async function settled(check: () => boolean): Promise<void> {
+      for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 5));
+    }
+
+    /** Read the response until a `delta` arrives, then close it as a client that left would. */
+    async function readUntilDeltaThenDisconnect(res: Response): Promise<void> {
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let seen = "";
+      while (!seen.includes("event: delta")) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        seen += decoder.decode(value, { stream: true });
+      }
+      await reader.cancel();
+    }
+
+    test("aborts the provider call, saves the partial answer, and commits its tokens", async () => {
+      const db = fakeDatabase();
+      const { provider, seen } = cancellableProvider(["Photosynthesis ", "converts"]);
+      const { app, quota } = buildAskApp(provider, { database: db });
+
+      const res = await postAsk(app, { question: "How does photosynthesis work?" });
+      expect(res.status).toBe(200);
+      await readUntilDeltaThenDisconnect(res);
+      await settled(() => quota.commits.length + quota.releases.length > 0);
+
+      // The provider was handed the request's cancellation, and the disconnect fired it.
+      expect(seen.signal).toBeDefined();
+      expect(seen.signal!.aborted).toBe(true);
+      // The partial answer is saved (it is what the student saw), and the spent tokens are charged.
+      expect(db.queries.some((q) => q.includes("INSERT INTO app.ai_messages"))).toBe(true);
+      expect(db.queries.some((q) => q.includes("upsert_ai_usage_tokens"))).toBe(true);
+      expect(quota.commits).toEqual([13]);
+      expect(quota.releases).toEqual([]);
+    });
+
+    test("stopped before any text arrives: no message is saved, the spent tokens still count", async () => {
+      const db = fakeDatabase();
+      const { provider, seen } = cancellableProvider([]);
+      const { app, quota } = buildAskApp(provider, { database: db });
+
+      const res = await postAsk(app, { question: "How does photosynthesis work?" });
+      const reader = res.body!.getReader();
+      await reader.read(); // the sources event
+      await reader.cancel();
+      await settled(() => quota.commits.length + quota.releases.length > 0);
+
+      expect(seen.signal!.aborted).toBe(true);
+      expect(db.queries.some((q) => q.includes("INSERT INTO app.ai_messages"))).toBe(false);
+      expect(quota.commits).toEqual([13]);
+    });
+  });
+
   test("a non-transient 4xx verdict streams AI_LLM_REQUEST_REJECTED", async () => {
     const { app } = buildAskApp(
       fakeProvider(failingStream(new LlmProviderError("bad request", 400, "http"))),

@@ -14,18 +14,35 @@ import { useAttendanceTodayQuery, useUserStatusCountsQuery } from "./queries";
 import { StorageUsageTile } from "./tiles/StorageUsageTile";
 
 import type { SummaryItem } from "../../components/home/SummaryStrip";
+import type { Permission } from "@studafy/constants";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import "../../components/dashboard-tile.css";
 import "./admin-dashboard.css";
 
-// The admin home's twelve shortcuts, sorted into three groups so they fit on one line.
-const ADMIN_LINK_GROUPS = [
+interface AdminLink {
+  readonly key: string;
+  readonly to: string;
+  /**
+   * Shown only to a session holding it: the page's own `RequirePermission`, when that is not the
+   * admin console's `organization:manageSettings`.
+   */
+  readonly permission?: Permission;
+}
+
+// The admin home's shortcuts, sorted into three groups so they fit on one line.
+const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[] = [
   {
     key: "people",
     links: [
       { key: "users", to: "/portal/admin/users" },
       { key: "students", to: "/portal/admin/students" },
+      // Students with no guardian and parents with no children (features/admin/family-links).
+      {
+        key: "familyLinks",
+        to: "/portal/admin/family-links",
+        permission: PERMISSIONS.PARENT_LINK,
+      },
       { key: "teachers", to: "/portal/admin/teachers" },
       { key: "importData", to: "/portal/admin/import" },
     ],
@@ -50,7 +67,7 @@ const ADMIN_LINK_GROUPS = [
       { key: "aiReports", to: "/portal/admin/ai-reports" },
     ],
   },
-] as const;
+];
 
 const statusOf = (query: UseQueryResult) =>
   query.isPending ? "pending" : query.isError ? "error" : "ready";
@@ -172,10 +189,13 @@ export default function AdminDashboardPage() {
         groups={ADMIN_LINK_GROUPS.map((group) => ({
           key: group.key,
           label: t(`adminSchool.dashboard.groups.${group.key}`),
-          links: group.links.map((link) => ({
-            ...link,
-            label: t(`adminSchool.dashboard.links.${link.key}`),
-          })),
+          links: group.links
+            .filter((link) => !link.permission || permissions.has(link.permission))
+            .map(({ key, to }) => ({
+              key,
+              to,
+              label: t(`adminSchool.dashboard.links.${key}`),
+            })),
         }))}
       />
 

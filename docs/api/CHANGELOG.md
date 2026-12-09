@@ -13,6 +13,9 @@ when it required the `version-bump` label.
 
 ### Added
 
+- Alerts when a school asks to take part (migration 000278): notification types
+  `SCHOOL_APPLICATION_SUBMITTED` and `LICENSE_CHANGE_REQUESTED` (to super admins, in-app and push;
+  `metadata.route` is the platform console page). No new routes.
 - Ready-made record templates (docs/modules/student-records.md "Starter templates"):
   `getRecordTemplateStarter` (`GET /api/record-templates/{subjectKind}/starter`; `RecordStarter`
   of `RecordStarterField` with `already_on_template`) and `applyRecordTemplateStarter`

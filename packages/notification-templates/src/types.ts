@@ -228,4 +228,17 @@ export interface NotificationTypeVars {
     totalCount: string;
     waitingCount: string;
   };
+  /** To the super admins (000278): a school owner applied to join. */
+  SCHOOL_APPLICATION_SUBMITTED: {
+    schoolName: string;
+    applicantName: string;
+    /** "<city>, <country>". */
+    place: string;
+  };
+  /** To the super admins (000278): a school asked for different licence terms. */
+  LICENSE_CHANGE_REQUESTED: {
+    schoolName: string;
+    /** The request's note, as the school wrote it. */
+    note: string;
+  };
 }

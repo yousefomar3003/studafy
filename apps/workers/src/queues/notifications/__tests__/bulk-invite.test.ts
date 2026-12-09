@@ -1,5 +1,6 @@
 /**
- * Bulk invitation processor: the happy path, per-recipient failure, and the no-progress guard.
+ * Bulk invitation processor: the happy path, per-recipient failure, the no-progress guard, and
+ * skipping an email the school already has (an account, or an open invitation) without emailing.
  *
  * Real Postgres, skipped unless TEST_DATABASE_URL points at an already-migrated database (the
  * apps/workers convention — see attendance-alert.test.ts).
@@ -9,6 +10,8 @@
  * outside-a-transaction write) stays `pending`, so every page re-read returned the same rows. Two
  * triggers scoped to the fixture's school stand in for those two failures.
  */
+
+import { randomBytes } from "node:crypto";
 
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -35,6 +38,9 @@ afterAll(async () => {
 interface Fixture {
   schoolId: string;
   bulkInviteId: string;
+  adminId: string;
+  /** The recipients' emails, in the order `recipientStatuses` returns them. */
+  emails: string[];
 }
 
 let fixtureSeq = 0;
@@ -73,14 +79,16 @@ async function seedFixture(recipientCount: number): Promise<Fixture> {
       VALUES (${schoolId}::uuid, ${admin!.id}::uuid, 'INSTRUCTOR', 'emails', ${recipientCount})
       RETURNING id
     `;
+    const emails: string[] = [];
     for (let i = 0; i < recipientCount; i += 1) {
       const email = `r${i}-${tag}@t.local`;
+      emails.push(email);
       await tx`
         INSERT INTO app.bulk_invite_recipients (bulk_invite_id, school_id, email, normalized_email)
         VALUES (${bulk!.id}::uuid, ${schoolId}::uuid, ${email}, ${email})
       `;
     }
-    return { schoolId, bulkInviteId: bulk!.id };
+    return { schoolId, bulkInviteId: bulk!.id, adminId: admin!.id, emails };
   });
 }
 
@@ -91,6 +99,60 @@ async function recipientStatuses(fixture: Fixture): Promise<string[]> {
     ORDER BY email
   `;
   return rows.map((row) => row.status);
+}
+
+async function recipientReasons(fixture: Fixture): Promise<(string | null)[]> {
+  const rows = await sql<{ error_message: string | null }[]>`
+    SELECT error_message FROM app.bulk_invite_recipients
+    WHERE bulk_invite_id = ${fixture.bulkInviteId}::uuid
+    ORDER BY email
+  `;
+  return rows.map((row) => row.error_message);
+}
+
+/** `invitation.sent` outbox rows -- what becomes an email -- for this school, by address. */
+async function invitationEmailsQueued(fixture: Fixture): Promise<string[]> {
+  const rows = await sql<{ email: string }[]>`
+    SELECT payload->>'email' AS email FROM app.outbox_events
+    WHERE school_id = ${fixture.schoolId}::uuid AND event_name = 'invitation.sent'
+    ORDER BY 1
+  `;
+  return rows.map((row) => row.email);
+}
+
+/** An account in the fixture's school with this email. */
+async function seedMember(fixture: Fixture, email: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx.unsafe("SET LOCAL ROLE studafy_admin");
+    await tx`SELECT set_config('app.school_id', ${fixture.schoolId}, true)`;
+    await tx`
+      INSERT INTO app.users (school_id, email, normalized_email, display_name, status)
+      VALUES (${fixture.schoolId}::uuid, ${email}, ${email}, 'Member', 'active')
+    `;
+  });
+}
+
+/** An open (neither accepted nor revoked) invitation to this email in the fixture's school. */
+async function seedOpenInvitation(fixture: Fixture, email: string, role: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx.unsafe("SET LOCAL ROLE studafy_admin");
+    await tx`SELECT set_config('app.school_id', ${fixture.schoolId}, true)`;
+    await tx`
+      INSERT INTO app.invitations (
+        school_id, email, normalized_email, role, token_hash, invited_by_user_id, expires_at
+      ) VALUES (
+        ${fixture.schoolId}::uuid, ${email}, ${email}, ${role}::app.user_role,
+        ${randomBytes(32)}::bytea, ${fixture.adminId}::uuid, now() + interval '7 days'
+      )
+    `;
+  });
+}
+
+async function batchCounts(fixture: Fixture) {
+  const [row] = await sql<{ sent_count: number; failed_count: number }[]>`
+    SELECT sent_count, failed_count FROM app.bulk_invites WHERE id = ${fixture.bulkInviteId}::uuid
+  `;
+  return row;
 }
 
 async function batchStatus(fixture: Fixture): Promise<string | undefined> {
@@ -157,7 +219,7 @@ describeDb("processBulkInvite", () => {
 
     const result = await processBulkInvite(fixture, databaseUrl!);
 
-    expect(result).toEqual({ sent: 3, failed: 0 });
+    expect(result).toEqual({ sent: 3, failed: 0, skipped: 0 });
     expect(await recipientStatuses(fixture)).toEqual(["sent", "sent", "sent"]);
     expect(await batchStatus(fixture)).toBe("completed");
 
@@ -187,12 +249,77 @@ describeDb("processBulkInvite", () => {
     try {
       const result = await processBulkInvite(fixture, databaseUrl!);
 
-      expect(result).toEqual({ sent: 0, failed: 2 });
+      expect(result).toEqual({ sent: 0, failed: 2, skipped: 0 });
       expect(await recipientStatuses(fixture)).toEqual(["failed", "failed"]);
       expect(await batchStatus(fixture)).toBe("completed");
     } finally {
       await cleanup();
     }
+  });
+
+  test("skips an email that already belongs to a member of the school, emailing no one", async () => {
+    const fixture = await seedFixture(2);
+    await seedMember(fixture, fixture.emails[0]!);
+
+    const result = await processBulkInvite(fixture, databaseUrl!);
+
+    expect(result).toEqual({ sent: 1, failed: 0, skipped: 1 });
+    expect(await recipientStatuses(fixture)).toEqual(["failed", "sent"]);
+    expect(await recipientReasons(fixture)).toEqual(["USER_EMAIL_DUPLICATE", null]);
+    expect(await invitationEmailsQueued(fixture)).toEqual([fixture.emails[1]!]);
+    expect(await batchStatus(fixture)).toBe("completed");
+    expect(await batchCounts(fixture)).toEqual({ sent_count: 1, failed_count: 1 });
+  });
+
+  test("skips an email with an open invitation in another role, emailing no one", async () => {
+    const fixture = await seedFixture(2);
+    const invited = fixture.emails[1]!;
+    await seedOpenInvitation(fixture, invited, "FINANCE");
+
+    const result = await processBulkInvite(fixture, databaseUrl!);
+
+    expect(result).toEqual({ sent: 1, failed: 0, skipped: 1 });
+    expect(await recipientStatuses(fixture)).toEqual(["sent", "failed"]);
+    expect(await recipientReasons(fixture)).toEqual([null, "INVITATION_ALREADY_PENDING"]);
+    expect(await invitationEmailsQueued(fixture)).toEqual([fixture.emails[0]!]);
+    // Still only the invitation it already had.
+    const [row] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM app.invitations
+      WHERE school_id = ${fixture.schoolId}::uuid AND normalized_email = ${invited}
+    `;
+    expect(row!.count).toBe(1);
+  });
+
+  test("an email a previous upload already invited is invited once", async () => {
+    const first = await seedFixture(1);
+    await processBulkInvite(first, databaseUrl!);
+
+    // The same address, typed differently, in a second batch of the same school. (Within one
+    // upload the API keeps one row per address; uq_bulk_invite_recipients_email_per_bulk.)
+    const again = first.emails[0]!.toUpperCase();
+    const secondId = await sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${first.schoolId}, true)`;
+      const [bulk] = await tx<{ id: string }[]>`
+        INSERT INTO app.bulk_invites (school_id, created_by, role, target_mode, total_count)
+        VALUES (${first.schoolId}::uuid, ${first.adminId}::uuid, 'INSTRUCTOR', 'emails', 1)
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.bulk_invite_recipients (bulk_invite_id, school_id, email, normalized_email)
+        VALUES (${bulk!.id}::uuid, ${first.schoolId}::uuid, ${again}, ${again.toLowerCase()})
+      `;
+      return bulk!.id;
+    });
+    const second = { ...first, bulkInviteId: secondId };
+
+    expect(await processBulkInvite(second, databaseUrl!)).toEqual({
+      sent: 0,
+      failed: 0,
+      skipped: 1,
+    });
+    expect(await recipientReasons(second)).toEqual(["INVITATION_ALREADY_PENDING"]);
+    expect(await invitationEmailsQueued(first)).toEqual([first.emails[0]!]);
   });
 
   test("stops instead of looping when a page makes no progress", async () => {

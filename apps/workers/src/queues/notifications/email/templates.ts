@@ -29,7 +29,8 @@ export type EmailTemplate =
   | "license-instalment-overdue"
   | "license-ai-stop-warning"
   | "license-ai-stopped"
-  | "setup-reminder";
+  | "setup-reminder"
+  | "license-change-request";
 
 export interface RenderedEmail {
   subject: string;
@@ -537,6 +538,86 @@ export function renderSchoolApplicationEmail(data: SchoolApplicationEmailData): 
 
   return {
     subject: `New school application: ${data.schoolName} (${data.city}, ${data.country})`,
+    text,
+    html: shell("Studafy onboarding", bodyHtml),
+  };
+}
+
+export interface LicenseChangeRequestEmailData {
+  schoolName: string;
+  note: string;
+  /** Totals asked for; null: no change. */
+  studentSeats: number | null;
+  teacherSeats: number | null;
+  parentSeats: number | null;
+  includeFamilyPlus: boolean | null;
+  /** Display names of the tiers asked for; null: no change. */
+  studentTier: string | null;
+  teacherTier: string | null;
+  parentTier: string | null;
+  months: number | null;
+  /** YYYY-MM-DD. */
+  startsOn: string | null;
+  paymentPlan: "monthly" | "yearly" | "custom" | null;
+  requestedAt: string;
+  /** The license console, where the request is priced or answered. */
+  consoleUrl: string;
+}
+
+const PAYMENT_PLAN_LABELS: Record<string, string> = {
+  monthly: "Monthly",
+  yearly: "Yearly",
+  custom: "Custom schedule",
+};
+
+/** Staff-facing: an existing school asked for different licence terms (000278). */
+export function renderLicenseChangeRequestEmail(
+  data: LicenseChangeRequestEmailData,
+): RenderedEmail {
+  const seats = (count: number | null, tier: string | null): string | null =>
+    count === null && tier === null
+      ? null
+      : [count === null ? null : String(count), tier].filter(Boolean).join(" · ");
+  const fields: [string, string | null][] = [
+    ["School", data.schoolName],
+    ["Student seats", seats(data.studentSeats, data.studentTier)],
+    ["Teacher seats", seats(data.teacherSeats, data.teacherTier)],
+    ["Parent seats", seats(data.parentSeats, data.parentTier)],
+    ["Family+", data.includeFamilyPlus === null ? null : data.includeFamilyPlus ? "Yes" : "No"],
+    ["Length", data.months === null ? null : `${data.months} months`],
+    ["Starting", data.startsOn],
+    [
+      "Payment plan",
+      data.paymentPlan === null
+        ? null
+        : (PAYMENT_PLAN_LABELS[data.paymentPlan] ?? data.paymentPlan),
+    ],
+    ["Received", formatDateLabel(data.requestedAt)],
+  ];
+  const present = fields.filter((field): field is [string, string] => field[1] !== null);
+
+  const rowsHtml = present
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:4px 16px 4px 0;color:#6b7280;vertical-align:top">${escapeHtml(label)}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`,
+    )
+    .join("");
+  const noteHtml = `<p style="margin:16px 0 4px;color:#6b7280">Note</p><p style="margin:0;white-space:pre-wrap">${escapeHtml(data.note)}</p>`;
+  const bodyHtml = `<p><strong>${escapeHtml(data.schoolName)}</strong> asked for a licence change.</p><table role="presentation" cellpadding="0" cellspacing="0">${rowsHtml}</table>${noteHtml}${button(data.consoleUrl, "Open the license console")}<p>Price the request or close it with a note in the console.</p>`;
+
+  const text = [
+    `${data.schoolName} asked for a licence change.`,
+    "",
+    ...present.map(([label, value]) => `${label}: ${value}`),
+    "",
+    "Note:",
+    data.note,
+    "",
+    `Open the license console: ${data.consoleUrl}`,
+  ].join("\n");
+
+  return {
+    subject: `Licence change request: ${data.schoolName}`,
     text,
     html: shell("Studafy onboarding", bodyHtml),
   };

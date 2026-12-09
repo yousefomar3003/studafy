@@ -232,6 +232,104 @@ void main() {
     });
   });
 
+  group('AskAiController.stop', () {
+    test('keeps the partial answer, marks it stopped, and cancels the stream', () async {
+      var cancelled = false;
+      final events = StreamController<AskAiEvent>(onCancel: () => cancelled = true);
+      final controller = _controllerFor(_FakeAskAiClient(() => events.stream));
+      final pending = controller.send('slow question');
+      events
+        ..add(const AskAiSourcesEvent(conversationId: 'conv-1', sources: []))
+        ..add(const AskAiDeltaEvent('Partial '))
+        ..add(const AskAiDeltaEvent('answer'));
+      await Future<void>.delayed(Duration.zero);
+
+      controller.stop();
+
+      await expectLater(pending, completes);
+      expect(cancelled, isTrue);
+      expect(controller.state.isStreaming, isFalse);
+      final answer = controller.state.turns.single.answer;
+      expect(answer, isA<AskAiAnswerStopped>());
+      expect((answer as AskAiAnswerStopped).text, 'Partial answer');
+      // The conversation carries on: the next question threads onto it.
+      expect(controller.state.conversationId, 'conv-1');
+      await events.close();
+    });
+
+    test('stopped before the first token keeps an empty stopped answer', () async {
+      final events = StreamController<AskAiEvent>();
+      final controller = _controllerFor(_FakeAskAiClient(() => events.stream));
+      final pending = controller.send('slow question');
+      await Future<void>.delayed(Duration.zero);
+
+      controller.stop();
+
+      await expectLater(pending, completes);
+      expect((controller.state.turns.single.answer as AskAiAnswerStopped).text, isEmpty);
+      await events.close();
+    });
+
+    test('a late event after stop does not touch the stopped answer', () async {
+      final events = StreamController<AskAiEvent>.broadcast();
+      final controller = _controllerFor(_FakeAskAiClient(() => events.stream));
+      unawaited(controller.send('question'));
+      events.add(const AskAiDeltaEvent('Par'));
+      await Future<void>.delayed(Duration.zero);
+
+      controller.stop();
+      events.add(const AskAiDoneEvent(messageId: 'm', text: 'Full answer.', citations: []));
+      await Future<void>.delayed(Duration.zero);
+
+      expect((controller.state.turns.single.answer as AskAiAnswerStopped).text, 'Par');
+      await events.close();
+    });
+
+    test('a new question can be sent once stopped', () async {
+      var calls = 0;
+      final first = StreamController<AskAiEvent>();
+      final client = _FakeAskAiClient(() {
+        calls++;
+        return calls == 1
+            ? first.stream
+            : Stream.fromIterable([
+                const AskAiDoneEvent(messageId: 'm2', text: 'Second.', citations: []),
+              ]);
+      });
+      final controller = _controllerFor(client);
+      unawaited(controller.send('first'));
+      await Future<void>.delayed(Duration.zero);
+
+      // While it streams, Send is refused: one question is answered at a time.
+      await controller.send('ignored while streaming');
+      expect(client.askCalls, 1);
+
+      controller.stop();
+      await controller.send('second');
+
+      expect(client.askCalls, 2);
+      expect(controller.state.turns, hasLength(2));
+      expect(controller.state.turns.first.answer, isA<AskAiAnswerStopped>());
+      expect(controller.state.turns.last.answer, isA<AskAiAnswerComplete>());
+      await first.close();
+    });
+
+    test('is a no-op when nothing is streaming', () async {
+      final controller = _controllerFor(
+        _FakeAskAiClient(
+          () => Stream.fromIterable([
+            const AskAiDoneEvent(messageId: 'm', text: 'Done.', citations: []),
+          ]),
+        ),
+      );
+      await controller.send('q');
+
+      controller.stop();
+
+      expect(controller.state.turns.single.answer, isA<AskAiAnswerComplete>());
+    });
+  });
+
   group('AskAiController history', () {
     AskAiController answeredController() => _controllerFor(
       _FakeAskAiClient(

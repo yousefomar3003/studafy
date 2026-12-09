@@ -242,8 +242,9 @@ class _AskAiScreenState extends ConsumerState<AskAiScreen> {
                     onDismiss: controller.dismissSendError,
                   ),
                 AskAiComposer(
-                  enabled: !controller.state.isStreaming,
+                  streaming: controller.state.isStreaming,
                   onSend: controller.send,
+                  onStop: controller.stop,
                   materialScope: controller.materialScope,
                   onMaterialScopeChanged: (scope) => controller.materialScope = scope,
                 ),

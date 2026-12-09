@@ -21,6 +21,7 @@
     "links": {
       "users": "Manage users →",
       "students": "Manage students →",
+      "familyLinks": "Family links →",
       "timetable": "Build timetable →",
       "classes": "Class records →",
       "calendar": "School calendar →",

@@ -75,6 +75,14 @@ import type { Context } from "hono";
  *   - `error` — a provider or network failure mid-stream; carries `AI_LLM_UNAVAILABLE` or
  *     `AI_LLM_REQUEST_REJECTED`. Nothing is persisted for a turn that never completed.
  *
+ * ## Stop (client disconnect)
+ *
+ * When the client closes the stream mid-answer (the student pressed Stop), the provider call is
+ * cancelled through its `signal`, so the answer stops generating and costing tokens. The turn then
+ * settles like a completed one, minus the `done` event nobody is left to read: the partial answer
+ * is moderated and saved (it is what the student saw), and the tokens spent are recorded and
+ * committed. A turn stopped before any text arrived saves no message but still commits its tokens.
+ *
  * Everything that can still fail *before* the stream opens — validation, the provider kill switch,
  * retrieval, conversation resolution — is done in the handler and throws a normal problem+json
  * response, so the client only ever sees a 200 stream once the answer path is genuinely underway.
@@ -538,6 +546,13 @@ export function aiAskRoutes(deps: {
           }),
         });
 
+        // The student pressed Stop (or left): the client closed the connection. Cancel the provider
+        // call so a stopped answer stops costing tokens. The provider then ends with what it sent,
+        // and the turn settles below like any other: the partial answer is saved and its tokens
+        // committed, because they were spent.
+        const clientGone = new AbortController();
+        stream.onAbort(() => clientGone.abort());
+
         let committed = false;
         try {
           let text = "";
@@ -550,6 +565,7 @@ export function aiAskRoutes(deps: {
             system: prompt.system,
             userId: auth.userId,
             circuitKey: auth.schoolId,
+            signal: clientGone.signal,
           })) {
             if (event.type === "delta") {
               text = event.text;
@@ -563,6 +579,30 @@ export function aiAskRoutes(deps: {
               usage = event.usage;
               stopReason = event.stopReason;
             }
+          }
+
+          // Stopped before any answer arrived: there is no message to save (an empty answer is not
+          // a turn), but whatever the provider already charged is still recorded and committed.
+          if (clientGone.signal.aborted && text.trim() === "") {
+            c.get("log")?.info(
+              { school_id: auth.schoolId, conversation_id: preflight.conversationId },
+              "ask stream stopped by the client before any answer",
+            );
+            if (usage.totalTokens > 0) {
+              await withTenantTx(database, tenantFrom(c), (tx) =>
+                recordDurableUsage(
+                  tx,
+                  auth.schoolId,
+                  studentId,
+                  splitByTier(usage.totalTokens, routed.tier),
+                ),
+              );
+              await quota.commit(usage.totalTokens);
+            } else {
+              await quota.release();
+            }
+            committed = true;
+            return;
           }
 
           const citations: Citation[] = resolveCitations(text, sources);

@@ -47,14 +47,14 @@ ALTER TABLE app.exam_items
   );
 
 COMMENT ON COLUMN app.exam_items.explanation IS
-  'Why the right answer is right, in the material''s language; shown only after submit. NULL for items generated before 000278.';
+  'Why the right answer is right, in the material''s language; shown only after submit. NULL for items generated before 000279.';
 
 ALTER TABLE app.exam_item_answers
   ADD COLUMN graded_by text NOT NULL DEFAULT 'exact',
   ADD CONSTRAINT ck_exam_item_answers_graded_by CHECK (graded_by IN ('exact', 'ai'));
 
 COMMENT ON COLUMN app.exam_item_answers.graded_by IS
-  'exact: option match, normalized short-answer equality, or unanswered. ai: a short answer judged for meaning at submit (000278).';
+  'exact: option match, normalized short-answer equality, or unanswered. ai: a short answer judged for meaning at submit (000279).';
 
 ALTER TABLE app.exam_sessions DROP CONSTRAINT ck_exam_sessions_submission_before_expiry;
 ALTER TABLE app.exam_sessions
