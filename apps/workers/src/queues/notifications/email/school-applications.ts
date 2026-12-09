@@ -7,7 +7,7 @@
  *   - applicant: each decision -> the applicant's own Google/Microsoft sign-in address, telling them
  *                to sign in (approved) or why not and how to apply again (rejected).
  *   - staff:     each new application -> an in-app (and push) notice to every active super admin
- *                (000277, ../platform-staff.ts). Not an email, but the same row-claim mechanics, so it
+ *                (000278, ../platform-staff.ts). Not an email, but the same row-claim mechanics, so it
  *                lives beside the other two and runs in the same cycle.
  *
  * Same mechanics as sales-inquiries.ts: runs inside the email dispatcher's poll cycle, one row per

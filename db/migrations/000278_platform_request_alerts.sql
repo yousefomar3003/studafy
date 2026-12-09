@@ -79,11 +79,11 @@ CREATE INDEX idx_school_applications_pending_staff_alert
   ON app.school_applications (created_at) WHERE staff_alerted_at IS NULL;
 
 COMMENT ON COLUMN app.school_applications.staff_alerted_at IS
-  'When every active super admin was told in-app about this application (000277). NULL: not yet.';
+  'When every active super admin was told in-app about this application (000278). NULL: not yet.';
 COMMENT ON COLUMN app.school_applications.staff_alert_attempts IS
-  'Failed attempts to write the super admins'' in-app alert; given up after MAX_NOTIFY_ATTEMPTS (000277).';
+  'Failed attempts to write the super admins'' in-app alert; given up after MAX_NOTIFY_ATTEMPTS (000278).';
 COMMENT ON COLUMN app.school_applications.staff_last_alert_error IS
-  'Why the last attempt to alert the super admins failed (000277).';
+  'Why the last attempt to alert the super admins failed (000278).';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 3. Outbox: the change request event, for the email and notify consumers
@@ -152,7 +152,7 @@ BEGIN
         WHERE event.school_id = candidate AND event.relayed_at IS NULL
       );
     ELSIF p_consumer = 'email' THEN
-      -- idx_outbox_events_school_email_claim (000199, rebuilt by 000277)
+      -- idx_outbox_events_school_email_claim (000199, rebuilt by 000278)
       pending := EXISTS (
         SELECT 1 FROM app.outbox_events AS event
         WHERE event.school_id = candidate
@@ -177,7 +177,7 @@ BEGIN
                OR event.email_next_attempt_at <= CURRENT_TIMESTAMP)
       );
     ELSIF p_consumer = 'notify' THEN
-      -- idx_outbox_events_school_notify_pending (000230, rebuilt by 000277)
+      -- idx_outbox_events_school_notify_pending (000230, rebuilt by 000278)
       pending := EXISTS (
         SELECT 1 FROM app.outbox_events AS event
         WHERE event.school_id = candidate

@@ -184,7 +184,7 @@ export const DOMAIN_EVENTS = {
 
   // A school asked Studafy for different licence terms (more seats, another tier, a new licence):
   // raised by createChangeRequest (apps/api/src/modules/licensing/service.ts) in the transaction that
-  // inserts app.license_change_requests, once per request (000277). Two consumers: the outbox notify
+  // inserts app.license_change_requests, once per request (000278). Two consumers: the outbox notify
   // consumer tells every super admin in-app (LICENSE_CHANGE_REQUESTED), and the email dispatcher
   // emails the onboarding inbox (platform setting onboarding.application_notification_email).
   LICENSE_CHANGE_REQUEST_CREATED: "licenseChangeRequest.created",

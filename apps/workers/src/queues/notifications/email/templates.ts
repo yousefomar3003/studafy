@@ -570,7 +570,7 @@ const PAYMENT_PLAN_LABELS: Record<string, string> = {
   custom: "Custom schedule",
 };
 
-/** Staff-facing: an existing school asked for different licence terms (000277). */
+/** Staff-facing: an existing school asked for different licence terms (000278). */
 export function renderLicenseChangeRequestEmail(
   data: LicenseChangeRequestEmailData,
 ): RenderedEmail {

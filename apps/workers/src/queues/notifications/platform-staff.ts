@@ -1,5 +1,5 @@
 /**
- * In-app notices for Studafy's own staff (000277): every active SUPER_ADMIN, who live in the
+ * In-app notices for Studafy's own staff (000278): every active SUPER_ADMIN, who live in the
  * platform schools (`app.schools.is_platform_tenant`; 000185 refuses the role anywhere else).
  *
  * Written inside the caller's transaction, so the notices commit with whatever claims the event (an

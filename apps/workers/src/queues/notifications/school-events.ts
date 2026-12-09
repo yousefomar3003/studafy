@@ -16,7 +16,7 @@
  *   - marks.released             -> MARKS_RELEASED to the section's students with a released mark in
  *                                   it and their parents (a mark sheet or one assessment approved)
  *   - licenseChangeRequest.created -> LICENSE_CHANGE_REQUESTED to every active super admin, in their
- *                                   own (platform) school (000277, platform-staff.ts)
+ *                                   own (platform) school (000278, platform-staff.ts)
  *
  * The inbox rows and the event's `notify_dispatched_at` stamp commit in one transaction, so an event
  * notifies exactly once: a crash before COMMIT leaves the event pending and writes nothing. Push is

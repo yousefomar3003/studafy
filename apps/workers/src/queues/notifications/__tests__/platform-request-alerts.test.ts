@@ -1,5 +1,5 @@
 /**
- * Alerts to Studafy's staff when a school asks to take part (000277), against a real database:
+ * Alerts to Studafy's staff when a school asks to take part (000278), against a real database:
  *
  *   - a new sign-up application: an in-app notice to every active super admin (the email
  *     dispatcher's `staff` stream) and the onboarding inbox email (its `team` stream);

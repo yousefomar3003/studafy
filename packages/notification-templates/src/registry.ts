@@ -248,7 +248,7 @@ export const NOTIFICATION_CATALOG = {
       route: "/",
     },
   },
-  // To the super admins (000277). The routes are the platform console's (web).
+  // To the super admins (000278). The routes are the platform console's (web).
   [NOTIFICATION_TYPES.SCHOOL_APPLICATION_SUBMITTED]: {
     channels: [NOTIFICATION_CHANNELS.IN_APP, NOTIFICATION_CHANNELS.PUSH],
     metadataDefaults: {

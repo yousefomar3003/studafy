@@ -85,7 +85,7 @@ interface SetupReminderPayload {
 }
 
 /**
- * A school's licence change request (000277), written by the API's createChangeRequest. schoolId,
+ * A school's licence change request (000278), written by the API's createChangeRequest. schoolId,
  * requestId and requestedByUserId are correlation handles.
  */
 interface LicenseChangeRequestPayload {
@@ -391,7 +391,7 @@ export const EMAIL_EVENT_NAMES: readonly string[] = [
   DOMAIN_EVENTS.LICENSE_PAYMENT_EMAIL,
   // Guided-setup reminders (000274), written by the setup reminder job (../setup-reminders.ts).
   DOMAIN_EVENTS.SETUP_REMINDER_EMAIL,
-  // A school's licence change request, to the onboarding inbox (000277).
+  // A school's licence change request, to the onboarding inbox (000278).
   DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED,
 ];
 

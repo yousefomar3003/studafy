@@ -464,7 +464,7 @@ export const eventPayloadSchemas = {
     unsubscribeToken: z.string().regex(/^[0-9a-f]{64}$/),
   }),
 
-  // ── Licence change requests (000277) ───────────────────────────────
+  // ── Licence change requests (000278) ───────────────────────────────
   // Raised by createChangeRequest (apps/api/src/modules/licensing/service.ts) in the transaction
   // that inserts the request. The notify consumer tells the super admins in-app; the email
   // dispatcher emails the onboarding inbox, rendering from the payload alone (the school's name it

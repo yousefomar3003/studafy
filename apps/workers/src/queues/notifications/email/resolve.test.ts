@@ -208,7 +208,7 @@ describe("guided-setup reminder emails", () => {
   });
 });
 
-describe("licence change request emails (000277)", () => {
+describe("licence change request emails (000278)", () => {
   const payload = {
     schoolId: "00000000-0000-4000-8000-000000000001",
     requestId: "00000000-0000-4000-8000-000000000002",
