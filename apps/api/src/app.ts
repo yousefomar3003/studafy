@@ -1598,12 +1598,14 @@ export function createApp({
         // passage is bounded (AI_EXPLAIN_MAX_INPUT_CHARS), but the open-ended rewrite's output
         // ceiling still exceeds any default-size hold. Exam mode (ST-171) is different in kind, not
         // degree: create (POST .../exams) does not call the model itself -- generation runs in a
-        // worker -- so there is no post-hoc usage to meter. It commits AI_EXAM_MAX_RESERVE_TOKENS in
-        // full at create time instead (see config.ts and docs/rag/exam-mode.md), a larger ceiling
-        // than every synchronous surface's shared AI_LLM_MAX_RESERVE_TOKENS because its scope (up to
-        // AI_EXAM_MAX_MATERIALS materials, AI_EXAM_MAX_QUESTIONS items) is deliberately bigger than a
-        // single quiz's. get/start/submit (.../exams/{examId}[/start|/submit]) make no LLM call and
-        // stay on the default hold, the same posture quiz grading takes.
+        // worker -- so there is no post-hoc usage to meter. It holds AI_EXAM_MAX_RESERVE_TOKENS and
+        // commits the exam's worst case in full at create time instead (see config.ts and
+        // docs/rag/exam-mode.md), a larger ceiling than every synchronous surface's shared
+        // AI_LLM_MAX_RESERVE_TOKENS because its scope (up to AI_EXAM_MAX_MATERIALS materials,
+        // AI_EXAM_MAX_QUESTIONS items) is deliberately bigger than a single quiz's, and because it
+        // prepays submit's short-answer judge call. get/start/submit (.../exams/{examId}[/start|
+        // /submit]) stay on the default hold and settle it at zero -- submit's judge was prepaid, so
+        // a submit can never be refused for budget.
         resolveReserveTokens: (c) => {
           if (c.req.path.endsWith("/exams")) return AI_EXAM_MAX_RESERVE_TOKENS;
           return isAiModelCallPath(c.req.path) ? AI_LLM_MAX_RESERVE_TOKENS : undefined;
@@ -1731,16 +1733,19 @@ export function createApp({
     );
     // Exam mode (ST-171). Mounted under the same gate so create reserves and commits the caller's
     // AI quota, and only when the gate's dependencies exist -- generation must never run
-    // un-metered. Unlike every other AI surface here, this route does not take `provider`: it never
-    // calls the model itself, only enqueues onto QUEUE_NAMES.AI_EXAM_GENERATION for
-    // apps/workers/src/queues/exam-generation to consume -- `redis` backs that queue's producer, on
-    // the same terms every other BullMQ producer in this app is constructed inside its own route
-    // factory (see finance/reports/routes.ts).
+    // un-metered. Generation never calls the model on the request path: create only enqueues onto
+    // QUEUE_NAMES.AI_EXAM_GENERATION for apps/workers/src/queues/exam-generation to consume --
+    // `redis` backs that queue's producer, on the same terms every other BullMQ producer in this app
+    // is constructed inside its own route factory (see finance/reports/routes.ts). `provider` is
+    // used only by submit's bounded short-answer judge, prepaid at create; null (the kill switch) or
+    // the `ai.llm` flag off skips the judge and keeps the normalized exact-match grade.
     app.route(
       "/",
       aiExamRoutes({
         database,
         redis,
+        provider: aiLlmProvider,
+        flags,
         modelOverrides: aiLlmModelOverrides,
       }),
     );

@@ -25,12 +25,15 @@ import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 import { requireFeature } from "../../features/middleware";
 import {
-  AI_EXAM_MAX_RESERVE_TOKENS,
+  AI_EXAM_GENERATION_RESERVE_TOKENS,
+  AI_EXAM_GRADING_RESERVE_TOKENS,
   AI_EXAM_OUTPUT_TOKEN_BUFFER,
   AI_EXAM_OUTPUT_TOKENS_CEILING,
   AI_EXAM_OUTPUT_TOKENS_PER_ITEM,
 } from "../config";
-import { EXAM_ITEM_TYPES, gradeExam } from "../exam/grading";
+import { findCurrentConsent } from "../consent/persistence";
+import { judgeExamShortAnswers } from "../exam/answer-judge";
+import { EXAM_GRADING_METHODS, EXAM_ITEM_TYPES, gradeExam } from "../exam/grading";
 import { validateExamMaterials } from "../exam/materials";
 import {
   createExamSession,
@@ -44,14 +47,18 @@ import {
 import { loadExamReport } from "../exam/report";
 import { AI_FEATURE_ROUTE, aiTokenBudget, getAiQuota } from "../gate/token-budget";
 import { AI_FEATURES, AI_MODEL_TIERS, resolveAiModel } from "../llm/routing";
+import { recordDurableUsage, splitByTier } from "../usage/durable";
 
 import type { Database } from "../../../db/client";
 import type { SupportedLocale } from "../../../middleware/locale";
 import type { AppEnv } from "../../../middleware/requestId";
 import type { RedisClient } from "../../../redis";
-import type { ExamItemType } from "../exam/grading";
+import type { FlagsService } from "../../flags";
+import type { JudgeOutcome } from "../exam/answer-judge";
+import type { ExamGradeResult, ExamItemType } from "../exam/grading";
 import type { ExamItemView, ExamSessionRow } from "../exam/persistence";
 import type { ExamReport } from "../exam/report";
+import type { LlmProvider } from "../llm/provider";
 import type { AiModelTier } from "../llm/routing";
 import type { Context } from "hono";
 
@@ -76,19 +83,25 @@ import type { Context } from "hono";
  * a client fires at `00:00`; without it an on-time hand-in that arrives a second late is lost.
  * `GET` never mutates state, so refreshing a status page can never start the clock.
  *
- * Scoring is deterministic (`exam/grading.ts`, the same MCQ-exact-match / normalized-short-answer
- * algorithm `quiz/grading.ts` uses), and submit persists what was answered
- * (`app.exam_item_answers`) so the per-topic weakness report (`exam/report.ts`) is re-fetchable by
- * `GET` after the fact rather than a one-shot response nobody can see again.
+ * Scoring is deterministic first (`exam/grading.ts`, the same MCQ-exact-match /
+ * normalized-short-answer algorithm `quiz/grading.ts` uses); the short answers that still differ
+ * from their key are then judged for meaning by ONE bounded model call (`exam/answer-judge.ts`),
+ * which falls back to the deterministic grade on any failure, so submit never fails or hangs
+ * because of it. Submit persists what was answered and how it was graded (`app.exam_item_answers`)
+ * so the report (`exam/report.ts`) -- per topic, and per item with the right answer and its
+ * explanation -- is re-fetchable by `GET` after the fact rather than a one-shot response nobody can
+ * see again. The answer key appears only in a `submitted` session's report.
  *
  * ## Quota
  *
- * Unlike the synchronous AI surfaces, `POST .../exams` commits `AI_EXAM_MAX_RESERVE_TOKENS` in full
- * at create time rather than metering the worker's actual usage after the fact -- an async job in a
+ * Unlike the synchronous AI surfaces, `POST .../exams` commits the exam's worst case in full at
+ * create time rather than metering the worker's actual usage after the fact -- an async job in a
  * different process cannot settle the same Redis-scripted reservation the ST-155 gate holds without
- * carrying that meter across the process boundary. This is a disclosed trade-off; see config.ts and
- * docs/rag/exam-mode.md. `GET` / `start` / `submit` make no LLM call and settle at zero, the same
- * posture quiz's grading endpoint takes.
+ * carrying that meter across the process boundary. That charge includes the submit-time judge call
+ * when the exam has short answers, so a submit never needs a hold the remaining budget might refuse.
+ * This is a disclosed trade-off; see config.ts and docs/rag/exam-mode.md. `GET` / `start` / `submit`
+ * settle their own default hold at zero; submit records the judge's real tokens in the durable usage
+ * ledger.
  *
  * ## Error surface
  *
@@ -154,18 +167,43 @@ const examTopicReportSchema = z.object({
   study_references: z.array(examStudyReferenceSchema),
 });
 
+/** One item as reviewed after submit: the only shape that carries the answer key. */
+const examItemReviewSchema = z.object({
+  item_id: z.string().uuid(),
+  order: z.number().int().min(1),
+  type: z.enum(EXAM_ITEM_TYPES),
+  prompt: z.string(),
+  /** The choices for an `mcq` item, in generation order. Null for `short_answer`. */
+  options: z.array(examOptionSchema).nullable(),
+  /** What the student submitted (an option id for `mcq`), or null when left unanswered. */
+  submitted_answer: z.string().nullable(),
+  /** The correct option's id for `mcq`; null for `short_answer`. */
+  correct_option_id: z.string().nullable(),
+  /** The right answer as text: the correct option's text for `mcq`, the answer key for `short_answer`. */
+  correct_answer: z.string(),
+  is_correct: z.boolean(),
+  /** `exact`: option match, normalized text match, or unanswered. `ai`: a short answer judged for meaning. */
+  graded_by: z.enum(EXAM_GRADING_METHODS),
+  /** Why the right answer is right; null for items generated before explanations existed. */
+  explanation: z.string().nullable(),
+  citation: examCitationSchema,
+});
+
 const examReportResponseSchema = z.object({
   correct_count: z.number().int().nonnegative(),
   total_items: z.number().int().nonnegative(),
   percentage: z.number().int().min(0).max(100),
   topics: z.array(examTopicReportSchema),
+  /** Every item, in exam order, with the student's answer against the right one. */
+  items: z.array(examItemReviewSchema),
 });
 
 /**
  * One resource, one shape, evolving by `status` -- the same convention
- * `finance/reports/routes.ts`'s `toJobResponse` uses. `items` is populated only once the session is
+ * `finance/reports/routes.ts`'s `toJobResponse` uses. `items` is populated only while the session is
  * `in_progress` (never at `ready`, so nothing is visible before the student commits to starting the
- * clock); `report` only once `submitted`.
+ * clock), and never carries the answer key; `report` only once `submitted`, when `report.items`
+ * reviews every item with its answer key.
  */
 const examSessionResponseSchema = z.object({
   id: z.string().uuid(),
@@ -226,13 +264,17 @@ function itemAnchor(item: ExamItemView) {
     type: item.type,
     prompt: item.prompt,
     options: item.options,
-    citation: {
-      chunk_id: item.citation.chunkId,
-      material_id: item.citation.materialId,
-      material_title: item.citation.materialTitle,
-      page_number: item.citation.pageNumber,
-      section_title: item.citation.sectionTitle,
-    },
+    citation: citationAnchor(item.citation),
+  };
+}
+
+function citationAnchor(citation: ExamItemView["citation"]) {
+  return {
+    chunk_id: citation.chunkId,
+    material_id: citation.materialId,
+    material_title: citation.materialTitle,
+    page_number: citation.pageNumber,
+    section_title: citation.sectionTitle,
   };
 }
 
@@ -241,6 +283,20 @@ function reportAnchor(report: ExamReport) {
     correct_count: report.correctCount,
     total_items: report.totalItems,
     percentage: report.percentage,
+    items: report.items.map((item) => ({
+      item_id: item.itemId,
+      order: item.order,
+      type: item.type,
+      prompt: item.prompt,
+      options: item.options,
+      submitted_answer: item.submittedAnswer,
+      correct_option_id: item.correctOptionId,
+      correct_answer: item.correctAnswer,
+      is_correct: item.isCorrect,
+      graded_by: item.gradedBy,
+      explanation: item.explanation,
+      citation: citationAnchor(item.citation),
+    })),
     topics: report.topics.map((topic) => ({
       material_id: topic.materialId,
       material_title: topic.materialTitle,
@@ -382,8 +438,10 @@ const getExamRoute = createRoute({
   summary: "Poll an exam session's status, and read its content once available",
   description:
     "Side-effect-free: never mutates the session, so polling can never start the timer. The " +
-    "response shape depends on status -- 'items' is populated only once the session is " +
-    "'in_progress' (a preview is never shown at 'ready'), and 'report' only once 'submitted'. " +
+    "response shape depends on status -- 'items' is populated only while the session is " +
+    "'in_progress' (a preview is never shown at 'ready') and never carries the answer key; " +
+    "'report' only once 'submitted', including 'report.items', a per-item review with the " +
+    "student's answer, the right answer, and its explanation. " +
     "Refuses with 404 AI_EXAM_NOT_FOUND for a session that does not exist or belongs to a " +
     "different student.",
   security: [{ bearerAuth: [] }],
@@ -447,15 +505,19 @@ const submitExamRoute = createRoute({
   path: "/api/ai/students/{studentId}/exams/{examId}/submit",
   tags: ["AI"],
   operationId: "submitExam",
-  summary: "Submit exam answers for deterministic scoring and a per-topic weakness report",
+  summary: "Submit exam answers for scoring, a per-topic weakness report, and a per-item review",
   description:
     "Transitions 'in_progress' -> 'submitted': refuses with 409 AI_EXAM_EXPIRED once " +
     `now() > expires_at + ${AI_EXAM_SUBMIT_GRACE_SECONDS}s (a grace for clock skew and network ` +
     "latency) -- the server-side timer enforcement -- scores MCQ by exact option-id " +
-    "match and short-answer by normalized string equality, persists what was submitted, and " +
-    "returns a per-topic report grouping items by the material they were grounded on, with study " +
-    "references (citations of that topic's incorrect items) for every topic at or below the weak " +
-    "threshold. Also refuses with 404 AI_EXAM_NOT_FOUND for a session that does not exist or " +
+    "match and short-answer by normalized string equality (case, spacing, punctuation, Arabic " +
+    "diacritics and letter variants, Arabic-Indic digits), then judges the short answers that " +
+    "still differ for meaning in one bounded AI call (strict on facts, numbers and units; " +
+    "falling back to the normalized result on any failure or timeout, so grading never fails " +
+    "the submit), persists what was submitted and how each item was graded, and returns a " +
+    "per-topic report grouping items by the material they were grounded on, with study " +
+    "references (citations of that topic's incorrect items), plus a per-item review with the " +
+    "right answer and its explanation. Also refuses with 404 AI_EXAM_NOT_FOUND for a session that does not exist or " +
     "belongs to a different student, 409 AI_EXAM_INVALID_STATE when the session is not " +
     "'in_progress', and 422 VALIDATION_FAILED for an answer naming an item id outside the session.",
   security: [{ bearerAuth: [] }],
@@ -495,14 +557,64 @@ function examMaxTokens(questionCount: number): number {
   );
 }
 
+/**
+ * What an exam's create-time charge covers: generation, plus the submit-time judge call when the
+ * exam can have short answers -- an MCQ-only exam never makes that call. See config.ts.
+ */
+export function examChargeTokens(questionTypes: readonly ExamItemType[]): number {
+  return (
+    AI_EXAM_GENERATION_RESERVE_TOKENS +
+    (questionTypes.includes("short_answer") ? AI_EXAM_GRADING_RESERVE_TOKENS : 0)
+  );
+}
+
+type SubmitRefusal = "not_found" | "invalid_state" | "expired" | "foreign_answer";
+
+function submitRefusal(kind: SubmitRefusal, locale: SupportedLocale): CodedHttpException {
+  switch (kind) {
+    case "not_found":
+      return new CodedHttpException(
+        404,
+        ERROR_CODES.AI_EXAM_NOT_FOUND,
+        getLocalizedMessage(ERROR_CODES.AI_EXAM_NOT_FOUND, locale),
+      );
+    case "invalid_state":
+      return new CodedHttpException(
+        409,
+        ERROR_CODES.AI_EXAM_INVALID_STATE,
+        getLocalizedMessage(ERROR_CODES.AI_EXAM_INVALID_STATE, locale),
+      );
+    case "expired":
+      return new CodedHttpException(
+        409,
+        ERROR_CODES.AI_EXAM_EXPIRED,
+        getLocalizedMessage(ERROR_CODES.AI_EXAM_EXPIRED, locale),
+      );
+    case "foreign_answer":
+      return new CodedHttpException(
+        422,
+        ERROR_CODES.VALIDATION_FAILED,
+        getLocalizedMessage(ERROR_CODES.VALIDATION_FAILED, locale),
+      );
+  }
+}
+
 export function aiExamRoutes(deps: {
   database: Database;
   /** Backs the generation queue's producer. Null (no Redis) answers 503 at request time. */
   redis: RedisClient | null;
+  /**
+   * The configured LLM provider, used only by submit's short-answer judge (generation runs in the
+   * worker). Null -- the AI_LLM_ENABLED kill switch, bare route tests, the OpenAPI generator -- or
+   * the per-tenant `ai.llm` flag off (`flags`) skips the judge: submit keeps the normalized
+   * exact-match grade and never fails for it.
+   */
+  provider?: LlmProvider | null;
+  flags?: FlagsService | null;
   /** Environment overrides for the routing table's model ids (`AI_LLM_LARGE_MODEL`). */
   modelOverrides?: Partial<Record<AiModelTier, string>>;
 }): OpenAPIHono<AppEnv> {
-  const { database, redis, modelOverrides = {} } = deps;
+  const { database, redis, provider = null, flags = null, modelOverrides = {} } = deps;
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
   // Paid-feature gate, then the AI token budget (docs/billing/feature-licensing.md). Model calls
   // count one unit of the feature; the paths that only read or grade are checked, not counted.
@@ -634,8 +746,9 @@ export function aiExamRoutes(deps: {
       );
     }
 
-    // Charged in full at create time; see config.ts's AI_EXAM_MAX_RESERVE_TOKENS for why.
-    await quota.commit(AI_EXAM_MAX_RESERVE_TOKENS);
+    // Charged in full at create time, including the submit-time judge when the exam can have short
+    // answers; see config.ts's AI_EXAM_MAX_RESERVE_TOKENS for why.
+    await quota.commit(examChargeTokens(questionTypes));
 
     return c.json(
       toExamSessionResponse(
@@ -754,13 +867,17 @@ export function aiExamRoutes(deps: {
   });
 
   routes.openapi(submitExamRoute, async (c) => {
+    const auth = requireAuth(c);
     const { studentId, examId } = c.req.valid("param");
     const body = c.req.valid("json");
     const quota = getAiQuota(c);
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
     const tenant = tenantFrom(c);
 
-    const outcome = await withTenantTx(database, tenant, async (tx) => {
+    // 1. Read and check, then grade deterministically -- a short, read-only transaction. The
+    //    expiry check is against when the request arrived; grading time below never counts against
+    //    the student.
+    const checked = await withTenantTx(database, tenant, async (tx) => {
       const session = await loadExamSession(tx, {
         examSessionId: examId,
         schoolId: tenant.schoolId,
@@ -788,15 +905,53 @@ export function aiExamRoutes(deps: {
       if (foreignAnswer) return { kind: "foreign_answer" as const };
 
       const graded = gradeExam(
-        items.map((item) => ({
-          id: item.id,
-          type: item.type,
-          correctOptionId: item.correctOptionId,
-          correctAnswer: item.correctAnswer,
-        })),
+        items,
         body.answers.map((answer) => ({ itemId: answer.item_id, answer: answer.answer })),
       );
+      // The judge sends the student's own answers to the provider, so it runs only under a live
+      // data-sharing consent (ST-305) -- read here, not from the consent gate, which does not
+      // cover submit: a withdrawn consent must cost the student the judge, never the hand-in.
+      const hasShortAnswers = items.some((item) => item.type === "short_answer");
+      const consented = hasShortAnswers && (await findCurrentConsent(tx, auth.userId)) !== null;
+      return { kind: "ok" as const, items, graded, consented };
+    });
 
+    if (checked.kind !== "ok") {
+      // No model call was made; the reservation is settled at zero.
+      await quota.commit(0);
+      throw submitRefusal(checked.kind, locale);
+    }
+
+    // 2. Judge the remaining short-answer mismatches for meaning: one bounded call, outside any
+    //    transaction, that can only ever upgrade the deterministic grade -- see exam/answer-judge.ts.
+    const routed = resolveAiModel("exam", modelOverrides);
+    let graded: ExamGradeResult = checked.graded;
+    let judge: JudgeOutcome = { status: "skipped" };
+    if (checked.consented && (await judgeEnabled(auth.schoolId))) {
+      ({ graded, outcome: judge } = await judgeExamShortAnswers({
+        provider: provider!,
+        model: routed.model,
+        items: checked.items,
+        graded,
+        userId: auth.userId,
+        circuitKey: auth.schoolId,
+      }));
+      if (judge.status === "failed") {
+        c.get("log")?.warn(
+          {
+            school_id: auth.schoolId,
+            student_id: studentId,
+            exam_session_id: examId,
+            reason: judge.reason,
+          },
+          "exam short-answer judge failed; kept the exact-match grade",
+        );
+      }
+    }
+    const judgeUsage = judge.status === "skipped" ? null : judge.usage;
+
+    // 3. Persist, atomically and guarded on the session still being in progress.
+    const outcome = await withTenantTx(database, tenant, async (tx) => {
       const settled = await submitExamAnswers(tx, {
         examSessionId: examId,
         schoolId: tenant.schoolId,
@@ -804,11 +959,23 @@ export function aiExamRoutes(deps: {
           itemId: result.itemId,
           submittedAnswer: result.submittedAnswer,
           isCorrect: result.correct,
+          gradedBy: result.gradedBy,
         })),
         correctCount: graded.correctCount,
       });
-      // Lost the race against a concurrent submit/expiry between the read above and this write.
+      // Lost the race against a concurrent submit between the read above and this write.
       if (!settled) return { kind: "invalid_state" as const };
+
+      // The judge's tokens were prepaid at create (config.ts); the durable ledger still records
+      // what was actually spent, the same as every other model call.
+      if (judgeUsage) {
+        await recordDurableUsage(
+          tx,
+          auth.schoolId,
+          studentId,
+          splitByTier(judgeUsage.totalTokens, routed.tier),
+        );
+      }
 
       const report = await loadExamReport(tx, { examSessionId: examId, schoolId: tenant.schoolId });
       const settledSession = await loadExamSession(tx, {
@@ -819,40 +986,21 @@ export function aiExamRoutes(deps: {
       return { kind: "ok" as const, session: settledSession!, report };
     });
 
-    // No LLM call was made; the reservation is settled at zero, the same posture quiz grading uses.
+    // Settled at zero: the judge (when it ran) was paid for at create time, see above.
     await quota.commit(0);
 
-    if (outcome.kind === "not_found") {
-      throw new CodedHttpException(
-        404,
-        ERROR_CODES.AI_EXAM_NOT_FOUND,
-        getLocalizedMessage(ERROR_CODES.AI_EXAM_NOT_FOUND, locale),
-      );
-    }
-    if (outcome.kind === "invalid_state") {
-      throw new CodedHttpException(
-        409,
-        ERROR_CODES.AI_EXAM_INVALID_STATE,
-        getLocalizedMessage(ERROR_CODES.AI_EXAM_INVALID_STATE, locale),
-      );
-    }
-    if (outcome.kind === "expired") {
-      throw new CodedHttpException(
-        409,
-        ERROR_CODES.AI_EXAM_EXPIRED,
-        getLocalizedMessage(ERROR_CODES.AI_EXAM_EXPIRED, locale),
-      );
-    }
-    if (outcome.kind === "foreign_answer") {
-      throw new CodedHttpException(
-        422,
-        ERROR_CODES.VALIDATION_FAILED,
-        getLocalizedMessage(ERROR_CODES.VALIDATION_FAILED, locale),
-      );
-    }
+    if (outcome.kind !== "ok") throw submitRefusal(outcome.kind, locale);
 
     return c.json(toExamSessionResponse(outcome.session, studentId, null, outcome.report), 200);
   });
+
+  /** The judge needs a provider and the school's `ai.llm` flag; either missing skips it. */
+  async function judgeEnabled(schoolId: string): Promise<boolean> {
+    if (!provider) return false;
+    if (!flags) return true;
+    // A flag lookup failure is the same as the flag being off: never fail a submit over it.
+    return flags.get("ai.llm", { schoolId }).catch(() => false);
+  }
 
   return routes;
 }

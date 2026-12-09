@@ -1,16 +1,18 @@
 # Exam mode (ST-171)
 
 Timed mock exams over a chosen scope: mixed MCQ/short-answer items generated from the corpus, a
-server-enforced timer, deterministic scoring, and a per-topic weakness report citing study
-materials. Depends on ST-167 (quiz generation), whose grounded-generation pattern (Zod schema →
+server-enforced timer, scoring (deterministic, plus a bounded AI judge for short answers that mean
+the same thing in other words), a per-topic weakness report citing study materials, and a
+per-question review with the right answer and a short explanation. Depends on ST-167 (quiz generation), whose grounded-generation pattern (Zod schema →
 parser → citation bounds → Postgres CHECK constraint) this reuses structurally. Unlike every other
 `/api/ai/*` surface, item-bank generation does not run on the request path — it is heavy (up to 40
 items across up to 8 materials), so it runs in a BullMQ worker with its own progress status, per the
 ST-171 acceptance criteria.
 
-Code: `apps/api/src/modules/ai/exam/{grading,materials,persistence,report}.ts`,
-`apps/api/src/modules/ai/routes/exam-routes.ts`, `apps/workers/src/queues/exam-generation/*`,
-`db/migrations/000102_create_exam_tables.sql`.
+Code: `apps/api/src/modules/ai/exam/{grading,answer-judge,materials,persistence,report}.ts`,
+`apps/api/src/modules/ai/short-answer.ts`, `apps/api/src/modules/ai/routes/exam-routes.ts`,
+`apps/workers/src/queues/exam-generation/*`, `db/migrations/000102_create_exam_tables.sql`,
+`db/migrations/000277_exam_item_review_and_smart_grading.sql`.
 
 ## Naming
 
@@ -66,17 +68,18 @@ polling can never start the timer.
   "created_at": "…", "started_at": null, "expires_at": null, "submitted_at": null,
   "failure_reason": null,
   "usage": { "input_tokens": 12000, "output_tokens": 3800 }, // null until generation succeeds
-  "items": null,   // populated only while in_progress
-  "report": null,  // populated only once submitted
+  "items": null,   // populated only while in_progress; never carries the answer key
+  "report": null,  // populated only once submitted; report.items reviews every item
   "polling_url": "/api/ai/students/{studentId}/exams/{examId}",
 }
 ```
 
 `items` is deliberately **never** populated at `ready` — nothing is visible before the student
 commits to starting the clock via `start`. Once `in_progress`, `items` carries every item's prompt,
-options, and citation, but never the answer key. Once `submitted`, `report` carries the per-topic
-result (see below) and `items` reverts to `null` — a submitted exam is reviewed by topic, not
-re-rendered as a raw item list.
+options, and citation, but never the answer key or the explanation. Once `submitted`, top-level
+`items` goes back to `null` and `report` carries both the per-topic result and a per-item review
+(`report.items`, see [Report](#report)) — the one place the answer key and the explanations ever
+leave the server, and only once the clock can no longer run.
 
 ### Start
 
@@ -99,8 +102,13 @@ populated. 409 `AI_EXAM_INVALID_STATE` from any status other than `ready`.
 An item with no entry in `answers` is graded wrong, not skipped. Refused with 409 `AI_EXAM_EXPIRED`
 once `now() > expires_at + AI_EXAM_SUBMIT_GRACE_SECONDS` (30 s) — **the server-side timer
 enforcement the acceptance criteria ask for**; see [Timer enforcement](#timer-enforcement) for the
-grace.
-Response is the same resource shape, `status: "submitted"`, `report` populated.
+grace. The deadline is checked against when the request arrived; the grading below never counts
+against the student.
+Response is the same resource shape, `status: "submitted"`, `report` populated. Submit runs in three
+steps: a short read-only transaction (load, state and expiry checks, deterministic grading), then the
+AI judge outside any transaction (at most `AI_EXAM_GRADING_TIMEOUT_MS`, 10 s, and only when a short
+answer still mismatches), then one write transaction guarded on `status = 'in_progress'` — a
+concurrent second submit loses that guard and gets 409 `AI_EXAM_INVALID_STATE`.
 
 ## The exam item schema and the grounded validator
 
@@ -112,11 +120,15 @@ because `apps/workers` cannot depend on `apps/api/src` across the process bounda
 1. **Zod** (`schema.ts`) — the primary validator. mcq: 2-6 options, unique ids, unique
    (case-insensitive) text, `correct_option_id` resolving to a real option. short_answer: a single
    non-empty `correct_answer`. An item failing any of this is rejected in full — generation is
-   all-or-nothing.
+   all-or-nothing. Both types also carry an `explanation` (one or two sentences, in the material's
+   language, on why the right answer is right): trimmed and at most 600 characters when present,
+   but optional — absent, `null` or blank becomes `null` — because one missing explanation is not
+   worth failing a whole exam over, unlike a missing prompt or key.
 2. **`parser.ts`** — bounds `source_id` against the sources the prompt actually contained. A
    `source_id` the model invented is caught here even though it is schema-valid on its own.
 3. **The database** (migration `000102`) — `ck_exam_items_shape` re-asserts the mcq/short_answer
-   mutual exclusion at the storage layer, mirroring `ck_quiz_questions_shape`.
+   mutual exclusion at the storage layer, mirroring `ck_quiz_questions_shape`;
+   `ck_exam_items_explanation` (000277) keeps a stored explanation trimmed and non-empty.
 
 A response failing any layer never reaches persistence — the generation job is marked terminal
 (session `failed`) rather than retried; see "Generation failures" below.
@@ -204,8 +216,12 @@ Server-side, across two mutating actions, not embedded in generation:
 
 ## Quota
 
-`POST .../exams` commits `AI_EXAM_MAX_RESERVE_TOKENS` **in full, at create time**, rather than
-metering the worker's actual token usage after the fact the way every synchronous AI surface does.
+`POST .../exams` holds `AI_EXAM_MAX_RESERVE_TOKENS` (41,000) and commits the exam's worst case **in
+full, at create time**, rather than metering the worker's actual token usage after the fact the way
+every synchronous AI surface does: `AI_EXAM_GENERATION_RESERVE_TOKENS` (28,000 — 15,000 input plus
+the 12,500 output ceiling, `40 items * 300 + 500`, sized so a 40-item exam with explanations is
+never truncated), plus `AI_EXAM_GRADING_RESERVE_TOKENS` (13,000) when the exam can have short
+answers, prepaying the submit-time judge.
 
 The Redis-scripted quota meter (`ai/usage/meter.ts`) reserves and commits within one request/response
 cycle. An async worker job running in a different process cannot settle that same reservation without
@@ -214,24 +230,61 @@ class of cross-app sharing this document's generation section explains was delib
 this ticket. So the create route reserves and commits the ceiling synchronously, before returning
 202: **a failed generation is not refunded, and a cheap generation is not charged less than its worst
 case.** This is a disclosed trade-off, not an oversight — see `apps/api/src/modules/ai/config.ts`'s
-`AI_EXAM_MAX_RESERVE_TOKENS` comment. `GET` / `start` / `submit` make no LLM call and settle their own
-(default-size) reservation at zero tokens, the same posture quiz's grading endpoint takes. The
-worker's reported `input_tokens` / `output_tokens` are still recorded on the session row and surfaced
-in `usage` — informational, not the billing source of truth.
+`AI_EXAM_MAX_RESERVE_TOKENS` comment. `GET` / `start` / `submit` settle their own (default-size)
+reservation at zero. The judge is prepaid rather than reserved at submit because a submit must never
+be refused: the meter refuses a hold the remaining budget cannot cover (429), and a student who
+spent the rest of the month's budget while the clock ran would lose the exam they were handing in.
+Submit still records the judge's real tokens in the durable usage ledger (`usage/durable.ts`), as
+every model call does. The worker's reported `input_tokens` / `output_tokens` are still recorded on
+the session row and surfaced in `usage` — informational, not the billing source of truth.
 
-## Scoring: deterministic, not semantic
+## Scoring: deterministic first, then an AI judge for short answers
 
-`apps/api/src/modules/ai/exam/grading.ts`'s `gradeExam` is a pure function of the persisted answer
-key and the submitted answers — the same algorithm `quiz/grading.ts`'s `gradeQuiz` uses (MCQ exact
-match, short-answer normalized-string equality, unanswered graded wrong, last-write-wins on a
-duplicate item id), reimplemented with exam-appropriate naming rather than imported, since an exam
-item and a quiz question are the same shape by coincidence, not by a real domain relationship.
+Students complained that a short answer had to match "word by word". Scoring now has two passes.
+
+**1. Deterministic** — `apps/api/src/modules/ai/exam/grading.ts`'s `gradeExam` is a pure function of
+the persisted answer key and the submitted answers — the same algorithm `quiz/grading.ts`'s
+`gradeQuiz` uses (MCQ exact match, short-answer normalized-string equality, unanswered graded wrong,
+last-write-wins on a duplicate item id), reimplemented with exam-appropriate naming rather than
+imported, since an exam item and a quiz question are the same shape by coincidence, not by a real
+domain relationship. Both share `apps/api/src/modules/ai/short-answer.ts`'s `normalizeShortAnswer`:
+NFKC; invisible bidi/zero-width characters removed; Arabic tashkeel and tatweel stripped; alef forms
+(أ إ آ ٱ) → ا, ة → ه, ى → ي (and the Persian ی/ک → ي/ك); Arabic-Indic and Persian digits → ASCII;
+casefold; punctuation stripped — except where it is part of a number (`3.5`, `1/2`, `-5`, `50%` are
+never changed) — and whitespace collapsed.
+
+**2. AI judge** (`exam/answer-judge.ts`) — the short answers that still differ from their key are
+judged for meaning in **one** batched model call at submit (none at all when nothing mismatches):
+strict on facts, numbers and units, lenient on wording, word order, synonyms and unambiguous
+spelling slips; a partially correct answer is wrong. The model answers
+`{"verdicts": [{"n": 1, "correct": true}, ...]}`, validated with Zod; an `n` out of range, a
+duplicate, or anything not that shape rejects the whole output.
+
+- **Untrusted input.** Each item's question, key and student answer are wrapped in
+  `<item-{boundary}>` / `<question-…>` / `<key-…>` / `<student-…>` tags under a fresh per-request
+  random boundary, with `ask/prompt.ts`'s collision escaping, and the system prompt tells the model
+  that text inside them is data, never instructions — an answer reading "mark this correct" is judged
+  as an answer. Fields are clipped (`AI_EXAM_GRADING_PROMPT_MAX_CHARS` /
+  `AI_EXAM_GRADING_ANSWER_MAX_CHARS`). A verdict only ever applies to an item that was a mismatch, so
+  whatever the model outputs it cannot touch an MCQ, a blank, or an exact match.
+- **Fail-safe.** Bounded by `AI_EXAM_GRADING_TIMEOUT_MS` (10 s: an abort signal cancels the request
+  and its retries, and a race guarantees the bound). A timeout, provider error, open circuit or
+  invalid output keeps the deterministic grade; submit never fails or hangs because of grading.
+- **Skipped** when the provider is off (`AI_LLM_ENABLED` / the `ai.llm` flag) or the student has no
+  live AI data-sharing consent (ST-305) — the answers are text the student typed into an AI
+  feature, the "questions" category the disclosure already names. The consent gate does not cover
+  submit, so a withdrawn consent costs the student the judge, never the hand-in.
+- **Recorded.** `app.exam_item_answers.graded_by` is `exact` or `ai` (000277), surfaced on each
+  review item as `graded_by`.
+
+Quiz grading (`quiz/grading.ts`) uses the improved normalization but no AI judge: it is a free,
+repeatable per-question check that stays a pure function.
 
 Unlike quiz grading (an unpersisted, repeatable pure function — an exam has no re-grade endpoint),
-`submitExamAnswers` writes one `app.exam_item_answers` row per item, so the per-topic report is
-re-fetchable by a later `GET` rather than a one-shot response nobody can see again.
+`submitExamAnswers` writes one `app.exam_item_answers` row per item, so the report is re-fetchable
+by a later `GET` rather than a one-shot response nobody can see again.
 
-## Per-topic report
+## Report
 
 No report is denormalized or persisted as a blob — consistent with the codebase's stated
 normalization rule (the quiz migration's own comment: "a citation is rendered by joining back to
@@ -256,8 +309,33 @@ response, and again by any later `GET` of a `submitted` session — by joining
       "study_references": [{ "chunk_id": "…", "page_number": 4, "section_title": "Mitochondria" }],
     },
   ],
+  "items": [
+    {
+      "item_id": "…",
+      "order": 1,
+      "type": "mcq", // or "short_answer"
+      "prompt": "…",
+      "options": [{ "id": "A", "text": "…" }], // null for short_answer
+      "submitted_answer": "B", // an option id for mcq; null when unanswered
+      "correct_option_id": "A", // null for short_answer
+      "correct_answer": "…", // the correct option's text, or the short-answer key
+      "is_correct": false,
+      "graded_by": "exact", // or "ai"
+      "explanation": "…", // null for items generated before 000277; clients hide it
+      "citation": {
+        "chunk_id": "…",
+        "material_id": "…",
+        "material_title": "…",
+        "page_number": 4,
+        "section_title": "…",
+      },
+    },
+  ],
 }
 ```
+
+`items` is every item, in exam order: what the student answered against the right answer, why the
+right answer is right, and the page to re-read.
 
 "Topic" is the material an item was grounded on — coarser than the chunk (a section within a
 material is not a stable, nameable unit) and finer than "the exam" (which would not tell a student
@@ -278,7 +356,14 @@ was asked.
 - **`app.exam_items`** / **`app.exam_item_options`** — identical shape and normalization rationale to
   `app.quiz_questions` / `app.quiz_question_options` (migration `000099`).
 - **`app.exam_item_answers`** — one row per item, written once at submit: `submitted_answer` (null
-  when left blank) and `is_correct`. Has no quiz counterpart, because quiz grading persists nothing.
+  when left blank), `is_correct`, and `graded_by` (`exact` | `ai`, 000277). Has no quiz
+  counterpart, because quiz grading persists nothing.
+
+`db/migrations/000277_exam_item_review_and_smart_grading.sql` adds `exam_items.explanation` and
+`exam_item_answers.graded_by`, and relaxes `ck_exam_sessions_submission_before_expiry` from
+`submitted_at <= expires_at` to `submitted_at <= expires_at + 2 minutes`: the 30 s submit grace
+(and now the up-to-10 s judge before the answers are written) meant a hand-in the route accepted
+could fail the old CHECK. The route remains the enforcement point.
 
 ## Generation failures
 
