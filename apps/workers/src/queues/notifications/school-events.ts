@@ -15,6 +15,8 @@
  *                                   they have no materials screen, and a class gets many materials)
  *   - marks.released             -> MARKS_RELEASED to the section's students with a released mark in
  *                                   it and their parents (a mark sheet or one assessment approved)
+ *   - licenseChangeRequest.created -> LICENSE_CHANGE_REQUESTED to every active super admin, in their
+ *                                   own (platform) school (000277, platform-staff.ts)
  *
  * The inbox rows and the event's `notify_dispatched_at` stamp commit in one transaction, so an event
  * notifies exactly once: a crash before COMMIT leaves the event pending and writes nothing. Push is
@@ -31,6 +33,7 @@ import { withSystemTenantTx } from "../../db/tenant-tx";
 import { discoverPendingSchools } from "../outbox-discovery";
 import { startPollLoop } from "../poll-loop";
 
+import { excerpt, notifyPlatformStaff } from "./platform-staff";
 import { render, resolveLocale, resolveRoute } from "./templates/renderer";
 
 import type { PollLoopHandle } from "../poll-loop";
@@ -48,6 +51,7 @@ export const NOTIFY_EVENT_NAMES = [
   "attendance.sessionSubmitted",
   "material.published",
   "marks.released",
+  "licenseChangeRequest.created",
 ] as const;
 
 const STALE_EVENT_MS = 2 * 24 * 60 * 60 * 1000;
@@ -672,8 +676,11 @@ function fanOut(
   return drafts;
 }
 
+type PlatformEventName = "licenseChangeRequest.created";
+type SchoolEventName = Exclude<(typeof NOTIFY_EVENT_NAMES)[number], PlatformEventName>;
+
 const HANDLERS: Record<
-  (typeof NOTIFY_EVENT_NAMES)[number],
+  SchoolEventName,
   (tx: TransactionSql, schoolId: string, payload: Record<string, unknown>) => Promise<Draft[]>
 > = {
   "assignment.published": assignmentPublished,
@@ -681,6 +688,43 @@ const HANDLERS: Record<
   "attendance.sessionSubmitted": attendanceSubmitted,
   "material.published": materialPublished,
   "marks.released": marksReleased,
+};
+
+/**
+ * A school asked Studafy for different licence terms: every super admin hears of it in their own
+ * school. Returns the notices written.
+ */
+async function licenseChangeRequested(
+  tx: TransactionSql,
+  schoolId: string,
+  payload: Record<string, unknown>,
+): Promise<number> {
+  const requestId = String(payload.requestId ?? "");
+  // app.schools is global: the asking school's name needs no scope.
+  const [school] = await tx<{ name: string }[]>`
+    SELECT name FROM app.schools WHERE id = ${schoolId}::uuid
+  `;
+  return notifyPlatformStaff(tx, {
+    type: NOTIFICATION_TYPES.LICENSE_CHANGE_REQUESTED,
+    vars: {
+      schoolName: excerpt(school?.name ?? ""),
+      note: excerpt(String(payload.note ?? "")),
+    },
+    metadata: {
+      kind: "license_change_request",
+      school_id: schoolId,
+      request_id: requestId,
+      route: "/portal/platform/licenses",
+    },
+  });
+}
+
+/** Events whose notices go to Studafy's staff rather than to people in the event's school. */
+const PLATFORM_HANDLERS: Record<
+  PlatformEventName,
+  (tx: TransactionSql, schoolId: string, payload: Record<string, unknown>) => Promise<number>
+> = {
+  "licenseChangeRequest.created": licenseChangeRequested,
 };
 
 // ---------------------------------------------------------------------------
@@ -759,7 +803,12 @@ export async function notifySchoolEvents(
     let written = 0;
     for (const event of events) {
       if (now.getTime() - new Date(event.created_at).getTime() > STALE_EVENT_MS) continue;
-      const handler = HANDLERS[event.event_name as (typeof NOTIFY_EVENT_NAMES)[number]];
+      const platformHandler = PLATFORM_HANDLERS[event.event_name as PlatformEventName];
+      if (platformHandler) {
+        written += await platformHandler(tx, schoolId, event.payload ?? {});
+        continue;
+      }
+      const handler = HANDLERS[event.event_name as SchoolEventName];
       if (!handler) continue;
       const drafts = await handler(tx, schoolId, event.payload ?? {});
       const notifications = await finalize(tx, schoolId, drafts);

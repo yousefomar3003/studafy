@@ -182,6 +182,13 @@ export const DOMAIN_EVENTS = {
   // every other transactional email; the payload's unsubscribe token is the link that turns them off.
   SETUP_REMINDER_EMAIL: "setupGuide.reminderEmail",
 
+  // A school asked Studafy for different licence terms (more seats, another tier, a new licence):
+  // raised by createChangeRequest (apps/api/src/modules/licensing/service.ts) in the transaction that
+  // inserts app.license_change_requests, once per request (000277). Two consumers: the outbox notify
+  // consumer tells every super admin in-app (LICENSE_CHANGE_REQUESTED), and the email dispatcher
+  // emails the onboarding inbox (platform setting onboarding.application_notification_email).
+  LICENSE_CHANGE_REQUEST_CREATED: "licenseChangeRequest.created",
+
   // ERPNext finance doc-events. Ingested via verified webhooks and written into app.outbox_events
   // by the API, then relayed by the outbox-relay worker like any other domain event.
   ERPNEXT_INVOICE_SUBMITTED: "erpnext.invoiceSubmitted",

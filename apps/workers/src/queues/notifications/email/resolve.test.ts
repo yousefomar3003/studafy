@@ -207,3 +207,54 @@ describe("guided-setup reminder emails", () => {
     }
   });
 });
+
+describe("licence change request emails (000277)", () => {
+  const payload = {
+    schoolId: "00000000-0000-4000-8000-000000000001",
+    requestId: "00000000-0000-4000-8000-000000000002",
+    requestedByUserId: "00000000-0000-4000-8000-000000000003",
+    note: "We need 40 more <student> seats",
+    studentSeats: 240,
+    teacherSeats: null,
+    parentSeats: null,
+    includeFamilyPlus: null,
+    studentTier: "Student AI",
+    teacherTier: null,
+    parentTier: null,
+    months: 12,
+    startsOn: "2027-01-01",
+    paymentPlan: "monthly",
+  };
+
+  test("is claimed by the email dispatcher", () => {
+    expect(EMAIL_EVENT_NAMES).toContain(DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED);
+  });
+
+  test("goes to the onboarding inbox with what the school asked for and a console link", () => {
+    const email = resolveEmail(row(DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED, payload), {
+      ...context,
+      platformInbox: "onboarding@studafy.test",
+    });
+
+    expect(email.template).toBe("license-change-request");
+    expect(email.recipient).toBe("onboarding@studafy.test");
+    expect(email.content.subject).toBe("Licence change request: Hill <School>");
+    expect(email.content.text).toContain("Student seats: 240 · Student AI");
+    expect(email.content.text).toContain("Payment plan: Monthly");
+    expect(email.content.text).toContain("We need 40 more <student> seats");
+    expect(email.content.text).not.toContain("Teacher seats");
+    expect(email.content.text).toContain("https://app.studafy.test/portal/platform/licenses");
+    // The school's own text is escaped in the HTML part.
+    expect(email.content.html).toContain("Hill &lt;School&gt;");
+    expect(email.content.html).toContain("40 more &lt;student&gt; seats");
+  });
+
+  test("an empty onboarding inbox throws, so the dispatcher retries it on its backoff", () => {
+    expect(() =>
+      resolveEmail(row(DOMAIN_EVENTS.LICENSE_CHANGE_REQUEST_CREATED, payload), {
+        ...context,
+        platformInbox: null,
+      }),
+    ).toThrow("onboarding.application_notification_email is not set");
+  });
+});

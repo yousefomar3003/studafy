@@ -126,6 +126,9 @@ describe("templates — completeness", () => {
                       "newCount",
                       "totalCount",
                       "waitingCount",
+                      "applicantName",
+                      "place",
+                      "note",
                     ].includes(varName),
                 ).toBe(true);
               }
@@ -310,6 +313,15 @@ describe("renderNotification — snapshot tests", () => {
       newCount: "12",
       totalCount: "48",
       waitingCount: "3",
+    },
+    [NOTIFICATION_TYPES.SCHOOL_APPLICATION_SUBMITTED]: {
+      schoolName: "Amman Academy",
+      applicantName: "Lina Haddad",
+      place: "Amman, Jordan",
+    },
+    [NOTIFICATION_TYPES.LICENSE_CHANGE_REQUESTED]: {
+      schoolName: "Amman Academy",
+      note: "We need 40 more student seats",
     },
   } as const;
 

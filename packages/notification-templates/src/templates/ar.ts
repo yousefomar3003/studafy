@@ -223,4 +223,18 @@ export const AR_TEMPLATES = {
     [NOTIFICATION_CHANNELS.EMAIL]:
       "اشترك {newCount} طلاب آخرين في الذكاء الاصطناعي للطلاب. لدى {totalCount} طالبًا الخدمة هذا العام، و{waitingCount} بانتظار مقعد في الترخيص.",
   },
+  [NOTIFICATION_TYPES.SCHOOL_APPLICATION_SUBMITTED]: {
+    [NOTIFICATION_CHANNELS.IN_APP]:
+      "قدّم {applicantName} طلبًا لانضمام {schoolName} ({place}) إلى Studafy. راجع الطلب في لوحة المنصة.",
+    [NOTIFICATION_CHANNELS.PUSH]: "طلب انضمام مدرسة جديد: {schoolName}",
+    [NOTIFICATION_CHANNELS.EMAIL]:
+      "قدّم {applicantName} طلبًا لانضمام {schoolName} ({place}) إلى Studafy. راجع الطلب وإثبات الملكية في لوحة المنصة.",
+  },
+  [NOTIFICATION_TYPES.LICENSE_CHANGE_REQUESTED]: {
+    [NOTIFICATION_CHANNELS.IN_APP]:
+      "طلبت {schoolName} تعديل الترخيص: «{note}». سعّر الطلب أو أجب عنه في لوحة التراخيص.",
+    [NOTIFICATION_CHANNELS.PUSH]: "طلبت {schoolName} تعديل الترخيص",
+    [NOTIFICATION_CHANNELS.EMAIL]:
+      "طلبت {schoolName} تعديل الترخيص: «{note}». سعّر الطلب أو أجب عنه في لوحة التراخيص.",
+  },
 } as const satisfies LocaleTemplateSet;

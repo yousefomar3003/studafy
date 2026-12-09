@@ -228,4 +228,18 @@ export const EN_TEMPLATES = {
     [NOTIFICATION_CHANNELS.EMAIL]:
       "{newCount} more students opted in to Student AI. {totalCount} students have it this year, and {waitingCount} are waiting for a seat on the licence.",
   },
+  [NOTIFICATION_TYPES.SCHOOL_APPLICATION_SUBMITTED]: {
+    [NOTIFICATION_CHANNELS.IN_APP]:
+      "{applicantName} applied to bring {schoolName} ({place}) to Studafy. Review the application in the platform console.",
+    [NOTIFICATION_CHANNELS.PUSH]: "New school application: {schoolName}",
+    [NOTIFICATION_CHANNELS.EMAIL]:
+      "{applicantName} applied to bring {schoolName} ({place}) to Studafy. Review the application and its proof of ownership in the platform console.",
+  },
+  [NOTIFICATION_TYPES.LICENSE_CHANGE_REQUESTED]: {
+    [NOTIFICATION_CHANNELS.IN_APP]:
+      "{schoolName} asked for a licence change: “{note}”. Price it or answer it in the license console.",
+    [NOTIFICATION_CHANNELS.PUSH]: "{schoolName} asked for a licence change",
+    [NOTIFICATION_CHANNELS.EMAIL]:
+      "{schoolName} asked for a licence change: “{note}”. Price it or answer it in the license console.",
+  },
 } as const satisfies LocaleTemplateSet;
