@@ -29,6 +29,28 @@ function helpHref(stepId: string): string | null {
 
 type Language = "en" | "ar";
 
+/** The sentence that reads a step's counts ("212 of 300 students have a parent linked"), by step. */
+const COUNTS_KEYS: Readonly<Record<string, string>> = {
+  students_parents: "setupGuide.counts.studentsParents",
+};
+
+/** How far along a step measured over people is; nothing for other steps, or with nobody yet. */
+function StepCounts({ step }: { step: SetupStepProgress }) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormatters();
+  const key = COUNTS_KEYS[step.id];
+  if (!key || !step.counts || step.counts.total === 0) return null;
+  return (
+    <p className="setup-guide__step-counts">
+      {t(key, {
+        count: step.counts.total,
+        done: formatNumber(step.counts.done),
+        total: formatNumber(step.counts.total),
+      })}
+    </p>
+  );
+}
+
 /**
  * The guided setup (`/portal/setup`, `setupGuide:use`): one checklist per setup role the signed-in
  * person holds (school admin, principal, finance), from `GET /api/setup/progress`. A step is never
@@ -201,6 +223,7 @@ function NextStep({
       <h2 id="setup-next-heading">{step.title[language]}</h2>
       {/* eslint-disable-next-line security/detect-object-injection -- as above */}
       <p className="setup-guide__next-why">{step.why[language]}</p>
+      <StepCounts step={step} />
       <div>
         <LinkButton href={step.path}>
           {started ? t("setupGuide.next.continue") : t("setupGuide.next.start")}
@@ -310,6 +333,7 @@ function ChecklistStep({
         </h3>
         {/* eslint-disable-next-line security/detect-object-injection -- as above */}
         <p className="setup-guide__step-why">{step.why[language]}</p>
+        <StepCounts step={step} />
       </div>
       <div className="setup-guide__step-actions">
         <Link

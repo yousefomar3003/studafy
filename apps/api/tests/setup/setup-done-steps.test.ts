@@ -27,11 +27,15 @@ import {
   uploadStructureImport,
 } from "../../src/modules/imports/structure-import-service";
 import { applyStarter, publishTemplate } from "../../src/modules/records/template-service";
+import { recordLoginSlipGeneration } from "../../src/modules/users/slip-context";
 import {
   appDatabaseFor,
   assignRole,
   createFullTenant,
+  createSchool,
+  createStudent,
   createSubject,
+  createTerm,
   createTestDatabase,
   createUser,
   integrationEnabled,
@@ -76,6 +80,41 @@ async function doneSteps(userId: string): Promise<string[]> {
       return row!.done;
     },
   );
+}
+
+/** A school's done steps and step counts, asked by `userId` through the runtime role. */
+function asSchool(schoolId: string, userId: string) {
+  const run = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+    withTenantTx(appDatabaseFor(database!.sql), { schoolId, userId }, fn);
+  return {
+    run,
+    done: () =>
+      run(async (tx) => {
+        const [row] = await tx<{ done: string[] }[]>`SELECT app.school_setup_done_steps() AS done`;
+        return row!.done;
+      }),
+    counts: () =>
+      run(async (tx) => [
+        ...(await tx<{ step_id: string; done_count: number; total_count: number }[]>`
+          SELECT step_id, done_count, total_count FROM app.school_setup_step_counts()
+        `),
+      ]),
+  };
+}
+
+/** A new school with a school admin and nothing else. */
+async function emptySchool(): Promise<{ schoolId: string; adminId: string }> {
+  const school = await createSchool(database!.sql);
+  const admin = await createUser(database!.sql, school.id);
+  await assignRole(database!.sql, school.id, admin.id, "ORG_ADMIN");
+  return { schoolId: school.id, adminId: admin.id };
+}
+
+/** Someone holding `role` in the school. */
+async function member(schoolId: string, role: "STUDENT" | "PARENT" | "INSTRUCTOR") {
+  const user = await createUser(database!.sql, schoolId);
+  await assignRole(database!.sql, schoolId, user.id, role);
+  return user;
 }
 
 async function notApplicable(): Promise<string[]> {
@@ -383,5 +422,153 @@ describeDb("app.school_setup_done_steps()", () => {
     for (const id of ["grades_sections", "subjects", "teacher_assignments"]) {
       expect(done).toContain(id);
     }
+  });
+
+  test("academic_year: a created (planned) year with a term does not count; starting it does", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    const year = new Date().getFullYear();
+    const [planned] = await school.run(
+      (tx) => tx<{ id: string }[]>`
+        INSERT INTO app.academic_years (school_id, code, name, starts_on, ends_on, status)
+        VALUES (${schoolId}::uuid, 'AY-PLANNED', 'This year', ${`${year}-01-01`}::date,
+                ${`${year}-12-31`}::date, 'planned')
+        RETURNING id
+      `,
+    );
+    await createTerm(database!.sql, schoolId, planned!.id);
+    expect(await school.done()).not.toContain("academic_year");
+
+    // "Start this year" on the Years page (POST /api/academics/years/{yearId}/rollover).
+    await rolloverAcademicYear(
+      appDatabaseFor(database!.sql),
+      { schoolId, userId: adminId },
+      planned!.id,
+    );
+    expect(await school.done()).toContain("academic_year");
+  });
+
+  test("login_slips: done once slips were generated for students, parents and teachers", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    const generate = (role: string) =>
+      school.run((tx) => recordLoginSlipGeneration(tx, role, adminId));
+    await member(schoolId, "STUDENT");
+    await member(schoolId, "PARENT");
+    await member(schoolId, "INSTRUCTOR");
+
+    expect(await school.done()).not.toContain("login_slips");
+    await generate("STUDENT");
+    await generate("INSTRUCTOR");
+    // Attendance officers are optional, and do not stand in for the parents.
+    await generate("ATTENDANCE_OFFICER");
+    expect(await school.done()).not.toContain("login_slips");
+
+    await generate("PARENT");
+    expect(await school.done()).toContain("login_slips");
+
+    // Generating again (a reprint) keeps one row per group and moves its last time.
+    await generate("PARENT");
+    const rows = await school.run(
+      (tx) => tx<{ role: string; first: Date; last: Date }[]>`
+        SELECT role::text, first_generated_at AS first, last_generated_at AS last
+        FROM app.login_slip_generations WHERE role = 'PARENT'
+      `,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.last.getTime()).toBeGreaterThanOrEqual(rows[0]!.first.getTime());
+  });
+
+  test("login_slips: a group the school has nobody in does not hold the step back", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    const generate = (role: string) =>
+      school.run((tx) => recordLoginSlipGeneration(tx, role, adminId));
+
+    // Nobody at all: nothing was handed out, so not done.
+    expect(await school.done()).not.toContain("login_slips");
+
+    // Students and teachers but no parents yet: their two groups are enough.
+    await member(schoolId, "STUDENT");
+    await member(schoolId, "INSTRUCTOR");
+    await generate("STUDENT");
+    expect(await school.done()).not.toContain("login_slips");
+    await generate("INSTRUCTOR");
+    expect(await school.done()).toContain("login_slips");
+
+    // The first parents join: they need their slips, so the step reopens until they get them.
+    await member(schoolId, "PARENT");
+    expect(await school.done()).not.toContain("login_slips");
+    await generate("PARENT");
+    expect(await school.done()).toContain("login_slips");
+  });
+
+  test("login_slips: a school where most people already signed in keeps the tick", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    const people = await Promise.all([
+      member(schoolId, "STUDENT"),
+      member(schoolId, "PARENT"),
+      member(schoolId, "INSTRUCTOR"),
+    ]);
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+      await tx`
+        UPDATE app.users SET last_login_at = CURRENT_TIMESTAMP
+        WHERE school_id = ${schoolId}::uuid AND id = ANY(${people.map((person) => person.id)}::uuid[])
+      `;
+    });
+    // No slip was ever generated here (000274's rule, kept so no school loses its tick).
+    expect(await school.done()).toContain("login_slips");
+  });
+
+  test("students_parents: the counts behind the step, and the 80% rule on them", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    expect(await school.counts()).toEqual([
+      { step_id: "students_parents", done_count: 0, total_count: 0 },
+    ]);
+    expect(await school.done()).not.toContain("students_parents");
+
+    const students: { id: string }[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      students.push(await createStudent(database!.sql, schoolId));
+    }
+    const parent = await member(schoolId, "PARENT");
+    const link = (count: number) =>
+      database!.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+        const [family] = await tx<{ id: string }[]>`
+          INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
+          VALUES (${schoolId}::uuid, 'Family', ${parent.id}::uuid) RETURNING id
+        `;
+        for (const student of students.slice(0, count)) {
+          await tx`
+            INSERT INTO app.parent_child_links
+              (school_id, family_id, parent_user_id, student_id, relationship)
+            VALUES (${schoolId}::uuid, ${family!.id}::uuid, ${parent.id}::uuid,
+                    ${student.id}::uuid, 'guardian')
+            ON CONFLICT DO NOTHING
+          `;
+        }
+      });
+
+    // 3 of 5 is 60%: counted, not done.
+    await link(3);
+    expect(await school.counts()).toEqual([
+      { step_id: "students_parents", done_count: 3, total_count: 5 },
+    ]);
+    expect(await school.done()).not.toContain("students_parents");
+
+    // 4 of 5 is 80%: done. Asked by a FINANCE user, whose scopes hide students: same numbers.
+    await link(4);
+    const finance = await createUser(database!.sql, schoolId);
+    await assignRole(database!.sql, schoolId, finance.id, "FINANCE");
+    expect(await asSchool(schoolId, finance.id).counts()).toEqual([
+      { step_id: "students_parents", done_count: 4, total_count: 5 },
+    ]);
+    expect(await school.done()).toContain("students_parents");
   });
 });

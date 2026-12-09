@@ -1140,6 +1140,10 @@
   "years": {
     "title": "School years & terms",
     "description": "Set up each academic year and its terms. Starting a new year makes it the school's current year and closes the one before it.",
+    "startPrompt": {
+      "title": "{{name}} hasn't started yet",
+      "body": "Your school has no current year. Add the terms of {{name}}, then start it. Until you do, sections, marks and the setup guide don't count it."
+    },
     "edit": "Edit",
     "startsOn": "Starts on",
     "endsOn": "Ends on",

@@ -8,6 +8,13 @@ const localizedTextSchema = z
   .object({ en: z.string(), ar: z.string() })
   .openapi("SetupLocalizedText");
 
+const setupStepCountsSchema = z
+  .object({
+    done: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  })
+  .openapi("SetupStepCounts");
+
 export const setupStepProgressSchema = z
   .object({
     id: z.string().openapi({
@@ -27,6 +34,11 @@ export const setupStepProgressSchema = z
     }),
     title: localizedTextSchema,
     why: localizedTextSchema,
+    counts: setupStepCountsSchema.nullable().openapi({
+      description:
+        "How far along a step measured over people is: for students_parents, enrolled students " +
+        "with a parent linked (done) out of all enrolled students (total). Null for other steps.",
+    }),
   })
   .openapi("SetupStepProgress");
 
