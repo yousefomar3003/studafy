@@ -47,6 +47,7 @@
   "ACADEMIC_YEAR_ACTIVE_EXISTS": "An active academic year already exists for this school",
   "ACADEMIC_YEAR_DATE_OVERLAP": "The date range overlaps with an existing academic year",
   "USER_EMAIL_DUPLICATE": "A user with this email already exists in this school",
+  "INVITATION_ALREADY_PENDING": "This email has already been invited to this school and the invitation has not been accepted yet",
   "INVALID_ROLE_ASSIGNMENT": "The specified role is not valid for this school",
   "STUDENT_ADMISSION_DUPLICATE": "This admission number is already in use",
   "TEACHER_EMPLOYEE_NUMBER_DUPLICATE": "A teacher with this employee number already exists in this school",

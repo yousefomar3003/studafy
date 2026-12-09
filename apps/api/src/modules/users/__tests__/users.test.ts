@@ -311,11 +311,11 @@ describeDb("createUser", () => {
     await expect(
       withTx(school.id, (tx) =>
         createUser(tx, school.id, {
-          email: "dup@test.local",
+          email: "DUP@test.local",
           role: "STUDENT",
         }),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ status: 409, code: "USER_EMAIL_DUPLICATE" });
   });
 
   test("allows same email in different schools", async () => {

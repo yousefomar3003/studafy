@@ -194,6 +194,36 @@ describe("deletes blocked by a foreign key", () => {
   });
 });
 
+describe("unique violations a service did not pre-check", () => {
+  test("are a 409 CONFLICT_DUPLICATE_ENTRY without the constraint or table name", async () => {
+    const { app, lines } = buildApp((a) =>
+      a.post("/thing", () => {
+        throw Object.assign(
+          new Error(
+            'duplicate key value violates unique constraint "uq_users_school_normalized_email"',
+          ),
+          { code: "23505", constraint_name: "uq_users_school_normalized_email" },
+        );
+      }),
+    );
+
+    const res = await app.request("/thing", { method: "POST" });
+    const raw = await res.text();
+
+    expect(res.status).toBe(409);
+    expect(raw).not.toInclude("uq_users_school_normalized_email");
+    expect(raw).not.toInclude("duplicate key");
+    expect(JSON.parse(raw)).toMatchObject({ status: 409, code: "CONFLICT_DUPLICATE_ENTRY" });
+    expect(apiProblemSchema.safeParse(JSON.parse(raw)).success).toBe(true);
+    // The client's conflict, not our failure: logged at warn, with the constraint kept for us.
+    const record = failureLog(lines);
+    expect(record.level).toBe(40);
+    expect((record.err as { message: string }).message).toInclude(
+      "uq_users_school_normalized_email",
+    );
+  });
+});
+
 describe("validation errors", () => {
   test("a ZodError maps to 400 VALIDATION_FAILED with a detail", async () => {
     // Also the guard for a silent dependency hazard: if apps/api and @studafy/shared-schemas ever

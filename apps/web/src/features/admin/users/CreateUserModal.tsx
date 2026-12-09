@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { ROLES } from "@studafy/constants";
+import { ERROR_CODES, ROLES } from "@studafy/constants";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
@@ -19,6 +19,16 @@ import type { SelectOption } from "@studafy/ui";
 import type { FormEvent } from "react";
 
 const EMPTY_VALUES = { email: "", display_name: "", role: ASSIGNABLE_ROLES[0]! };
+
+/** The email field's message (a catalog key) for a 409 the API refused the email with. */
+function emailConflictKey(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.code === ERROR_CODES.USER_EMAIL_DUPLICATE) return "adminPeople.users.create.emailTaken";
+  if (error.code === ERROR_CODES.INVITATION_ALREADY_PENDING) {
+    return "adminPeople.users.create.emailInvited";
+  }
+  return undefined;
+}
 
 export interface CreateUserModalProps {
   open: boolean;
@@ -119,6 +129,12 @@ export function CreateUserModal({
           handleClose();
         },
         onError: (error) => {
+          // An email the school already has is explained on the field, and the form stays open.
+          const conflictKey = emailConflictKey(error);
+          if (conflictKey) {
+            setErrors({ email: conflictKey });
+            return;
+          }
           show({
             variant: "error",
             title: t("adminPeople.users.create.error"),

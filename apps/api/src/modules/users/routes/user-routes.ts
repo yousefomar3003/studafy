@@ -170,7 +170,9 @@ const createUserRoute = createRoute({
   description:
     "Creates a new user in the school with the specified role. The user is created with " +
     "'invited' status. The platform roles SUPER_ADMIN and SUPPORT_AGENT are refused with 400. " +
-    "Fails with 409 if the email already exists in this school. A PARENT can " +
+    "Fails with 409 USER_EMAIL_DUPLICATE if the email already belongs to an account in this " +
+    "school, and 409 INVITATION_ALREADY_PENDING if it has an invitation not yet accepted or " +
+    "revoked. A PARENT can " +
     "be created already linked to `children` in the same transaction; that also needs " +
     "`parent:link`, and any child that cannot be linked fails the whole request.",
   security: [{ bearerAuth: [] }],
