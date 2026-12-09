@@ -768,6 +768,13 @@
       "withPage": "{title} · p.{page}",
       "openError": "Couldn't open that material."
     },
+    "pageImage": {
+      "caption": "From {title}, page {page}",
+      "loading": "Loading the cited page",
+      "openHint": "Opens the page full screen",
+      "close": "Close",
+      "error": "Couldn't load this page."
+    },
     "refusal": {
       "title": "Not enough to answer that",
       "body": "Nothing in your school's materials covers this closely enough for a grounded answer.",

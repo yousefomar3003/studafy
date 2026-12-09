@@ -13,6 +13,14 @@ export {
 } from "./ai-exam";
 export { AI_EMBEDDING_DIMENSIONS, aiEmbeddingModelId } from "./ai-embeddings";
 export { dsrExportArchiveKey, dsrExportPrefix } from "./dsr-exports";
+export {
+  MATERIAL_PAGE_IMAGE_MAX_PER_MATERIAL,
+  MATERIAL_PAGE_RENDER_JOB_OPTIONS,
+  materialPageImageKey,
+  materialPageImagePrefix,
+  materialPageRenderJobId,
+  parseMaterialPageImageKey,
+} from "./material-page-images";
 export { DOMAIN_EVENTS, ERPNEXT_DOC_EVENT_MAP } from "./events";
 export type { DomainEvent } from "./events";
 export { ERROR_CODES } from "./errors";

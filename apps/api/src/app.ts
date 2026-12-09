@@ -57,6 +57,7 @@ import {
   aiExplainRoutes,
   aiFlashcardRoutes,
   aiModerationRoutes,
+  aiPageImageRoutes,
   aiQuizRoutes,
   aiReportRoutes,
   aiMetricsRoutes,
@@ -1653,6 +1654,9 @@ export function createApp({
     );
     // Ask AI chat history: read-only, so behind the feature check but not the token budget.
     app.route("/", aiAskHistoryRoutes({ database }));
+    // The pages Ask AI answers cite, as pictures (rendered on demand by the derivations worker).
+    // Reads plus a render enqueue, no model call: behind the feature check, not the token budget.
+    app.route("/", aiPageImageRoutes({ database, storage, redis }));
     // A student's own AI sources (000232): their files and photos, and their assignments, used by
     // every tool below wherever a study material goes. Nothing here calls the model or spends
     // tokens, so it sits behind the AI feature check only; the tools that read a source keep their

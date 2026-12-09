@@ -12,6 +12,10 @@
  * being promoted and the row that uses it being written (an expense is given its key in a later
  * request), with a wide margin.
  *
+ * A material's rendered page images (the pages Ask AI answers cite) have no column: their key is
+ * derived from the material id, so the material row itself is what keeps them (see
+ * liveMaterialPageImages below).
+ *
  * A key named in a finance audit row (FINANCE_AUDIT_TABLES) is never an orphan either: a replaced
  * expense receipt is kept as a finance record even though no expense points at it any more, and
  * its audit row is what still ties it to the expense. Only finance tables are read: they are found
@@ -25,6 +29,8 @@
  * them to instead (temp/ expires after 24 hours, which is no undo window), so removal is a plain
  * delete.
  */
+
+import { parseMaterialPageImageKey } from "@studafy/constants";
 
 import type { StorageQuotaS3Client, StorageQuotaS3Object } from "./storage-quota-s3";
 import type { TransactionSql } from "postgres";
@@ -100,9 +106,15 @@ export async function sweepSchoolOrphans(
       SELECT app.referenced_storage_keys(${keys}::text[]) AS key
     `;
     const referenced = new Set(live.map((row) => row.key));
+    const livePages = await liveMaterialPageImages(
+      tx,
+      schoolId,
+      keys.filter((key) => !referenced.has(key)),
+    );
 
     for (const object of batch) {
       if (referenced.has(object.key) || financeRecords.has(object.key)) continue;
+      if (livePages.has(object.key)) continue;
       report.orphans += 1;
       report.orphanBytes += object.sizeBytes;
       if (!remove || !storage.remove) continue;
@@ -117,6 +129,37 @@ export async function sweepSchoolOrphans(
   }
 
   return report;
+}
+
+/**
+ * The keys among `keys` that are a rendered page of a material that still exists. A rendered page
+ * (`permanent/<school>/<materialId>/page-<n>.jpg`, @studafy/constants material-page-images.ts) has
+ * no column pointing at it -- its key is derived from the material id -- so
+ * app.referenced_storage_keys cannot know it; the material row is its reference instead. Once the
+ * material is deleted the page is an orphan like any other leftover file (its delete normally frees
+ * it at once; this catches a render that finished after the delete, or a removal that failed).
+ * A user upload that merely has the same shape sits under a per-upload id no material has, so it
+ * is never mistaken for a live page.
+ */
+async function liveMaterialPageImages(
+  tx: TransactionSql,
+  schoolId: string,
+  keys: readonly string[],
+): Promise<Set<string>> {
+  const pages = keys.flatMap((key) => {
+    const parsed = parseMaterialPageImageKey(key, schoolId);
+    return parsed ? [{ key, materialId: parsed.materialId }] : [];
+  });
+  if (pages.length === 0) return new Set();
+
+  const materialIds = [...new Set(pages.map((page) => page.materialId))];
+  const rows = await tx<{ id: string }[]>`
+    SELECT id::text AS id FROM app.materials
+    WHERE school_id = current_setting('app.school_id')::uuid
+      AND id = ANY(${materialIds}::uuid[])
+  `;
+  const existing = new Set(rows.map((row) => row.id));
+  return new Set(pages.filter((page) => existing.has(page.materialId)).map((page) => page.key));
 }
 
 /** Whether the workers may delete orphans, rather than only report them. Off unless set exactly. */

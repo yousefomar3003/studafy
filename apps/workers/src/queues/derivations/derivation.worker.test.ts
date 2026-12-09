@@ -116,6 +116,12 @@ function createFakeS3(): FakeS3 {
     async putObject({ Key, Body }) {
       objects.set(Key, Buffer.from(Body));
     },
+    async listKeys({ Prefix }) {
+      return [...objects.keys()].filter((key) => key.startsWith(Prefix));
+    },
+    async deleteObject({ Key }) {
+      objects.delete(Key);
+    },
   };
   return { client, objects };
 }
