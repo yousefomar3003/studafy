@@ -1,4 +1,4 @@
-import { ToastProvider } from "@studafy/ui";
+import { DATE_FILTER_SETTLE_MS, ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
@@ -135,6 +135,30 @@ describe("AuditLogExplorerPage", () => {
       const init = call?.[1] as { params: { query: { action?: string } } } | undefined;
       expect(init?.params.query.action).toBe("update");
     });
+  });
+
+  test("typing a date reloads the log once, and clearing it reloads at once", async () => {
+    await renderAsOrgAdmin(await loadAuditLogExplorerPage());
+    await screen.findByText("Ada Lovelace");
+    getMock.mockClear();
+    const logCalls = () =>
+      getMock.mock.calls
+        .filter(([path]) => path === "/api/audit/logs")
+        .map(([, init]) => (init as { params: { query: { from?: string } } }).params.query);
+    const from = screen.getByLabelText("From");
+
+    // What the browser reports while the year is typed one digit at a time.
+    for (const value of ["0002-08-01", "0020-08-01", "0202-08-01", "2026-08-01"]) {
+      fireEvent.change(from, { target: { value } });
+    }
+    await waitFor(() => expect(logCalls()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, DATE_FILTER_SETTLE_MS));
+    expect(logCalls()).toHaveLength(1);
+    expect(logCalls()[0]?.from).toBe("2026-08-01T00:00:00.000Z");
+
+    fireEvent.change(from, { target: { value: "" } });
+    await waitFor(() => expect(logCalls()).toHaveLength(2));
+    expect(logCalls()[1]?.from).toBeUndefined();
   });
 
   test("opening the diff viewer shows the changed field, before and after", async () => {

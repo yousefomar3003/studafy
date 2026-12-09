@@ -42,8 +42,8 @@ export type {
   FilterBarState,
 } from "./components/filter-bar";
 
-export { Input } from "./components/input";
-export type { InputProps } from "./components/input";
+export { DATE_FILTER_SETTLE_MS, DateFilterInput, Input } from "./components/input";
+export type { DateFilterInputProps, InputProps } from "./components/input";
 
 export { Modal, ModalBody, ModalFooter } from "./components/modal";
 export type { ModalProps, ModalSectionProps } from "./components/modal";
