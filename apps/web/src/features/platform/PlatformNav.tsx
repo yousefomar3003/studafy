@@ -3,7 +3,9 @@ import { NavLink } from "react-router-dom";
 import { ShortcutGroupList } from "../../components/home/SummaryStrip";
 import { useTranslation } from "../../lib/i18n";
 
-import type { ShortcutGroup } from "../../components/home/SummaryStrip";
+import { usePlatformPendingCounts } from "./pending-counts";
+
+import type { ShortcutBadge, ShortcutGroup } from "../../components/home/SummaryStrip";
 
 // The console's sections, sorted into a few groups so they fit on one line — the same grouped row
 // the school admin, principal, and finance homes open with. Overview stands alone, ahead of them.
@@ -101,17 +103,40 @@ const SECTION_GROUPS = [
  * Section links shared by every platform console page: Overview, then the grouped sections. Each
  * section is its own route (deep-linkable, back-button friendly), not panels of one page; the
  * group holding the current page is marked, so the row still says where you are.
+ *
+ * Two sections carry a count of what is waiting on the team (pending-counts.ts): Applications, the
+ * sign-up applications still pending, and Licenses, whose page holds the inbox of open licence
+ * change requests. Their group's button shows the total, so it is seen with the menu closed.
  */
 export function PlatformNav() {
   const { t } = useTranslation();
+  const pending = usePlatformPendingCounts();
+  const badges: Partial<Record<string, ShortcutBadge>> = {
+    applications:
+      pending.applications === undefined
+        ? undefined
+        : {
+            count: pending.applications,
+            label: t("platform.nav.pendingApplications", { count: pending.applications }),
+          },
+    licenses:
+      pending.requests === undefined
+        ? undefined
+        : {
+            count: pending.requests,
+            label: t("platform.nav.openRequests", { count: pending.requests }),
+          },
+  };
   const groups: ShortcutGroup[] = SECTION_GROUPS.map((group) => ({
     key: group.key,
     label: t(`platform.nav.groups.${group.key}`),
+    badgeLabel: (count: number) => t("platform.nav.waiting", { count }),
     links: group.links.map((link) => ({
       key: link.key,
       to: link.to,
       end: "end" in link ? link.end : false,
       label: t(link.labelKey),
+      badge: badges[link.key],
     })),
   }));
   return (

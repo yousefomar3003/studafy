@@ -14,6 +14,12 @@ import type { PlatformSetting } from "./queries";
 import type { DataGridColumn } from "@studafy/ui";
 
 /**
+ * Where new school applications and licence change requests are emailed (the workers' email
+ * dispatcher reads it). Empty, those emails go nowhere, so the page says so above the table.
+ */
+export const ONBOARDING_INBOX_SETTING = "onboarding.application_notification_email";
+
+/**
  * Platform-wide settings (`/portal/platform/settings`), the `app.platform_settings` table. Only rows
  * seeded as mutable can change here; the rest are shown read-only so operators can see what the
  * platform runs with. Secrets never live in this table (they stay in Secrets Manager).
@@ -23,6 +29,10 @@ export default function PlatformSettingsPage() {
   const { formatDate } = useFormatters();
   const { data, isPending, isError } = usePlatformSettingsQuery();
   const [editing, setEditing] = useState<PlatformSetting | null>(null);
+  const inbox = data?.find((setting) => setting.key === ONBOARDING_INBOX_SETTING);
+  // Only once loaded: a missing row counts as empty too, since the dispatcher then has no address.
+  const inboxMissing =
+    data !== undefined && (inbox === undefined || String(inbox.value ?? "").trim() === "");
 
   const display = (setting: PlatformSetting) =>
     typeof setting.value === "boolean"
@@ -84,6 +94,19 @@ export default function PlatformSettingsPage() {
         title={t("platform.settings.title")}
         description={t("platform.settings.description")}
       />
+      {inboxMissing ? (
+        <div className="platform-warning" role="status">
+          <p className="platform-warning__title">{t("platform.settings.inboxMissing.title")}</p>
+          <p>
+            {t("platform.settings.inboxMissing.description", { key: ONBOARDING_INBOX_SETTING })}
+          </p>
+          {inbox?.isMutable ? (
+            <Button variant="secondary" onClick={() => setEditing(inbox)}>
+              {t("platform.settings.inboxMissing.action")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <DataGrid
         caption={t("platform.settings.caption")}
         columns={columns}

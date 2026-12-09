@@ -44,7 +44,10 @@ describe("ImportSignalsPage", () => {
     expect(within(rows[1]!).getByText("Blood Type")).toBeTruthy();
     expect(within(rows[1]!).getByText("7")).toBeTruthy();
     expect(within(rows[2]!).getByText("Bus stop")).toBeTruthy();
-    expect(getMock.mock.calls[0]![0]).toBe("/api/platform/import-signals/unmapped-headers");
+    // The section menu's badges (pending-counts.ts) make their own reads, so look for the page's.
+    expect(getMock.mock.calls.map(([path]) => path)).toContain(
+      "/api/platform/import-signals/unmapped-headers",
+    );
     await expectNoA11yViolations(container);
   });
 
