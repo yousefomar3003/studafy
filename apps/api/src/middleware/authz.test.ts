@@ -14,7 +14,7 @@ import { PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "@studafy/constants";
 import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
 
-import { hasPermission, requirePermission } from "./authz";
+import { hasPermission, requireAnyPermission, requirePermission } from "./authz";
 
 import type { AuthContext } from "./authContext";
 import type { AppEnv } from "./requestId";
@@ -59,6 +59,8 @@ function appWith(auth: AuthContext | undefined): {
   });
   app.use("/guarded", requirePermission(PERMISSIONS.USER_SUSPEND));
   app.get("/guarded", (c) => c.json({ reached: true }));
+  app.use("/any", requireAnyPermission(PERMISSIONS.BILLING_READ, PERMISSIONS.PARENT_LINK));
+  app.get("/any", (c) => c.json({ reached: true }));
 
   return { app, warnings };
 }
@@ -193,6 +195,56 @@ describe("requirePermission", () => {
     expect(payload).toEqual(
       expect.objectContaining({
         actor_roles: [ROLES.STUDENT, ROLES.GUEST],
+      }),
+    );
+  });
+});
+
+describe("requireAnyPermission", () => {
+  it("passes a caller holding the first permission (FINANCE: billing:read)", async () => {
+    const { app } = appWith(contextFor([ROLES.FINANCE]));
+    const res = await app.request("/any");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ reached: true });
+  });
+
+  it("passes a caller holding only a later one", async () => {
+    // No fixed role holds parent:link without billing:read, so gate on one ORG_ADMIN lacks
+    // (platform:read) followed by parent:link: the gate must not hinge on the first permission.
+    expect(hasPermission([ROLES.ORG_ADMIN], PERMISSIONS.PLATFORM_READ)).toBe(false);
+    const { app } = appWith(contextFor([ROLES.ORG_ADMIN]));
+    app.use("/later", requireAnyPermission(PERMISSIONS.PLATFORM_READ, PERMISSIONS.PARENT_LINK));
+    app.get("/later", (c) => c.json({ reached: true }));
+
+    expect((await app.request("/later")).status).toBe(200);
+  });
+
+  it("rejects a caller holding none of them", async () => {
+    for (const role of [ROLES.PRINCIPAL, ROLES.INSTRUCTOR, ROLES.PARENT, ROLES.STUDENT]) {
+      const { app } = appWith(contextFor([role]));
+      expect((await app.request("/any")).status).toBe(403);
+    }
+  });
+
+  it("answers 401 rather than 403 when there is no auth context at all", async () => {
+    const { app } = appWith(undefined);
+    expect((await app.request("/any")).status).toBe(401);
+  });
+
+  it("audits the denial with every permission that would have allowed it", async () => {
+    const { app, warnings } = appWith(contextFor([ROLES.INSTRUCTOR]));
+    const res = await app.request("/any");
+
+    expect(await res.text()).not.toContain("billing:read");
+    expect(warnings).toHaveLength(1);
+    const [payload] = warnings[0]!;
+    expect(payload).toEqual(
+      expect.objectContaining({
+        event: "permission_denied",
+        required_permissions: [PERMISSIONS.BILLING_READ, PERMISSIONS.PARENT_LINK],
+        route: "/any",
+        actor_roles: [ROLES.INSTRUCTOR],
       }),
     );
   });

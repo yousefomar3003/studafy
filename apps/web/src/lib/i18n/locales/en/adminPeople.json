@@ -784,6 +784,16 @@
       "noMatches": "No students match."
     }
   },
+  "familyLinks": {
+    "title": "Family links",
+    "description": "Students no parent is linked to, and parent accounts linked to no child. Until they're linked, a parent can't see their child's school life or fees, and the student gets no sibling discount.",
+    "filter": {
+      "label": "Show",
+      "all": "Everyone unlinked",
+      "students": "Students without parents",
+      "parents": "Parents without children"
+    }
+  },
   "teachers": {
     "title": "Teachers",
     "description": "Each teacher's employment record: employee number, status, and when they started or left. Add teachers one at a time or import a file; sign-in and roles are on Users.",

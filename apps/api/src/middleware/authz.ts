@@ -116,6 +116,38 @@ export function requirePermission(permission: Permission): MiddlewareHandler<App
 }
 
 /**
+ * Refuse the request unless the caller holds at least one of `permissions`.
+ *
+ * For a read two different jobs need, where neither permission implies the other: the unlinked
+ * families lists are finance's gap (`billing:read`) and the school admin's to fix (`parent:link`).
+ * Same precedence, response and denial log as `requirePermission`; the log names every permission
+ * that would have let the caller in.
+ */
+export function requireAnyPermission(
+  ...permissions: readonly [Permission, ...Permission[]]
+): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const auth = requireAuth(c);
+
+    if (!permissions.some((permission) => hasPermission(auth.roles, permission))) {
+      c.get("log").warn(
+        {
+          event: "permission_denied",
+          required_permissions: permissions,
+          route: c.req.path,
+          actor_roles: auth.roles,
+        },
+        "caller lacks every permission that would allow this route",
+      );
+
+      throw new HTTPException(403, { message: "Insufficient permissions for this operation" });
+    }
+
+    await next();
+  };
+}
+
+/**
  * Assert a permission from inside a handler.
  *
  * The middleware form is preferred and covers the ordinary case. This exists for handlers whose

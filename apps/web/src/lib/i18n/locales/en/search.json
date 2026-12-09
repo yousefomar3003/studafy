@@ -740,6 +740,11 @@
       "where": "Admin › Teachers",
       "keywords": "teachers, staff, employee number, on leave, hire date, end date, teacher left, suspend teacher, employment status, HR"
     },
+    "family-links": {
+      "title": "Family links",
+      "where": "Admin › Family links",
+      "keywords": "family links, unlinked, no guardian, students without parents, parents without children, missing parent"
+    },
     "custom-lists": {
       "title": "Lists",
       "where": "Lists",
