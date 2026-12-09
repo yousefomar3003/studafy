@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../domain/exam.dart';
+import 'exam_review_item_card.dart';
 import 'exam_study_reference_chip.dart';
 
 /// The submitted exam's scoring report: overall score, then a per-topic breakdown with
 /// tappable study references for anything weak — "scoring report maps weaknesses to materials
-/// with cited study references."
+/// with cited study references" — then every question reviewed in exam order: the student's
+/// answer against the right one, why the right one is right, and the page to re-read.
 class ExamReportView extends StatelessWidget {
   const ExamReportView({required this.report, required this.onStartNew, super.key});
 
@@ -24,6 +26,12 @@ class ExamReportView extends StatelessWidget {
         Text('examMode.report.topics'.tr(), style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: AppSpacing.space8),
         for (final topic in report.topics) _TopicCard(topic: topic),
+        if (report.items.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.space16),
+          Text('examMode.report.review'.tr(), style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.space8),
+          for (final item in report.items) ExamReviewItemCard(item: item),
+        ],
         const SizedBox(height: AppSpacing.space8),
         OutlinedButton(onPressed: onStartNew, child: Text('examMode.report.newExam'.tr())),
       ],

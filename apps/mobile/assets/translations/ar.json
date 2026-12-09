@@ -949,7 +949,16 @@
       "topics": "حسب الموضوع",
       "weak": "يحتاج إلى مراجعة",
       "studyReferences": "راجع هذه للحاق بالركب",
-      "newExam": "اختبار جديد"
+      "newExam": "اختبار جديد",
+      "review": "راجع إجاباتك",
+      "questionNumber": "السؤال {number}",
+      "correct": "صحيحة",
+      "incorrect": "خاطئة",
+      "yourAnswer": "إجابتك: {answer}",
+      "notAnswered": "لم تتم الإجابة",
+      "correctAnswer": "الإجابة الصحيحة: {answer}",
+      "acceptedByMeaning": "اعتُبرت صحيحة: إجابتك تحمل معنى الإجابة المتوقعة نفسه.",
+      "explanation": "لماذا؟"
     },
     "failed": {
       "title": "تعذّر إنشاء هذا الاختبار",

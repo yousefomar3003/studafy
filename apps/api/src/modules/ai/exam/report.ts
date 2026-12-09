@@ -1,10 +1,14 @@
 import { AI_EXAM_WEAK_TOPIC_THRESHOLD } from "@studafy/constants";
 
+import { loadExamItemOptions } from "./persistence";
+
+import type { ExamGradingMethod, ExamItemType } from "./grading";
+import type { ExamItemCitation, ExamOptionView } from "./persistence";
 import type { TransactionSql } from "postgres";
 
 /**
- * Per-topic weakness report (ST-171): "scoring report maps weaknesses to materials with cited study
- * references."
+ * The submitted exam's report (ST-171): "scoring report maps weaknesses to materials with cited
+ * study references" -- and, per item, what the student answered against the right answer.
  *
  * No report is denormalized/persisted -- consistent with the codebase's stated normalization rule
  * (`quiz_questions`' migration: "a citation is rendered by joining back to `app.material_chunks` /
@@ -16,6 +20,10 @@ import type { TransactionSql } from "postgres";
  * "Topic" is the material an item was grounded on: coarser than the chunk (a section within a
  * material is not a stable, nameable unit the way a whole material is) and finer than "the exam"
  * (which would not tell a student where to go re-study).
+ *
+ * The per-item review (`items`) is the one place the answer key leaves the server. It only exists
+ * here, and this is only ever called for a `submitted` session (exam-routes.ts), so the key is never
+ * visible while the clock can still run.
  */
 
 export interface TopicStudyReference {
@@ -37,12 +45,36 @@ export interface ExamTopicReport {
   studyReferences: TopicStudyReference[];
 }
 
+/** One item, as the student reviews it after submitting. */
+export interface ExamItemReview {
+  itemId: string;
+  /** 1-based position within the exam. */
+  order: number;
+  type: ExamItemType;
+  prompt: string;
+  /** The choices for an `mcq` item, in generation order; null for `short_answer`. */
+  options: ExamOptionView[] | null;
+  /** What the student submitted (an option id for `mcq`), or null when left unanswered. */
+  submittedAnswer: string | null;
+  /** The correct option's id for `mcq`; null for `short_answer`. */
+  correctOptionId: string | null;
+  /** The right answer as text: the correct option's text for `mcq`, the answer key for `short_answer`. */
+  correctAnswer: string;
+  isCorrect: boolean;
+  gradedBy: ExamGradingMethod;
+  /** Why the right answer is right, in the material's language. Null for items generated before explanations existed. */
+  explanation: string | null;
+  citation: ExamItemCitation;
+}
+
 export interface ExamReport {
   correctCount: number;
   totalItems: number;
   /** Rounded to the nearest whole percent; 0 for an exam with no items. */
   percentage: number;
   topics: ExamTopicReport[];
+  /** Every item, in exam order. */
+  items: ExamItemReview[];
 }
 
 export async function loadExamReport(
@@ -51,16 +83,28 @@ export async function loadExamReport(
 ): Promise<ExamReport> {
   const rows = await tx<
     {
+      item_id: string;
+      item_order: number;
+      item_type: ExamItemType;
+      prompt: string;
+      correct_option_id: string | null;
+      correct_answer: string | null;
+      explanation: string | null;
+      submitted_answer: string | null;
+      is_correct: boolean;
+      graded_by: ExamGradingMethod;
       material_id: string;
       material_title: string | null;
-      is_correct: boolean;
       chunk_id: string;
       page_number: number | null;
       section_title: string | null;
     }[]
   >`
     SELECT
-      m.id AS material_id, m.title AS material_title, eia.is_correct,
+      ei.id AS item_id, ei.item_order, ei.item_type, ei.prompt, ei.correct_option_id,
+      ei.correct_answer, ei.explanation,
+      eia.submitted_answer, eia.is_correct, eia.graded_by,
+      m.id AS material_id, m.title AS material_title,
       mc.id AS chunk_id, mc.page_number, mc.section_title
     FROM app.exam_items ei
     JOIN app.exam_item_answers eia
@@ -70,6 +114,7 @@ export async function loadExamReport(
     WHERE ei.exam_session_id = ${input.examSessionId}::uuid AND ei.school_id = ${input.schoolId}::uuid
     ORDER BY m.title, ei.item_order ASC
   `;
+  const optionsByItem = await loadExamItemOptions(tx, input);
 
   interface TopicAccumulator {
     materialId: string;
@@ -80,6 +125,7 @@ export async function loadExamReport(
   }
 
   const topics = new Map<string, TopicAccumulator>();
+  const reviews: ExamItemReview[] = [];
   for (const row of rows) {
     let topic = topics.get(row.material_id);
     if (!topic) {
@@ -102,6 +148,34 @@ export async function loadExamReport(
         sectionTitle: row.section_title,
       });
     }
+
+    const options = row.item_type === "mcq" ? (optionsByItem.get(row.item_id) ?? []) : null;
+    const correctOption = options?.find((option) => option.id === row.correct_option_id);
+    reviews.push({
+      itemId: row.item_id,
+      order: row.item_order,
+      type: row.item_type,
+      prompt: row.prompt,
+      options,
+      submittedAnswer: row.submitted_answer,
+      correctOptionId: row.item_type === "mcq" ? row.correct_option_id : null,
+      // ck_exam_items_shape guarantees the key for the item's type; an option row gone missing
+      // falls back to its id rather than showing nothing.
+      correctAnswer:
+        row.item_type === "mcq"
+          ? (correctOption?.text ?? row.correct_option_id ?? "")
+          : (row.correct_answer ?? ""),
+      isCorrect: row.is_correct,
+      gradedBy: row.graded_by,
+      explanation: row.explanation,
+      citation: {
+        chunkId: row.chunk_id,
+        materialId: row.material_id,
+        materialTitle: row.material_title,
+        pageNumber: row.page_number,
+        sectionTitle: row.section_title,
+      },
+    });
   }
 
   const topicReports: ExamTopicReport[] = [...topics.values()].map((topic) => {
@@ -121,5 +195,8 @@ export async function loadExamReport(
   const totalItems = topicReports.reduce((sum, topic) => sum + topic.total, 0);
   const percentage = totalItems === 0 ? 0 : Math.round((correctCount / totalItems) * 100);
 
-  return { correctCount, totalItems, percentage, topics: topicReports };
+  // Rows arrive grouped by material (the topic order above); the review reads in exam order.
+  reviews.sort((a, b) => a.order - b.order);
+
+  return { correctCount, totalItems, percentage, topics: topicReports, items: reviews };
 }

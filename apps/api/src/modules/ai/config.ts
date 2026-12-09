@@ -311,31 +311,80 @@ export const AI_EXPLAIN_MAX_INPUT_CHARS = 4_000;
  * (per-request, not a bound both sides validate against).
  */
 
-/** Output-token cost estimate per item, the same class of estimate `AI_QUIZ_OUTPUT_TOKENS_PER_QUESTION` is. */
-export const AI_EXAM_OUTPUT_TOKENS_PER_ITEM = 220;
-export const AI_EXAM_OUTPUT_TOKEN_BUFFER = 500;
-export const AI_EXAM_OUTPUT_TOKENS_CEILING = 8192;
-
 /**
- * Worst-case reservation for one exam generation: `AI_EXAM_MAX_INPUT_CHARS` (60,000 chars ≈ 15,000
- * tokens) plus the output ceiling above. At `AI_EXAM_MAX_QUESTIONS` (40): 40 * 220 + 500 = 9,300,
- * capped at 8,192. Total ≈ 23,200 tokens -- bigger than every synchronous surface's
- * `AI_LLM_MAX_RESERVE_TOKENS` (24,000) leaves headroom for, so exam mode reserves its own larger
- * ceiling rather than reusing that constant and risking the meter's commit-out-of-range guard on a
- * genuinely large exam.
+ * Output-token cost estimate per item, the same class of estimate `AI_QUIZ_OUTPUT_TOKENS_PER_QUESTION`
+ * is: ~220 for the item itself (prompt, options, answer key, source id) plus ~80 for its one-to-two
+ * sentence explanation of why the right answer is right.
  */
-export const AI_EXAM_MAX_RESERVE_TOKENS = 25_000;
+export const AI_EXAM_OUTPUT_TOKENS_PER_ITEM = 300;
+export const AI_EXAM_OUTPUT_TOKEN_BUFFER = 500;
+/**
+ * Sized so the largest exam is never cut short: at `AI_EXAM_MAX_QUESTIONS` (40),
+ * 40 * 300 + 500 = 12,500 -- exactly this ceiling. A ceiling below that would truncate a long
+ * exam's JSON mid-item, which the worker's validator rejects as a failed generation.
+ */
+export const AI_EXAM_OUTPUT_TOKENS_CEILING = 12_500;
 
 /**
- * `AI_EXAM_MAX_RESERVE_TOKENS` is charged at create time in full, rather than metered from the
- * worker's actual token usage after the fact.
+ * Worst-case cost of one exam generation: `AI_EXAM_MAX_INPUT_CHARS` (60,000 chars ≈ 15,000 tokens)
+ * plus the output ceiling above (12,500) ≈ 27,500 tokens, rounded up to 28,000 for the system
+ * prompt and the source tags around each chunk. Bigger than every synchronous surface's
+ * `AI_LLM_MAX_RESERVE_TOKENS` (24,000), so exam mode sizes its own.
+ */
+export const AI_EXAM_GENERATION_RESERVE_TOKENS = 28_000;
+
+/**
+ * Smart short-answer grading at submit (`exam/answer-judge.ts`): the short answers that still differ
+ * from their key after normalization are judged for meaning in ONE batched model call. Each item
+ * hands the judge its question, its answer key and the student's answer, clipped to the bounds
+ * below; the judge answers one boolean per item.
  *
- * The Redis-scripted quota meter (`usage/meter.ts`) reserves and commits within one request/response
- * cycle; an async worker job in a different process cannot settle that same reservation without
- * carrying the meter (and its Lua scripts, and its Redis connection) across the process boundary --
- * the same class of cross-app sharing `docs/rag/exam-mode.md` explains was deliberately not built for
- * this ticket. So the create route commits the full ceiling synchronously, before returning 202: a
- * failed generation is not refunded, and a cheap generation is not charged less than its worst case.
+ * Worst case, at `AI_EXAM_MAX_QUESTIONS` (40) short answers that all mismatch: per item ≈ (400 +
+ * 300 + 300 chars) / 4 ≈ 250 tokens plus ~35 of tags ≈ 285, so 40 * 285 ≈ 11,400 input tokens, plus
+ * ~600 of system prompt, plus 40 * 16 + 200 = 840 output tokens ≈ 12,840 -- inside
+ * `AI_EXAM_GRADING_RESERVE_TOKENS` (13,000).
+ */
+export const AI_EXAM_GRADING_PROMPT_MAX_CHARS = 400;
+/** The answer key is already at most 300 characters (the worker's schema); the student's answer is clipped to match. */
+export const AI_EXAM_GRADING_ANSWER_MAX_CHARS = 300;
+export const AI_EXAM_GRADING_OUTPUT_TOKENS_PER_ITEM = 16;
+export const AI_EXAM_GRADING_OUTPUT_TOKEN_BUFFER = 200;
+export const AI_EXAM_GRADING_RESERVE_TOKENS = 13_000;
+
+/**
+ * How long submit waits for the judge before keeping the normalized exact-match result. Bounded
+ * well under the mobile client's patience: it auto-submits at 00:00, and a submit must never hang or
+ * fail because of grading.
+ */
+export const AI_EXAM_GRADING_TIMEOUT_MS = 10_000;
+
+/**
+ * The exam create route's quota hold: generation plus the submit-time grading call, both paid for
+ * up front (see below). 28,000 + 13,000 = 41,000.
+ */
+export const AI_EXAM_MAX_RESERVE_TOKENS =
+  AI_EXAM_GENERATION_RESERVE_TOKENS + AI_EXAM_GRADING_RESERVE_TOKENS;
+
+/**
+ * Exam quota is charged at create time, in full, rather than metered from the worker's actual token
+ * usage after the fact: `AI_EXAM_GENERATION_RESERVE_TOKENS`, plus `AI_EXAM_GRADING_RESERVE_TOKENS`
+ * when the exam includes short answers (an MCQ-only exam never calls the judge).
+ *
+ * Grading is prepaid rather than reserved at submit because a submit must never be refused: the
+ * meter refuses a reservation the remaining budget cannot cover (429), and a student who spent the
+ * rest of the month's budget while the clock ran would lose the exam they were handing in. So
+ * submit keeps the default hold, settles it at zero, and records the judge's real tokens in the
+ * durable usage ledger (`usage/durable.ts`) -- the dashboard's cost source -- the same as every other
+ * model call.
+ *
+ * Generation is charged in full rather than metered because the Redis-scripted quota meter
+ * (`usage/meter.ts`) reserves and commits within one request/response cycle; an async worker job in
+ * a different process cannot settle that same reservation without carrying the meter (and its Lua
+ * scripts, and its Redis connection) across the process boundary -- the same class of cross-app
+ * sharing `docs/rag/exam-mode.md` explains was deliberately not built for this ticket. So the create
+ * route commits the ceiling synchronously, before returning 202: a failed generation is not
+ * refunded, and a cheap generation (or a submit whose short answers all matched exactly) is not
+ * charged less than its worst case.
  * This is a disclosed trade-off, not an oversight -- see docs/rag/exam-mode.md's "Quota" section.
  */
 

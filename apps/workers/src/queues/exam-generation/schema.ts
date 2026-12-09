@@ -13,7 +13,13 @@ import { z } from "zod";
  *   - `mcq`: 2-6 options, each with a distinct id and distinct (case-insensitive) text, and a
  *     `correct_option_id` naming one of them.
  *   - `short_answer`: a single non-empty `correct_answer`, graded by normalized string equality
- *     (`grading.ts`) — deterministic, not semantic.
+ *     and, for what still differs, an AI judge at submit (`apps/api/src/modules/ai/exam/`).
+ *
+ * Both types carry an `explanation`: one or two sentences on why the right answer is right, shown in
+ * the student's review after submit. Validated like every other text field (trimmed, bounded) but
+ * optional -- null or blank becomes null, which the review simply hides. One item missing its
+ * explanation is not worth failing a whole exam over, unlike a missing prompt or answer key, without
+ * which the item cannot be asked or graded at all.
  *
  * `source_id` is the item's citation: the 1-based position of the source block (`prompt.ts`) the
  * model grounded the item on. Bounds-checked against the real source count by `parser.ts`, not
@@ -25,8 +31,18 @@ export type ExamItemType = (typeof EXAM_ITEM_TYPES)[number];
 
 const MIN_MCQ_OPTIONS = 2;
 const MAX_MCQ_OPTIONS = 6;
+/** Room for two sentences in either language, and no more: this is a hint, not a lesson. */
+const MAX_EXPLANATION_CHARS = 600;
 
 const nonEmptyTrimmed = z.string().trim().min(1);
+
+/** Optional: absent, null, or blank all become null. Present text must fit the bound. */
+const explanationField = z
+  .string()
+  .trim()
+  .max(MAX_EXPLANATION_CHARS)
+  .nullish()
+  .transform((text) => (text ? text : null));
 
 export const examOptionSchema = z.object({
   /** Short label the model and the student both reference, e.g. "A". Unique within an item. */
@@ -42,6 +58,7 @@ const examMcqItemSchema = z
     source_id: z.number().int().min(1),
     options: z.array(examOptionSchema).min(MIN_MCQ_OPTIONS).max(MAX_MCQ_OPTIONS),
     correct_option_id: nonEmptyTrimmed.max(8),
+    explanation: explanationField,
   })
   .strict()
   .superRefine((item, ctx) => {
@@ -78,6 +95,7 @@ const examShortAnswerItemSchema = z
     prompt: nonEmptyTrimmed.max(1000),
     source_id: z.number().int().min(1),
     correct_answer: nonEmptyTrimmed.max(300),
+    explanation: explanationField,
   })
   .strict();
 
