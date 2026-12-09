@@ -455,6 +455,76 @@ describe("AnthropicProvider timeouts until the body is read", () => {
     expect((error as LlmProviderError).kind).toBe("timeout");
   });
 
+  test("the caller's signal aborts the request, cancels the body, and ends with what arrived", async () => {
+    const { body, state } = stallingBody(
+      `data: {"type":"message_start","message":{"model":"m","usage":{"input_tokens":12}}}\n\n` +
+        `data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Partial answer"}}\n\n`,
+    );
+    const { fetch, calls } = stubFetch(
+      () => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    );
+    const caller = new AbortController();
+
+    const events: unknown[] = [];
+    for await (const event of providerWith(fetch, { streamIdleTimeoutMs: 5_000 }).stream({
+      ...GENERATE_INPUT,
+      signal: caller.signal,
+    })) {
+      events.push(event);
+      if (events.length === 1) caller.abort();
+    }
+
+    // The upstream request was aborted and its body cancelled: the provider stops generating.
+    expect(calls[0]!.init.signal?.aborted).toBe(true);
+    expect(state.cancelled).toBe(true);
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({
+      type: "done",
+      text: "Partial answer",
+      stopReason: "cancelled",
+      // input from message_start; output never reported, so estimated from the text (14 chars).
+      usage: { inputTokens: 12, outputTokens: 4, totalTokens: 16 },
+    });
+  });
+
+  test("a signal already aborted sends no request and yields nothing", async () => {
+    const { fetch, calls } = stubFetch(() => new Response("", { status: 200 }));
+    const caller = new AbortController();
+    caller.abort();
+
+    const events: unknown[] = [];
+    for await (const event of providerWith(fetch).stream({
+      ...GENERATE_INPUT,
+      signal: caller.signal,
+    })) {
+      events.push(event);
+    }
+
+    expect(calls).toHaveLength(0);
+    expect(events).toEqual([]);
+  });
+
+  test("an OpenAI-compatible stream ends the same way when the caller cancels", async () => {
+    const { body, state } = stallingBody(`data: {"choices":[{"delta":{"content":"Hi"}}]}\n`);
+    const { fetch } = stubFetch(
+      () => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    );
+    const caller = new AbortController();
+
+    const events: unknown[] = [];
+    for await (const event of providerWith(fetch, {
+      apiFormat: "openai-compatible",
+      baseUrl: "https://api.together.xyz/v1",
+      streamIdleTimeoutMs: 5_000,
+    }).stream({ ...GENERATE_INPUT, signal: caller.signal })) {
+      events.push(event);
+      if (events.length === 1) caller.abort();
+    }
+
+    expect(state.cancelled).toBe(true);
+    expect(events[1]).toMatchObject({ type: "done", text: "Hi", stopReason: "cancelled" });
+  });
+
   test("a consumer that stops early cancels the body", async () => {
     const { body, state } = stallingBody(
       `data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}\n\n`,
