@@ -238,6 +238,8 @@ export async function initiateUpload(
   expires_at: Date;
   /** Stored objects of the replaced failed attempts, to free once the transaction commits. */
   freedStorageKeys: string[];
+  /** Those attempts' ids, whose rendered page images (if any) are freed with them. */
+  freedMaterialIds: string[];
 }> {
   const contentClass = getContentClass(MATERIAL_CONTENT_CLASS);
   if (!contentClass.allowedContentTypes.has(params.mime_type)) {
@@ -297,6 +299,7 @@ export async function initiateUpload(
     RETURNING id, ingest_status::text AS ingest_status, storage_key, thumbnail_key, preview_key
   `;
   const freedStorageKeys: string[] = [];
+  const freedMaterialIds: string[] = [];
   for (const row of replaced) {
     await emitAuditLog(tx, {
       action: "delete",
@@ -308,6 +311,7 @@ export async function initiateUpload(
       for (const key of [row.storage_key, row.thumbnail_key, row.preview_key]) {
         if (key !== null) freedStorageKeys.push(key);
       }
+      freedMaterialIds.push(row.id);
     }
   }
 
@@ -386,6 +390,7 @@ export async function initiateUpload(
     storage_key: stagingKey,
     expires_at: new Date(),
     freedStorageKeys,
+    freedMaterialIds,
   };
 }
 

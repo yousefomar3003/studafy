@@ -18,7 +18,7 @@ import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
 import { getContentClass } from "../../storage/content-classes";
-import { freeStoredObjects } from "../../storage/free-objects";
+import { freeMaterialPageImages, freeStoredObjects } from "../../storage/free-objects";
 import { assertStorageUploadQuota } from "../../storage/quota-service";
 import { inspectStagedUpload } from "../../storage/service";
 import {
@@ -464,12 +464,9 @@ export function materialRoutes(
 
     // The teacher's earlier failed attempt at this file was replaced; free its stored file now that
     // the delete has committed, the way deleting a material does.
-    await freeStoredObjects(
-      storage,
-      tenantTxRunner(database, tenantFrom(c)),
-      auth.schoolId,
-      result.freedStorageKeys,
-    );
+    const runTx = tenantTxRunner(database, tenantFrom(c));
+    await freeStoredObjects(storage, runTx, auth.schoolId, result.freedStorageKeys);
+    await freeMaterialPageImages(storage, runTx, auth.schoolId, result.freedMaterialIds);
 
     const presigned = await storage.presign(result.storage_key, "PUT", body.mime_type, undefined, {
       contentLength: body.size_bytes,
@@ -582,12 +579,10 @@ export function materialRoutes(
     const { storageKeys } = await withTenantTx(database, tenantFrom(c), (tx) =>
       deleteMaterial(tx, auth.schoolId, materialId),
     );
-    await freeStoredObjects(
-      storage,
-      tenantTxRunner(database, tenantFrom(c)),
-      auth.schoolId,
-      storageKeys,
-    );
+    const runTx = tenantTxRunner(database, tenantFrom(c));
+    await freeStoredObjects(storage, runTx, auth.schoolId, storageKeys);
+    // The pages Ask AI answers cited from it, rendered on demand; no column records them.
+    await freeMaterialPageImages(storage, runTx, auth.schoolId, [materialId]);
 
     return c.body(null, 204);
   });

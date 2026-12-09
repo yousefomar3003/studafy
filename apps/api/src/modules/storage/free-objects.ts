@@ -16,6 +16,8 @@
  * succeeded, and the request must not fail because the bucket was slow.
  */
 
+import { materialPageImagePrefix } from "@studafy/constants";
+
 import { releaseStorageUsage } from "./quota-service";
 
 import type { TxRunner } from "../../db/tenant-tx";
@@ -67,4 +69,32 @@ export async function freeStoredObjects(
     }
   }
   return freed;
+}
+
+/**
+ * Free the rendered page images of materials a request just deleted: the pages Ask AI answers cited
+ * (@studafy/constants material-page-images.ts). No column records them -- their keys derive from
+ * the material id -- so they are found by listing each material's page prefix, then freed like any
+ * other key (freeStoredObjects: nothing references them, so all are removed). Same rules: called
+ * after the delete committed, and every failure is swallowed -- a page left behind belongs to a
+ * material that no longer exists, which the orphan sweep reports.
+ */
+export async function freeMaterialPageImages(
+  storage: StorageService | null | undefined,
+  runTx: TxRunner,
+  schoolId: string,
+  materialIds: readonly string[],
+): Promise<number> {
+  if (!storage || materialIds.length === 0) return 0;
+  const keys: string[] = [];
+  for (const materialId of new Set(materialIds)) {
+    try {
+      for await (const object of storage.list(materialPageImagePrefix(schoolId, materialId))) {
+        keys.push(object.key);
+      }
+    } catch {
+      // Left for the orphan sweep.
+    }
+  }
+  return freeStoredObjects(storage, runTx, schoolId, keys);
 }

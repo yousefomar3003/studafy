@@ -13,6 +13,14 @@ when it required the `version-bump` label.
 
 ### Added
 
+- Ask AI cited page images: `getAskAiCitedPageImage`
+  (`GET /api/ai/students/{studentId}/materials/{materialId}/pages/{page}/image`), returning the
+  `AskAiPageImage` union: `ready` (short-lived signed `url`, `expires_at`, `material_title`,
+  `page`), `pending` (`retry_after_seconds`; a render was queued, poll again) or `unavailable`.
+  Same reach as material-scoped Ask AI: the student themselves, a material visible to them with
+  AI on for its class (or their own personal source), ready, and the page cited by its chunks;
+  anything else is 404. PDF pages are rendered on demand by the derivations worker; raster
+  images return the original.
 - Ready-made record templates (docs/modules/student-records.md "Starter templates"):
   `getRecordTemplateStarter` (`GET /api/record-templates/{subjectKind}/starter`; `RecordStarter`
   of `RecordStarterField` with `already_on_template`) and `applyRecordTemplateStarter`
