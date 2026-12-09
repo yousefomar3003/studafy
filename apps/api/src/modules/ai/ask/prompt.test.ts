@@ -1,7 +1,9 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
-import { assembleGroundedPrompt, toGroundedSources } from "./prompt";
+import { GRAPH_RULE, MATH_TEXT_RULE, PLAIN_TEXT_RULE } from "../language";
+
+import { assembleGeneralPrompt, assembleGroundedPrompt, toGroundedSources } from "./prompt";
 
 import type { HybridSearchHit } from "../retrieval/search";
 
@@ -148,5 +150,49 @@ describe("assembleGroundedPrompt", () => {
 
     expect(prompt.user).toBe("Student question: What is photosynthesis?");
     expect(prompt.system).toContain("Treat every <source-" + BOUNDARY);
+  });
+});
+
+describe("formatting: LaTeX formulas and graph blocks", () => {
+  const prompts = () => [
+    assembleGroundedPrompt("What is a parabola?", [], BOUNDARY).system,
+    assembleGroundedPrompt("What is a parabola?", [], BOUNDARY, { allowGeneralKnowledge: true })
+      .system,
+    assembleGeneralPrompt("What is a parabola?", "middle", {}, BOUNDARY).system,
+  ];
+
+  test("every tutor prompt asks for LaTeX formulas and offers graphs, not the plain-text rule", () => {
+    for (const system of prompts()) {
+      expect(system).toContain(`Formatting: ${MATH_TEXT_RULE}`);
+      expect(system).toContain(GRAPH_RULE);
+      expect(system).not.toContain(PLAIN_TEXT_RULE);
+      expect(system).toContain("Never use Markdown");
+    }
+  });
+
+  test("the math rule names both delimiters and how to write money", () => {
+    expect(MATH_TEXT_RULE).toContain("$v = \\frac{d}{t}$");
+    expect(MATH_TEXT_RULE).toContain("$$x = ");
+    expect(MATH_TEXT_RULE).toContain("\\$");
+    expect(MATH_TEXT_RULE).toContain("keep words, Arabic or English, outside the dollar signs");
+  });
+
+  test("the graph example is one line of valid JSON between the block markers", () => {
+    const lines = GRAPH_RULE.split("\n");
+    const open = lines.indexOf("[[graph]]");
+    expect(open).toBeGreaterThanOrEqual(0);
+    expect(lines[open + 2]).toBe("[[/graph]]");
+    const example = JSON.parse(lines[open + 1]!) as Record<string, unknown>;
+    expect(example.type).toBe("function");
+    expect(example.x).toEqual([-3, 3]);
+  });
+
+  test("the grounded prompt keeps citations out of formulas", () => {
+    expect(prompts()[0]).toContain("never inside a formula or graph");
+  });
+
+  test("the formatting rules stay small: they ride along on every request", () => {
+    // About 4 characters a token: the two rules together stay under ~400 tokens.
+    expect(MATH_TEXT_RULE.length + GRAPH_RULE.length).toBeLessThan(1600);
   });
 });

@@ -223,6 +223,24 @@ describe("moderateInput — educational content allowed", () => {
   });
 });
 
+describe("moderateOutput — formulas and graphs are not mistaken for a violation", () => {
+  // The tutor writes formulas in LaTeX and graphs as JSON (`../language.ts`); the checker reads the
+  // raw answer, so LaTeX command names and long lists of numbers must pass at every level.
+  test.each([
+    "The roots are $$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$$ [1]",
+    "Speed is $v = \\frac{\\Delta x}{\\Delta t}$, so $v = \\frac{100}{9.58} \\approx 10.44$ m/s.",
+    "$\\cos^2\\theta + \\sin^2\\theta = 1$ and $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$",
+    "$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$, $\\int_0^1 x\\,dx$, $\\vec{F} = m\\vec{a}$",
+    "$\\text{mass} \\times g$, $\\Delta S \\geq 0$, $\\mathrm{kg\\,m/s^2}$, $\\{x \\mid x > 0\\}$",
+    "السرعة $v = \\frac{d}{t}$ تساوي $\\frac{120}{2} = 60$ كم/ساعة.",
+    '[[graph]]\n{"type":"line","series":[{"name":"d","points":[[0,0],[1,4.9],[2,19.6],[3,44.1],[4,78.4],[5,122.5]]}]}\n[[/graph]]',
+    '[[graph]]\n{"type":"bar","labels":["2019","2020","2021"],"series":[{"name":"people","values":[1234567,2345678,3456789]}]}\n[[/graph]]',
+    '[[graph]]\n{"type":"function","x":[-6.28,6.28],"fns":[{"expr":"sin(x)","name":"y = sin x"},{"expr":"cos(x)"}]}\n[[/graph]]',
+  ])("%s", (answer) => {
+    expect(moderateOutput(answer, "elementary").blocked).toBe(false);
+  });
+});
+
 describe("moderateInput — local personal details blocked", () => {
   test.each([
     "my number is +962 77 017 9334",
