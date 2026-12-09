@@ -18,7 +18,10 @@
     "columns": {
       "class": "Class",
       "register": "Register",
-      "action": "Action"
+      "action": "Action",
+      "section": "Section",
+      "students": "Students",
+      "homeroom": "Homeroom teacher"
     },
     "action": {
       "notStarted": "Take attendance",
@@ -36,7 +39,20 @@
     "empty": "No classes in this term.",
     "viewOnly": "Attendance for the classes you can see. Registers are taken by the attendance office, so this view is read-only.",
     "registersTitle": "Daily registers",
-    "notTakenYet": "Not taken yet"
+    "notTakenYet": "Not taken yet",
+    "sectionsCaption": "Daily registers by section for {{date}}",
+    "sectionsEmpty": "No sections to take a register for.",
+    "sectionsError": "Unable to load sections or registers.",
+    "notSchoolDay": "{{date}} is not a school day, so no registers are taken.",
+    "dailyMode": "The school takes attendance once a day for each section.",
+    "actionLabelSection": {
+      "notStarted": "Take attendance for {{section}}",
+      "inProgress": "Finish the register for {{section}}",
+      "submitted": "View the register for {{section}}",
+      "view": "View the register for {{section}}"
+    },
+    "noHomeroom": "—",
+    "sectionLabel": "{{grade}} – {{section}}"
   },
   "state": {
     "notStarted": "Not started",
@@ -80,7 +96,11 @@
     "correctLabel": "Correct the record for {{student}}",
     "corrected": "Record corrected.",
     "viewOnlyDescription": "View-only. Registers are taken by the attendance office.",
-    "notRecorded": "Not recorded"
+    "notRecorded": "Not recorded",
+    "sectionError": "Unable to load this section's students.",
+    "sectionEmpty": "No students are in this section.",
+    "notSchoolDay": "{{date}} is not a school day. Registers can't be taken on it.",
+    "wrongMode": "The school doesn't take attendance this way on {{date}}. Check the attendance settings."
   },
   "day": {
     "title": "Attendance on {{date}}",
@@ -131,5 +151,9 @@
       "detail": "Details"
     },
     "classPeriod": "{{class}} · period {{period}}"
+  },
+  "errors": {
+    "ATTENDANCE_NOT_SCHOOL_DAY": "That day is not a school day, so no register can be taken.",
+    "ATTENDANCE_MODE_MISMATCH": "The school takes attendance a different way on that day. Check the attendance settings."
   }
 }

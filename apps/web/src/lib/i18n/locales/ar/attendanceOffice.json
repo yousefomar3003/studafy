@@ -30,7 +30,10 @@
     "columns": {
       "class": "الصف",
       "register": "السجل",
-      "action": "الإجراء"
+      "action": "الإجراء",
+      "section": "الشعبة",
+      "students": "الطلبة",
+      "homeroom": "مربي الشعبة"
     },
     "action": {
       "notStarted": "تسجيل الحضور",
@@ -48,7 +51,20 @@
     "empty": "لا توجد صفوف في هذا الفصل الدراسي.",
     "viewOnly": "الحضور للصفوف المتاحة لك. يسجّل مكتب الحضور السجلات، لذا هذا العرض للاطلاع فقط.",
     "registersTitle": "السجلات اليومية",
-    "notTakenYet": "لم يُسجَّل بعد"
+    "notTakenYet": "لم يُسجَّل بعد",
+    "sectionsCaption": "سجلات الحضور اليومية حسب الشعبة ليوم {{date}}",
+    "sectionsEmpty": "لا توجد شعب لتسجيل الحضور لها.",
+    "sectionsError": "تعذّر تحميل الشعب أو السجلات.",
+    "notSchoolDay": "يوم {{date}} ليس يوم دوام، لذا لا تُسجَّل فيه سجلات حضور.",
+    "dailyMode": "تسجّل المدرسة الحضور مرة واحدة يوميًا لكل شعبة.",
+    "actionLabelSection": {
+      "notStarted": "سجّل الحضور لـ {{section}}",
+      "inProgress": "أكمل سجل {{section}}",
+      "submitted": "اعرض سجل {{section}}",
+      "view": "اعرض سجل {{section}}"
+    },
+    "noHomeroom": "—",
+    "sectionLabel": "{{grade}} – {{section}}"
   },
   "state": {
     "notStarted": "لم يبدأ",
@@ -100,7 +116,11 @@
     "correctLabel": "تصحيح قيد {{student}}",
     "corrected": "تم تصحيح القيد.",
     "viewOnlyDescription": "للاطلاع فقط. يسجّل مكتب الحضور السجلات.",
-    "notRecorded": "لم يُسجَّل"
+    "notRecorded": "لم يُسجَّل",
+    "sectionError": "تعذّر تحميل طلبة هذه الشعبة.",
+    "sectionEmpty": "لا يوجد طلبة في هذه الشعبة.",
+    "notSchoolDay": "يوم {{date}} ليس يوم دوام، ولا يمكن تسجيل الحضور فيه.",
+    "wrongMode": "لا تسجّل المدرسة الحضور بهذه الطريقة يوم {{date}}. راجع إعدادات الحضور."
   },
   "day": {
     "title": "الحضور بتاريخ {{date}}",
@@ -155,5 +175,9 @@
       "detail": "التفاصيل"
     },
     "classPeriod": "{{class}} · الحصة {{period}}"
+  },
+  "errors": {
+    "ATTENDANCE_NOT_SCHOOL_DAY": "هذا اليوم ليس يوم دوام، لذا لا يمكن تسجيل الحضور فيه.",
+    "ATTENDANCE_MODE_MISMATCH": "تسجّل المدرسة الحضور بطريقة أخرى في هذا اليوم. راجع إعدادات الحضور."
   }
 }

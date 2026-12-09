@@ -894,7 +894,8 @@
       "columns": {
         "grade": "الصف",
         "section": "الشعبة",
-        "students": "الطلاب"
+        "students": "الطلاب",
+        "homeroom": "مربي الشعبة"
       },
       "error": "تعذّر تحميل الشعب.",
       "empty": "لا توجد شعب في هذا العام بعد.",
@@ -902,7 +903,10 @@
       "studentsLabel": "طلاب {{section}}",
       "rename": "إعادة تسمية",
       "renameLabel": "إعادة تسمية {{section}}",
-      "deleteLabel": "حذف {{section}}"
+      "deleteLabel": "حذف {{section}}",
+      "noHomeroom": "لا يوجد",
+      "homeroom": "مربي الشعبة",
+      "homeroomLabel": "حدّد مربي الشعبة لـ {{section}}"
     },
     "delete": {
       "action": "حذف",
@@ -979,7 +983,17 @@
     "classesLink": "الصفوف",
     "promotionLink": "نقل الطلاب إلى السنة التالية",
     "nameAr": "الاسم بالعربية",
-    "nameArHelper": "اختياري. يظهر في الوثائق العربية وثنائية اللغة."
+    "nameArHelper": "اختياري. يظهر في الوثائق العربية وثنائية اللغة.",
+    "homeroomModal": {
+      "title": "مربي الشعبة",
+      "description": "يستطيع مربي {{section}} تسجيل الحضور اليومي للشعبة عندما تسجّل المدرسة الحضور مرة واحدة يوميًا.",
+      "teacher": "المعلم",
+      "none": "بدون مربي شعبة",
+      "save": "حفظ",
+      "saved": "حُفظ مربي الشعبة",
+      "saveFailed": "تعذّر حفظ مربي الشعبة",
+      "loadError": "تعذّر تحميل المعلمين."
+    }
   },
   "students": {
     "title": "الطلاب",

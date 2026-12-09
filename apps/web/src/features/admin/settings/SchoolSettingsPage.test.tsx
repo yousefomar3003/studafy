@@ -65,7 +65,34 @@ const SUBSCRIPTION_OVERVIEW = {
   storage: { usedBytes: 524_288_000, capBytes: 1_048_576_000, fractionUsed: 0.5 },
 };
 
+interface AttendanceSettingsFixture {
+  attendance_mode: "per_subject" | "daily";
+  school_days: number[];
+  is_school_day_today: boolean;
+  today: string;
+  saved_at: string | null;
+  pending: {
+    attendance_mode: "per_subject" | "daily";
+    school_days: number[];
+    effective_from: string;
+  } | null;
+}
+
+const initialAttendanceSettings = (): AttendanceSettingsFixture => ({
+  attendance_mode: "per_subject",
+  school_days: [7, 1, 2, 3, 4],
+  is_school_day_today: true,
+  today: "2026-08-16",
+  saved_at: null,
+  pending: null,
+});
+
+let attendanceSettings = initialAttendanceSettings();
+
 function getMockImplementation(path: string) {
+  if (path === "/api/attendance/settings") {
+    return Promise.resolve<unknown>({ data: attendanceSettings });
+  }
   if (path === "/api/schools/current/settings") {
     return Promise.resolve<unknown>({ data: schoolSettings });
   }
@@ -114,12 +141,27 @@ function postMockImplementation(path: string) {
   throw new Error(`Unhandled POST ${path}`);
 }
 
+/** `PUT /api/attendance/settings`: a change always applies from the school's next day. */
+function putMockImplementation(path: string, init?: { body?: Record<string, unknown> }) {
+  if (path === "/api/attendance/settings") {
+    const body = init?.body as { attendance_mode: "per_subject" | "daily"; school_days: number[] };
+    attendanceSettings = {
+      ...attendanceSettings,
+      saved_at: "2026-08-16T00:00:00.000Z",
+      pending: { ...body, effective_from: "2026-08-17" },
+    };
+    return Promise.resolve<unknown>({ data: attendanceSettings });
+  }
+  throw new Error(`Unhandled PUT ${path}`);
+}
+
 const getMock = mock(getMockImplementation);
 const patchMock = mock(patchMockImplementation);
 const postMock = mock(postMockImplementation);
+const putMock = mock(putMockImplementation);
 
 mock.module("../../../lib/api", () => ({
-  api: { GET: getMock, PATCH: patchMock, POST: postMock },
+  api: { GET: getMock, PATCH: patchMock, POST: postMock, PUT: putMock },
 }));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./SchoolSettingsPage")).default;
@@ -189,9 +231,86 @@ afterEach(() => {
     created_at: "2026-08-01T00:00:00.000Z",
     updated_at: "2026-08-01T00:00:00.000Z",
   };
+  attendanceSettings = initialAttendanceSettings();
   getMock.mockClear();
   patchMock.mockClear();
   postMock.mockClear();
+  putMock.mockClear();
+});
+
+describe("SchoolSettingsPage — Attendance", () => {
+  test("shows the mode and school days in force, and that changes apply from tomorrow", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const perSubject = within(card).getByRole("radio", { name: "One register per subject" });
+    await waitFor(() => expect((perSubject as HTMLInputElement).checked).toBe(true));
+    expect(
+      (within(card).getByRole("radio", { name: "Once a day per section" }) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+    for (const day of ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]) {
+      expect((within(card).getByRole("checkbox", { name: day }) as HTMLInputElement).checked).toBe(
+        true,
+      );
+    }
+    expect(
+      (within(card).getByRole("checkbox", { name: "Friday" }) as HTMLInputElement).checked,
+    ).toBe(false);
+    expect(within(card).getByText(/Changes apply from tomorrow/)).toBeTruthy();
+    expect(within(card).queryByTestId("attendance-mode-pending")).toBeNull();
+  });
+
+  test("saves the mode and days with one PUT, then shows the pending change", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const daily = within(card).getByRole("radio", { name: "Once a day per section" });
+    await waitFor(() => expect((daily as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(daily);
+    fireEvent.click(within(card).getByRole("checkbox", { name: "Thursday" }));
+    fireEvent.click(within(card).getByRole("checkbox", { name: "Saturday" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/api/attendance/settings", {
+        body: { attendance_mode: "daily", school_days: [7, 1, 2, 3, 6] },
+      }),
+    );
+    const pending = await within(card).findByTestId("attendance-mode-pending");
+    expect(pending.textContent).toBe(
+      "From 2026-08-17: Once a day per section, Sunday, Monday, Tuesday, Wednesday, Saturday.",
+    );
+  });
+
+  test("refuses to save with no school day", async () => {
+    attendanceSettings = { ...initialAttendanceSettings(), school_days: [1] };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const monday = within(card).getByRole("checkbox", { name: "Monday" }) as HTMLInputElement;
+    await waitFor(() => expect(monday.checked).toBe(true));
+    fireEvent.click(monday);
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+
+    expect(await within(card).findByText("Choose at least one school day.")).toBeTruthy();
+    expect(putMock).not.toHaveBeenCalled();
+  });
+
+  test("a pending change is what the form edits, and is listed", async () => {
+    attendanceSettings = {
+      ...initialAttendanceSettings(),
+      pending: { attendance_mode: "daily", school_days: [1, 2], effective_from: "2026-08-17" },
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const daily = within(card).getByRole("radio", { name: "Once a day per section" });
+    await waitFor(() => expect((daily as HTMLInputElement).checked).toBe(true));
+    expect(within(card).getByTestId("attendance-mode-pending").textContent).toBe(
+      "From 2026-08-17: Once a day per section, Monday, Tuesday.",
+    );
+  });
 });
 
 describe("SchoolSettingsPage", () => {

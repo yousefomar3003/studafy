@@ -32,6 +32,43 @@ const session = (id: string, classId: string, status: string) => ({
 /** Per-test API state the GET mock reads from. */
 let sessions: ReturnType<typeof session>[] = [];
 let records: { id: string; student_id: string; status: string; minutes_late: number | null }[] = [];
+/** `GET /api/attendance/daily-sections`; undefined answers with no data (the class flow). */
+let dailySections: unknown;
+
+const dailyRegister = (id: string, sectionId: string, status: string) => ({
+  id,
+  school_id: "school-1",
+  section_id: sectionId,
+  session_date: TODAY,
+  status,
+  taken_by_user_id: "user-1",
+  created_at: `${TODAY}T08:00:00.000Z`,
+  updated_at: `${TODAY}T08:00:00.000Z`,
+});
+
+const dailySection = (
+  sectionId: string,
+  name: string,
+  register: ReturnType<typeof dailyRegister> | null,
+  homeroom: string | null = null,
+) => ({
+  section_id: sectionId,
+  name,
+  name_ar: null,
+  grade_level_id: "g10",
+  grade_level_name: "Grade 10",
+  grade_level_name_ar: null,
+  homeroom_teacher_id: homeroom ? "tp-1" : null,
+  homeroom_teacher_name: homeroom,
+  student_count: 2,
+  register,
+});
+
+const dailyDay = (
+  mode: "per_subject" | "daily",
+  isSchoolDay: boolean,
+  sections: ReturnType<typeof dailySection>[] = [],
+) => ({ attendance_mode: mode, date: TODAY, is_school_day: isSchoolDay, sections });
 
 const metrics = (present: number, absent: number, late: number, excused: number) => {
   const total = present + absent + late + excused;
@@ -177,6 +214,20 @@ function getResponse(path: string, init?: unknown): { data?: unknown } {
       };
     case "/api/attendance/sessions/{sessionId}/records":
       return { data: { attendance_session_id: "sess-1", records } };
+    case "/api/attendance/daily-sections":
+      return { data: dailySections };
+    case "/api/attendance/sections/{sectionId}/roster":
+      return {
+        data: {
+          section_id: "sec-a",
+          students: [
+            { id: "s1", name: "Adam Saleh" },
+            { id: "s2", name: "Bana Khoury" },
+          ],
+        },
+      };
+    case "/api/attendance/daily-registers/{registerId}/records":
+      return { data: { attendance_session_id: "reg-1", records } };
     default:
       return { data: undefined };
   }
@@ -187,7 +238,9 @@ const postMock = mock((path: string, _init?: unknown) =>
   Promise.resolve(
     path === "/api/attendance/sessions"
       ? { data: session("sess-new", "c1", "open") }
-      : { data: {} },
+      : path === "/api/attendance/daily-registers"
+        ? { data: dailyRegister("reg-new", "sec-a", "open") }
+        : { data: {} },
   ),
 );
 const patchMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: {} }));
@@ -203,6 +256,7 @@ async function renderAt(url: string, role = "ATTENDANCE_OFFICER") {
   const OfficePage: ComponentType = (await import("./AttendanceOfficePage")).default;
   const RegisterPage: ComponentType = (await import("./RegisterPage")).default;
   const StudentPage: ComponentType = (await import("./StudentAttendancePage")).default;
+  const SectionPage: ComponentType = (await import("./SectionRegisterPage")).default;
   const store = createSessionStore({
     refreshClient: {
       refresh: async (): Promise<SessionTokens> => ({
@@ -225,6 +279,10 @@ async function renderAt(url: string, role = "ATTENDANCE_OFFICER") {
                 <Route path="/portal/attendance" element={<OfficePage />} />
                 <Route path="/portal/attendance/register/:classId" element={<RegisterPage />} />
                 <Route path="/portal/attendance/students/:studentId" element={<StudentPage />} />
+                <Route
+                  path="/portal/attendance/sections/:sectionId/register"
+                  element={<SectionPage />}
+                />
               </Routes>
             </main>
           </MemoryRouter>
@@ -237,6 +295,7 @@ async function renderAt(url: string, role = "ATTENDANCE_OFFICER") {
 beforeEach(() => {
   sessions = [];
   records = [];
+  dailySections = undefined;
   getMock.mockClear();
   postMock.mockClear();
   patchMock.mockClear();
@@ -262,6 +321,116 @@ describe("AttendanceOfficePage", () => {
     expect(screen.getByText("1 not started")).toBeTruthy();
     expect(screen.getByText("1 in progress")).toBeTruthy();
     expect(screen.getByText("1 submitted")).toBeTruthy();
+  });
+});
+
+describe("AttendanceOfficePage — attendance mode", () => {
+  test("in per-subject mode it lists the term's classes", async () => {
+    dailySections = dailyDay("per_subject", true);
+    await renderAt("/portal/attendance");
+
+    const mathRow = (await screen.findByText("MATH-A")).closest("tr")!;
+    expect(within(mathRow).getByRole("link", { name: "Take attendance for MATH-A" })).toBeTruthy();
+    expect(screen.queryByRole("table", { name: `Daily registers by section for ${TODAY}` })).toBe(
+      null,
+    );
+  });
+
+  test("in daily mode it lists sections, not classes, and links to each section's register", async () => {
+    dailySections = dailyDay("daily", true, [
+      dailySection("sec-a", "A", null, "Huda Nasser"),
+      dailySection("sec-b", "B", dailyRegister("reg-b", "sec-b", "submitted")),
+    ]);
+    await renderAt("/portal/attendance");
+
+    const table = await screen.findByRole("table", {
+      name: `Daily registers by section for ${TODAY}`,
+    });
+    const rowA = (await within(table).findByText("Grade 10 – A")).closest("tr")!;
+    expect(within(rowA).getByText("Huda Nasser")).toBeTruthy();
+    expect(within(rowA).getByText("Not started")).toBeTruthy();
+    const take = within(rowA).getByRole("link", { name: "Take attendance for Grade 10 – A" });
+    expect(take.getAttribute("href")).toBe(
+      `/portal/attendance/sections/sec-a/register?date=${TODAY}`,
+    );
+
+    const rowB = within(table).getByText("Grade 10 – B").closest("tr")!;
+    expect(within(rowB).getByText("Submitted")).toBeTruthy();
+    expect(screen.queryByText("MATH-A")).toBeNull();
+    expect(screen.getByText("1 not started")).toBeTruthy();
+    expect(screen.getByText("1 submitted")).toBeTruthy();
+  });
+
+  test("on a day that is not a school day it says so and offers no register to take", async () => {
+    dailySections = dailyDay("daily", false, [
+      dailySection("sec-a", "A", null),
+      dailySection("sec-b", "B", dailyRegister("reg-b", "sec-b", "submitted")),
+    ]);
+    await renderAt("/portal/attendance");
+
+    expect(
+      await screen.findByText(`${TODAY} is not a school day, so no registers are taken.`),
+    ).toBeTruthy();
+    await screen.findByText("Grade 10 – A");
+    expect(screen.queryByRole("link", { name: /Take attendance/ })).toBeNull();
+    // A register that exists can still be viewed.
+    expect(screen.getByRole("link", { name: "View the register for Grade 10 – B" })).toBeTruthy();
+  });
+
+  test("a closed day also blocks taking class registers in per-subject mode", async () => {
+    dailySections = dailyDay("per_subject", false);
+    await renderAt("/portal/attendance");
+
+    await screen.findByText("MATH-A");
+    expect(
+      screen.getByText(`${TODAY} is not a school day, so no registers are taken.`),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Take attendance/ })).toBeNull();
+  });
+});
+
+describe("SectionRegisterPage", () => {
+  test("submits a section's register: opens it, records every student, submits it", async () => {
+    dailySections = dailyDay("daily", true, [dailySection("sec-a", "A", null)]);
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${TODAY}`);
+
+    const absent = await screen.findByRole("radiogroup", { name: "Attendance for Bana Khoury" });
+    fireEvent.click(within(absent).getByRole("radio", { name: "Absent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit register (2 students)" }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalled());
+    expect(postMock.mock.calls[0]).toEqual([
+      "/api/attendance/daily-registers",
+      { body: { section_id: "sec-a", session_date: TODAY } },
+    ]);
+    expect(postMock.mock.calls[1]).toEqual([
+      "/api/attendance/daily-registers/{registerId}/records",
+      {
+        params: { path: { registerId: "reg-new" } },
+        body: {
+          records: [
+            { student_id: "s1", status: "present" },
+            { student_id: "s2", status: "absent" },
+          ],
+        },
+      },
+    ]);
+    expect(patchMock.mock.calls[0]).toEqual([
+      "/api/attendance/daily-registers/{registerId}",
+      { params: { path: { registerId: "reg-new" } }, body: { status: "submitted" } },
+    ]);
+  });
+
+  test("on a day that is not a school day the register cannot be taken", async () => {
+    dailySections = dailyDay("daily", false, [dailySection("sec-a", "A", null)]);
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${TODAY}`);
+
+    expect(
+      await screen.findByText(`${TODAY} is not a school day. Registers can't be taken on it.`),
+    ).toBeTruthy();
+    await screen.findByText("Adam Saleh");
+    expect(screen.queryByRole("button", { name: /Submit register/ })).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 });
 

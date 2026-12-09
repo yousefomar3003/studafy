@@ -143,6 +143,123 @@ export function useSubmitRegister() {
 }
 
 // ---------------------------------------------------------------------------
+// Daily mode: one register per section per school day (000280)
+// ---------------------------------------------------------------------------
+
+export type DailySections = components["schemas"]["DailyAttendanceSections"];
+export type DailySection = components["schemas"]["DailyAttendanceSection"];
+export type DailyRegister = components["schemas"]["DailyAttendanceRegister"];
+type SectionRoster = components["schemas"]["AttendanceSectionRoster"];
+
+export const dailySectionsKey = (date: string) => [KEY, "daily-sections", date] as const;
+export const sectionRosterKey = (sectionId: string) => [KEY, "section-roster", sectionId] as const;
+export const dailyRecordsKey = (registerId: string) => [KEY, "daily-records", registerId] as const;
+
+/**
+ * The day's attendance mode and school-day status, and the sections whose daily register the caller
+ * may take, each with that day's register (`GET /api/attendance/daily-sections`). The office reads
+ * `attendance_mode` from here to choose between the section list and the class list.
+ */
+export function useDailySections(date: string) {
+  return useQuery({
+    queryKey: dailySectionsKey(date),
+    queryFn: async () => {
+      const { data } = await api.GET("/api/attendance/daily-sections", {
+        params: { query: { date } },
+      });
+      if (!data) throw new Error("Daily sections fetch returned no data.");
+      // Same readonly-array typing gap in the generated response as the other readers here.
+      return data as DailySections;
+    },
+  });
+}
+
+/** A section's daily roster: its enrolled students with display names. */
+export function useSectionRoster(sectionId: string) {
+  return useQuery({
+    queryKey: sectionRosterKey(sectionId),
+    queryFn: async () => {
+      const { data } = await api.GET("/api/attendance/sections/{sectionId}/roster", {
+        params: { path: { sectionId } },
+      });
+      return ((data as SectionRoster | undefined)?.students ?? []) as SectionRoster["students"];
+    },
+  });
+}
+
+export function useDailyRegisterRecords(registerId: string | undefined) {
+  return useQuery({
+    queryKey: dailyRecordsKey(registerId ?? ""),
+    enabled: registerId !== undefined,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/attendance/daily-registers/{registerId}/records", {
+        params: { path: { registerId: registerId! } },
+      });
+      return (data?.records ?? []) as AttendanceRecord[];
+    },
+  });
+}
+
+/**
+ * Saves a section's daily register in one go, like {@link useSubmitRegister} for a class: opens (or
+ * reuses) the day's register, records every entry in batches of 50, then submits it. Every step is
+ * idempotent server-side.
+ */
+export function useSubmitDailyRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      sectionId: string;
+      date: string;
+      existingRegister: DailyRegister | null | undefined;
+      records: BatchRecordItem[];
+    }) => {
+      let register = input.existingRegister ?? undefined;
+      if (!register) {
+        const { data } = await api.POST("/api/attendance/daily-registers", {
+          body: { section_id: input.sectionId, session_date: input.date },
+        });
+        if (!data) throw new Error("Opening the register returned no register.");
+        register = data;
+      }
+      if (register.status === "draft") {
+        const { data } = await api.PATCH("/api/attendance/daily-registers/{registerId}", {
+          params: { path: { registerId: register.id } },
+          body: { status: "open" },
+        });
+        if (!data) throw new Error("Opening the register returned no register.");
+        register = data;
+      }
+
+      for (let start = 0; start < input.records.length; start += BATCH_SIZE) {
+        await api.POST("/api/attendance/daily-registers/{registerId}/records", {
+          params: { path: { registerId: register.id } },
+          body: { records: input.records.slice(start, start + BATCH_SIZE) },
+        });
+      }
+
+      if (register.status === "open") {
+        await api.PATCH("/api/attendance/daily-registers/{registerId}", {
+          params: { path: { registerId: register.id } },
+          body: { status: "submitted" },
+        });
+      }
+      return register.id;
+    },
+    onSuccess: (registerId, input) => {
+      void queryClient.invalidateQueries({ queryKey: dailySectionsKey(input.date) });
+      void queryClient.invalidateQueries({ queryKey: dailyRecordsKey(registerId) });
+    },
+  });
+}
+
+/** The attendance-mode error codes (000280), for a translated message instead of the raw detail. */
+export const REGISTER_DAY_ERROR_CODES = [
+  "ATTENDANCE_NOT_SCHOOL_DAY",
+  "ATTENDANCE_MODE_MISMATCH",
+] as const;
+
+// ---------------------------------------------------------------------------
 // Dashboard reads (view-only for every role that opens the dashboard)
 // ---------------------------------------------------------------------------
 
