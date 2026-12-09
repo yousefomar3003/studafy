@@ -12,7 +12,7 @@ ST-171 acceptance criteria.
 Code: `apps/api/src/modules/ai/exam/{grading,answer-judge,materials,persistence,report}.ts`,
 `apps/api/src/modules/ai/short-answer.ts`, `apps/api/src/modules/ai/routes/exam-routes.ts`,
 `apps/workers/src/queues/exam-generation/*`, `db/migrations/000102_create_exam_tables.sql`,
-`db/migrations/000277_exam_item_review_and_smart_grading.sql`.
+`db/migrations/000278_exam_item_review_and_smart_grading.sql`.
 
 ## Naming
 
@@ -128,7 +128,7 @@ because `apps/workers` cannot depend on `apps/api/src` across the process bounda
    `source_id` the model invented is caught here even though it is schema-valid on its own.
 3. **The database** (migration `000102`) — `ck_exam_items_shape` re-asserts the mcq/short_answer
    mutual exclusion at the storage layer, mirroring `ck_quiz_questions_shape`;
-   `ck_exam_items_explanation` (000277) keeps a stored explanation trimmed and non-empty.
+   `ck_exam_items_explanation` (000278) keeps a stored explanation trimmed and non-empty.
 
 A response failing any layer never reaches persistence — the generation job is marked terminal
 (session `failed`) rather than retried; see "Generation failures" below.
@@ -274,7 +274,7 @@ duplicate, or anything not that shape rejects the whole output.
   live AI data-sharing consent (ST-305) — the answers are text the student typed into an AI
   feature, the "questions" category the disclosure already names. The consent gate does not cover
   submit, so a withdrawn consent costs the student the judge, never the hand-in.
-- **Recorded.** `app.exam_item_answers.graded_by` is `exact` or `ai` (000277), surfaced on each
+- **Recorded.** `app.exam_item_answers.graded_by` is `exact` or `ai` (000278), surfaced on each
   review item as `graded_by`.
 
 Quiz grading (`quiz/grading.ts`) uses the improved normalization but no AI judge: it is a free,
@@ -321,7 +321,7 @@ response, and again by any later `GET` of a `submitted` session — by joining
       "correct_answer": "…", // the correct option's text, or the short-answer key
       "is_correct": false,
       "graded_by": "exact", // or "ai"
-      "explanation": "…", // null for items generated before 000277; clients hide it
+      "explanation": "…", // null for items generated before 000278; clients hide it
       "citation": {
         "chunk_id": "…",
         "material_id": "…",
@@ -356,10 +356,10 @@ was asked.
 - **`app.exam_items`** / **`app.exam_item_options`** — identical shape and normalization rationale to
   `app.quiz_questions` / `app.quiz_question_options` (migration `000099`).
 - **`app.exam_item_answers`** — one row per item, written once at submit: `submitted_answer` (null
-  when left blank), `is_correct`, and `graded_by` (`exact` | `ai`, 000277). Has no quiz
+  when left blank), `is_correct`, and `graded_by` (`exact` | `ai`, 000278). Has no quiz
   counterpart, because quiz grading persists nothing.
 
-`db/migrations/000277_exam_item_review_and_smart_grading.sql` adds `exam_items.explanation` and
+`db/migrations/000278_exam_item_review_and_smart_grading.sql` adds `exam_items.explanation` and
 `exam_item_answers.graded_by`, and relaxes `ck_exam_sessions_submission_before_expiry` from
 `submitted_at <= expires_at` to `submitted_at <= expires_at + 2 minutes`: the 30 s submit grace
 (and now the up-to-10 s judge before the answers are written) meant a hand-in the route accepted
