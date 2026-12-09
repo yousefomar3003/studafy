@@ -23,6 +23,8 @@ export {
   createEnrollment,
   createMaterial,
   createFullTenant,
+  openEveryDay,
+  setAttendanceCalendar,
   createUserDevice,
   createRefreshSession,
   type UserDeviceRecord,

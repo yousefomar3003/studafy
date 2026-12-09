@@ -213,6 +213,55 @@ export async function createTeacher(
 }
 
 // ---------------------------------------------------------------------------
+// Attendance calendar (000280)
+// ---------------------------------------------------------------------------
+
+export interface AttendanceCalendarOverrides {
+  /** ISO weekdays, 1=Mon..7=Sun. */
+  schoolDays: number[];
+  mode?: "per_subject" | "daily";
+  /** First date these settings govern; '-infinity' (the default) means always. */
+  effectiveFrom?: string;
+}
+
+/**
+ * Puts the school on the given attendance mode and school days from `effectiveFrom`, written
+ * straight into app.attendance_settings_history so a test need not wait for the "from the next
+ * day" rule the settings endpoint applies. Creates the settings row first if the school has none.
+ */
+export async function setAttendanceCalendar(
+  sql: Sql,
+  schoolId: string,
+  { schoolDays, mode = "per_subject", effectiveFrom = "-infinity" }: AttendanceCalendarOverrides,
+): Promise<void> {
+  await asAdmin(sql, async (tx) => {
+    await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+    await tx`
+      INSERT INTO app.school_settings (school_id) VALUES (${schoolId})
+      ON CONFLICT (school_id) DO NOTHING
+    `;
+    await tx`
+      INSERT INTO app.attendance_settings_history
+        (school_id, effective_from, attendance_mode, school_days)
+      VALUES (
+        ${schoolId}, (${effectiveFrom}::text)::date, ${mode}::app.attendance_mode,
+        ${schoolDays}::smallint[]
+      )
+      ON CONFLICT (school_id, effective_from) DO UPDATE
+        SET attendance_mode = EXCLUDED.attendance_mode, school_days = EXCLUDED.school_days
+    `;
+  });
+}
+
+/**
+ * Makes every day a school day, so a test that takes attendance "today" passes whatever weekday
+ * it runs on (registers are refused on days that are not school days, 000280).
+ */
+export async function openEveryDay(sql: Sql, schoolId: string): Promise<void> {
+  await setAttendanceCalendar(sql, schoolId, { schoolDays: [1, 2, 3, 4, 5, 6, 7] });
+}
+
+// ---------------------------------------------------------------------------
 // Academic structure
 // ---------------------------------------------------------------------------
 

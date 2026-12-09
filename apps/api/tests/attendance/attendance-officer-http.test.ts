@@ -19,6 +19,7 @@ import {
   assignRole,
   authenticatedRequest,
   createFullTenant,
+  openEveryDay,
   createMaterial,
   createTestApp,
   createTestDatabase,
@@ -72,6 +73,8 @@ async function buildWorld(): Promise<World> {
   const sql = database!.sql;
   const fixture = await createFullTenant(sql);
   const schoolId = fixture.schoolId;
+  // Registers are refused on days that are not school days (000280); "today" must be one.
+  await openEveryDay(sql, schoolId);
 
   const officerUser = await createUser(sql, schoolId, {
     email: `attendance-${crypto.randomUUID().slice(0, 8)}@test.local`,

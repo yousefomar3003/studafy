@@ -78,6 +78,7 @@ import {
   attendanceCorrectionRoutes,
   attendanceReportRoutes,
   attendanceSessionRoutes,
+  dailyRegisterRoutes,
 } from "./modules/attendance";
 import { auditRoutes } from "./modules/audit";
 import {
@@ -1323,6 +1324,8 @@ export function createApp({
   // batch record-keeping. Gated on ATTENDANCE_RECORD_CREATE permission.
   if (database) {
     app.route("/", attendanceSessionRoutes(database, redis ?? null));
+    // Attendance mode, school days and daily section registers (000280).
+    app.route("/", dailyRegisterRoutes(database, redis ?? null));
   }
 
   // Attendance corrections (ST-109). Amends submitted records into an immutable version chain and

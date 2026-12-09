@@ -261,3 +261,230 @@ export const batchRecordAttendanceResponseSchema = z
   .openapi("BatchRecordAttendanceResponse");
 
 export type BatchRecordAttendanceResponse = z.infer<typeof batchRecordAttendanceResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Attendance mode, school days and daily registers (migration 000280)
+// ---------------------------------------------------------------------------
+
+export const attendanceModeSchema = z.enum(["per_subject", "daily"]).openapi({
+  description:
+    "How the school takes attendance: per_subject (one register per subject class, per lesson or " +
+    "per day) or daily (one register per section per day).",
+});
+
+const schoolDaysSchema = z
+  .array(z.number().int().min(1).max(7))
+  .min(1)
+  .max(7)
+  .refine((days) => new Set(days).size === days.length, { message: "Days must be unique." })
+  .openapi({
+    description:
+      "Weekdays the school is open, 1=Monday..7=Sunday, in display order. The same list as the " +
+      "timetable's school week.",
+  });
+
+export const attendanceSettingsSchema = z
+  .object({
+    attendance_mode: attendanceModeSchema.openapi({ description: "The mode in force today." }),
+    school_days: schoolDaysSchema.openapi({ description: "The school days in force today." }),
+    today: dateSchema.openapi({ description: "The school's local date." }),
+    is_school_day_today: z.boolean(),
+    pending: z
+      .object({
+        attendance_mode: attendanceModeSchema,
+        school_days: schoolDaysSchema,
+        effective_from: dateSchema.openapi({ description: "The first day the change applies." }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "A saved change that applies from a later day (a change always applies from the " +
+          "school's next day), or null.",
+      }),
+    saved_at: dateTimeSchema
+      .nullable()
+      .openapi({ description: "When the school first saved its attendance settings." }),
+  })
+  .openapi("AttendanceSettings");
+
+export const updateAttendanceSettingsBodySchema = z
+  .object({
+    attendance_mode: attendanceModeSchema,
+    school_days: schoolDaysSchema,
+  })
+  .openapi("UpdateAttendanceSettingsBody");
+
+export const attendanceCalendarQuerySchema = z
+  .object({
+    start_date: dateSchema.openapi({ description: "First date (inclusive)." }),
+    end_date: dateSchema.openapi({ description: "Last date (inclusive); at most 366 days." }),
+  })
+  .superRefine((value, context) => {
+    const start = Date.parse(`${value.start_date}T00:00:00Z`);
+    const end = Date.parse(`${value.end_date}T00:00:00Z`);
+    const inclusiveDays = Math.floor((end - start) / 86_400_000) + 1;
+    if (end < start || inclusiveDays > 366) {
+      context.issues.push({
+        code: "custom",
+        input: value,
+        message: "Date range must be ordered and no longer than 366 inclusive days.",
+      });
+    }
+  })
+  .openapi("AttendanceCalendarQuery");
+
+export const attendanceCalendarSchema = z
+  .object({
+    days: z.array(
+      z.object({
+        date: dateSchema,
+        attendance_mode: attendanceModeSchema,
+        is_school_day: z.boolean(),
+      }),
+    ),
+  })
+  .openapi("AttendanceCalendar");
+
+export const dailyRegisterSchema = z
+  .object({
+    id: uuidSchema.openapi({
+      description:
+        "The register's id. It is an attendance session id, so the correction and record-history " +
+        "endpoints accept its records as they do any other.",
+    }),
+    school_id: uuidSchema,
+    section_id: uuidSchema.openapi({ description: "The section the register is for." }),
+    session_date: dateSchema.openapi({ description: "Educational business date." }),
+    status: attendanceSessionStatusSchema,
+    taken_by_user_id: uuidSchema.nullable(),
+    created_at: dateTimeSchema,
+    updated_at: dateTimeSchema,
+  })
+  .openapi("DailyAttendanceRegister");
+
+export const openDailyRegisterBodySchema = z
+  .object({
+    section_id: uuidSchema.openapi({ description: "Section to take the daily register for." }),
+    session_date: z
+      .string()
+      .date()
+      .openapi({ description: "Educational business date (YYYY-MM-DD)." }),
+  })
+  .openapi("OpenDailyAttendanceRegisterBody");
+
+export const dailyRegisterQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+    section_id: uuidSchema.optional().openapi({ description: "Filter by section." }),
+    session_date: z.string().date().optional().openapi({ description: "Filter by date." }),
+  })
+  .openapi("DailyAttendanceRegisterQuery");
+
+export const dailyRegisterListSchema = z
+  .object({
+    registers: z.array(dailyRegisterSchema),
+    total: z.number().int(),
+  })
+  .openapi("DailyAttendanceRegisterList");
+
+export const registerIdParamSchema = z
+  .object({
+    registerId: z
+      .string()
+      .uuid()
+      .openapi({ param: { name: "registerId", in: "path" }, description: "Daily register UUID." }),
+  })
+  .openapi("DailyRegisterIdParam");
+
+export const sectionIdParamSchema = z
+  .object({
+    sectionId: z
+      .string()
+      .uuid()
+      .openapi({ param: { name: "sectionId", in: "path" }, description: "Section UUID." }),
+  })
+  .openapi("AttendanceSectionIdParam");
+
+export const dailySectionsQuerySchema = z
+  .object({
+    date: z.string().date().openapi({ description: "The day to list registers for." }),
+  })
+  .openapi("DailyAttendanceSectionsQuery");
+
+export const dailySectionSchema = z
+  .object({
+    section_id: uuidSchema,
+    name: z.string(),
+    name_ar: z.string().nullable(),
+    grade_level_id: uuidSchema,
+    grade_level_name: z.string(),
+    grade_level_name_ar: z.string().nullable(),
+    student_count: z.number().int().nonnegative(),
+    homeroom_teacher_id: uuidSchema.nullable(),
+    homeroom_teacher_name: z.string().nullable(),
+    register: dailyRegisterSchema
+      .nullable()
+      .openapi({ description: "The day's register, or null when none was opened yet." }),
+  })
+  .openapi("DailyAttendanceSection");
+
+export const dailySectionsSchema = z
+  .object({
+    date: dateSchema,
+    attendance_mode: attendanceModeSchema.openapi({ description: "The mode in force that day." }),
+    is_school_day: z.boolean(),
+    sections: z.array(dailySectionSchema).openapi({
+      description:
+        "Sections whose daily register the caller may take, in grade then name order: every " +
+        "section of the day's academic year for a school admin, principal or the attendance " +
+        "officer; only their own sections for a homeroom teacher.",
+    }),
+  })
+  .openapi("DailyAttendanceSections");
+
+export const sectionRosterSchema = z
+  .object({
+    section_id: uuidSchema,
+    students: z
+      .array(z.object({ id: uuidSchema, name: z.string() }))
+      .openapi({ description: "The section's enrolled students, ordered by name." }),
+  })
+  .openapi("AttendanceSectionRoster");
+
+export const dailyRegisterRecordsBodySchema = z
+  .object({
+    records: z
+      .array(batchRecordItemSchema)
+      .min(1)
+      .max(50)
+      .openapi({ description: "Student attendance states (1–50 entries)." }),
+  })
+  .openapi("DailyRegisterRecordsBody");
+
+export const studentAttendanceDaySchema = z
+  .object({
+    date: dateSchema,
+    status: attendanceStatusSchema.openapi({
+      description:
+        "The student's attendance that day. From the daily register when there is one; otherwise " +
+        "folded from that day's subject registers: attended any (present, remote or late) is " +
+        "present or late, otherwise absent if absent from any, else excused.",
+    }),
+    source: z.enum(["daily", "per_subject"]),
+    absent_from_any: z
+      .boolean()
+      .openapi({ description: "Absent from at least one register that day (the alert rule)." }),
+    section_id: uuidSchema.nullable().openapi({ description: "The daily register's section." }),
+    registers: z.number().int().positive(),
+  })
+  .openapi("StudentAttendanceDay");
+
+export const studentAttendanceDaysSchema = z
+  .object({
+    student_id: uuidSchema,
+    days: z.array(studentAttendanceDaySchema).openapi({
+      description: "Submitted or locked attendance on school days only, newest first.",
+    }),
+  })
+  .openapi("StudentAttendanceDays");
