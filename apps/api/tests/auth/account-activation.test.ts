@@ -1,11 +1,13 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Hono } from "hono";
 
 import { createApp } from "../../src/app";
 import { resetSecurityConfig } from "../../src/config/security";
 import { createInflightTracker } from "../../src/lifecycle";
 import { createLogger } from "../../src/logger";
 import { hashInvitationToken, KeyStore } from "../../src/modules/auth";
+import { completeWebActivation } from "../../src/modules/auth/routes/activation-oauth-routes";
 import { activateAccount } from "../../src/modules/auth/services/activation-service";
 import {
   appDatabaseFor,
@@ -407,6 +409,41 @@ describe("account activation", () => {
         expect(await identityOwners(identity.subject, [activeSchool.id, secondSchoolId])).toEqual([
           1, 0,
         ]);
+      },
+    );
+
+    integrationTest(
+      "in the browser, an account already in use lands on the error page, not back on the invitation",
+      async () => {
+        const { identity, email } = await accountAtFirstSchool("active");
+        const secondSchoolId = await activeSecondSchool("Second Browser Academy");
+        const { token } = await seedInvitation(secondSchoolId, { email });
+
+        // The invite page would re-verify the still-valid invitation and offer the same buttons,
+        // so the person would go round in a loop without ever learning why.
+        const browser = new Hono<AppEnv>().get("/callback", (c) =>
+          completeWebActivation(
+            c,
+            {
+              db: sql,
+              sessionConfig: config,
+              logger: createLogger({ destination: () => undefined }),
+            },
+            {
+              provider: identity.provider,
+              token,
+              identity: { sub: identity.subject, email: identity.email },
+              frontendUrl: "https://web.example",
+            },
+          ),
+        );
+        const response = await browser.request("/callback");
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(
+          "https://web.example/auth/error?code=OAUTH_IDENTITY_EXISTS",
+        );
+        expect(response.headers.get("set-cookie")).toBeNull();
       },
     );
   });
