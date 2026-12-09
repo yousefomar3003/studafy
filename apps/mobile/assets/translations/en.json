@@ -795,6 +795,10 @@
       "unknown": "Something went wrong sending your question.",
       "retry": "Retry",
       "dismiss": "Dismiss"
+    },
+    "jumpToLatest": {
+      "label": "Jump to latest",
+      "tooltip": "Scroll down to the newest message"
     }
   },
   "quiz": {
