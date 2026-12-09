@@ -7,12 +7,14 @@ import '../../../design/tokens/app_radius_tokens.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
 import '../application/ai_study_providers.dart';
 import '../application/ask_ai_providers.dart';
+import '../domain/ai_answer_segments.dart';
 import '../domain/ai_explain.dart';
 import '../domain/ai_source.dart';
 import '../domain/ai_study.dart';
 import '../domain/ask_ai_conversation.dart';
 import 'widgets/ai_error_view.dart';
 import 'widgets/ai_quota_meter.dart';
+import 'widgets/ai_rich_answer.dart';
 import 'widgets/ai_source_picker.dart';
 import 'widgets/ask_ai_citation_chip.dart';
 
@@ -590,7 +592,7 @@ class _ExplanationCard extends StatelessWidget {
   final AiExplainPassage passage;
 
   Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: explanation));
+    await Clipboard.setData(ClipboardData(text: aiAnswerCopyText(explanation)));
     if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,
@@ -664,9 +666,10 @@ class _ExplanationCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SelectableText(
-                  explanation,
+                AiRichAnswer(
+                  text: explanation,
                   style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
+                  selectable: true,
                 ),
                 const SizedBox(height: AppSpacing.space16),
                 Text(

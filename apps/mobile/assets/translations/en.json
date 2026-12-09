@@ -1081,6 +1081,14 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "aiAnswer": {
+    "graph": {
+      "label": "Graph: {}",
+      "untitled": "Graph",
+      "unavailable": "This graph couldn't be drawn."
+    },
+    "formula": "Formula: {}"
+  },
   "aiSources": {
     "tabs": {
       "material": "Study materials",

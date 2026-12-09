@@ -77,6 +77,7 @@ Status values:
 | `url_launcher` | 6.3.2 | Opens the system browser (sign-in, downloads) | None. The browser makes the requests | Eligible |
 | `flutter_web_auth_2` | 5.1.0 | iOS sign-in sheet (`ASWebAuthenticationSession`) | None. The system sheet makes the requests | Eligible |
 | `flutter_svg` | 2.3.0 | Renders bundled SVG assets (sign-in provider logos) | None | Eligible, on-device only |
+| `flutter_math_fork` | 0.7.4 | Typesets LaTeX formulas in AI tutor answers (Ask AI, explain). Pure Dart, no native code; the KaTeX fonts ship inside the package. Pulls in `provider`, `tuple`, `nested` (pure Dart) | None | Eligible, on-device only |
 | `easy_localization` | 3.0.8 | Translations from bundled assets | None | Eligible, on-device only |
 | `intl` | 0.20.2 | Formatting | None | Eligible, on-device only |
 | `firebase_core` | 3.15.2 | Firebase bootstrap | Firebase Installation ID (FID), app-scoped | Eligible |
