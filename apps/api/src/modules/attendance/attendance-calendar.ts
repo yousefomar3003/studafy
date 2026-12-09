@@ -103,16 +103,20 @@ export async function getAttendanceSettings(
   const history = await tx<
     { effective_from: string; attendance_mode: AttendanceMode; school_days: number[] }[]
   >`
-    SELECT effective_from::text AS effective_from, attendance_mode::text AS attendance_mode,
-           school_days::int[] AS school_days
-    FROM app.attendance_settings_history
-    WHERE school_id = ${schoolId}::uuid
-      AND (effective_from <= ${todayDate}::date
-           OR effective_from = (
+    SELECT history.effective_from::text AS effective_from,
+           history.attendance_mode::text AS attendance_mode,
+           history.school_days::int[] AS school_days
+    FROM app.attendance_settings_history AS history
+    WHERE history.school_id = ${schoolId}::uuid
+      AND (history.effective_from <= ${todayDate}::date
+           OR history.effective_from = (
              SELECT max(h.effective_from) FROM app.attendance_settings_history AS h
              WHERE h.school_id = ${schoolId}::uuid
            ))
-    ORDER BY effective_from DESC
+    -- By the date column, not the text output column of the same name: as text, '-infinity'
+    -- sorts after real dates under a linguistic collation (en_US ignores the hyphen), and the
+    -- pending change would be lost.
+    ORDER BY history.effective_from DESC
     LIMIT 2
   `;
   const [settings] = await tx<{ saved_at: Date | null }[]>`
