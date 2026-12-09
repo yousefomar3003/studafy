@@ -328,12 +328,42 @@ describe("change requests", () => {
         note: "Grade 9 wants the exam tools",
       });
       expect(created.status).toBe(201);
-      expect(await created.json()).toMatchObject({
+      const view = (await created.json()) as { id: string };
+      expect(view).toMatchObject({
         studentSeats: 40,
         studentTier: { id: proTier, code: "student_pro_school", displayName: "Student Pro" },
         teacherTier: null,
         parentTier: null,
       });
+
+      // Studafy's staff hear of it: one outbox event, in the request's transaction, for the
+      // workers' notify consumer (super admins, in-app) and email dispatcher (onboarding inbox).
+      const events = await db.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${f.schoolId}, true)`;
+        return tx<{ payload: Record<string, unknown> }[]>`
+          SELECT payload FROM app.outbox_events
+          WHERE school_id = ${f.schoolId}::uuid AND event_name = 'licenseChangeRequest.created'
+        `;
+      });
+      expect(events.map((event) => event.payload)).toEqual([
+        {
+          schoolId: f.schoolId,
+          requestId: view.id,
+          requestedByUserId: f.adminId,
+          note: "Grade 9 wants the exam tools",
+          studentSeats: 40,
+          teacherSeats: null,
+          parentSeats: null,
+          includeFamilyPlus: null,
+          studentTier: "Student Pro",
+          teacherTier: null,
+          parentTier: null,
+          months: null,
+          startsOn: null,
+          paymentPlan: null,
+        },
+      ]);
 
       for (const body of [
         { studentPlanId: teacherTier, note: "Wrong audience" },

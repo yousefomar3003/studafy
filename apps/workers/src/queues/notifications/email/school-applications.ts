@@ -1,11 +1,14 @@
 /**
- * School sign-up application emails. Two independent streams over `app.school_applications`
+ * School sign-up application notices. Three independent streams over `app.school_applications`
  * (global, studafy_admin only, migration 000139):
  *
  *   - team:      each new application -> the onboarding inbox (platform setting), with every field
  *                the applicant filled in and a link to review it in the platform console.
  *   - applicant: each decision -> the applicant's own Google/Microsoft sign-in address, telling them
  *                to sign in (approved) or why not and how to apply again (rejected).
+ *   - staff:     each new application -> an in-app (and push) notice to every active super admin
+ *                (000278, ../platform-staff.ts). Not an email, but the same row-claim mechanics, so it
+ *                lives beside the other two and runs in the same cycle.
  *
  * Same mechanics as sales-inquiries.ts: runs inside the email dispatcher's poll cycle, one row per
  * transaction claimed `FOR UPDATE SKIP LOCKED` so the send and its `*_notified_at` stamp commit
@@ -14,8 +17,12 @@
  * lists it whether or not an email went out.
  */
 
-import { withSystemTx } from "../../../db/tenant-tx";
+import { NOTIFICATION_TYPES } from "@studafy/constants";
 
+import { withSystemTx } from "../../../db/tenant-tx";
+import { excerpt, notifyPlatformStaff } from "../platform-staff";
+
+import { loadPlatformInbox, PLATFORM_INBOX_SETTING } from "./resolve";
 import { MAX_NOTIFY_ATTEMPTS } from "./sales-inquiries";
 import { isRetryableSendError } from "./sender";
 import { isSuppressed } from "./suppressions";
@@ -29,7 +36,7 @@ import type { EmailDispatcherContext } from "./dispatcher";
 import type { RenderedEmail } from "./templates";
 import type { TransactionSql } from "postgres";
 
-export const SCHOOL_APPLICATION_EMAIL_SETTING = "onboarding.application_notification_email";
+export const SCHOOL_APPLICATION_EMAIL_SETTING = PLATFORM_INBOX_SETTING;
 const MAX_ERROR_LENGTH = 1000;
 const CONSOLE_PATH = "/portal/platform/applications";
 
@@ -55,10 +62,13 @@ interface ApplicationRow {
   created_at: Date;
 }
 
-type Outcome = "sent" | "failed" | "empty";
-type Stream = "team" | "applicant";
+type Outcome = "sent" | "alerted" | "failed" | "empty";
+type Stream = "team" | "applicant" | "staff";
 
 function pendingPredicate(tx: TransactionSql, stream: Stream) {
+  if (stream === "staff") {
+    return tx`a.staff_alerted_at IS NULL AND a.staff_alert_attempts < ${MAX_NOTIFY_ATTEMPTS}`;
+  }
   return stream === "team"
     ? tx`a.team_notified_at IS NULL AND a.team_notify_attempts < ${MAX_NOTIFY_ATTEMPTS}`
     : tx`a.status <> 'pending' AND a.applicant_notified_at IS NULL
@@ -74,6 +84,7 @@ export function pendingSchoolApplicationsExist(tx: TransactionSql) {
   return tx`EXISTS (
     SELECT 1 FROM app.school_applications a
     WHERE (${pendingPredicate(tx, "team")}) OR (${pendingPredicate(tx, "applicant")})
+       OR (${pendingPredicate(tx, "staff")})
   )`;
 }
 
@@ -102,7 +113,14 @@ async function markFailed(
   error: string,
 ): Promise<Outcome> {
   const message = error.slice(0, MAX_ERROR_LENGTH) || "unknown error";
-  if (stream === "team") {
+  if (stream === "staff") {
+    await tx`
+      UPDATE app.school_applications
+      SET staff_alert_attempts = staff_alert_attempts + 1, staff_last_alert_error = ${message},
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${id}::uuid
+    `;
+  } else if (stream === "team") {
     await tx`
       UPDATE app.school_applications
       SET team_notify_attempts = team_notify_attempts + 1, team_last_notify_error = ${message},
@@ -121,7 +139,14 @@ async function markFailed(
 }
 
 async function markSent(tx: TransactionSql, stream: Stream, id: string): Promise<void> {
-  if (stream === "team") {
+  if (stream === "staff") {
+    await tx`
+      UPDATE app.school_applications
+      SET staff_alerted_at = CURRENT_TIMESTAMP, staff_last_alert_error = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${id}::uuid
+    `;
+  } else if (stream === "team") {
     await tx`
       UPDATE app.school_applications
       SET team_notified_at = CURRENT_TIMESTAMP, team_last_notify_error = NULL,
@@ -136,13 +161,6 @@ async function markSent(tx: TransactionSql, stream: Stream, id: string): Promise
       WHERE id = ${id}::uuid
     `;
   }
-}
-
-async function loadTeamRecipient(tx: TransactionSql): Promise<string | null> {
-  const [row] = await tx<{ text_value: string | null }[]>`
-    SELECT text_value FROM app.platform_settings WHERE key = ${SCHOOL_APPLICATION_EMAIL_SETTING}
-  `;
-  return row?.text_value?.trim() || null;
 }
 
 function renderTeam(ctx: EmailDispatcherContext, row: ApplicationRow): RenderedEmail {
@@ -185,15 +203,45 @@ function renderDecision(ctx: EmailDispatcherContext, row: ApplicationRow): Rende
       });
 }
 
+/**
+ * Tell every super admin in-app, in the claim's transaction: the notices and the stamp commit
+ * together, so a retry never repeats them. A failure rolls the notices back to the savepoint and
+ * counts an attempt.
+ */
+async function alertStaff(tx: TransactionSql, row: ApplicationRow): Promise<Outcome> {
+  try {
+    await tx.savepoint((sp) =>
+      notifyPlatformStaff(sp, {
+        type: NOTIFICATION_TYPES.SCHOOL_APPLICATION_SUBMITTED,
+        vars: {
+          schoolName: excerpt(row.school_name),
+          applicantName: excerpt(row.applicant_name),
+          place: `${row.city}, ${row.country_name}`,
+        },
+        metadata: {
+          kind: "school_application",
+          application_id: row.id,
+          route: `${CONSOLE_PATH}/${row.id}`,
+        },
+      }),
+    );
+  } catch (err) {
+    return markFailed(tx, "staff", row.id, err instanceof Error ? err.message : String(err));
+  }
+  await markSent(tx, "staff", row.id);
+  return "alerted";
+}
+
 async function processOne(ctx: EmailDispatcherContext, stream: Stream): Promise<Outcome> {
   return withSystemTx(ctx.db, async (tx) => {
     const row = await claim(tx, stream);
     if (!row) return "empty";
+    if (stream === "staff") return alertStaff(tx, row);
 
     let recipient: string;
     let replyTo: string | undefined;
     if (stream === "team") {
-      const inbox = await loadTeamRecipient(tx);
+      const inbox = await loadPlatformInbox(tx);
       if (!inbox) {
         return markFailed(
           tx,
@@ -226,10 +274,15 @@ async function processOne(ctx: EmailDispatcherContext, stream: Stream): Promise<
   });
 }
 
-/** Sends up to `batchSize` pending school-application emails. Returns how many it handled. */
+/**
+ * Alerts the super admins about up to `batchSize` new applications, then sends up to `batchSize`
+ * pending emails per email stream. Returns how many it handled. The in-app alert goes first: it
+ * needs no mail provider, so a provider outage (which throws out of the email streams to be retried
+ * next cycle) does not hold it up.
+ */
 export async function processSchoolApplications(ctx: EmailDispatcherContext): Promise<number> {
   let processed = 0;
-  for (const stream of ["team", "applicant"] as const) {
+  for (const stream of ["staff", "team", "applicant"] as const) {
     for (let i = 0; i < ctx.config.batchSize; i++) {
       const outcome = await processOne(ctx, stream);
       if (outcome === "empty") break;

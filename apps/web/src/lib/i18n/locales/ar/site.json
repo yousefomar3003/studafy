@@ -334,7 +334,9 @@
       "AI_OPTIN_AVAILABLE": "إتاحة الذكاء الاصطناعي للطلاب",
       "AI_OPTIN_CONFIRMED": "تأكيدات الذكاء الاصطناعي للطلاب",
       "AI_OPTIN_SUMMARY": "ملخصات اشتراكات الذكاء الاصطناعي للطلاب",
-      "AI_REVENUE_SHARE_STATEMENTS_READY": "الكشوفات الشهرية للذكاء الاصطناعي للطلاب"
+      "AI_REVENUE_SHARE_STATEMENTS_READY": "الكشوفات الشهرية للذكاء الاصطناعي للطلاب",
+      "SCHOOL_APPLICATION_SUBMITTED": "طلبات انضمام المدارس الجديدة",
+      "LICENSE_CHANGE_REQUESTED": "طلبات تعديل التراخيص"
     },
     "channels": {
       "in_app": "داخل التطبيق",

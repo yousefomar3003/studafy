@@ -137,7 +137,11 @@ describe("AiProgrammeStatementsPage", () => {
     expect(table.textContent).toContain("Atlas Academy");
     expect(table.textContent).toContain("$10.44");
     expect(table.textContent).toContain("Awaiting approval");
-    expect(getMock.mock.calls[0]![1]).toMatchObject({
+    // The section menu's badges (pending-counts.ts) make their own reads, so look for the page's.
+    const statementsCall = getMock.mock.calls.find(
+      ([path]) => path === "/api/platform/ai-revenue-share/statements",
+    );
+    expect(statementsCall![1]).toMatchObject({
       params: { query: { status: "awaiting_approval" } },
     });
     expect(

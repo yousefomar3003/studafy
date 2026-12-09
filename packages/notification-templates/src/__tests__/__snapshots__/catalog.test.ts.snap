@@ -459,3 +459,27 @@ exports[`renderNotification — snapshot tests ar AI_OPTIN_SUMMARY / in_app rend
 exports[`renderNotification — snapshot tests ar AI_OPTIN_SUMMARY / push renders correctly 1`] = `"48 طالبًا مشتركًا · 3 بانتظار مقعد"`;
 
 exports[`renderNotification — snapshot tests ar AI_OPTIN_SUMMARY / email renders correctly 1`] = `"اشترك 12 طلاب آخرين في الذكاء الاصطناعي للطلاب. لدى 48 طالبًا الخدمة هذا العام، و3 بانتظار مقعد في الترخيص."`;
+
+exports[`renderNotification — snapshot tests en SCHOOL_APPLICATION_SUBMITTED / in_app renders correctly 1`] = `"Lina Haddad applied to bring Amman Academy (Amman, Jordan) to Studafy. Review the application in the platform console."`;
+
+exports[`renderNotification — snapshot tests en SCHOOL_APPLICATION_SUBMITTED / push renders correctly 1`] = `"New school application: Amman Academy"`;
+
+exports[`renderNotification — snapshot tests en SCHOOL_APPLICATION_SUBMITTED / email renders correctly 1`] = `"Lina Haddad applied to bring Amman Academy (Amman, Jordan) to Studafy. Review the application and its proof of ownership in the platform console."`;
+
+exports[`renderNotification — snapshot tests en LICENSE_CHANGE_REQUESTED / in_app renders correctly 1`] = `"Amman Academy asked for a licence change: “We need 40 more student seats”. Price it or answer it in the license console."`;
+
+exports[`renderNotification — snapshot tests en LICENSE_CHANGE_REQUESTED / push renders correctly 1`] = `"Amman Academy asked for a licence change"`;
+
+exports[`renderNotification — snapshot tests en LICENSE_CHANGE_REQUESTED / email renders correctly 1`] = `"Amman Academy asked for a licence change: “We need 40 more student seats”. Price it or answer it in the license console."`;
+
+exports[`renderNotification — snapshot tests ar SCHOOL_APPLICATION_SUBMITTED / in_app renders correctly 1`] = `"قدّم Lina Haddad طلبًا لانضمام Amman Academy (Amman, Jordan) إلى Studafy. راجع الطلب في لوحة المنصة."`;
+
+exports[`renderNotification — snapshot tests ar SCHOOL_APPLICATION_SUBMITTED / push renders correctly 1`] = `"طلب انضمام مدرسة جديد: Amman Academy"`;
+
+exports[`renderNotification — snapshot tests ar SCHOOL_APPLICATION_SUBMITTED / email renders correctly 1`] = `"قدّم Lina Haddad طلبًا لانضمام Amman Academy (Amman, Jordan) إلى Studafy. راجع الطلب وإثبات الملكية في لوحة المنصة."`;
+
+exports[`renderNotification — snapshot tests ar LICENSE_CHANGE_REQUESTED / in_app renders correctly 1`] = `"طلبت Amman Academy تعديل الترخيص: «We need 40 more student seats». سعّر الطلب أو أجب عنه في لوحة التراخيص."`;
+
+exports[`renderNotification — snapshot tests ar LICENSE_CHANGE_REQUESTED / push renders correctly 1`] = `"طلبت Amman Academy تعديل الترخيص"`;
+
+exports[`renderNotification — snapshot tests ar LICENSE_CHANGE_REQUESTED / email renders correctly 1`] = `"طلبت Amman Academy تعديل الترخيص: «We need 40 more student seats». سعّر الطلب أو أجب عنه في لوحة التراخيص."`;
