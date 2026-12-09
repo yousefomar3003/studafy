@@ -177,6 +177,109 @@ describe("inviting or creating an email the school already has", () => {
     );
   });
 
+  describe("POST /api/invitations/bulk", () => {
+    interface Recipient {
+      email: string;
+      status: string;
+      invitation_id: string | null;
+      error_message: string | null;
+    }
+
+    async function recipientsOf(bulkInviteId: string): Promise<Map<string, Recipient>> {
+      const res = await authenticatedRequest(
+        harness!,
+        "GET",
+        `/api/invitations/bulk/${bulkInviteId}/recipients?limit=100`,
+        adminAuth(),
+      );
+      expect(res.status).toBe(200);
+      const { recipients } = (await res.json()) as { recipients: Recipient[] };
+      return new Map(recipients.map((r) => [r.email.toLowerCase(), r]));
+    }
+
+    integrationTest(
+      "skips a member and a pending invitation with a reason each, and invites a repeated email once",
+      async () => {
+        const member = uniqueEmail("bulk-member");
+        await createUser(database!.sql, school!.id, { email: member });
+        const pending = uniqueEmail("bulk-pending");
+        expect((await post("/api/invitations", { email: pending, role: "FINANCE" })).status).toBe(
+          201,
+        );
+        const fresh = uniqueEmail("bulk-fresh");
+        const elsewhere = uniqueEmail("bulk-elsewhere");
+        await createUser(database!.sql, otherSchool!.id, { email: elsewhere });
+
+        const res = await post("/api/invitations/bulk", {
+          role: "INSTRUCTOR",
+          recipients: [
+            { email: member.toUpperCase() },
+            { email: pending },
+            { email: fresh },
+            { email: fresh.toUpperCase() },
+            { email: elsewhere },
+            { email: fresh },
+          ],
+        });
+
+        expect(res.status).toBe(201);
+        const batch = (await res.json()) as {
+          id: string;
+          total_count: number;
+          failed_count: number;
+          duplicate_emails: string[];
+        };
+        // The repeats of `fresh` are reported as typed, and not counted as recipients.
+        expect(batch.duplicate_emails).toEqual([fresh.toUpperCase(), fresh]);
+        expect(batch.total_count).toBe(4);
+        expect(batch.failed_count).toBe(2);
+
+        const recipients = await recipientsOf(batch.id);
+        expect(recipients.size).toBe(4);
+        expect(recipients.get(member)).toMatchObject({
+          status: "failed",
+          invitation_id: null,
+          error_message: "USER_EMAIL_DUPLICATE",
+        });
+        expect(recipients.get(pending)).toMatchObject({
+          status: "failed",
+          invitation_id: null,
+          error_message: "INVITATION_ALREADY_PENDING",
+        });
+        // Left for the worker to send: the fresh address, and one that is only in another school.
+        expect(recipients.get(fresh)).toMatchObject({ status: "pending", error_message: null });
+        expect(recipients.get(elsewhere)).toMatchObject({ status: "pending", error_message: null });
+
+        // Nothing written or emailed for the skipped rows.
+        expect(await invitationRows(member)).toBe(0);
+        expect(await invitationEmailsQueued(member)).toBe(0);
+        expect(await invitationRows(pending)).toBe(1);
+        expect(await invitationEmailsQueued(pending)).toBe(1);
+      },
+    );
+
+    integrationTest(
+      "a batch whose every address the school already has is still created, all skipped",
+      async () => {
+        const member = uniqueEmail("bulk-all");
+        await createUser(database!.sql, school!.id, { email: member });
+
+        const res = await post("/api/invitations/bulk", {
+          role: "INSTRUCTOR",
+          recipients: [{ email: member }],
+        });
+
+        expect(res.status).toBe(201);
+        expect(await res.json()).toMatchObject({
+          total_count: 1,
+          sent_count: 0,
+          failed_count: 1,
+          duplicate_emails: [],
+        });
+      },
+    );
+  });
+
   describe("POST /api/users", () => {
     integrationTest("an existing member is a 409 USER_EMAIL_DUPLICATE, not a 500", async () => {
       const email = uniqueEmail("taken");
