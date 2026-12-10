@@ -154,7 +154,10 @@ text on a page. Import `kit/kit.dart` for all of them.
   `container`/`onContainer` pair. `AppAccent.blue` is the brand blue (`accent600`), so the whole
   kit is seeded from the one brand colour; the others are its siblings on the same scale.
 - `AppTone` names what a colour means (brand, success, warning…) and maps each to one accent.
-  `AppTone.forPercentage` tints a mark (the number is always printed too).
+  `AppTone.forGrade` tints a mark or result by the server's `GradeDisplay` tone (a failing
+  status is always `danger`); `core/grading/grade_display.dart` shows a display as sent. The
+  device never picks a grade colour from the number. `AppTone.forPercentage` is only for rates
+  that are not grades, and for marks from an older server that sends no `display`.
 - `SubjectVisuals.of(name)` gives a subject or class a consistent accent and icon, reading English
   or Arabic course names and class codes ("Mathematics", "الرياضيات" and "MATH101-A" are the same
   blue calculator). Unknown names get a stable hashed hue. Rows with no known subject use their

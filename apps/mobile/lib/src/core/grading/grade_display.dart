@@ -79,6 +79,21 @@ extension GradeDisplayView on GradeDisplay {
   bool get isNumeric =>
       format != GradeDisplayFormat.descriptor && text != null && value != null;
 
+  /// The status in words when there is no number or letter to show (an absent, excused, not
+  /// applicable or exempt mark), so it never prints as a bare dash; null otherwise.
+  String? get statusWord => switch (status) {
+    GradeDisplayStatus.absent => 'gradeDisplay.status.absent'.tr(),
+    GradeDisplayStatus.excused => 'gradeDisplay.status.excused'.tr(),
+    GradeDisplayStatus.notApplicable =>
+      'gradeDisplay.status.notApplicable'.tr(),
+    GradeDisplayStatus.exempt => 'gradeDisplay.status.exempt'.tr(),
+    _ => null,
+  };
+
+  /// [shownText], else [statusWord], else [placeholder].
+  String shownTextOr(String? placeholder) =>
+      shownText ?? statusWord ?? placeholder ?? '—';
+
   bool get isFailing => status == GradeDisplayStatus.fail;
 
   bool get isPassing => status == GradeDisplayStatus.pass;
@@ -90,21 +105,18 @@ extension GradeDisplayView on GradeDisplay {
 /// [display]'s text in a pill tinted by its tone, then "so far" when it is provisional. Numbers
 /// keep their left-to-right order in Arabic; the "so far" note follows the reading direction.
 class GradeDisplayPill extends StatelessWidget {
-  const GradeDisplayPill({
-    required this.display,
-    this.placeholder = '—',
-    super.key,
-  });
+  const GradeDisplayPill({required this.display, this.placeholder, super.key});
 
   final GradeDisplay display;
 
-  /// Printed when the server sent nothing to show (a pending mark).
-  final String placeholder;
+  /// Printed when the server sent nothing to show and the status has no word of its own (a
+  /// pending mark); a dash when null.
+  final String? placeholder;
 
   @override
   Widget build(BuildContext context) {
     final pill = AppStatusPill(
-      label: display.shownText ?? placeholder,
+      label: display.shownTextOr(placeholder),
       tone: display.appTone,
     );
     return Row(
@@ -130,19 +142,19 @@ class GradeDisplayText extends StatelessWidget {
   const GradeDisplayText({
     required this.display,
     this.style,
-    this.placeholder = '—',
+    this.placeholder,
     this.textAlign,
     super.key,
   });
 
   final GradeDisplay display;
   final TextStyle? style;
-  final String placeholder;
+  final String? placeholder;
   final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) => Text(
-    display.shownText ?? placeholder,
+    display.shownTextOr(placeholder),
     textDirection: display.isNumeric ? TextDirection.ltr : null,
     textAlign: textAlign,
     style: style,

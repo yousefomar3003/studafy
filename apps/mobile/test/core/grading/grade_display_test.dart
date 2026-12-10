@@ -92,6 +92,27 @@ void main() {
     expect(find.byKey(const ValueKey('grade-provisional')), findsNothing);
   });
 
+  testWidgets('an absent mark with no number prints "Absent", not a dash', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      GradeDisplayPill(
+        display: gradeDisplayFromJson({
+          'format': 'marks',
+          'value': null,
+          'max': 20,
+          'text': null,
+          'label': null,
+          'status': 'absent',
+          'provisional': false,
+          'tone': 'warning',
+        })!,
+      ),
+    );
+    expect(find.text('Absent'), findsOneWidget);
+  });
+
   testWidgets('GradeDisplayPill marks a provisional value "so far"', (
     tester,
   ) async {
