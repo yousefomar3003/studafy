@@ -111,6 +111,13 @@ export default function GradesSectionsPage() {
       <div className="principal-school__header">
         <h1>{t("principal.sections.title")}</h1>
         <div className="sections-page__row-actions">
+          {/* The existing structure import (grades, sections, subjects) — the setup guide's "Add
+              grades and sections" step lands here. Gated like its route: `student:import`. */}
+          {permissions.has(PERMISSIONS.STUDENT_IMPORT) ? (
+            <LinkButton href="/portal/admin/import/structure" variant="secondary">
+              {t("principal.sections.importLink")}
+            </LinkButton>
+          ) : null}
           {permissions.has(PERMISSIONS.ACADEMIC_CONFIG_MANAGE) ? (
             <LinkButton href="/portal/principal/promotion" variant="secondary">
               {t("principal.sections.promotionLink")}
