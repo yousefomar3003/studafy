@@ -156,6 +156,11 @@ approved_flexible_columns(table_name, column_name) AS (
     -- shown in the preview. The sheet, line, action, issue and outcome are relational columns.
     ('structure_import_rows', 'source'),
     ('structure_import_rows', 'parsed'),
+    -- 000282 staging: a mark import's batch of saveMarks entries and the preview it showed (each
+    -- student's old -> new marks, each cell's error). Short-lived; the section, subject, term,
+    -- status and counts are relational columns.
+    ('mark_imports', 'entries'),
+    ('mark_imports', 'preview'),
     -- ST-268: an erasure's outcome is one entry per table it actually touched -- a variable-length,
     -- worker-produced audit detail (which tables, which columns, how many rows), not a relational
     -- fact with a fixed shape. The stable relational fields (tenant, subject, reason, status and

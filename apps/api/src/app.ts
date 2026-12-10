@@ -151,6 +151,7 @@ import {
   gradingCurriculumTemplateRoutes,
   gradingDiplomaRoutes,
   gradingDocumentLanguageRoutes,
+  gradingMarksImportRoutes,
   gradingMarksRoutes,
   gradingPredictedGradesRoutes,
   gradingReportCardRoutes,
@@ -1256,6 +1257,8 @@ export function createApp({
   if (database) {
     app.route("/", gradingConfigRoutes(database));
     app.route("/", gradingMarksRoutes(database));
+    // Import marks from Excel: template, upload -> preview, confirm through saveMarks (000282).
+    app.route("/", gradingMarksImportRoutes(database));
     app.route("/", gradingResultsRoutes(database));
     app.route("/", gradingTranscriptRoutes(database));
     // Report card comments, attendance and conduct (000209).

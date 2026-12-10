@@ -495,6 +495,37 @@ async function sheetContext(
   };
 }
 
+/** What entering marks in a section's subject works against (the Excel import, marks-import-*.ts). */
+export interface MarkEntryState {
+  section: SectionRow;
+  loaded: LoadedConfig;
+  roster: RosterStudent[];
+  sheets: MarkSheetRow[];
+  releases: AssessmentReleaseRow[];
+}
+
+/**
+ * The section subject's rules, roster, mark sheets and assessment releases, after the same checks
+ * {@link saveMarks} makes first: the caller may enter marks here (its teachers and leadership, not
+ * a coordinator) and the year's configuration is published.
+ */
+export async function loadMarkEntryState(
+  tx: TransactionSql,
+  schoolId: string,
+  sectionId: string,
+  subjectId: string,
+): Promise<MarkEntryState> {
+  const { section, loaded, roster } = await sheetContext(tx, schoolId, sectionId, subjectId);
+  assertMarksOpen(await requireYear(tx, schoolId, section.academic_year_id));
+  return {
+    section,
+    loaded,
+    roster,
+    sheets: await loadSheets(tx, schoolId, sectionId, subjectId),
+    releases: await loadReleases(tx, schoolId, sectionId, subjectId),
+  };
+}
+
 function releaseView(release: AssessmentReleaseRow | undefined, sheet: MarkSheetRow | undefined) {
   return {
     release_id: release?.id ?? null,
