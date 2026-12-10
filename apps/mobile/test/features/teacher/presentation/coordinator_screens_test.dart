@@ -213,6 +213,33 @@ void main() {
     },
   );
 
+  testWidgets('a section\'s marks and results show the server display', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CoordinatorSubjectsScreen(),
+      marks: FakeMarkSheetClient(
+        MarkSheet.fromJson({
+          ...markSheetWithDisplaysJson(),
+          'access': 'coordinator',
+          'can_edit_marks': false,
+        }),
+      ),
+    );
+    await tester.tap(find.text('Grade 7 · A'));
+    await tester.pumpAndSettle();
+
+    // Lina's Quiz 1 as sent, with the setup letter; Midterm (no display) as before.
+    expect(
+      find.text('Quiz 1: 17 / 20 · Distinction\nMidterm: 80/100'),
+      findsOneWidget,
+    );
+    expect(find.text('14.958 / 20'), findsOneWidget);
+    expect(find.text('16.625 / 20'), findsOneWidget);
+    expect(find.text('so far'), findsOneWidget);
+  });
+
   testWidgets('renders right to left in Arabic', (tester) async {
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 1;
