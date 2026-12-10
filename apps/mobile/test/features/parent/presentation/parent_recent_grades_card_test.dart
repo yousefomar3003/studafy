@@ -1,5 +1,5 @@
 import 'package:drift/native.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +7,8 @@ import 'package:studafy_mobile/src/core/api/generated/models/child_comparison_it
 import 'package:studafy_mobile/src/core/api/generated/models/child_recent_grade.dart';
 import 'package:studafy_mobile/src/core/offline/offline_database.dart';
 import 'package:studafy_mobile/src/core/offline/offline_providers.dart';
+import 'package:studafy_mobile/src/core/localization/app_locales.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/parent/application/parent_providers.dart';
 import 'package:studafy_mobile/src/features/parent/presentation/widgets/parent_recent_grades_card.dart';
@@ -15,6 +17,7 @@ import 'package:studafy_mobile/src/features/shell/application/shell_providers.da
 import 'package:studafy_mobile/src/features/student/application/released_marks_providers.dart';
 import 'package:studafy_mobile/src/features/student/presentation/released_marks_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/fake_released_marks_client.dart';
 import '../../../support/wrap_with_localization.dart';
@@ -45,6 +48,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   required Future<List<ChildRecentGrade>> Function() items,
   List<ChildComparisonItem>? children,
+  Locale locale = AppLocales.fallback,
 }) async {
   tester.view
     ..physicalSize = const Size(390, 1400)
@@ -76,7 +80,7 @@ Future<ProviderContainer> _pump(
       ),
     ),
   );
-  await tester.pumpWidget(wrapWithLocalization(scope));
+  await tester.pumpWidget(wrapWithLocalization(scope, startLocale: locale));
   await tester.pumpAndSettle();
   return ProviderScope.containerOf(tester.element(find.byType(ParentRecentGradesCard)));
 }
@@ -179,5 +183,90 @@ void main() {
 
     expect(find.text('Recent grades'), findsNothing);
     expect(find.byType(ParentSectionCard), findsNothing);
+  });
+
+  group('marks follow the academic setup (display)', () {
+    List<ChildRecentGrade> items() => [
+      recentGrade(
+        kind: 'assignment',
+        id: 'g-essay',
+        studentId: 'child-2',
+        firstName: 'Lina',
+        name: 'Essay',
+        subject: 'English',
+        releasedAt: '2026-11-17T09:00:00.000Z',
+        score: 23,
+        maxScore: 40,
+        display: badrExamMarkJson,
+      ),
+      recentGrade(
+        kind: 'exam',
+        id: 'a-quiz',
+        studentId: 'child-1',
+        firstName: 'Amir',
+        name: 'Quiz 1',
+        releasedAt: '2026-11-16T09:00:00.000Z',
+        score: 17,
+        display: amalQuizMarkJson,
+      ),
+      recentGrade(
+        kind: 'exam',
+        id: 'a-project',
+        studentId: 'child-1',
+        firstName: 'Amir',
+        name: 'Project',
+        releasedAt: '2026-11-15T09:00:00.000Z',
+        score: 16.625,
+        display: amalMathProvisionalJson,
+      ),
+    ];
+
+    testWidgets('shows each mark as sent, its letter, a red fail and "so far"', (tester) async {
+      await _pump(tester, items: () async => items());
+
+      expect(find.text('17 / 20'), findsOneWidget);
+      expect(find.text('Distinction'), findsOneWidget);
+      expect(find.text('23 / 40'), findsOneWidget);
+      expect(find.text('Below'), findsOneWidget);
+      // Not the old client-side "23/40" tinted by the app's own percentage bands.
+      expect(find.text('23/40'), findsNothing);
+      expect(
+        tester.widget<AppStatusPill>(find.widgetWithText(AppStatusPill, '23 / 40')).tone,
+        AppTone.danger,
+      );
+      expect(
+        tester.widget<AppStatusPill>(find.widgetWithText(AppStatusPill, '17 / 20')).tone,
+        AppTone.success,
+      );
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsOneWidget);
+    });
+
+    testWidgets('in Arabic, marks read left to right and "so far" is translated', (
+      tester,
+    ) async {
+      await _pump(tester, items: () async => items(), locale: const Locale('ar'));
+
+      expect(find.text('حتى الآن'), findsOneWidget);
+      for (final mark in tester.elementList(find.text('23 / 40'))) {
+        expect(Directionality.of(mark), TextDirection.ltr);
+      }
+      // The page itself is right to left: the row's badge sits on the right of its title.
+      expect(
+        tester.getCenter(find.text('Essay')).dx,
+        lessThan(tester.getCenter(find.byIcon(Icons.assignment_turned_in_outlined).first).dx),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('without a display (an older server) the mark is worked out as before', (
+      tester,
+    ) async {
+      await _pump(tester, items: () async => [_linaEssay, _amirExam]);
+
+      expect(find.text('18/20'), findsOneWidget);
+      expect(find.text('17.5 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsNothing);
+    });
   });
 }

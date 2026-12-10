@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/grading/grade_display.dart';
 import '../../../../core/localization/localized_name.dart';
 import '../../../../design/kit/kit.dart';
 import '../../../../design/layout/bottom_inset_padding.dart';
@@ -16,7 +17,8 @@ import 'academic_result_widgets.dart';
 /// one-assessment row ([ReleasedMarkTile]) and that row with its subject and period
 /// ([ReleasedMarkEntryTile], a "Recent grades" list).
 
-/// The printed mark of [attempt]: "17.5 / 20", a descriptor, or absent / excused / N/A.
+/// The printed mark of [attempt] from an older API that sent no `display`: "17.5 / 20", a
+/// descriptor, or absent / excused / N/A.
 String releasedMarkValue(
   ReleasedAssessment assessment,
   ReleasedMarkAttempt attempt,
@@ -36,6 +38,7 @@ String releasedMarkValue(
   };
 }
 
+/// The tint for an older API's mark (no `display`); a `display` brings its own tone.
 AppTone _toneOf(ReleasedAssessment assessment, ReleasedMarkAttempt attempt) {
   final score = attempt.score;
   if (attempt.status != ReleasedMarkStatus.graded ||
@@ -67,12 +70,50 @@ class _ScoreDirection extends StatelessWidget {
       : child;
 }
 
+/// A row's trailing mark as the server sent it: the text in a pill tinted by its tone ("so far"
+/// beside it while provisional), and the setup's letter under it when it is not already the text.
+class GradeMarkTrailing extends StatelessWidget {
+  const GradeMarkTrailing({required this.display, super.key});
+
+  final GradeDisplay display;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = display.separateLabel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        GradeDisplayPill(display: display),
+        if (label != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              top: AppSpacing.space4,
+              end: AppSpacing.space4,
+            ),
+            child: Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 String _date(BuildContext context, DateTime date) =>
     DateFormat.yMMMd(context.locale.toString()).format(date.toLocal());
 
 /// One released assessment: its name (with a retake marked as such), a muted line under it, and
-/// the mark as a pill tinted by how well it went (the number is always printed). [subtitle]
-/// defaults to when the mark was released.
+/// the mark as the server's `display` sent it — its text in a pill tinted by its tone, the
+/// setup's letter, "so far" while provisional. [subtitle] defaults to when the mark was released.
+///
+/// [display] is what to show; [attempt]'s own display when null. From an older API that sends
+/// neither, the mark is printed from [attempt]'s score and tinted by its percentage.
 class ReleasedMarkTile extends StatelessWidget {
   const ReleasedMarkTile({
     required this.assessment,
@@ -82,12 +123,16 @@ class ReleasedMarkTile extends StatelessWidget {
     this.accent = AppAccent.blue,
     this.footer,
     this.onTap,
+    this.display,
     super.key,
   });
 
   final ReleasedAssessment assessment;
   final ReleasedMarkAttempt attempt;
   final String? subtitle;
+
+  /// The mark to show (a summary row passes the mark that counts); [attempt]'s when null.
+  final GradeDisplay? display;
 
   /// A leading badge (the subject's icon in a summary list); none inside a subject's own card.
   final IconData? icon;
@@ -100,6 +145,7 @@ class ReleasedMarkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final releasedAt = assessment.releasedAt;
+    final shown = display ?? attempt.display;
     return AppIconListTile(
       icon: icon,
       accent: accent,
@@ -113,13 +159,15 @@ class ReleasedMarkTile extends StatelessWidget {
               : 'releasedMarks.releasedOn'.tr(
                   namedArgs: {'date': _date(context, releasedAt)},
                 )),
-      trailing: _ScoreDirection(
-        attempt: attempt,
-        child: AppStatusPill(
-          label: releasedMarkValue(assessment, attempt),
-          tone: _toneOf(assessment, attempt),
-        ),
-      ),
+      trailing: shown != null
+          ? GradeMarkTrailing(display: shown)
+          : _ScoreDirection(
+              attempt: attempt,
+              child: AppStatusPill(
+                label: releasedMarkValue(assessment, attempt),
+                tone: _toneOf(assessment, attempt),
+              ),
+            ),
       footer: footer,
       onTap: onTap,
     );
@@ -243,6 +291,11 @@ class _LatestMarkHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final attempt = entry.assessment.latestAttempt!;
+    final display = entry.assessment.countingDisplay;
+    final style = Theme.of(context).textTheme.titleLarge?.copyWith(
+      color: AppHeroCard.foreground,
+      fontWeight: FontWeight.w700,
+    );
     return AppHeroCard(
       key: const ValueKey('released-marks-latest'),
       icon: Icons.fact_check_outlined,
@@ -258,14 +311,42 @@ class _LatestMarkHero extends StatelessWidget {
           'period': _periodName(entry.period),
         },
       ),
-      trailing: Text(
-        releasedMarkValue(entry.assessment, attempt),
-        textDirection: _isScore(attempt) ? TextDirection.ltr : null,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-          color: AppHeroCard.foreground,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      trailing: display == null
+          ? Text(
+              releasedMarkValue(entry.assessment, attempt),
+              textDirection: _isScore(attempt) ? TextDirection.ltr : null,
+              style: style,
+            )
+          : _HeroMark(display: display, style: style),
+    );
+  }
+}
+
+/// The hero's mark as the server sent it: the text, the setup's letter as a pill in its tone (a
+/// failing mark's is red), and "so far" while provisional.
+class _HeroMark extends StatelessWidget {
+  const _HeroMark({required this.display, required this.style});
+
+  final GradeDisplay display;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = display.separateLabel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        GradeDisplayText(display: display, style: style),
+        if (label != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          AppStatusPill(label: label, tone: display.appTone),
+        ],
+        if (display.provisional) ...[
+          const SizedBox(height: AppSpacing.space4),
+          const GradeProvisionalNote(color: AppHeroCard.foreground),
+        ],
+      ],
     );
   }
 }
@@ -351,6 +432,7 @@ class ReleasedMarkEntryTile extends StatelessWidget {
     return ReleasedMarkTile(
       assessment: entry.assessment,
       attempt: entry.assessment.latestAttempt!,
+      display: entry.assessment.countingDisplay,
       icon: icon,
       accent: accent,
       subtitle: 'releasedMarks.subjectInPeriod'.tr(
