@@ -47,6 +47,8 @@ export interface DailyRegisterRow {
 
 export interface DailySectionRow {
   section_id: string;
+  /** The mode the section's grade takes attendance in on the date: always 'daily' in this list. */
+  effective_attendance_mode: AttendanceMode;
   name: string;
   name_ar: string | null;
   grade_level_id: string;
@@ -129,7 +131,7 @@ export async function openDailyRegister(
   params: { section_id: string; session_date: string },
 ): Promise<{ register: DailyRegisterRow; created: boolean }> {
   await requireOpenSection(tx, schoolId, params.section_id);
-  await assertCanTakeSectionRegister(tx, params.section_id);
+  await assertCanTakeSectionRegister(tx, params.section_id, params.session_date);
 
   const [key] = await tx<{ attendance_session_id: string; session_created_at: Date }[]>`
     SELECT attendance_session_id, session_created_at
@@ -149,7 +151,7 @@ export async function openDailyRegister(
     if (row) return { register: toDailyRegister(parseSessionRow(row)), created: false };
   }
 
-  await assertRegisterDay(tx, params.session_date, "daily");
+  await assertRegisterDay(tx, params.session_date, "daily", { sectionId: params.section_id });
 
   const [row] = await tx<Record<string, unknown>[]>`
     INSERT INTO app.attendance_sessions
@@ -261,9 +263,12 @@ export async function listSectionRoster(
 }
 
 /**
- * The sections whose daily register the caller may take on `date`, each with that day's register
- * if one was opened. Sections are those of the academic year that contains the date (else the
- * active year), not archived.
+ * The sections whose daily register the caller may take on `date` -- those whose grade level takes
+ * attendance once a day on that date (its override, else the school's mode) -- each with that day's
+ * register if one was opened. Sections are those of the academic year that contains the date (else
+ * the active year), not archived. Also each class of that year the caller can see, with the mode
+ * its grade takes attendance in that day, so a client can tell which classes take subject
+ * registers without working the modes out itself.
  */
 export async function listDailySections(
   tx: TransactionSql,
@@ -274,6 +279,7 @@ export async function listDailySections(
   attendance_mode: AttendanceMode;
   is_school_day: boolean;
   sections: DailySectionRow[];
+  class_modes: { class_id: string; effective_attendance_mode: AttendanceMode }[];
 }> {
   const day = await getSchoolCalendarDay(tx, date);
   const rows = await tx<Record<string, unknown>[]>`
@@ -307,7 +313,26 @@ export async function listDailySections(
     WHERE section.school_id = ${schoolId}::uuid
       AND section.archived_at IS NULL
       AND app.can_access_section_register(section.id)
+      AND app.attendance_mode_for(${date}::date, NULL, section.id) = 'daily'
     ORDER BY grade.sort_order, grade.name, section.name, section.id
+  `;
+  const classModes = await tx<{ class_id: string; effective_attendance_mode: AttendanceMode }[]>`
+    WITH year AS (
+      SELECT id FROM app.academic_years
+      WHERE school_id = ${schoolId}::uuid
+      ORDER BY (${date}::date BETWEEN starts_on AND ends_on) DESC,
+               (status = 'active') DESC,
+               starts_on DESC
+      LIMIT 1
+    )
+    SELECT class.id AS class_id,
+           app.attendance_mode_for(${date}::date, class.id, NULL)::text
+             AS effective_attendance_mode
+    FROM app.classes AS class
+    JOIN year ON year.id = class.academic_year_id
+    WHERE class.school_id = ${schoolId}::uuid
+      AND class.status <> 'cancelled'
+    ORDER BY class.code, class.id
   `;
 
   const registerIds = rows
@@ -332,8 +357,10 @@ export async function listDailySections(
     date,
     attendance_mode: day.attendance_mode,
     is_school_day: day.is_school_day,
+    class_modes: [...classModes],
     sections: rows.map((row) => ({
       section_id: row.section_id as string,
+      effective_attendance_mode: "daily" as const,
       name: row.name as string,
       name_ar: (row.name_ar as string | null) ?? null,
       grade_level_id: row.grade_level_id as string,

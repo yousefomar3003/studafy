@@ -177,6 +177,7 @@ describeDb("attendance report aggregation", () => {
     const weekday = ((new Date(`${closedDay}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
     await setAttendanceCalendar(database.sql, fixture.schoolId, {
       schoolDays: [1, 2, 3, 4, 5, 6, 7].filter((day) => day !== weekday),
+      saved: true,
     });
     try {
       const result = await withTenantTx(

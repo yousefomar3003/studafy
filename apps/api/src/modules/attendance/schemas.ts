@@ -283,16 +283,49 @@ const schoolDaysSchema = z
       "timetable's school week.",
   });
 
+export const gradeLevelModeSchema = z
+  .object({
+    grade_level_id: uuidSchema,
+    attendance_mode: attendanceModeSchema,
+  })
+  .openapi("AttendanceGradeLevelMode", {
+    description:
+      "A grade level that takes attendance differently from the school (e.g. KG daily while the " +
+      "school is per subject). A grade not listed follows the school's attendance_mode.",
+  });
+
+const gradeLevelModesSchema = z.array(gradeLevelModeSchema).max(200);
+
 export const attendanceSettingsSchema = z
   .object({
-    attendance_mode: attendanceModeSchema.openapi({ description: "The mode in force today." }),
+    attendance_mode: attendanceModeSchema.openapi({
+      description: "The school-wide mode in force today.",
+    }),
     school_days: schoolDaysSchema.openapi({ description: "The school days in force today." }),
+    grade_level_modes: gradeLevelModesSchema.openapi({
+      description:
+        "Grade levels whose mode differs from the school's today. Absent grades follow the " +
+        "school-wide attendance_mode.",
+    }),
     today: dateSchema.openapi({ description: "The school's local date." }),
     is_school_day_today: z.boolean(),
+    school_days_enforced: z.boolean().openapi({
+      description:
+        "Whether the school has saved its attendance settings. Until it has, school days are not " +
+        "enforced: registers open on any day and reports count every day. They are enforced from " +
+        "the school-local day after the first save.",
+    }),
+    suggested_school_days: schoolDaysSchema.nullable().openapi({
+      description:
+        "A school week to offer before the first save, from the school's country (Monday–Friday " +
+        "in AE, LB, MA and TN; Sunday–Thursday elsewhere). Null once saved, or when the school " +
+        "already set its own week in the timetable.",
+    }),
     pending: z
       .object({
         attendance_mode: attendanceModeSchema,
         school_days: schoolDaysSchema,
+        grade_level_modes: gradeLevelModesSchema,
         effective_from: dateSchema.openapi({ description: "The first day the change applies." }),
       })
       .nullable()
@@ -311,6 +344,11 @@ export const updateAttendanceSettingsBodySchema = z
   .object({
     attendance_mode: attendanceModeSchema,
     school_days: schoolDaysSchema,
+    grade_level_modes: gradeLevelModesSchema.optional().openapi({
+      description:
+        "The complete list of grade-level overrides; a grade left out follows the school. Omit " +
+        "the field to leave the overrides as they are.",
+    }),
   })
   .openapi("UpdateAttendanceSettingsBody");
 
@@ -415,6 +453,9 @@ export const dailySectionsQuerySchema = z
 export const dailySectionSchema = z
   .object({
     section_id: uuidSchema,
+    effective_attendance_mode: attendanceModeSchema.openapi({
+      description: "The mode the section's grade takes attendance in that day (always daily here).",
+    }),
     name: z.string(),
     name_ar: z.string().nullable(),
     grade_level_id: uuidSchema,
@@ -436,12 +477,39 @@ export const dailySectionsSchema = z
     is_school_day: z.boolean(),
     sections: z.array(dailySectionSchema).openapi({
       description:
-        "Sections whose daily register the caller may take, in grade then name order: every " +
-        "section of the day's academic year for a school admin, principal or the attendance " +
-        "officer; only their own sections for a homeroom teacher.",
+        "Sections whose grade takes attendance once a day that day and whose daily register the " +
+        "caller may take, in grade then name order: every such section of the day's academic " +
+        "year for a school admin, principal or the attendance officer; only their own sections " +
+        "for a homeroom teacher.",
     }),
+    class_modes: z
+      .array(
+        z.object({
+          class_id: uuidSchema,
+          effective_attendance_mode: attendanceModeSchema,
+        }),
+      )
+      .openapi({
+        description:
+          "Each class of the day's academic year the caller can see, with the mode its grade " +
+          "(through its section; the school's when it has none) takes attendance in that day. " +
+          "Classes in daily mode take no subject register.",
+      }),
   })
   .openapi("DailyAttendanceSections");
+
+export const dailyRegisterRecordsResponseSchema = batchRecordAttendanceResponseSchema
+  .extend({
+    updated_count: z
+      .number()
+      .int()
+      .openapi({
+        description:
+          "Records changed by this call: re-posting a student replaces their mark, while the " +
+          "register is open and on its own school day after it was submitted.",
+      }),
+  })
+  .openapi("DailyAttendanceRegisterRecordsResponse");
 
 export const sectionRosterSchema = z
   .object({

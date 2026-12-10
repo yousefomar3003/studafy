@@ -216,7 +216,7 @@ export async function openAttendanceSession(
 
   // A new register only on a school day, and only while the school takes attendance per subject
   // that day (000280). An existing one is handed back above whatever the calendar now says.
-  await assertRegisterDay(tx, params.session_date, "per_subject");
+  await assertRegisterDay(tx, params.session_date, "per_subject", { classId: params.class_id });
 
   // Validate timetable slot exists for this class, weekday, and period.
   if (period != null) {
@@ -340,15 +340,21 @@ export async function getAttendanceSession(
 }
 
 /**
- * Whether the caller may open, take or change a section's daily register: a school admin or
- * principal, the attendance officer, or the section's homeroom teacher (000280).
+ * Whether the caller may take a section's daily register (000280): a school admin or principal,
+ * the attendance officer, or the section's homeroom teacher. With `date`, also whether they may
+ * write the register for that date: the homeroom teacher only on the school's own today
+ * (ATTENDANCE_EDIT_WINDOW_CLOSED otherwise), the others on any date. The RLS write policies on
+ * sessions and records enforce the same rule.
  */
 export async function assertCanTakeSectionRegister(
   tx: TransactionSql,
   sectionId: string,
+  date?: string,
 ): Promise<void> {
-  const [auth] = await tx<{ allowed: boolean }[]>`
-    SELECT app.can_access_section_register(${sectionId}::uuid) AS allowed
+  const [auth] = await tx<{ allowed: boolean; on_date: boolean }[]>`
+    SELECT app.can_access_section_register(${sectionId}::uuid) AS allowed,
+           ${date ?? null}::date IS NULL
+             OR app.can_take_section_register(${sectionId}::uuid, ${date ?? null}::date) AS on_date
   `;
   if (!auth?.allowed) {
     throw new CodedHttpException(
@@ -357,15 +363,23 @@ export async function assertCanTakeSectionRegister(
       "You may not take this section's register",
     );
   }
+  if (!auth.on_date) {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.ATTENDANCE_EDIT_WINDOW_CLOSED,
+      "A homeroom teacher takes and changes a daily register only on its own school day",
+      { localized: true },
+    );
+  }
 }
 
 /** The register-taking check for either kind of register. */
 async function assertCanManageSession(
   tx: TransactionSql,
-  session: Pick<AttendanceSessionRow, "class_id" | "section_id">,
+  session: Pick<AttendanceSessionRow, "class_id" | "section_id" | "session_date">,
 ): Promise<void> {
   if (session.section_id !== null) {
-    await assertCanTakeSectionRegister(tx, session.section_id);
+    await assertCanTakeSectionRegister(tx, session.section_id, session.session_date);
   } else {
     await assertCanManageClassSessions(tx, session.class_id as string);
   }
@@ -489,6 +503,8 @@ export interface AttendanceRecordRow {
 export interface BatchRecordAttendanceResult {
   records: AttendanceRecordRow[];
   created_count: number;
+  /** Records of a daily register changed by this call (a re-post on the register's own day). */
+  updated_count: number;
   /**
    * The session's business date. Returned so the route can enqueue the ST-110 alert job without a
    * second round trip — the session is already loaded here to validate the batch.
@@ -645,7 +661,12 @@ export async function recordAttendanceBatch(
       "Attendance session not found",
     );
   }
-  if (session.status !== "open") {
+  const classId = session.class_id;
+  const sectionId = session.section_id;
+  // A daily register can be re-posted after it was submitted, on its own school day only (000280):
+  // the homeroom teacher fixes a mark the same day; after that day a change is a correction.
+  const reopenable = sectionId !== null && session.status === "submitted";
+  if (session.status !== "open" && !reopenable) {
     throw new CodedHttpException(
       409,
       ERROR_CODES.ATTENDANCE_SESSION_NOT_OPEN,
@@ -655,13 +676,31 @@ export async function recordAttendanceBatch(
 
   // 2. Assert scope: for a class register, a school admin, the class's teacher, or the school's
   //    attendance officer (who takes attendance for every class -- migration 000133); for a daily
-  //    register, a school admin, the officer or the section's homeroom teacher (000280).
-  const classId = session.class_id;
-  const sectionId = session.section_id;
+  //    register, a school admin, the officer or the section's homeroom teacher, the homeroom
+  //    teacher on the register's own day only (000280).
   await assertCanManageSession(tx, session);
+  if (reopenable) {
+    const [day] = await tx<{ today: boolean }[]>`
+      SELECT ${session.session_date}::date = app.school_today() AS today
+    `;
+    if (!day?.today) {
+      throw new CodedHttpException(
+        409,
+        ERROR_CODES.ATTENDANCE_EDIT_WINDOW_CLOSED,
+        "A submitted daily register can be changed only on its own school day; request a correction instead",
+        { localized: true },
+      );
+    }
+  }
 
-  // 3. Only on a school day, and only the kind of register the school takes that day (000280).
-  await assertRegisterDay(tx, session.session_date, sectionId !== null ? "daily" : "per_subject");
+  // 3. Only on a school day, and only the kind of register the register's grade (else the school)
+  //    takes that day (000280).
+  await assertRegisterDay(
+    tx,
+    session.session_date,
+    sectionId !== null ? "daily" : "per_subject",
+    sectionId !== null ? { sectionId } : { classId: classId as string },
+  );
 
   // 4. Validate every student is on the register's roster. A class register's roster is its
   //    active enrolments (app.students has no class column -- the check this replaces filtered on
@@ -719,6 +758,56 @@ export async function recordAttendanceBatch(
   const existingSet = new Set(existing.map((r) => r.student_id));
   const newRecords = params.records.filter((r) => !existingSet.has(r.student_id));
 
+  // 6b. A daily register is an upsert (000280): posting a student again replaces their mark, so the
+  //     register's taker can fix it while it is open, and on its own day after it was submitted. A
+  //     class register keeps its insert-only batch (existing records are left as they are).
+  let changedRecords: { student_id: string; before: string; after: string }[] = [];
+  if (sectionId !== null) {
+    const repeats = params.records
+      .filter((r) => existingSet.has(r.student_id))
+      .map((r) => ({
+        student_id: r.student_id,
+        status: r.status,
+        minutes_late: r.status === "late" ? (r.minutes_late ?? 0) : null,
+        reason: r.reason ?? null,
+      }));
+    if (repeats.length > 0) {
+      const changed = await tx<{ student_id: string; before: string; after: string }[]>`
+        WITH wanted AS (
+          SELECT x.student_id, x.status::app.attendance_status AS status,
+                 x.minutes_late::smallint AS minutes_late, x.reason
+          FROM jsonb_to_recordset(${tx.json(repeats)}::jsonb)
+            AS x(student_id uuid, status text, minutes_late smallint, reason text)
+        ),
+        previous AS (
+          SELECT record.id, record.created_at, record.status
+          FROM app.attendance_records AS record
+          JOIN wanted ON wanted.student_id = record.student_id
+          WHERE record.school_id = ${schoolId}::uuid
+            AND record.attendance_session_id = ${params.attendance_session_id}::uuid
+            AND record.session_created_at = ${session.created_at}::timestamptz
+        )
+        UPDATE app.attendance_records AS record
+        SET status = wanted.status,
+            minutes_late = wanted.minutes_late,
+            reason = wanted.reason,
+            recorded_by_user_id = ${userId}::uuid,
+            updated_at = CURRENT_TIMESTAMP
+        FROM wanted, previous
+        WHERE record.school_id = ${schoolId}::uuid
+          AND record.attendance_session_id = ${params.attendance_session_id}::uuid
+          AND record.session_created_at = ${session.created_at}::timestamptz
+          AND record.student_id = wanted.student_id
+          AND previous.id = record.id
+          AND previous.created_at = record.created_at
+          AND (record.status, record.minutes_late, record.reason)
+              IS DISTINCT FROM (wanted.status, wanted.minutes_late, wanted.reason)
+        RETURNING record.student_id, previous.status::text AS before, record.status::text AS after
+      `;
+      changedRecords = [...changed];
+    }
+  }
+
   // 7. Single multi-row INSERT for records that don't yet exist.
   if (newRecords.length > 0) {
     const insertable = newRecords.map((r) => ({
@@ -770,10 +859,26 @@ export async function recordAttendanceBatch(
       })),
     },
   });
+  if (changedRecords.length > 0) {
+    await emitAuditLog(tx, {
+      action: "update",
+      targetTable: "attendance_records",
+      targetId: params.attendance_session_id,
+      oldValues: {
+        records: changedRecords.map((r) => ({ student_id: r.student_id, status: r.before })),
+      },
+      newValues: {
+        session_status: session.status,
+        section_id: sectionId,
+        records: changedRecords.map((r) => ({ student_id: r.student_id, status: r.after })),
+      },
+    });
+  }
 
   return {
     records: allRows.map(parseRecordRow),
     created_count: newRecords.length,
+    updated_count: changedRecords.length,
     session_date: session.session_date,
   };
 }
