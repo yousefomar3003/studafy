@@ -7,6 +7,15 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { PortalBackLink, PortalBackProvider } from "../../../layouts/portal/PortalBackLink";
 import { AuthProvider, createSessionStore } from "../../../lib/auth";
+import {
+  AMAL_CUMULATIVE,
+  AMAL_MATH,
+  AMAL_OVERALL,
+  AMAL_YEAR,
+  BADR_MATH,
+  BADR_OVERALL,
+  CARIM_SO_FAR,
+} from "../academic-setup/grade-display-fixtures";
 
 import type { SessionTokens } from "../../../lib/auth";
 import type { ComponentType } from "react";
@@ -309,6 +318,10 @@ let studentRecords = recordsFor("student", null);
 let transcripts: (typeof TRANSCRIPT)[] = [];
 /** The document GET /api/grading/transcripts/{transcriptId} answers with (TRANSCRIPT when null). */
 let transcriptDocument: unknown = null;
+/** The student's finalized results ([RESULT] when null). */
+let studentResults: unknown[] | null = null;
+/** What issuing a transcript would cover (TRANSCRIPT_READY when null). */
+let transcriptReadiness: unknown = null;
 
 interface RequestInit {
   params?: { path?: Record<string, string> };
@@ -422,7 +435,7 @@ const getMock = mock((path: string, _init?: RequestInit) => {
     return Promise.resolve<unknown>({ data: recordsFor("parent", "Al Noor Clinic") });
   }
   if (path === "/api/grading/students/{studentId}/results") {
-    return Promise.resolve<unknown>({ data: { results: [RESULT] } });
+    return Promise.resolve<unknown>({ data: { results: studentResults ?? [RESULT] } });
   }
   if (path === "/api/grading/students/{studentId}/certificates") {
     return Promise.resolve<unknown>({ data: { certificates: [CERTIFICATE] } });
@@ -433,9 +446,10 @@ const getMock = mock((path: string, _init?: RequestInit) => {
   if (path === "/api/grading/students/{studentId}/transcript-readiness") {
     return Promise.resolve<unknown>({
       data:
-        transcripts.length > 0
+        transcriptReadiness ??
+        (transcripts.length > 0
           ? { ...TRANSCRIPT_READY, state: "issued", current_transcript_id: "transcript-1" }
-          : TRANSCRIPT_READY,
+          : TRANSCRIPT_READY),
     });
   }
   if (path === "/api/grading/students/{studentId}/transcripts") {
@@ -539,6 +553,8 @@ afterEach(() => {
   studentRecords = recordsFor("student", null);
   transcripts = [];
   transcriptDocument = null;
+  studentResults = null;
+  transcriptReadiness = null;
   getMock.mockClear();
   putMock.mockClear();
   postMock.mockClear();
@@ -867,5 +883,110 @@ describe("Principal > Students", () => {
         "No cumulative GPA: the years use different GPA scales (2024–2025: out of 4, 2025–2026: out of 5), so their points can't be averaged.",
       ),
     ).toBeTruthy();
+  });
+
+  describe("grades follow the academic setup (plan item 12)", () => {
+    // The conformance school: out of 20, 3 decimals rounded down, Distinction / Merit / Pass /
+    // Below, a 60% pass mark. RESULT's raw numbers would show as 84.5% and "B+" without a display.
+    const withDisplay = (
+      id: string,
+      term: string,
+      display: unknown,
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      ...RESULT,
+      finalization_id: id,
+      term_id: `term-${id}`,
+      term_name: term,
+      result: { ...RESULT.result, subjects_failed: 0, display, ...overrides },
+    });
+
+    test("the results show the setup's text and letter, a fail as failing, so far as provisional", async () => {
+      studentResults = [
+        withDisplay("fin-amal", "Term 1", AMAL_OVERALL),
+        withDisplay("fin-badr", "Term 2", BADR_OVERALL, { academic_status: "retained" }),
+        withDisplay("fin-carim", "Term 3", CARIM_SO_FAR, { academic_status: "incomplete" }),
+      ];
+      await renderAsPrincipal("/portal/principal/students/student-1");
+
+      const results = await screen.findByRole("region", { name: "Results" });
+      const amal = (await within(results).findByText("14.958 / 20")).closest("tr")!;
+      expect(within(amal).getByText("74.791%")).toBeTruthy();
+      expect(within(amal).getByText("Merit")).toBeTruthy();
+      expect(within(amal).queryByText("B+")).toBeNull();
+      expect(within(amal).queryByText("84.5%")).toBeNull();
+
+      const badr = within(results).getByText("11.843 / 20");
+      expect(badr.closest(".ag-grade")!.getAttribute("data-tone")).toBe("danger");
+      expect(within(badr.closest("tr")!).getByText("Below")).toBeTruthy();
+
+      const carim = within(results).getByText("12.5 / 20").closest(".ag-grade") as HTMLElement;
+      expect(within(carim).getByText("so far")).toBeTruthy();
+    });
+
+    test("a result without a display reads as before", async () => {
+      await renderAsPrincipal("/portal/principal/students/student-1");
+
+      const results = await screen.findByRole("region", { name: "Results" });
+      expect(await within(results).findByText("84.5%")).toBeTruthy();
+      expect(within(results).getByText("B+")).toBeTruthy();
+      expect(results.querySelector(".ag-grade")).toBeNull();
+    });
+
+    test("the transcript readiness shows the cumulative average in the grade's format", async () => {
+      transcriptReadiness = {
+        ...TRANSCRIPT_READY,
+        cumulative: { ...TRANSCRIPT_READY.cumulative, display: AMAL_CUMULATIVE },
+      };
+      await renderAsPrincipal("/portal/principal/students/student-1");
+
+      const panel = await screen.findByRole("region", { name: "Transcript" });
+      expect(await within(panel).findByText("16.302 / 20")).toBeTruthy();
+      expect(within(panel).getByText("81.51%")).toBeTruthy();
+      expect(within(panel).queryByText("81.25%")).toBeNull();
+    });
+
+    test("the transcript prints subjects, years and the cumulative average as the setup shows them", async () => {
+      const [year] = TRANSCRIPT_CONTENT.years;
+      const [math] = year!.subjects;
+      transcriptDocument = {
+        ...TRANSCRIPT,
+        content: {
+          ...TRANSCRIPT_CONTENT,
+          years: [
+            {
+              ...year!,
+              subjects: [
+                { ...math!, display: AMAL_MATH },
+                { ...math!, code: "PHY", name: "Physics", grade_label: "C", display: BADR_MATH },
+              ],
+              overall: { ...year!.overall, display: { ...year!.overall.display, ...AMAL_YEAR } },
+            },
+          ],
+          cumulative: { ...TRANSCRIPT_CONTENT.cumulative, display: AMAL_CUMULATIVE },
+        },
+      };
+      await renderAsPrincipal("/portal/principal/students/student-1/transcripts/transcript-1");
+
+      const document = await screen.findByRole("article", { name: "Academic Transcript" });
+      const mathRow = within(document)
+        .getByRole("rowheader", { name: "Mathematics" })
+        .closest("tr")!;
+      expect(within(mathRow).getByText("15.5 / 20")).toBeTruthy();
+      expect(within(mathRow).getByText("77.5%")).toBeTruthy();
+      expect(within(mathRow).getByText("Merit")).toBeTruthy();
+      expect(within(mathRow).queryByText("90%")).toBeNull();
+
+      const physics = within(document).getByRole("rowheader", { name: "Physics" }).closest("tr")!;
+      const failing = within(physics).getByText("11.125 / 20");
+      expect(failing.closest(".ag-grade")!.getAttribute("data-tone")).toBe("danger");
+      expect(within(physics).getByText("Below")).toBeTruthy();
+
+      const overall = within(document).getByText("Overall grade").closest("div")!;
+      expect(within(overall).getByText("Merit")).toBeTruthy();
+      // The year's result and the cumulative average, both out of 20 as the setup gives them.
+      expect(within(document).getAllByText("16.302 / 20")).toHaveLength(2);
+      expect(within(document).queryByText("18 / 20")).toBeNull();
+    });
   });
 });
