@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design/kit/kit.dart';
+import '../../application/teacher_attendance_providers.dart';
 import '../../application/teacher_providers.dart';
 import '../../domain/teacher_home.dart';
 import 'take_attendance_button.dart';
@@ -52,6 +53,14 @@ class _SessionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A class whose grade takes attendance once a day has no subject register to take.
+    final daily =
+        ref
+            .watch(teacherAttendanceTodayProvider)
+            .value
+            ?.dailyClassIds
+            .contains(session.classId) ??
+        false;
     final visual = SubjectVisuals.of(
       session.classCode,
       fallbackKey: session.classId,
@@ -66,7 +75,13 @@ class _SessionRow extends ConsumerWidget {
       ),
       // Under the period rather than beside the code: "Attendance in progress" is too wide to
       // share the line without cutting the class code short.
-      footer: _AttendanceStatus(session: session),
+      footer: daily
+          ? AppStatusPill(
+              label: 'teacher.home.sessions.attendanceDaily'.tr(),
+              tone: AppTone.neutral,
+              icon: Icons.event_available_outlined,
+            )
+          : _AttendanceStatus(session: session),
       onTap: () => openTeacherRegister(
         context,
         ref,

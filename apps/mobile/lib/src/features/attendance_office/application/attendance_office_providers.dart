@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/api/auth_interceptor.dart';
 import '../../../core/api/error_mapping_interceptor.dart';
 import '../../../core/api/generated/models/attendance_record.dart';
@@ -11,6 +12,7 @@ import '../../../core/auth/auth_providers.dart';
 import '../../../core/di/app_providers.dart';
 import '../data/attendance_office_client.dart';
 import '../domain/attendance_office.dart';
+import '../domain/daily_attendance.dart';
 
 /// [AttendanceOfficeClient] on its own [Dio], wired identically to `createApiClient` — same base
 /// URL, bearer injection (with 401 recovery) and [ErrorMappingInterceptor].
@@ -193,3 +195,146 @@ final officeRegisterProvider =
         records: records,
       );
     });
+
+// ---------------------------------------------------------------------------
+// Daily attendance (000280): settings, the day's plan, section registers
+// ---------------------------------------------------------------------------
+
+/// `GET /api/attendance/settings`. A 403/404 (a role or server without the endpoint) reads as the
+/// legacy per-subject, always-open behaviour so the per-subject screens keep working; any other
+/// failure is an error.
+final attendanceSettingsProvider = FutureProvider<AttendanceSettingsInfo>((
+  ref,
+) async {
+  ref.watch(authStatusProvider);
+  try {
+    return await ref.watch(attendanceOfficeClientProvider).getSettings();
+  } on DioException catch (error) {
+    if (_isMissing(error)) return AttendanceSettingsInfo.legacy;
+    rethrow;
+  }
+});
+
+/// The school's local today: the server's, else the device's.
+final schoolTodayProvider = Provider<DateTime>((ref) {
+  return ref.watch(attendanceSettingsProvider).value?.today ??
+      dateOnly(DateTime.now());
+});
+
+/// Which kind of register each grade takes on [date], whether the school is open, the daily
+/// sections the caller may take, and (only for per-grade modes) each section's grade.
+///
+/// A purely per-subject day costs two small reads (settings, calendar) and never touches the
+/// daily endpoints.
+final attendanceDayProvider = FutureProvider.family<AttendanceDay, DateTime>((
+  ref,
+  date,
+) async {
+  final client = ref.watch(attendanceOfficeClientProvider);
+  final settings = await ref.watch(attendanceSettingsProvider.future);
+
+  SchoolCalendarDay? calendar;
+  try {
+    calendar = await client.getCalendarDay(date);
+  } on DioException catch (error) {
+    if (!_isMissing(error)) rethrow;
+  }
+
+  final defaultMode = calendar?.mode ?? settings.mode;
+  final gradeModes = calendar?.gradeModes ?? settings.gradeModes;
+  final usesDaily =
+      defaultMode == AttendanceMode.daily ||
+      gradeModes.values.contains(AttendanceMode.daily);
+  if (!usesDaily) {
+    return AttendanceDay(
+      date: date,
+      defaultMode: defaultMode,
+      isSchoolDay: calendar?.isSchoolDay ?? true,
+      schoolDaysEnforced: settings.schoolDaysEnforced,
+      gradeModes: gradeModes,
+    );
+  }
+
+  final sectionsFuture = client.listDaySections(date);
+  // Only per-grade modes need a subject class's grade. Best-effort: a class whose grade is
+  // unknown follows the school-wide mode.
+  final gradesFuture = gradeModes.isEmpty
+      ? Future.value(const <String, SectionGrade>{})
+      : client.listSectionGrades().catchError(
+          (Object _) => const <String, SectionGrade>{},
+        );
+  final sections = await sectionsFuture;
+  final grades = await gradesFuture;
+  return AttendanceDay(
+    date: date,
+    defaultMode: defaultMode,
+    isSchoolDay: calendar?.isSchoolDay ?? sections.isSchoolDay,
+    schoolDaysEnforced: settings.schoolDaysEnforced,
+    gradeModes: gradeModes,
+    dailySections: sections.sections,
+    sectionGrades: grades,
+  );
+});
+
+/// The office's day list for the chosen date: closed, the per-subject class list (unchanged), or
+/// daily sections and subject classes grouped by grade.
+final officeDayProvider = FutureProvider<OfficeDayView>((ref) async {
+  final date = ref.watch(registerDateProvider);
+  final day = await ref.watch(attendanceDayProvider(date).future);
+  if (day.isClosed) return const OfficeDayClosed();
+  final classes = await ref.watch(officeRegistersProvider.future);
+  if (!day.usesDaily) return OfficeDayPerSubject(classes);
+  return OfficeDayGrouped(groupOfficeDay(day, classes));
+});
+
+final sectionRosterProvider =
+    FutureProvider.family<List<RosterStudent>, String>((ref, sectionId) {
+      ref.watch(authStatusProvider);
+      return ref
+          .watch(attendanceOfficeClientProvider)
+          .listSectionRoster(sectionId);
+    });
+
+/// Identifies one daily register: a section on a date.
+typedef SectionRegisterScope = ({String sectionId, DateTime date});
+
+final dailyRegisterProvider =
+    FutureProvider.family<DailyRegister?, SectionRegisterScope>((ref, scope) {
+      return ref
+          .watch(attendanceOfficeClientProvider)
+          .findDailyRegister(sectionId: scope.sectionId, date: scope.date);
+    });
+
+final dailyRegisterRecordsProvider =
+    FutureProvider.family<List<AttendanceRecord>, String>((ref, registerId) {
+      return ref
+          .watch(attendanceOfficeClientProvider)
+          .listDailyRegisterRecords(registerId);
+    });
+
+/// The roster, the day's register and its records for one section.
+final sectionRegisterProvider =
+    FutureProvider.family<SectionRegisterData, SectionRegisterScope>((
+      ref,
+      scope,
+    ) async {
+      final rosterFuture = ref.watch(
+        sectionRosterProvider(scope.sectionId).future,
+      );
+      final registerFuture = ref.watch(dailyRegisterProvider(scope).future);
+      final roster = await rosterFuture;
+      final register = await registerFuture;
+      final records = register == null
+          ? const <AttendanceRecord>[]
+          : await ref.watch(dailyRegisterRecordsProvider(register.id).future);
+      return SectionRegisterData(
+        roster: roster,
+        register: register,
+        records: records,
+      );
+    });
+
+bool _isMissing(DioException error) {
+  final status = error.apiError?.status ?? error.response?.statusCode;
+  return status == 403 || status == 404;
+}
