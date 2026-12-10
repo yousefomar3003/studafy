@@ -10,6 +10,11 @@
  * link-driven WHERE cannot widen what a parent sees.
  */
 
+import { classworkDisplays } from "@studafy/grades-reporting";
+
+import { effectiveMarkDisplay, loadSubjectDisplayContexts } from "../grading/display-service";
+
+import type { GradeDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 export type MarkStatus = "graded" | "absent" | "excused" | "not_applicable";
@@ -29,6 +34,11 @@ export interface RecentGradeItem {
   score: number | null;
   max_score: number;
   descriptor_label: string | null;
+  /**
+   * Ready to show under the academic setup: an exam's counted attempt (retake policy applied), a
+   * classwork grade with the setup's letter for the student's grade and subject.
+   */
+  display: GradeDisplay;
 }
 
 const STUDENT_NAME_SQL = `concat_ws(' ', s.first_name, s.middle_name, s.last_name)`;
@@ -47,6 +57,16 @@ interface Row {
   score: string | null;
   max_score: string;
   descriptor_label: string | null;
+  /** Exams: the subject configuration, category kind, descriptor flag and the original attempt. */
+  config_id: string | null;
+  category_kind: string | null;
+  descriptor_not_achieved: boolean | null;
+  original_status: MarkStatus | null;
+  original_score: string | null;
+  /** Assignments: the academic setup's keys and the gradebook's scheme. */
+  subject_id: string | null;
+  term_id: string | null;
+  grading_scheme_id: string | null;
 }
 
 /**
@@ -68,7 +88,10 @@ async function recentExamMarks(
              assessment.name, subject.name AS subject_name, term.name AS term_name,
              LEAST(sheet.decided_at, release_row.decided_at) AS released_at,
              mark.attempt, mark.status, mark.score, assessment.max_marks AS max_score,
-             descriptor.label AS descriptor_label
+             descriptor.label AS descriptor_label, config.id AS config_id,
+             category.kind AS category_kind, descriptor.not_achieved AS descriptor_not_achieved,
+             original.status AS original_status, original.score AS original_score,
+             NULL::uuid AS subject_id, NULL::uuid AS term_id, NULL::uuid AS grading_scheme_id
       FROM app.parent_child_links AS link
       JOIN app.students AS s ON s.id = link.student_id AND s.school_id = link.school_id
       JOIN app.student_marks AS mark
@@ -79,6 +102,14 @@ async function recentExamMarks(
         ON assessment.id = mark.assessment_id AND assessment.school_id = mark.school_id
       JOIN app.subject_configs AS config
         ON config.id = assessment.subject_config_id AND config.school_id = assessment.school_id
+      JOIN app.subject_config_categories AS category
+        ON category.id = assessment.category_id AND category.school_id = assessment.school_id
+      LEFT JOIN app.student_marks AS original
+        ON original.school_id = mark.school_id
+       AND original.student_id = mark.student_id
+       AND original.assessment_id = mark.assessment_id
+       AND original.attempt = 1
+       AND mark.attempt = 2
       JOIN app.student_sections AS placement
         ON placement.student_id = mark.student_id
        AND placement.academic_year_id = assessment.academic_year_id
@@ -122,7 +153,21 @@ async function recentAssignmentGrades(
            ${tx.unsafe(STUDENT_NAME_SQL)} AS student_name,
            g.label AS name, co.name AS subject_name, NULL::text AS term_name,
            gs.published_at AS released_at, 1 AS attempt, 'graded' AS status,
-           g.score, g.max_score, NULL::text AS descriptor_label
+           g.score, g.max_score, NULL::text AS descriptor_label, NULL::uuid AS config_id,
+           NULL::text AS category_kind, NULL::boolean AS descriptor_not_achieved,
+           NULL::text AS original_status, NULL::numeric AS original_score,
+           co.subject_id, c.term_id,
+           COALESCE(
+             gb.grading_scheme_id,
+             (
+               SELECT scheme.id
+               FROM app.grading_schemes AS scheme
+               WHERE scheme.school_id = gs.school_id
+                 AND scheme.term_id = c.term_id
+               ORDER BY scheme.version DESC
+               LIMIT 1
+             )
+           ) AS grading_scheme_id
     FROM app.parent_child_links AS link
     JOIN app.students AS s ON s.id = link.student_id AND s.school_id = link.school_id
     JOIN app.grade_submissions AS gs
@@ -141,7 +186,7 @@ async function recentAssignmentGrades(
   `;
 }
 
-function toItem(kind: RecentGradeItem["kind"], row: Row): RecentGradeItem {
+function toItem(kind: RecentGradeItem["kind"], row: Row, display: GradeDisplay): RecentGradeItem {
   return {
     kind,
     id: row.id,
@@ -157,7 +202,45 @@ function toItem(kind: RecentGradeItem["kind"], row: Row): RecentGradeItem {
     score: row.score === null ? null : Number(row.score),
     max_score: Number(row.max_score),
     descriptor_label: row.descriptor_label,
+    display,
   };
+}
+
+const num = (value: string | null): number | null => (value === null ? null : Number(value));
+
+/** Exam marks ready to show: the attempt that counts under the subject's retake policy. */
+async function examDisplays(
+  tx: TransactionSql,
+  schoolId: string,
+  rows: readonly Row[],
+): Promise<GradeDisplay[]> {
+  const contexts = await loadSubjectDisplayContexts(
+    tx,
+    schoolId,
+    rows.flatMap((row) => (row.config_id ? [row.config_id] : [])),
+  );
+  return rows.map((row) => {
+    const context = contexts.get(row.config_id!)!;
+    const latest = {
+      attempt: Number(row.attempt),
+      status: row.status,
+      score: num(row.score),
+      descriptorLabel: row.descriptor_label,
+      descriptorNotAchieved: row.descriptor_not_achieved,
+    };
+    return effectiveMarkDisplay(
+      context,
+      {
+        id: row.id,
+        name: row.name,
+        maxMarks: Number(row.max_score),
+        categoryKind: row.category_kind ?? "",
+      },
+      row.original_status === null
+        ? [latest]
+        : [{ attempt: 1, status: row.original_status, score: num(row.original_score) }, latest],
+    );
+  });
 }
 
 /**
@@ -172,9 +255,22 @@ export async function listRecentChildGrades(
 ): Promise<RecentGradeItem[]> {
   const exams = await recentExamMarks(tx, schoolId, parentUserId, limit);
   const assignments = await recentAssignmentGrades(tx, schoolId, parentUserId, limit);
+  const examShown = await examDisplays(tx, schoolId, exams);
+  const assignmentShown = await classworkDisplays(
+    tx,
+    schoolId,
+    assignments.map((row) => ({
+      student_id: row.student_id,
+      subject_id: row.subject_id!,
+      term_id: row.term_id!,
+      grading_scheme_id: row.grading_scheme_id,
+      score: num(row.score),
+      max_score: Number(row.max_score),
+    })),
+  );
   const items = [
-    ...exams.map((row) => toItem("exam", row)),
-    ...assignments.map((row) => toItem("assignment", row)),
+    ...exams.map((row, index) => toItem("exam", row, examShown[index]!)),
+    ...assignments.map((row, index) => toItem("assignment", row, assignmentShown[index]!.display)),
   ];
   // Array.prototype.sort is stable, so ties keep exams first and each query's own order.
   items.sort((a, b) => Date.parse(b.released_at) - Date.parse(a.released_at));

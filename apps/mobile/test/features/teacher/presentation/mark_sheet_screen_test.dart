@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/localization/app_locales.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/teacher/application/mark_sheet_providers.dart';
 import 'package:studafy_mobile/src/features/teacher/domain/mark_sheet.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/assessment_marks_screen.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/grading_assignments_screen.dart';
+import 'package:studafy_mobile/src/features/student/presentation/widgets/status_pill.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/mark_sheet_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
 import '../mark_sheet_fixtures.dart';
@@ -266,6 +269,109 @@ void main() {
         tester.element(find.byType(MarkSheetScreen)),
       );
       expect(direction, TextDirection.rtl);
+    });
+  });
+
+  group('MarkSheetScreen with the server display (setup conformance)', () {
+    AppStatusPill pillWith(WidgetTester tester, String text) =>
+        tester.widget<AppStatusPill>(
+          find.ancestor(
+            of: find.text(text).first,
+            matching: find.byType(AppStatusPill),
+          ),
+        );
+
+    testWidgets('shows each result exactly as sent, with the setup letter', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        FakeMarkSheetClient(MarkSheet.fromJson(markSheetWithDisplaysJson())),
+      );
+
+      // Lina: the server's text and letter, not the raw 85.5% / "A".
+      expect(find.text('14.958 / 20'), findsOneWidget);
+      // Lina's letter, and Omar's on his provisional result.
+      expect(find.text('Merit'), findsNWidgets(2));
+      expect(find.text('Pass'), findsOneWidget);
+      expect(find.text('85.5% · A'), findsNothing);
+      expect(pillWith(tester, '14.958 / 20').tone, AppTone.success);
+
+      // Omar: provisional, marked "so far", never worded from the raw 72.5%.
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsOneWidget);
+      expect(find.text('Incomplete'), findsOneWidget);
+      expect(find.text('Provisional: 72.5%'), findsNothing);
+    });
+
+    testWidgets('a failing result is red and says Fail', (tester) async {
+      await _pump(
+        tester,
+        FakeMarkSheetClient(
+          MarkSheet.fromJson(
+            markSheetWithDisplaysJson(linaPreview: badrOverallT1Json),
+          ),
+        ),
+      );
+
+      expect(find.text('11.843 / 20'), findsOneWidget);
+      expect(find.text('Below'), findsOneWidget);
+      expect(pillWith(tester, '11.843 / 20').tone, AppTone.danger);
+      final fail = tester.widget<StatusPill>(
+        find.widgetWithText(StatusPill, 'Fail'),
+      );
+      expect(fail.tone, StatusPillTone.danger);
+    });
+
+    testWidgets('a student\'s marks and terms show the server\'s text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        FakeMarkSheetClient(MarkSheet.fromJson(markSheetWithDisplaysJson())),
+      );
+
+      // Term 2 is the open period (Term 1 first in sequence): switch to Term 1 for Quiz 1.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Term 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lina Haddad'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('17 / 20'), findsOneWidget);
+      expect(find.text('Distinction'), findsOneWidget);
+      expect(find.text('15.5 / 20'), findsOneWidget);
+      expect(find.text('13.333 / 20'), findsOneWidget);
+      // The raw score next to it (18 / 20) is not what the screen prints.
+      expect(find.text('18.00 / 20.00'), findsNothing);
+      expect(find.text('18 / 20'), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Omar Saleh'));
+      await tester.pumpAndSettle();
+      expect(find.text('23 / 40'), findsOneWidget);
+      expect(pillWith(tester, '23 / 40').tone, AppTone.danger);
+    });
+
+    testWidgets('in Arabic the result stays left to right with حتى الآن', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        FakeMarkSheetClient(MarkSheet.fromJson(markSheetWithDisplaysJson())),
+        locale: const Locale('ar'),
+      );
+
+      expect(
+        Directionality.of(tester.element(find.byType(MarkSheetScreen))),
+        TextDirection.rtl,
+      );
+      expect(find.text('حتى الآن'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text('16.625 / 20'))),
+        TextDirection.ltr,
+      );
+      expect(find.text('Merit'), findsWidgets);
     });
   });
 

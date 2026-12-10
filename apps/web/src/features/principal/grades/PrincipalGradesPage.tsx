@@ -29,23 +29,12 @@ function assessmentColumns(submissions: readonly GradeSubmission[]) {
   return [...columns].map(([label, maxScore]) => ({ label, maxScore }));
 }
 
-/** Weighted percentage over the assessments that have a score; null when nothing is graded yet. */
-export function weightedAverage(submission: GradeSubmission): number | null {
-  let earned = 0;
-  let weight = 0;
-  for (const grade of submission.grades) {
-    if (grade.score === null || grade.max_score <= 0) continue;
-    earned += (grade.score / grade.max_score) * grade.weight;
-    weight += grade.weight;
-  }
-  return weight > 0 ? (earned / weight) * 100 : null;
-}
-
 /**
  * Grades overview (`/portal/principal/grades`): one class's gradebook for the chosen term, read-only
- * — scores per assessment, each student's weighted average, and where their submission sits in the
- * draft → submitted → approved/published workflow. Approving and rejecting happen on the shared
- * approvals queue, linked from the pending count.
+ * — scores per assessment, and where each submission sits in the draft → submitted →
+ * approved/published workflow. Approving and rejecting happen on the shared approvals queue, linked
+ * from the pending count. No average is worked out here: averages, letters and pass/fail come from
+ * the academic setup's official results, linked above the table.
  */
 export default function PrincipalGradesPage() {
   const { t } = useTranslation();
@@ -75,6 +64,12 @@ export default function PrincipalGradesPage() {
     <>
       <h1>{t("principal.grades.title")}</h1>
       <p>{t("principal.grades.description")}</p>
+      <p>
+        {t("principal.grades.officialResults")}{" "}
+        <Link to="/portal/principal/academic-setup/results">
+          {t("principal.grades.officialResultsLink")}
+        </Link>
+      </p>
 
       <div className="principal-school__filters">
         <TermPicker selection={selection} />
@@ -112,12 +107,11 @@ export default function PrincipalGradesPage() {
                 {column.label} ({formatNumber(column.maxScore)})
               </Table.HeaderCell>
             ))}
-            <Table.HeaderCell>{t("principal.grades.columns.average")}</Table.HeaderCell>
             <Table.HeaderCell>{t("principal.grades.columns.status")}</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
         <Table.Body
-          columnCount={columns.length + 3}
+          columnCount={columns.length + 2}
           loading={selection.isPending || classes.isPending || gradebook.isPending}
           empty={
             gradebook.isError
@@ -129,7 +123,6 @@ export default function PrincipalGradesPage() {
         >
           {submissions.map((submission) => {
             const scores = new Map(submission.grades.map((grade) => [grade.label, grade.score]));
-            const average = weightedAverage(submission);
             return (
               <Table.Row key={submission.id}>
                 <Table.Cell>{nameById.get(submission.student_id) ?? "—"}</Table.Cell>
@@ -141,11 +134,6 @@ export default function PrincipalGradesPage() {
                     </Table.Cell>
                   );
                 })}
-                <Table.Cell>
-                  {average === null
-                    ? "—"
-                    : formatNumber(average / 100, { style: "percent", maximumFractionDigits: 1 })}
-                </Table.Cell>
                 <Table.Cell>{t(`principal.grades.status.${submission.status}`)}</Table.Cell>
               </Table.Row>
             );

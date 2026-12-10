@@ -68,18 +68,22 @@ describe("SetupGuidePage", () => {
     await renderPage(["ORG_ADMIN", "PRINCIPAL"]);
 
     const admin = await screen.findByRole("region", { name: "School admin" });
-    expect(admin.textContent).toContain("4 of 10 done");
+    expect(admin.textContent).toContain("4 of 11 done");
     const principal = section("Principal");
     expect(principal.textContent).toContain("1 of 9 done");
-    expect(section("Overall progress").textContent).toContain("5 of 19 done");
+    expect(section("Overall progress").textContent).toContain("5 of 20 done");
 
     const bar = within(admin).getByRole("progressbar");
     expect(bar.getAttribute("aria-valuenow")).toBe("4");
-    expect(bar.getAttribute("aria-valuemax")).toBe("10");
+    expect(bar.getAttribute("aria-valuemax")).toBe("11");
   });
 
   test("puts the next step first, with a Continue button to its page", async () => {
-    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
+    current = progressFixture(["ORG_ADMIN"], {
+      school_profile: "done",
+      academic_year: "done",
+      attendance_settings: "done",
+    });
     await renderPage();
 
     const next = await screen.findByRole("region", {
@@ -104,7 +108,11 @@ describe("SetupGuidePage", () => {
   });
 
   test("each step, and the next step, links to its help article", async () => {
-    current = progressFixture(["ORG_ADMIN"], { school_profile: "done", academic_year: "done" });
+    current = progressFixture(["ORG_ADMIN"], {
+      school_profile: "done",
+      academic_year: "done",
+      attendance_settings: "done",
+    });
     await renderPage();
 
     const next = await screen.findByRole("region", {
@@ -134,8 +142,8 @@ describe("SetupGuidePage", () => {
     const items = within(admin).getAllByRole("listitem");
     expect(items[0]!.textContent).toContain("✓");
     expect(items[0]!.textContent).toContain("Done");
-    expect(items[7]!.textContent).toContain("Not needed");
-    expect(items[8]!.textContent).toContain("To do");
+    expect(items[8]!.textContent).toContain("Not needed");
+    expect(items[9]!.textContent).toContain("To do");
   });
 
   test("lists the school admin's steps in the approved order", async () => {
@@ -148,6 +156,7 @@ describe("SetupGuidePage", () => {
     expect(titles).toEqual([
       "Set up the school profile",
       "Create and start the school year",
+      "Choose school days and how attendance is taken",
       "Add grades and sections, or import them from Excel",
       "Add teachers and staff",
       "Publish a record template",
@@ -163,6 +172,7 @@ describe("SetupGuidePage", () => {
     const before = [
       "school_profile",
       "academic_year",
+      "attendance_settings",
       "grades_sections",
       "teachers_staff",
       "records",
@@ -239,7 +249,7 @@ describe("SetupGuidePage", () => {
       });
     });
     expect((await screen.findByRole("region", { name: "School admin" })).textContent).toContain(
-      "1 of 10 done",
+      "1 of 11 done",
     );
     // A required step has no skip button.
     expect(
@@ -259,7 +269,7 @@ describe("SetupGuidePage", () => {
       });
     });
     await waitFor(() => {
-      expect(section("School admin").textContent).toContain("0 of 10 done");
+      expect(section("School admin").textContent).toContain("0 of 11 done");
     });
   });
 
@@ -345,7 +355,7 @@ describe("SetupGuidePage", () => {
     expect(await screen.findByRole("heading", { name: "Your school is set up" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Every step is done");
     expect(screen.queryByRole("link", { name: /^(Start|Continue)$/ })).toBeNull();
-    expect(section("Overall progress").textContent).toContain("10 of 10 done");
+    expect(section("Overall progress").textContent).toContain("11 of 11 done");
   });
 
   test("shows the steps in Arabic when the interface is in Arabic", async () => {

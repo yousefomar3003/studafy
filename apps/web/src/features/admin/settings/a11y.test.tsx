@@ -13,8 +13,8 @@ import type { ComponentType } from "react";
 
 /**
  * Automated accessibility audit for the settings hub
- * — one render per representative state (the page at rest, and the grading-scheme confirm dialog open,
- * since a Modal's focus trap and labelling are exactly the kind of thing axe catches).
+ * — one render per representative state (the page at rest, and the discipline-visibility confirm
+ * dialog open, since a Modal's focus trap and labelling are exactly the kind of thing axe catches).
  */
 
 const USER_ID = "user-1";
@@ -129,15 +129,16 @@ describe("settings feature accessibility", () => {
     await expectNoA11yViolations(container);
   });
 
-  test("grading scheme confirm dialog open", async () => {
+  test("discipline visibility confirm dialog open", async () => {
     const { container } = await renderInMain(await loadPage());
     await screen.findByDisplayValue("Jamie Admin");
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Grading scheme" }));
-    fireEvent.click(screen.getByRole("option", { name: "Percentage (0-100%)" }));
-    const gradingCard = screen.getByRole("region", { name: "Grading scheme" });
-    fireEvent.click(gradingCard.querySelector("button[type=submit]")!);
-    await screen.findByRole("dialog", { name: "Change grading scheme?" });
+    fireEvent.click(
+      screen.getByLabelText("Parents can view their child's resolved discipline incidents"),
+    );
+    const alertsCard = screen.getByRole("region", { name: "Attendance alerts" });
+    fireEvent.click(alertsCard.querySelector("button[type=submit]")!);
+    await screen.findByRole("dialog", { name: "Show discipline incidents to parents?" });
 
     await expectNoA11yViolations(container);
   });

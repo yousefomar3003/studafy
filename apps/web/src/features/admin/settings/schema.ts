@@ -4,10 +4,9 @@ import { z } from "zod";
  * Client-side form schemas for the settings screens, each mirroring the request body its section
  * submits — `localeTimezoneSchema` / `attendanceAlertsSchema` against
  * `UpdateSchoolSettings` (apps/api/src/modules/tenancy/settings/schemas.ts), `profileSchema` against
- * `UpdateUserBody` (apps/api/src/modules/users/schemas.ts). Grading scheme has no schema of its own —
- * it's a closed `Select` over `GRADING_SCHEME_TYPES`, so there's no invalid state to reject client-side.
+ * `UpdateUserBody` (apps/api/src/modules/users/schemas.ts).
  *
- * `LOCALE_OPTIONS` / `GRADING_SCHEME_TYPES` mirror the onboarding setup wizard's copies
+ * `LOCALE_OPTIONS` mirrors the onboarding setup wizard's copy
  * (routes/onboarding-setup/schema.ts) rather than importing them — routes compose features, not the
  * reverse, and each feature owning its small enum mirror is the existing convention (see that file's
  * own header comment on `schoolProfileSchema`).
@@ -25,27 +24,6 @@ export const LOCALE_LABELS: Record<(typeof LOCALE_OPTIONS)[number], string> = {
   pt: "Português",
   de: "Deutsch",
 };
-
-export const GRADING_SCHEME_TYPES = [
-  "letter",
-  "percentage",
-  "gpa",
-  "numeric",
-  "pass_fail",
-] as const;
-
-/**
- * The schemes an admin can switch to from settings. GPA is no longer offered; it stays in
- * `GRADING_SCHEME_TYPES` only so a school already on it still renders (and keeps) its current value.
- */
-export const SELECTABLE_GRADING_SCHEME_TYPES = GRADING_SCHEME_TYPES.filter(
-  (scheme) => scheme !== "gpa",
-);
-
-/** Translation key for a grading scheme's display name, resolved with `t()` at render time. */
-export function gradingSchemeLabelKey(scheme: (typeof GRADING_SCHEME_TYPES)[number]): string {
-  return `adminSchool.settings.grading.schemes.${scheme}`;
-}
 
 // Mirrors apps/api/src/modules/tenancy/settings/schemas.ts's `timezoneSchema` exactly.
 const TIMEZONE_PATTERN = /^[A-Za-z]+\/[A-Za-z_]+$/;

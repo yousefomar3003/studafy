@@ -614,6 +614,13 @@ describeDb("subject coordinators", () => {
       average_percentage: 70,
       results: [{ term_id: null, average_percentage: 70, student_count: 1 }],
     });
+    // Plan item 12: the class averages ready to show in the grade's format (a percentage here),
+    // as aggregates with no pass/fail of their own.
+    const shown = expect.objectContaining({ format: "percentage", status: "none" });
+    expect(a!.display).toEqual(shown);
+    expect(a!.display).toMatchObject({ text: "90%" });
+    expect(b!.display).toMatchObject({ text: "70%" });
+    expect((b!.results as { display: unknown }[])[0]!.display).toMatchObject({ text: "70%" });
 
     // The science coordinator (every grade) sees science's sections only: 10A and 10B.
     const science = await call(

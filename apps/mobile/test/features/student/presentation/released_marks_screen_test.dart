@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/localization/app_locales.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/student/application/released_marks_providers.dart';
 import 'package:studafy_mobile/src/features/student/application/student_context_providers.dart';
@@ -11,6 +12,7 @@ import 'package:studafy_mobile/src/features/shell/application/shell_providers.da
 import 'package:studafy_mobile/src/features/shell/domain/shell_role.dart';
 import 'package:studafy_mobile/src/features/student/presentation/released_marks_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/fake_released_marks_client.dart';
 import '../../../support/wrap_with_localization.dart';
@@ -360,5 +362,150 @@ void main() {
     expect(find.text('Lina Haddad'), findsOneWidget);
     expect(find.text('Omar Haddad'), findsNothing);
     expect(find.text('17.5 / 20'), findsNWidgets(2));
+  });
+
+  group('marks follow the academic setup (display)', () {
+    // The conformance school: Amal's Quiz 1 (17 / 20, Distinction) and Badr's failing Exam 1
+    // (23 / 40, Below at a 60% pass mark), plus a retake whose provisional mark counts.
+    List<Map<String, Object?>> periods() => [
+      _period('t1', 'Term 1', [
+        _subject('Mathematics', [
+          _category('Quizzes', 'quiz', [
+            {
+              ..._assessment('Quiz 1', 20, [
+                {..._graded(17), 'display': amalQuizMarkJson},
+              ]),
+              'display': amalQuizMarkJson,
+              'released_at': '2026-01-20T09:00:00.000Z',
+            },
+          ]),
+          _category('Exams', 'exam', [
+            _assessment('Exam 1', 40, [
+              {..._graded(23), 'display': badrExamMarkJson},
+            ]),
+          ]),
+          _category('Projects', 'project', [
+            _assessment('Project', 20, [
+              {..._graded(16.625), 'display': amalMathProvisionalJson},
+            ]),
+          ]),
+        ]),
+      ]),
+    ];
+
+    Color pillColor(WidgetTester tester, String label) => tester
+        .widget<AppStatusPill>(find.widgetWithText(AppStatusPill, label).first)
+        .tone
+        .colorsOf(tester.element(find.byType(Scaffold).first))
+        .container;
+
+    testWidgets('shows the text and letter exactly as sent, tinted by tone', (
+      tester,
+    ) async {
+      await _pump(tester, FakeReleasedMarksClient(periods: periods()));
+
+      // In its row, and in the hero as the latest (and only dated) mark.
+      expect(find.text('17 / 20'), findsNWidgets(2));
+      expect(find.text('Distinction'), findsNWidgets(2));
+      expect(find.text('23 / 40'), findsOneWidget);
+      expect(find.text('Below'), findsOneWidget);
+      // A failing mark is red, a pass green: the server's tone, not the app's 85/70/50 bands.
+      expect(
+        tester
+            .widget<AppStatusPill>(
+              find.widgetWithText(AppStatusPill, '23 / 40'),
+            )
+            .tone,
+        AppTone.danger,
+      );
+      expect(
+        pillColor(tester, '23 / 40'),
+        AppTone.danger
+            .colorsOf(tester.element(find.byType(Scaffold).first))
+            .container,
+      );
+      expect(
+        tester
+            .widget<AppStatusPill>(
+              find.widgetWithText(AppStatusPill, '17 / 20').first,
+            )
+            .tone,
+        AppTone.success,
+      );
+      // The provisional mark is marked "so far".
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsOneWidget);
+      // Nothing rounded on the device: no "16.63".
+      expect(find.textContaining('16.63'), findsNothing);
+    });
+
+    testWidgets(
+      'in Arabic the mark stays left to right and "so far" is translated',
+      (tester) async {
+        await _pump(
+          tester,
+          FakeReleasedMarksClient(periods: periods()),
+          locale: const Locale('ar'),
+        );
+
+        expect(find.text('حتى الآن'), findsOneWidget);
+        for (final mark in tester.elementList(find.text('17 / 20'))) {
+          final text = mark.widget as Text;
+          expect(
+            text.textDirection ?? Directionality.of(mark),
+            TextDirection.ltr,
+          );
+        }
+        expect(find.text('Distinction'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a summary row shows the mark that counts, not the latest attempt',
+      (tester) async {
+        // The retake did worse and the school keeps the best: the server says 17 / 20 counts.
+        await _pump(
+          tester,
+          FakeReleasedMarksClient(
+            periods: [
+              _period('t1', 'Term 1', [
+                _subject('Mathematics', [
+                  _category('Quizzes', 'quiz', [
+                    {
+                      ..._assessment('Quiz 1', 20, [
+                        {..._graded(17), 'display': amalQuizMarkJson},
+                        {
+                          ..._graded(11, attempt: 2),
+                          'display': conformanceDisplayJson(
+                            text: '11 / 20',
+                            format: 'marks',
+                            value: 11,
+                            percentage: 55,
+                            label: 'Below',
+                            status: 'fail',
+                            tone: 'danger',
+                          ),
+                        },
+                      ]),
+                      'display': amalQuizMarkJson,
+                    },
+                  ]),
+                ]),
+              ]),
+            ],
+          ),
+        );
+
+        final hero = find.byKey(const ValueKey('released-marks-latest'));
+        expect(
+          find.descendant(of: hero, matching: find.text('17 / 20')),
+          findsOneWidget,
+        );
+        // Each attempt still has its own row with its own mark.
+        expect(find.text('11 / 20'), findsOneWidget);
+        expect(find.text('17 / 20'), findsNWidgets(2));
+      },
+    );
   });
 }

@@ -14,7 +14,9 @@ import {
 import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 import { hasPermission } from "../../middleware/authz";
+import { storedSubjectDisplay } from "../grading/display-service";
 
+import type { ConfigSnapshot } from "../grading/engine-config";
 import type { Role } from "@studafy/constants";
 import type {
   MinistryExportColumnDefinition,
@@ -693,6 +695,36 @@ interface ResultRow {
   percentage: string | null;
   grade_label: string | null;
   gpa: string | null;
+  /** Overall rows: the result in the grade's format and its maximum. */
+  result: string | null;
+  result_max: string | null;
+  /** Subject rows: the rules the result was finalized with. */
+  config_snapshot: ConfigSnapshot | null;
+  descriptive: boolean | null;
+}
+
+/**
+ * The row's result in the grade's chosen format and that format's maximum (plan item 12): the
+ * overall result as finalized, or a subject's result in the same format, worked out by the grading
+ * engine under the rules it was finalized with (an IB subject: its points out of the scale's
+ * highest). Null for an incomplete, exempt or descriptive result.
+ */
+function resultInFormat(row: ResultRow): { result: number | null; resultMax: number | null } {
+  if (row.config_snapshot === null) {
+    return { result: num(row.result), resultMax: num(row.result_max) };
+  }
+  const display = storedSubjectDisplay(row.config_snapshot, {
+    status: row.status as "complete" | "incomplete" | "exempt",
+    percentage: num(row.percentage),
+    grade_label: row.grade_label,
+    gpa_points: num(row.gpa),
+    passed: row.passed,
+    is_descriptive: row.descriptive === true,
+  });
+  if (display.format === "descriptor" || row.status !== "complete") {
+    return { result: null, resultMax: display.max };
+  }
+  return { result: display.value, resultMax: display.max };
 }
 
 /** Finalized results in section order, then by student name (and subject code per student). */
@@ -710,7 +742,9 @@ async function loadResults(
              st.last_name, to_char(st.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
              r.subject_id, sub.code AS subject_code, sub.name AS subject_name, r.status, r.passed,
              r.marks_obtained::text AS mark, r.max_marks::text AS max_mark,
-             r.percentage::text AS percentage, r.grade_label, r.gpa_points::text AS gpa
+             r.percentage::text AS percentage, r.grade_label, r.gpa_points::text AS gpa,
+             NULL::text AS result, NULL::text AS result_max, r.config_snapshot,
+             (r.breakdown ->> 'descriptive')::boolean AS descriptive
       FROM app.student_subject_results AS r
       JOIN app.result_finalizations AS f ON f.id = r.finalization_id AND f.school_id = r.school_id
       JOIN app.students AS st ON st.id = r.student_id AND st.school_id = r.school_id
@@ -727,7 +761,14 @@ async function loadResults(
            o.academic_status AS status, NULL::boolean AS passed,
            o.total_obtained::text AS mark, o.total_max::text AS max_mark,
            o.average_percentage::text AS percentage, o.grade_label,
-           CASE WHEN o.result_format = 'gpa' THEN o.result_value::text END AS gpa
+           CASE WHEN o.result_format = 'gpa' THEN o.result_value::text END AS gpa,
+           CASE
+             WHEN o.status <> 'complete' THEN NULL
+             WHEN o.result_format IS NULL THEN o.average_percentage::text
+             ELSE o.result_value::text
+           END AS result,
+           coalesce(o.result_scale_max, 100)::text AS result_max,
+           NULL::jsonb AS config_snapshot, NULL::boolean AS descriptive
     FROM app.student_overall_results AS o
     JOIN app.result_finalizations AS f ON f.id = o.finalization_id AND f.school_id = o.school_id
     JOIN app.students AS st ON st.id = o.student_id AND st.school_id = o.school_id
@@ -915,6 +956,7 @@ async function buildExport(
       percentage: num(row.percentage),
       gradeLabel: row.grade_label,
       gpa: num(row.gpa),
+      ...resultInFormat(row),
     };
   });
 

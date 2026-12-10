@@ -42,6 +42,7 @@ describe("SETUP_STEPS", () => {
     expect(stepsForRoles(["ORG_ADMIN"]).map((step) => step.id)).toEqual([
       "school_profile",
       "academic_year",
+      "attendance_settings",
       "grades_sections",
       "teachers_staff",
       "records",
@@ -53,6 +54,35 @@ describe("SETUP_STEPS", () => {
     ]);
     // The year step says the year has to be started, not only created.
     expect(findSetupStep("academic_year")?.title.en).toBe("Create and start the school year");
+  });
+
+  test("choosing school days and the attendance mode comes right after starting the year", () => {
+    const steps = stepsForRoles(["ORG_ADMIN"]);
+    const year = steps.findIndex((step) => step.id === "academic_year");
+    const attendance = steps[year + 1];
+    expect(attendance?.id).toBe("attendance_settings");
+    expect(attendance?.order).toBe(steps[year]!.order + 1);
+    expect(attendance?.title.en).toBe("Choose school days and how attendance is taken");
+    expect(attendance?.path).toBe("/portal/admin/settings");
+    expect(attendance?.skippable).toBe(false);
+  });
+
+  test("a school that had finished the old checklist keeps every tick and has one new step", () => {
+    const previouslyDone = [
+      "school_profile",
+      "academic_year",
+      "grades_sections",
+      "teachers_staff",
+      "records",
+      "students_parents",
+      "timetable",
+      "login_slips",
+      "first_announcement",
+    ];
+    const [admin] = summarize(previouslyDone, ["finance_access"], ["ORG_ADMIN"]);
+    expect(admin!.done).toBe(previouslyDone.length);
+    expect(admin!.skipped).toBe(1);
+    expect(admin!.nextStep?.id).toBe("attendance_settings");
   });
 
   test("the principal's and finance's orders are unchanged", () => {

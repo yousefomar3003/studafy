@@ -6,7 +6,12 @@ import { Link } from "react-router-dom";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { ClassRankLabel, CreditsEarned, ResultValue } from "../academic-setup/components";
+import {
+  ClassRankLabel,
+  CreditsEarned,
+  gradeLetter,
+  ResultValue,
+} from "../academic-setup/components";
 import {
   DISCIPLINE_SEVERITY_LABEL_KEYS,
   DISCIPLINE_STATUS_LABEL_KEYS,
@@ -145,6 +150,7 @@ export function StudentOverviewPanels({ studentId }: { studentId: string }) {
                       display={row.result.result_display}
                       percentage={row.result.average_percentage}
                       weightedGpa={row.result.weighted_gpa}
+                      grade={row.result.display}
                     />
                     {row.result.credits_attempted == null ? null : (
                       <div>
@@ -164,7 +170,7 @@ export function StudentOverviewPanels({ studentId }: { studentId: string }) {
                       </div>
                     ) : null}
                   </Table.Cell>
-                  <Table.Cell>{row.result.grade_label ?? "—"}</Table.Cell>
+                  <Table.Cell>{gradeLetter(row.result.display, row.result.grade_label)}</Table.Cell>
                   <Table.Cell>
                     {t(`academicGrading.academicStatus.${row.result.academic_status}`)}
                     {row.result.subjects_failed > 0

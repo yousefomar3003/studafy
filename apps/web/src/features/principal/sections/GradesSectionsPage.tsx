@@ -9,6 +9,7 @@ import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
 
 import { GradeLevelModal } from "./GradeLevelModal";
+import { HomeroomTeacherModal } from "./HomeroomTeacherModal";
 import { useDeleteGradeLevel, useDeleteSection } from "./mutations";
 import { sectionDisplayName, useGradeLevels, useSections } from "./queries";
 import { SectionModal } from "./SectionModal";
@@ -21,7 +22,7 @@ import "../school/principal-school.css";
 import "./sections.css";
 
 const GRADE_COLUMN_COUNT = 4;
-const SECTION_COLUMN_COUNT = 4;
+const SECTION_COLUMN_COUNT = 5;
 
 type PendingDelete = { kind: "grade"; grade: GradeLevel } | { kind: "section"; section: Section };
 
@@ -72,6 +73,7 @@ export default function GradesSectionsPage() {
   const [gradeModal, setGradeModal] = useState<{ grade: GradeLevel | null } | null>(null);
   const [sectionModal, setSectionModal] = useState<{ section: Section | null } | null>(null);
   const [rosterSection, setRosterSection] = useState<Section | null>(null);
+  const [homeroomSection, setHomeroomSection] = useState<Section | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   const gradeList = grades.data ?? [];
@@ -223,6 +225,9 @@ export default function GradesSectionsPage() {
               <Table.HeaderCell>
                 {t("principal.sections.sectionList.columns.students")}
               </Table.HeaderCell>
+              <Table.HeaderCell>
+                {t("principal.sections.sectionList.columns.homeroom")}
+              </Table.HeaderCell>
               <Table.HeaderCell>{t("principal.sections.columns.actions")}</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
@@ -242,6 +247,10 @@ export default function GradesSectionsPage() {
                   <Table.Cell>{section.grade_level_name}</Table.Cell>
                   <Table.Cell>{section.name}</Table.Cell>
                   <Table.Cell>{formatNumber(section.student_count)}</Table.Cell>
+                  <Table.Cell>
+                    {section.homeroom_teacher_name ??
+                      t("principal.sections.sectionList.noHomeroom")}
+                  </Table.Cell>
                   <Table.Cell>
                     <div className="sections-page__row-actions">
                       <Button
@@ -263,6 +272,16 @@ export default function GradesSectionsPage() {
                         onClick={() => setSectionModal({ section })}
                       >
                         {t("principal.sections.sectionList.rename")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        aria-label={t("principal.sections.sectionList.homeroomLabel", {
+                          section: label,
+                        })}
+                        onClick={() => setHomeroomSection(section)}
+                      >
+                        {t("principal.sections.sectionList.homeroom")}
                       </Button>
                       <Button
                         type="button"
@@ -299,6 +318,7 @@ export default function GradesSectionsPage() {
         />
       ) : null}
       <SectionStudentsModal section={rosterSection} onClose={() => setRosterSection(null)} />
+      <HomeroomTeacherModal section={homeroomSection} onClose={() => setHomeroomSection(null)} />
 
       <Modal
         open={pendingDelete !== null}

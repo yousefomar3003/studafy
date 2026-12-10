@@ -14,6 +14,7 @@ import {
   DateTime,
   Num,
   CreditsEarned,
+  gradeLetter,
   ResultValue,
   QueryState,
   ReasonModal,
@@ -417,6 +418,7 @@ function StudentResultsTable({
                   display={student.result_display}
                   percentage={student.average_percentage}
                   weightedGpa={student.weighted_gpa}
+                  grade={student.display}
                 />
                 {student.credits_attempted == null ? null : (
                   <div className="ag-muted">
@@ -446,7 +448,7 @@ function StudentResultsTable({
                   </>
                 )}
               </Table.Cell>
-              <Table.Cell>{student.grade_label ?? "—"}</Table.Cell>
+              <Table.Cell>{gradeLetter(student.display, student.grade_label)}</Table.Cell>
               <Table.Cell>
                 <Num value={student.subjects_failed} />
               </Table.Cell>

@@ -6,6 +6,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { hasPermission, requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
+import { gradeDisplaySchema } from "../../grading/schemas";
 import { classIdParamSchema, studentIdParamSchema } from "../schemas";
 import { getStudentOverview } from "../student-overview-service";
 
@@ -52,6 +53,11 @@ const overviewAssessmentSchema = z
     status: z.enum(["graded", "absent", "excused", "not_applicable", "pending"]),
     score: z.number().nullable(),
     descriptor_label: z.string().nullable(),
+    /**
+     * The mark that counts, ready to show: raw out of the assessment, percentage, the setup's
+     * letter and pass/fail.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("StudentOverviewAssessment");
 
@@ -69,6 +75,13 @@ const overviewMarksSchema = z
     passed: z.boolean().nullable(),
     term_percentage: z.number().nullable(),
     assessments: z.array(overviewAssessmentSchema),
+    /**
+     * The subject result ready to show (the same text the mark sheet, the family's app and the
+     * report card show); provisional while incomplete. Prefer it to display_value.
+     */
+    display: gradeDisplaySchema.optional(),
+    /** This term's grade ready to show; absent without a term or marks in it. */
+    term_display: gradeDisplaySchema.optional(),
   })
   .openapi("StudentOverviewMarks");
 

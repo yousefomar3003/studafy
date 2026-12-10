@@ -795,6 +795,26 @@
   white-space: nowrap;
 }
 
+/* A grade the API formatted from the academic setup, coloured by its tone (GradeDisplay). */
+.ag-grade--success {
+  color: var(--color-success);
+}
+
+.ag-grade--warning {
+  color: var(--color-warning-subtle-foreground);
+}
+
+.ag-grade--danger {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ag-grade__provisional {
+  color: var(--color-muted-foreground);
+  font-style: italic;
+  white-space: nowrap;
+}
+
 /* A course level (Honors, AP, HL) after a subject's name: a quiet outline badge. */
 .ag-course-level {
   display: inline-block;

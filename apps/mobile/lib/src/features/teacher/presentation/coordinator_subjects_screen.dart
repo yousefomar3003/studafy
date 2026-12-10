@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/grading/grade_display.dart';
 import '../../../design/kit/kit.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
@@ -178,6 +179,9 @@ class _SectionCard extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final average = section.averagePercentage;
+    // The class average as the server formats it (the grade's result format and rounding; a
+    // class aggregate, so no pass/fail colour). An older server sends none.
+    final averageDisplay = section.display;
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.space8),
@@ -218,7 +222,17 @@ class _SectionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.space8),
                     Text(
-                      average == null
+                      key: ValueKey('coordinator-average-${section.sectionId}'),
+                      averageDisplay != null
+                          ? 'teacher.coordinator.averageShown'.tr(
+                              namedArgs: {
+                                'value': averageDisplay.inlineTextOr(null),
+                                'soFar': averageDisplay.showsSoFar
+                                    ? ' (${'gradeDisplay.provisional'.tr()})'
+                                    : '',
+                              },
+                            )
+                          : average == null
                           ? 'teacher.coordinator.noAverage'.tr()
                           : 'teacher.coordinator.average'.tr(
                               namedArgs: {
@@ -231,16 +245,30 @@ class _SectionCard extends StatelessWidget {
                     ),
                     for (final result in section.results)
                       Text(
-                        'teacher.coordinator.finalAverage'.tr(
-                          namedArgs: {
-                            'period':
-                                result.termName ??
-                                'teacher.marks.period.annual'.tr(),
-                            'percentage': result.averagePercentage == null
-                                ? '—'
-                                : formatMarkNumber(result.averagePercentage!),
-                          },
+                        key: ValueKey(
+                          'coordinator-final-${section.sectionId}-${result.termId}',
                         ),
+                        result.display != null
+                            ? 'teacher.coordinator.finalAverageShown'.tr(
+                                namedArgs: {
+                                  'period':
+                                      result.termName ??
+                                      'teacher.marks.period.annual'.tr(),
+                                  'value': result.display!.inlineTextOr(null),
+                                },
+                              )
+                            : 'teacher.coordinator.finalAverage'.tr(
+                                namedArgs: {
+                                  'period':
+                                      result.termName ??
+                                      'teacher.marks.period.annual'.tr(),
+                                  'percentage': result.averagePercentage == null
+                                      ? '—'
+                                      : formatMarkNumber(
+                                          result.averagePercentage!,
+                                        ),
+                                },
+                              ),
                         style: muted,
                       ),
                     if (section.sheets.isNotEmpty) ...[

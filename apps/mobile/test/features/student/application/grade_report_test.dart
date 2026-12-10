@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/class_value.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/course.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/cumulative_grade_summary.dart';
+import 'package:studafy_mobile/src/core/api/generated/models/grade_source.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_grade.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_grade_snapshot.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_term_summary.dart';
+import 'package:studafy_mobile/src/core/api/generated/models/setup_subject_term_result.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/term.dart';
 import 'package:studafy_mobile/src/core/config/app_config.dart';
 import 'package:studafy_mobile/src/core/config/app_environment.dart';
@@ -14,6 +16,8 @@ import 'package:studafy_mobile/src/core/offline/cached_value.dart';
 import 'package:studafy_mobile/src/features/student/application/grade_providers.dart';
 import 'package:studafy_mobile/src/features/student/application/student_context_providers.dart';
 import 'package:studafy_mobile/src/features/student/domain/grade_report.dart';
+
+import '../../../support/conformance_displays.dart';
 
 const _studentId = 'student-1';
 
@@ -131,6 +135,61 @@ void main() {
         ]),
         closeTo(100, 1e-9),
       );
+    });
+  });
+
+  group('assembleGradeReport under the academic setup', () {
+    test('makes no average on the device and carries the server subject results', () {
+      final term = _term('term-1', sequence: 1, status: 'active');
+      final report = assembleGradeReport(
+        term: term,
+        snapshot: PublishedGradeSnapshot(
+          studentId: _studentId,
+          termId: term.id,
+          grades: [_grade(id: 'a', courseId: 'c', courseName: 'Math', score: 90)],
+          termSummary: const PublishedTermSummary(
+            termAveragePercentage: null,
+            termGpa: null,
+            totalCredits: 0,
+            calculatedAt: null,
+            source: GradeSource.academicSetup,
+          ),
+          cumulativeSummary: const CumulativeGradeSummary(
+            cumulativeGpa: null,
+            totalCredits: 0,
+            throughTermId: 'term-1',
+          ),
+          subjectResults: [
+            SetupSubjectTermResult.fromJson({
+              'subject_id': 'math',
+              'subject_code': 'MATH',
+              'subject_name': 'Mathematics',
+              'status': 'complete',
+              'percentage': 77.5,
+              'grade_label': 'Merit',
+              'gpa_points': null,
+              'passed': true,
+              'display': amalMathT1Json,
+            }),
+          ],
+        ),
+      );
+
+      expect(report.usesSetup, isTrue);
+      expect(report.subjects.single.weightedAverage, isNull);
+      expect(report.subjectResults.single.display.text, '15.5 / 20');
+    });
+
+    test('an older server (no source) keeps the device-made average', () {
+      final report = assembleGradeReport(
+        term: _term('term-1', sequence: 1, status: 'active'),
+        snapshot: _snapshot('term-1', [
+          _grade(id: 'a', courseId: 'c', courseName: 'Math', score: 90),
+        ]),
+      );
+      expect(report.usesSetup, isFalse);
+      expect(report.subjectResults, isEmpty);
+      expect(report.subjects.single.weightedAverage, closeTo(90, 1e-9));
     });
   });
 

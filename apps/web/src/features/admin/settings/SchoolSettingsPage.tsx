@@ -7,8 +7,8 @@ import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 
 import { AttendanceAlertsSection } from "./AttendanceAlertsSection";
+import { AttendanceModeSection } from "./AttendanceModeSection";
 import { ExamStructureSection } from "./ExamStructureSection";
-import { GradingSchemeSection } from "./GradingSchemeSection";
 import { LocaleTimezoneSection } from "./LocaleTimezoneSection";
 import { ParentAppSection } from "./ParentAppSection";
 import { ProfileSection } from "./ProfileSection";
@@ -21,7 +21,7 @@ import "./settings.css";
  * `/portal/admin`. Each section owns its own form and save action against
  * `GET/PATCH /api/schools/current/settings` — one query shared here, since every school-settings
  * section reads and writes the same row — except Profile, which is the signed-in admin's own
- * `PATCH /api/users/{userId}`.
+ * `PATCH /api/users/{userId}`, and Attendance, which is `GET/PUT /api/attendance/settings`.
  */
 export default function SchoolSettingsPage() {
   const { t } = useTranslation();
@@ -45,8 +45,23 @@ export default function SchoolSettingsPage() {
       <div className="settings-page__grid">
         <ProfileSection />
         <LocaleTimezoneSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
-        <GradingSchemeSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        {/* Grades, letters and pass marks follow each grade's academic setup. The old school-wide
+            grading scheme setting no longer changes anything, so it is not offered here. */}
+        <Card as="section" aria-labelledby="settings-grades-note-heading">
+          <Card.Header>
+            <h2 id="settings-grades-note-heading">{t("adminSchool.settings.gradesNote.title")}</h2>
+          </Card.Header>
+          <Card.Body>
+            <p>{t("adminSchool.settings.gradesNote.body")}</p>
+            {permissions.has(PERMISSIONS.ACADEMIC_CONFIG_READ) ? (
+              <Link to="/portal/principal/academic-setup">
+                {t("adminSchool.settings.gradesNote.link")}
+              </Link>
+            ) : null}
+          </Card.Body>
+        </Card>
         <ExamStructureSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        <AttendanceModeSection />
         <AttendanceAlertsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <ParentAppSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         {permissions.has(PERMISSIONS.RECORD_TEMPLATE_MANAGE) ? (

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/grading/grade_display.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
 import '../application/mark_sheet_providers.dart';
@@ -208,7 +209,8 @@ class _CoordinatorMarkSheetScreenState
     );
   }
 
-  /// "45/50", the descriptor's name, or what was recorded instead of a score ("Absent"); a dash
+  /// The server's display text ("17 / 20 · Distinction") when it sent one; otherwise "45/50", the
+  /// descriptor's name, or what was recorded instead of a score ("Absent"); a dash
   /// when nothing is recorded yet.
   static String _markText(
     MarkSheet sheet,
@@ -217,6 +219,11 @@ class _CoordinatorMarkSheetScreenState
   ) {
     final mark = student.markFor(assessment.id);
     if (mark == null) return '—';
+    // The server's ready-made mark (plan item 12): its text and the setup's letter, as sent.
+    final display = mark.display;
+    if (display != null && display.shownText != null) {
+      return [display.shownText!, ?display.separateLabel].join(' · ');
+    }
     if (mark.status != MarkStatus.graded) {
       return 'teacher.coordinator.sheet.status.${mark.status.name}'.tr();
     }

@@ -9,7 +9,13 @@ import { ONE_DECIMAL_PERCENT_OPTIONS } from "../principal/format";
 import { todayIso, useClassesForTerm } from "../principal/school/queries";
 import { TermPicker, useTermSelection } from "../principal/school/TermPicker";
 
-import { attendanceRate, useAttendanceSummary, useDailySessions } from "./queries";
+import {
+  attendanceRate,
+  useAttendanceSummary,
+  useDailySections,
+  useDailySessions,
+} from "./queries";
+import { registerState as dailyRegisterState, SectionRegisters } from "./SectionRegisters";
 import { StudentSearch } from "./StudentSearch";
 
 import type { AttendanceSession, AttendanceSummary, StudentSummaryItem } from "./queries";
@@ -46,8 +52,9 @@ function studentPath(studentId: string): string {
  * attendance officer, school admin, principal and teachers. Every number is read under the caller's
  * row scope, so a teacher sees only the classes they teach and the whole school for everyone else.
  *
- * Sections: student search (opens a student's attendance profile), the chosen day's numbers, every
- * class's daily register state, the students below the school's alert
+ * Sections: student search (opens a student's attendance profile), the chosen day's numbers, the
+ * day's register state for every section of a daily grade and every class of a per-subject grade,
+ * the students below the school's alert
  * threshold, and every student's term attendance. Only the attendance officer takes registers
  * (`attendance:record:create`); for everyone else the register links are view-only.
  */
@@ -63,18 +70,41 @@ export default function AttendanceOfficePage() {
 
   const classes = useClassesForTerm(termId);
   const sessions = useDailySessions(date);
+  // The day's mode and school-day status (000280). Until it loads, or if it fails, the page keeps
+  // the class registers it has always shown.
+  const daily = useDailySections(date);
+  const dailyMode = daily.data?.attendance_mode === "daily";
+  const isSchoolDay = daily.data?.is_school_day ?? true;
+  const sectionList = daily.data?.sections ?? [];
   const day = useAttendanceSummary({ startDate: date, endDate: date }, "class");
   const students = useAttendanceSummary(termId ? { termId } : undefined, "student");
 
+  // A grade can take attendance differently from the school, so one day can have both kinds of
+  // register: the sections of the daily grades and the classes of the per-subject ones. A class the
+  // day's modes don't list follows the school-wide mode.
+  const classModes = new Map(
+    (daily.data?.class_modes ?? []).map((item) => [item.class_id, item.effective_attendance_mode]),
+  );
   const classList = [...(classes.data ?? [])]
     .filter((klass) => klass.status !== "cancelled")
+    .filter((klass) => (classModes.get(klass.id) ?? daily.data?.attendance_mode) !== "daily")
     .sort((a, b) => a.code.localeCompare(b.code));
+  // A school that is all daily shows only its sections, even when there are none to take.
+  const showSections = dailyMode || sectionList.length > 0;
+  const showClasses = !dailyMode || classList.length > 0;
   const sessionByClass = sessions.data ?? new Map<string, AttendanceSession>();
   const counts = { notStarted: 0, inProgress: 0, submitted: 0 };
-  for (const klass of classList) counts[registerState(sessionByClass.get(klass.id))] += 1;
+  if (showSections) {
+    for (const section of sectionList) counts[dailyRegisterState(section.register)] += 1;
+  }
+  if (showClasses) {
+    for (const klass of classList) counts[registerState(sessionByClass.get(klass.id))] += 1;
+  }
 
   const registersPending = selection.isPending || classes.isPending || sessions.isPending;
   const registersError = classes.isError || sessions.isError;
+  // On a day that is not a school day nothing new can be taken (the API refuses it too).
+  const canTakeToday = canTake && isSchoolDay;
 
   const studentItems = (students.data?.items ?? []) as StudentSummaryItem[];
   const threshold = students.data?.attendance_alert_threshold ?? null;
@@ -121,6 +151,15 @@ export default function AttendanceOfficePage() {
 
       <section aria-labelledby="attendance-registers-title" className="attendance-office__section">
         <h2 id="attendance-registers-title">{t("attendanceOffice.home.registersTitle")}</h2>
+        {!isSchoolDay ? (
+          <p role="status" className="attendance-office__notice">
+            {t("attendanceOffice.home.notSchoolDay", { date })}
+          </p>
+        ) : showSections && showClasses ? (
+          <p className="attendance-office__muted">{t("attendanceOffice.home.mixedMode")}</p>
+        ) : showSections ? (
+          <p className="attendance-office__muted">{t("attendanceOffice.home.dailyMode")}</p>
+        ) : null}
         <div className="principal-school__summary" aria-live="polite">
           {(Object.keys(counts) as RegisterState[]).map((state) => (
             <Chip key={state} variant={STATE_VARIANT[state]}>
@@ -129,54 +168,66 @@ export default function AttendanceOfficePage() {
           ))}
         </div>
 
-        <Table caption={t("attendanceOffice.home.tableCaption", { date })}>
-          <Table.Header>
-            <Table.Row>
-              <Table.HeaderCell>{t("attendanceOffice.home.columns.class")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("attendanceOffice.home.columns.register")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("attendanceOffice.home.columns.action")}</Table.HeaderCell>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body
-            columnCount={3}
-            loading={registersPending}
-            empty={
-              registersError ? t("attendanceOffice.home.error") : t("attendanceOffice.home.empty")
-            }
-          >
-            {classList.map((klass) => {
-              const state = registerState(sessionByClass.get(klass.id));
-              // A register nobody has started has nothing to view; only the officer can open it.
-              const action = canTake ? state : state === "notStarted" ? null : "view";
-              return (
-                <Table.Row key={klass.id}>
-                  <Table.Cell>{klass.code}</Table.Cell>
-                  <Table.Cell>
-                    <Chip variant={STATE_VARIANT[state]}>
-                      {t(`attendanceOffice.state.${state}`)}
-                    </Chip>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {action ? (
-                      <Link
-                        to={`/portal/attendance/register/${klass.id}?date=${date}`}
-                        aria-label={t(`attendanceOffice.home.actionLabel.${action}`, {
-                          class: klass.code,
-                        })}
-                      >
-                        {t(`attendanceOffice.home.action.${action}`)}
-                      </Link>
-                    ) : (
-                      <span className="attendance-office__muted">
-                        {t("attendanceOffice.home.notTakenYet")}
-                      </span>
-                    )}
-                  </Table.Cell>
-                </Table.Row>
-              );
-            })}
-          </Table.Body>
-        </Table>
+        {showSections ? (
+          <SectionRegisters
+            date={date}
+            sections={sectionList}
+            loading={daily.isPending}
+            error={daily.isError}
+            canTake={canTake}
+            isSchoolDay={isSchoolDay}
+          />
+        ) : null}
+        {showClasses ? (
+          <Table caption={t("attendanceOffice.home.tableCaption", { date })}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t("attendanceOffice.home.columns.class")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("attendanceOffice.home.columns.register")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("attendanceOffice.home.columns.action")}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body
+              columnCount={3}
+              loading={registersPending}
+              empty={
+                registersError ? t("attendanceOffice.home.error") : t("attendanceOffice.home.empty")
+              }
+            >
+              {classList.map((klass) => {
+                const state = registerState(sessionByClass.get(klass.id));
+                // A register nobody has started has nothing to view; only the officer can open it.
+                const action = canTakeToday ? state : state === "notStarted" ? null : "view";
+                return (
+                  <Table.Row key={klass.id}>
+                    <Table.Cell>{klass.code}</Table.Cell>
+                    <Table.Cell>
+                      <Chip variant={STATE_VARIANT[state]}>
+                        {t(`attendanceOffice.state.${state}`)}
+                      </Chip>
+                    </Table.Cell>
+                    <Table.Cell>
+                      {action ? (
+                        <Link
+                          to={`/portal/attendance/register/${klass.id}?date=${date}`}
+                          aria-label={t(`attendanceOffice.home.actionLabel.${action}`, {
+                            class: klass.code,
+                          })}
+                        >
+                          {t(`attendanceOffice.home.action.${action}`)}
+                        </Link>
+                      ) : (
+                        <span className="attendance-office__muted">
+                          {t("attendanceOffice.home.notTakenYet")}
+                        </span>
+                      )}
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table>
+        ) : null}
       </section>
 
       <section aria-labelledby="attendance-at-risk-title" className="attendance-office__section">

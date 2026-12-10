@@ -336,6 +336,12 @@ async function submissionGraded(
   });
 }
 
+/** What a parent's notice names in place of a course for a section's daily register (000280). */
+const DAILY_REGISTER_LABEL: Record<TemplateLocale, string> = {
+  en: "Daily attendance",
+  ar: "الحضور اليومي",
+};
+
 async function attendanceSubmitted(
   tx: TransactionSql,
   schoolId: string,
@@ -343,30 +349,40 @@ async function attendanceSubmitted(
 ): Promise<Draft[]> {
   const sessionId = String(payload.sessionId ?? "");
   if (!sessionId) return [];
+  // A class register names its course; a section's daily register (000280) has none and is
+  // labelled "Daily attendance" below. Only a register on a school day tells anyone (000280).
   const rows = await tx<
     {
       student_id: string;
       status: "absent" | "late";
-      class_id: string;
-      course_name: string;
+      class_id: string | null;
+      section_id: string | null;
+      course_name: string | null;
       session_date: string;
     }[]
   >`
     SELECT record.student_id, record.status::text AS status, session.class_id,
-           course.name AS course_name, session.session_date::text AS session_date
+           session.section_id, course.name AS course_name,
+           session.session_date::text AS session_date
     FROM app.attendance_sessions AS session
     JOIN app.attendance_records AS record
       ON record.attendance_session_id = session.id
      AND record.school_id = session.school_id
      AND record.session_created_at = session.created_at
-    JOIN app.classes AS class_row
+    LEFT JOIN app.classes AS class_row
       ON class_row.id = session.class_id AND class_row.school_id = session.school_id
-    JOIN app.courses AS course
+    LEFT JOIN app.courses AS course
       ON course.id = class_row.course_id AND course.school_id = class_row.school_id
     WHERE session.id = ${sessionId}::uuid
       AND session.school_id = ${schoolId}::uuid
       AND session.status IN ('submitted', 'locked')
       AND record.status IN ('absent', 'late')
+      AND (session.class_id IS NULL OR course.id IS NOT NULL)
+      AND EXISTS (
+        SELECT 1
+        FROM app.school_calendar(session.session_date, session.session_date) AS calendar
+        WHERE calendar.is_school_day
+      )
     ORDER BY record.student_id
   `;
   if (rows.length === 0) return [];
@@ -383,16 +399,19 @@ async function attendanceSubmitted(
         type,
         vars: {
           studentName: person.studentName,
-          courseName: record.course_name,
+          courseName: record.course_name ?? DAILY_REGISTER_LABEL.en,
           date: record.session_date,
         },
         localized: (locale) => ({
           status: locale === "ar" ? (record.status === "absent" ? "غياب" : "تأخير") : record.status,
+          ...(record.course_name === null ? { courseName: DAILY_REGISTER_LABEL[locale] } : {}),
         }),
         metadata: {
           route: PARENT_ALERTS_ROUTE,
           student_id: person.studentId,
-          class_id: record.class_id,
+          ...(record.section_id !== null
+            ? { section_id: record.section_id }
+            : { class_id: record.class_id as string }),
           attendance_session_id: sessionId,
           status: record.status,
         },

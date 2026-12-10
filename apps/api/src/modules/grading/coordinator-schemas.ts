@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { dateTimeSchema, uuidSchema } from "@studafy/shared-schemas";
 
-import { sheetStatusSchema } from "./schemas";
+import { gradeDisplaySchema, sheetStatusSchema } from "./schemas";
 
 /** Subject coordinators (000261). */
 
@@ -84,6 +84,8 @@ const coordinatedResultSchema = z
     term_id: uuidSchema.nullable(),
     term_name: z.string().nullable(),
     average_percentage: z.number().nullable(),
+    /** The finalized class average in the grade's result format and average rounding. */
+    display: gradeDisplaySchema.optional(),
     student_count: z.number().int().openapi({
       description: "Students with a complete result in the subject.",
     }),
@@ -107,6 +109,11 @@ const coordinatedSectionSchema = z
       description:
         "The mean of the students' current percentages from the marks recorded so far (provisional where incomplete); null without any.",
     }),
+    /**
+     * The class average ready to show, in the grade's result format and average rounding (a class
+     * aggregate: no pass/fail). Absent without any percentage.
+     */
+    display: gradeDisplaySchema.optional(),
     complete_count: z.number().int().openapi({
       description: "Students whose current result is complete.",
     }),

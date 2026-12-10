@@ -114,6 +114,31 @@ export function useRenameSection() {
   });
 }
 
+/**
+ * Sets (or, with `teacherId: null`, clears) a section's homeroom teacher. `teacherId` is a teacher
+ * profile id (`TeacherContact.id`), not a user id. In daily attendance mode the homeroom teacher
+ * can take the section's register, so the office's section list is refreshed too.
+ */
+export function useSetHomeroomTeacher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sectionId,
+      teacherId,
+    }: {
+      sectionId: string;
+      teacherId: string | null;
+    }) => {
+      await api.PUT("/api/academics/sections/{sectionId}/homeroom-teacher", {
+        params: { path: { sectionId } },
+        body: { teacher_id: teacherId },
+      });
+    },
+    onSuccess: () =>
+      invalidateAll(queryClient, [SECTIONS_KEY_ROOT, ["attendance-office", "daily-sections"]]),
+  });
+}
+
 /** 409 `SECTION_IN_USE` while classes or students still belong to the section. */
 export function useDeleteSection() {
   const queryClient = useQueryClient();

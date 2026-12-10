@@ -350,6 +350,8 @@ integrationTest(
           table_name: "attendance_session_keys",
           constraints: [
             "ck_attendance_session_keys_period",
+            // 000280: a key is a class register's or a section's daily register's, never both.
+            "ck_attendance_session_keys_register",
             "fk_attendance_session_keys_school",
             "uq_attendance_session_keys_business_key",
             "uq_attendance_session_keys_session",
@@ -359,9 +361,12 @@ integrationTest(
           table_name: "attendance_sessions",
           constraints: [
             "ck_attendance_sessions_period",
+            // 000280: exactly one of class_id (a subject register) or section_id (a daily one).
+            "ck_attendance_sessions_register",
             "ck_attendance_sessions_timestamps",
             "fk_attendance_sessions_class",
             "fk_attendance_sessions_school",
+            "fk_attendance_sessions_section",
             "fk_attendance_sessions_taken_by",
             "pk_attendance_sessions",
             "uq_attendance_sessions_id_school_created",
@@ -429,6 +434,8 @@ integrationTest(
           indexes: [
             "idx_attendance_sessions_reports",
             "idx_attendance_sessions_school_class_date",
+            // 000280: a section's daily registers by date (partial: daily registers only).
+            "idx_attendance_sessions_school_section_date",
             "idx_attendance_sessions_school_taken_by",
             "pk_attendance_sessions",
             "uq_attendance_sessions_id_school_created",
@@ -723,9 +730,10 @@ integrationTest(
         expect(row.app_update).toBe(true);
         expect(row.app_delete).toBe(true);
         expect(row.public_select).toBe(false);
-        // Sessions: pkey + candidate key + 3 declared indexes. Records: pkey + 5 declared indexes
-        // + the ST-109 candidate key, which a unique constraint on the parent builds on every leaf.
-        expect(row.index_count).toBe(row.relname.startsWith("attendance_sessions") ? "5" : "7");
+        // Sessions: pkey + candidate key + 4 declared indexes (000280 adds the section one).
+        // Records: pkey + 5 declared indexes + the ST-109 candidate key, which a unique constraint
+        // on the parent builds on every leaf.
+        expect(row.index_count).toBe(row.relname.startsWith("attendance_sessions") ? "6" : "7");
       }
 
       // The parents and the registries themselves.
@@ -1296,6 +1304,8 @@ integrationTest(
         "taken_by_user_id",
         "created_at",
         "updated_at",
+        // 000280: the section a daily register is for (class_id is then NULL).
+        "section_id",
       ]);
 
       const recordColumns = await database.sql<{ column_name: string }[]>`

@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/grading/grade_display.dart';
+import '../../../design/kit/kit.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
 import '../../custom_lists/application/custom_lists_providers.dart';
@@ -275,43 +277,123 @@ class _MarksBody extends StatelessWidget {
     return '${_fmt(context, score)} / ${_fmt(context, mark.maxMarks)}';
   }
 
+  /// The server's ready-made result (plan item 12): its text as sent, the setup's letter, a
+  /// pass/fail pill toned by the server, and "so far" while it is provisional.
+  Widget _displayResult(BuildContext context, GradeDisplay display) {
+    final theme = Theme.of(context);
+    final shown = display.shownText;
+    final statusLabel = switch (display.status) {
+      GradeDisplayStatus.pass => 'teacher.student.marks.passed'.tr(),
+      GradeDisplayStatus.fail => 'teacher.student.marks.failed'.tr(),
+      _ => null,
+    };
+    return Wrap(
+      key: const ValueKey('teacher-student-result'),
+      spacing: AppSpacing.space8,
+      runSpacing: AppSpacing.space8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (shown == null)
+          Text(
+            'teacher.student.marks.noResult'.tr(),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          GradeDisplayText(
+            display: display,
+            style: theme.textTheme.headlineSmall,
+          ),
+        if (display.separateLabel case final label?) Chip(label: Text(label)),
+        if (display.showsSoFar && shown != null)
+          Chip(label: Text('teacher.student.marks.provisional'.tr())),
+        if (statusLabel != null)
+          AppStatusPill(label: statusLabel, tone: display.appTone),
+      ],
+    );
+  }
+
+  Widget _assessmentTrailing(BuildContext context, StudentAssessmentMark mark) {
+    final theme = Theme.of(context);
+    final display = mark.display;
+    if (display == null || display.shownText == null) {
+      return Text(
+        _assessmentValue(context, mark),
+        style: theme.textTheme.bodyMedium,
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (display.separateLabel case final label?) ...[
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space8),
+        ],
+        GradeDisplayPill(display: display),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (marks.exempt) return _Muted('teacher.student.marks.exempt'.tr());
+    final display = marks.display;
+    final termDisplay = marks.termDisplay;
     final result = _result(context);
     final passed = marks.passed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: AppSpacing.space8,
-          runSpacing: AppSpacing.space8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              result ?? 'teacher.student.marks.noResult'.tr(),
-              style: result == null
-                  ? theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    )
-                  : theme.textTheme.headlineSmall,
-            ),
-            if (!marks.descriptive && marks.gradeLabel != null)
-              Chip(label: Text(marks.gradeLabel!)),
-            if (!marks.complete && result != null)
-              Chip(label: Text('teacher.student.marks.provisional'.tr())),
-            if (passed != null)
-              Chip(
-                label: Text(
-                  passed
-                      ? 'teacher.student.marks.passed'.tr()
-                      : 'teacher.student.marks.failed'.tr(),
-                ),
+        if (display != null)
+          _displayResult(context, display)
+        else
+          Wrap(
+            spacing: AppSpacing.space8,
+            runSpacing: AppSpacing.space8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                result ?? 'teacher.student.marks.noResult'.tr(),
+                style: result == null
+                    ? theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      )
+                    : theme.textTheme.headlineSmall,
               ),
-          ],
-        ),
-        if (!marks.descriptive && marks.termPercentage != null) ...[
+              if (!marks.descriptive && marks.gradeLabel != null)
+                Chip(label: Text(marks.gradeLabel!)),
+              if (!marks.complete && result != null)
+                Chip(label: Text('teacher.student.marks.provisional'.tr())),
+              if (passed != null)
+                Chip(
+                  label: Text(
+                    passed
+                        ? 'teacher.student.marks.passed'.tr()
+                        : 'teacher.student.marks.failed'.tr(),
+                  ),
+                ),
+            ],
+          ),
+        if (termDisplay != null && termDisplay.shownText != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          Row(
+            key: const ValueKey('teacher-student-term'),
+            children: [
+              _Muted('teacher.student.marks.thisTermLabel'.tr()),
+              const SizedBox(width: AppSpacing.space8),
+              Flexible(child: GradeDisplayPill(display: termDisplay)),
+            ],
+          ),
+        ] else if (display == null &&
+            !marks.descriptive &&
+            marks.termPercentage != null) ...[
           const SizedBox(height: AppSpacing.space4),
           _Muted(
             'teacher.student.marks.thisTerm'.tr(
@@ -332,10 +414,7 @@ class _MarksBody extends StatelessWidget {
                     child: Text(mark.name, style: theme.textTheme.bodyMedium),
                   ),
                   const SizedBox(width: AppSpacing.space8),
-                  Text(
-                    _assessmentValue(context, mark),
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  _assessmentTrailing(context, mark),
                 ],
               ),
             ),
