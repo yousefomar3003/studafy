@@ -29,7 +29,7 @@ export function sectionRegisterPath(sectionId: string, date: string): string {
 }
 
 /**
- * The day's registers when the school takes attendance once a day (000280): one row per section
+ * The day's registers of the grades that take attendance once a day (000280): one row per section
  * the caller may take (`GET /api/attendance/daily-sections`), with its students, homeroom teacher
  * and register state. On a day that is not a school day nothing can be started; a register that
  * already exists can still be viewed.

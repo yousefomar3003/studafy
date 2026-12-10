@@ -1,3 +1,4 @@
+import { ApiError } from "@studafy/api-client";
 import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -61,14 +62,27 @@ const dailySection = (
   homeroom_teacher_id: homeroom ? "tp-1" : null,
   homeroom_teacher_name: homeroom,
   student_count: 2,
+  effective_attendance_mode: "daily" as const,
   register,
 });
+
+interface ClassMode {
+  class_id: string;
+  effective_attendance_mode: "per_subject" | "daily";
+}
 
 const dailyDay = (
   mode: "per_subject" | "daily",
   isSchoolDay: boolean,
   sections: ReturnType<typeof dailySection>[] = [],
-) => ({ attendance_mode: mode, date: TODAY, is_school_day: isSchoolDay, sections });
+  classModes: ClassMode[] = [],
+) => ({
+  attendance_mode: mode,
+  date: TODAY,
+  is_school_day: isSchoolDay,
+  sections,
+  class_modes: classModes,
+});
 
 const metrics = (present: number, absent: number, late: number, excused: number) => {
   const total = present + absent + late + excused;
@@ -377,6 +391,65 @@ describe("AttendanceOfficePage — attendance mode", () => {
     expect(screen.getByRole("link", { name: "View the register for Grade 10 – B" })).toBeTruthy();
   });
 
+  test("a mixed school lists its daily sections and the classes that take a register per subject", async () => {
+    sessions = [session("sess-3", "c3", "submitted")];
+    dailySections = dailyDay(
+      "per_subject",
+      true,
+      [dailySection("sec-a", "A", null, "Huda Nasser")],
+      [
+        { class_id: "c1", effective_attendance_mode: "per_subject" },
+        // SCI-B belongs to a grade that takes attendance once a day: its section's register counts.
+        { class_id: "c2", effective_attendance_mode: "daily" },
+        // ART-C is missing from the day's modes, so it follows the school.
+      ],
+    );
+    await renderAt("/portal/attendance");
+
+    const sections = await screen.findByRole("table", {
+      name: `Daily registers by section for ${TODAY}`,
+    });
+    const rowA = (await within(sections).findByText("Grade 10 – A")).closest("tr")!;
+    expect(
+      within(rowA).getByRole("link", { name: "Take attendance for Grade 10 – A" }),
+    ).toBeTruthy();
+
+    const classes = screen.getByRole("table", { name: `Daily registers for ${TODAY}` });
+    const mathRow = (await within(classes).findByText("MATH-A")).closest("tr")!;
+    expect(within(mathRow).getByRole("link", { name: "Take attendance for MATH-A" })).toBeTruthy();
+    const artRow = within(classes).getByText("ART-C").closest("tr")!;
+    expect(within(artRow).getByText("Submitted")).toBeTruthy();
+    expect(screen.queryByText("SCI-B")).toBeNull();
+
+    expect(
+      screen.getByText(
+        "Some grades take attendance once a day for each section, and the others take one register per subject.",
+      ),
+    ).toBeTruthy();
+    // One section and MATH-A not started; ART-C submitted.
+    await waitFor(() => expect(screen.getByText("2 not started")).toBeTruthy());
+    expect(screen.getByText("0 in progress")).toBeTruthy();
+    expect(screen.getByText("1 submitted")).toBeTruthy();
+  });
+
+  test("a school that is all daily hides classes in daily mode, even with no section to list", async () => {
+    dailySections = dailyDay(
+      "daily",
+      true,
+      [],
+      [
+        { class_id: "c1", effective_attendance_mode: "daily" },
+        { class_id: "c2", effective_attendance_mode: "daily" },
+        { class_id: "c3", effective_attendance_mode: "daily" },
+      ],
+    );
+    await renderAt("/portal/attendance");
+
+    expect(await screen.findByText("No sections to take a register for.")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: `Daily registers for ${TODAY}` })).toBeNull();
+    expect(screen.queryByText("MATH-A")).toBeNull();
+  });
+
   test("a closed day also blocks taking class registers in per-subject mode", async () => {
     dailySections = dailyDay("per_subject", false);
     await renderAt("/portal/attendance");
@@ -419,6 +492,132 @@ describe("SectionRegisterPage", () => {
       "/api/attendance/daily-registers/{registerId}",
       { params: { path: { registerId: "reg-new" } }, body: { status: "submitted" } },
     ]);
+  });
+
+  test("on its own day a submitted register stays editable and re-posts only the changed marks", async () => {
+    dailySections = dailyDay("daily", true, [
+      dailySection("sec-a", "A", dailyRegister("reg-a", "sec-a", "submitted")),
+    ]);
+    records = [
+      { id: "r1", student_id: "s1", status: "present", minutes_late: null },
+      { id: "r2", student_id: "s2", status: "absent", minutes_late: null },
+    ];
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${TODAY}`);
+
+    const bana = await screen.findByRole("radiogroup", { name: "Attendance for Bana Khoury" });
+    expect(within(bana).getByRole("radio", { name: "Absent" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    const adam = screen.getByRole("radiogroup", { name: "Attendance for Adam Saleh" });
+    fireEvent.click(within(adam).getByRole("radio", { name: "Excused" }));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock.mock.calls[0]).toEqual([
+      "/api/attendance/daily-registers/{registerId}/records",
+      {
+        params: { path: { registerId: "reg-a" } },
+        body: { records: [{ student_id: "s1", status: "excused" }] },
+      },
+    ]);
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Changes saved.")).toBeTruthy();
+  });
+
+  test("a same-day edit the API refuses shows its message", async () => {
+    postMock.mockImplementationOnce(() =>
+      Promise.reject(
+        new ApiError({
+          status: 409,
+          title: "Conflict",
+          code: "ATTENDANCE_EDIT_WINDOW_CLOSED",
+          detail: "Only on the register's day. Ask the attendance office for a correction.",
+          instance: null,
+          type: null,
+          request_id: null,
+          problem: null,
+        }),
+      ),
+    );
+    dailySections = dailyDay("daily", true, [
+      dailySection("sec-a", "A", dailyRegister("reg-a", "sec-a", "submitted")),
+    ]);
+    records = [
+      { id: "r1", student_id: "s1", status: "present", minutes_late: null },
+      { id: "r2", student_id: "s2", status: "absent", minutes_late: null },
+    ];
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${TODAY}`);
+
+    const bana = await screen.findByRole("radiogroup", { name: "Attendance for Bana Khoury" });
+    fireEvent.click(within(bana).getByRole("radio", { name: "Present" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Couldn't save the changes.")).toBeTruthy();
+    expect(
+      screen.getByText("Only on the register's day. Ask the attendance office for a correction."),
+    ).toBeTruthy();
+  });
+
+  test("without the API's message, the refused edit falls back to a translated one", async () => {
+    postMock.mockImplementationOnce(() =>
+      Promise.reject(
+        new ApiError({
+          status: 409,
+          title: "Conflict",
+          code: "ATTENDANCE_EDIT_WINDOW_CLOSED",
+          detail: null,
+          instance: null,
+          type: null,
+          request_id: null,
+          problem: null,
+        }),
+      ),
+    );
+    dailySections = dailyDay("daily", true, [
+      dailySection("sec-a", "A", dailyRegister("reg-a", "sec-a", "submitted")),
+    ]);
+    records = [
+      { id: "r1", student_id: "s1", status: "present", minutes_late: null },
+      { id: "r2", student_id: "s2", status: "absent", minutes_late: null },
+    ];
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${TODAY}`);
+
+    const bana = await screen.findByRole("radiogroup", { name: "Attendance for Bana Khoury" });
+    fireEvent.click(within(bana).getByRole("radio", { name: "Present" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText(
+        "This register can only be changed on its own day. Ask the attendance office for a correction.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a submitted register from another day stays read-only with a correction per record", async () => {
+    const yesterday = day(-1);
+    dailySections = {
+      ...dailyDay("daily", true, [
+        dailySection("sec-a", "A", {
+          ...dailyRegister("reg-a", "sec-a", "submitted"),
+          session_date: yesterday,
+        }),
+      ]),
+      date: yesterday,
+    };
+    records = [
+      { id: "r1", student_id: "s1", status: "present", minutes_late: null },
+      { id: "r2", student_id: "s2", status: "absent", minutes_late: null },
+    ];
+    await renderAt(`/portal/attendance/sections/sec-a/register?date=${yesterday}`);
+
+    expect(
+      await screen.findByRole("button", { name: "Correct the record for Bana Khoury" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   test("on a day that is not a school day the register cannot be taken", async () => {

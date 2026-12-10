@@ -157,8 +157,9 @@ export const dailyRecordsKey = (registerId: string) => [KEY, "daily-records", re
 
 /**
  * The day's attendance mode and school-day status, and the sections whose daily register the caller
- * may take, each with that day's register (`GET /api/attendance/daily-sections`). The office reads
- * `attendance_mode` from here to choose between the section list and the class list.
+ * may take, each with that day's register (`GET /api/attendance/daily-sections`). The office lists
+ * these sections, plus the classes whose `class_modes` entry takes a register per subject (a grade
+ * can take attendance differently from the school).
  */
 export function useDailySections(date: string) {
   return useQuery({
@@ -249,6 +250,30 @@ export function useSubmitDailyRegister() {
     onSuccess: (registerId, input) => {
       void queryClient.invalidateQueries({ queryKey: dailySectionsKey(input.date) });
       void queryClient.invalidateQueries({ queryKey: dailyRecordsKey(registerId) });
+    },
+  });
+}
+
+/**
+ * Re-posts changed marks to a daily register that is already submitted. The records endpoint is an
+ * upsert, and the API accepts it only on the register's own school-local day (409
+ * `ATTENDANCE_EDIT_WINDOW_CLOSED` otherwise; later changes are corrections). Settles once the
+ * register's records are re-read, so the page never shows the old marks in between.
+ */
+export function useUpdateDailyRegisterRecords() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { registerId: string; date: string; records: BatchRecordItem[] }) => {
+      for (let start = 0; start < input.records.length; start += BATCH_SIZE) {
+        await api.POST("/api/attendance/daily-registers/{registerId}/records", {
+          params: { path: { registerId: input.registerId } },
+          body: { records: input.records.slice(start, start + BATCH_SIZE) },
+        });
+      }
+    },
+    onSuccess: async (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: dailySectionsKey(input.date) });
+      await queryClient.invalidateQueries({ queryKey: dailyRecordsKey(input.registerId) });
     },
   });
 }

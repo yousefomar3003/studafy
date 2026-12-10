@@ -81,7 +81,8 @@
   margin: 0 0 var(--space-4);
 }
 
-/* Attendance section: the school-day toggles. */
+/* Attendance section: the per-grade mode selects and the school-day toggles. */
+.settings-card__grades,
 .settings-card__days {
   display: flex;
   flex-direction: column;
