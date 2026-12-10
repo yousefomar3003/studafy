@@ -500,6 +500,11 @@
       "where": "Principal › Academic setup › Approvals",
       "keywords": "mark sheets, approve marks, submitted grades, proposed assessments, grade approval, review marks"
     },
+    "academic-import-marks": {
+      "title": "Import marks from Excel",
+      "where": "Principal › Academic setup › Import marks",
+      "keywords": "import marks, upload marks, excel marks, xlsx, mark sheet template, bulk marks entry, data entry, enter grades from excel, marks spreadsheet"
+    },
     "academic-results": {
       "title": "Results & certificates",
       "where": "Principal › Academic setup › Results",

@@ -458,6 +458,10 @@ describe("structure", () => {
         "/api/grading/planning-settings",
         "/api/grading/sections/{sectionId}/subjects/{subjectId}/lesson-plan-options",
         "/api/grading/sections/{sectionId}/subjects/{subjectId}/lesson-plans",
+        "/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports",
+        "/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/template",
+        "/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/{importId}",
+        "/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/{importId}/confirm",
         "/api/grading/sections/{sectionId}/subjects/{subjectId}/outcome-achievements",
         "/api/grading/sections/{sectionId}/subjects/{subjectId}/term-plans",
         "/api/grading/term-plans/{planId}",
@@ -1635,6 +1639,8 @@ describe("security", () => {
         "GET /api/grading/term-plans/{planId}",
         "GET /api/grading/sections/{sectionId}/subjects/{subjectId}/lesson-plans",
         "GET /api/grading/sections/{sectionId}/subjects/{subjectId}/lesson-plan-options",
+        "GET /api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/template",
+        "GET /api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/{importId}",
         "GET /api/grading/lesson-plans/{planId}",
         "GET /api/grading/plan-reviews",
         "GET /api/grading/plan-coverage",
@@ -1655,6 +1661,9 @@ describe("security", () => {
         "POST /api/grading/lesson-plans/{planId}/submit",
         "POST /api/grading/lesson-plans/{planId}/review",
         "PUT /api/grading/lesson-plans/{planId}/reflection",
+        // Import marks from Excel (000282): upload stages a preview; confirm saves via saveMarks.
+        "POST /api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports",
+        "POST /api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports/{importId}/confirm",
         // Tawjihi equivalency and multi-year results (000267): sets and configurations behind
         // academicConfig:read/manage, the grade-level list behind academicConfig:manage, a
         // student's estimate or result behind grade:read plus app.can_read_student.

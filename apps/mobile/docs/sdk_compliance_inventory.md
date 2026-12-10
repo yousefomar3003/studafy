@@ -90,7 +90,8 @@ Status values:
 | `sqlite3_flutter_libs` | 0.5.42 | Bundled SQLite | None | Eligible, on-device only |
 | `path_provider` | 2.1.6 | App directories | None | Eligible, on-device only |
 | `path` | 1.9.1 | Path utilities | None | Eligible, on-device only |
-| `file_picker` | 13.1.0 | Material uploads through the system picker | None. Uploads go to Studafy's API | Eligible |
+| `file_picker` | 13.1.0 | Material and marks-import uploads through the system picker; saving the marks-import template where the user chooses | None. Uploads go to Studafy's API | Eligible |
+| `share_plus` | 13.3.1 | Hands a file to the platform share sheet (`UIActivityViewController` / `ACTION_SEND`): the marks-import Excel template a teacher opens in Excel or sends to themselves | None. The user picks the destination app, which receives the file | Eligible, on-device only |
 | `image_picker` | 1.2.3 | Camera capture for materials | None. Uploads go to Studafy's API | Eligible |
 | `mime` | 2.0.0 | MIME detection | None | Eligible, on-device only |
 | `flutter_pdfview` | 1.4.5 | PDF rendering (`AndroidPdfViewer` / PDFKit) | None | Eligible, on-device only |

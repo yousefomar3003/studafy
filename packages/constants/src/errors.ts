@@ -281,6 +281,18 @@ export const ERROR_CODES = {
   IMPORT_CELLS_UNAVAILABLE: "IMPORT_CELLS_UNAVAILABLE",
   IMPORT_COLUMN_PREVIEW_STALE: "IMPORT_COLUMN_PREVIEW_STALE",
   IMPORT_RECORD_DRAFT_PENDING: "IMPORT_RECORD_DRAFT_PENDING",
+  // Marks import from Excel (000282). INVALID_FILE: not a readable .xlsx, or not a mark sheet.
+  // WRONG_TEMPLATE: the file's hidden metadata is missing or names another section, subject or
+  // term. TEMPLATE_OUTDATED: the setup changed since the template was downloaded (an assessment
+  // removed or its maximum changed, or an older template version). STALE: the marks changed since
+  // the preview; upload again. HAS_ERRORS: the preview has cell errors to fix first. EXPIRED: the
+  // preview is too old to confirm; upload again.
+  MARKS_IMPORT_INVALID_FILE: "MARKS_IMPORT_INVALID_FILE",
+  MARKS_IMPORT_WRONG_TEMPLATE: "MARKS_IMPORT_WRONG_TEMPLATE",
+  MARKS_IMPORT_TEMPLATE_OUTDATED: "MARKS_IMPORT_TEMPLATE_OUTDATED",
+  MARKS_IMPORT_STALE: "MARKS_IMPORT_STALE",
+  MARKS_IMPORT_HAS_ERRORS: "MARKS_IMPORT_HAS_ERRORS",
+  MARKS_IMPORT_EXPIRED: "MARKS_IMPORT_EXPIRED",
 
   // Exam — scheduling and lifecycle.
   EXAM_NOT_FOUND: "EXAM_NOT_FOUND",

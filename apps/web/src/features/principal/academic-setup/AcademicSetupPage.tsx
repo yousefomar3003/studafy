@@ -16,6 +16,7 @@ import { ExamEntriesTab } from "./ExamEntriesTab";
 import { ExternalExamsTab } from "./ExternalExamsTab";
 import { GraduationRequirementsTab } from "./GraduationRequirementsTab";
 import { LearningOutcomesTab } from "./LearningOutcomesTab";
+import { MarksImportTab } from "./MarksImportTab";
 import { MinistryExportTab } from "./MinistryExportTab";
 import { MultiYearTab } from "./MultiYearTab";
 import { OverviewTab } from "./OverviewTab";
@@ -59,6 +60,7 @@ const TABS: readonly TabDef[] = [
   { path: "learning-outcomes", key: "outcomes", show: () => true },
   { path: "plans", key: "plans", show: () => true },
   { path: "approvals", key: "approvals", show: (ctx) => ctx.can.review },
+  { path: "import-marks", key: "importMarks", show: (ctx) => ctx.can.enterMarks },
   { path: "results", key: "results", show: (ctx) => ctx.can.finalize || ctx.can.certify },
   { path: "top-students", key: "topStudents", show: (ctx) => ctx.can.finalize },
   { path: "ministry-export", key: "ministryExport", show: (ctx) => ctx.can.finalize },
@@ -92,6 +94,8 @@ const TABS: readonly TabDef[] = [
  * - learning outcomes — the outcomes catalogue, the achievement scale and plan due dates;
  * - plans — lesson and term plan coverage per term, and the plans awaiting review;
  * - approvals — submitted mark sheets and teacher-proposed assessments;
+ * - import marks — a section subject's marks from the Excel template, previewed then saved as if
+ *   typed (grade:update holders: the school admin, data-entry staff);
  * - results — preview, finalize, correct, and certificates; `certificates/:id` prints one.
  * - top students — a grade's best places by class rank for a term or the year (leadership).
  * - ministry export — templates in a ministry's columns and codes, and a preview and download of
@@ -128,6 +132,7 @@ export default function AcademicSetupPage() {
           reportNotes:
             permissions.has(PERMISSIONS.GRADE_UPDATE) ||
             permissions.has(PERMISSIONS.RESULT_FINALIZE),
+          enterMarks: permissions.has(PERMISSIONS.GRADE_UPDATE),
         },
         search: `?year=${year.id}`,
       }
@@ -206,6 +211,9 @@ export default function AcademicSetupPage() {
           <Route path="learning-outcomes" element={<LearningOutcomesTab ctx={ctx} />} />
           <Route path="plans" element={<PlansTab ctx={ctx} />} />
           {ctx.can.review ? <Route path="approvals" element={<ApprovalsTab ctx={ctx} />} /> : null}
+          {ctx.can.enterMarks ? (
+            <Route path="import-marks" element={<MarksImportTab ctx={ctx} />} />
+          ) : null}
           {ctx.can.finalize || ctx.can.certify ? (
             <Route path="results" element={<ResultsTab ctx={ctx} />} />
           ) : null}

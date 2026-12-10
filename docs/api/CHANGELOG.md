@@ -13,6 +13,17 @@ when it required the `version-bump` label.
 
 ### Added
 
+- Import marks from Excel (migration 000282), under
+  `/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports`:
+  `downloadMarksImportTemplate` (`GET .../template?term_id=&lang=`, the .xlsx template),
+  `uploadMarksImport` (`POST`, `UploadMarksImportBody` `{file_name, content_base64}` -> 201
+  `MarksImport`: per-student `MarksImportChange` old -> new, `MarksImportIssue` per cell with
+  `message_en`/`message_ar`, `MarksImportCounts`, `can_confirm`), `getMarksImport`
+  (`GET .../{importId}`) and `confirmMarksImport` (`POST .../{importId}/confirm` ->
+  `ConfirmMarksImportResult` `{saved, import, sheet}`). Same access as `saveMarks`; confirm saves
+  through it. New error codes `MARKS_IMPORT_INVALID_FILE`, `MARKS_IMPORT_WRONG_TEMPLATE`,
+  `MARKS_IMPORT_TEMPLATE_OUTDATED`, `MARKS_IMPORT_STALE`, `MARKS_IMPORT_HAS_ERRORS`,
+  `MARKS_IMPORT_EXPIRED`.
 - Ask AI cited page images: `getAskAiCitedPageImage`
   (`GET /api/ai/students/{studentId}/materials/{materialId}/pages/{page}/image`), returning the
   `AskAiPageImage` union: `ready` (short-lived signed `url`, `expires_at`, `material_title`,
