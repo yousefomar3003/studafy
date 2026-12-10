@@ -57,6 +57,10 @@ dependencies:
   # ai_rich_answer.dart). Pure Dart, no native code; Apache-2.0. Pinned exactly: a renderer change
   # can move how every formula in every answer looks, so an upgrade is a deliberate, reviewed bump.
   flutter_math_fork: 0.7.4
+  # The platform share sheet (UIActivityViewController / ACTION_SEND), for the marks-import
+  # template a teacher sends to Excel or WhatsApp. No Info.plist or manifest entries: Android
+  # ships its own FileProvider. 13.x needs win32 ^6, like file_picker 13.
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

@@ -19,6 +19,8 @@ export interface SetupContext {
     review: boolean;
     /** Teachers (grade:update) and leadership who finalize: report card comments and conduct. */
     reportNotes: boolean;
+    /** grade:update, the marks-entry permission: import marks from Excel. */
+    enterMarks: boolean;
   };
   /** `?year=…`, carried on every link so the chosen year survives moving between screens. */
   search: string;

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { AuthProvider } from "../../../lib/auth";
 import { expectNoA11yViolations } from "../../../lib/test/axe";
@@ -15,7 +15,8 @@ import type { ComponentType } from "react";
 /**
  * Grades & sections page: lists the school's grades and the selected year's sections, adds a grade,
  * explains a refused grade delete, and manages a section's students — adding one whose placement
- * skipped a full class, and removing one. Plus an accessibility pass over the page and the roster.
+ * skipped a full class, and removing one; the "Import from Excel" link to the structure import, for
+ * those allowed to import. Plus an accessibility pass over the page and the roster.
  */
 
 const STAMP = { created_at: "2026-08-01T00:00:00.000Z", updated_at: "2026-08-01T00:00:00.000Z" };
@@ -101,17 +102,20 @@ mock.module("../../../lib/api", () => ({
   api: { GET: getMock, POST: postMock, PATCH: patchMock, DELETE: deleteMock },
 }));
 
-async function renderPage() {
+async function renderPage(roles: readonly string[] = ["PRINCIPAL"]) {
   const Page: ComponentType = (await import("./GradesSectionsPage")).default;
-  const store = await createTestSessionStore(["PRINCIPAL"]);
+  const store = await createTestSessionStore(roles);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={["/portal/principal/sections"]}>
             <main>
-              <Page />
+              <Routes>
+                <Route path="/portal/principal/sections" element={<Page />} />
+                <Route path="/portal/admin/import/structure" element={<h1>Structure import</h1>} />
+              </Routes>
             </main>
           </MemoryRouter>
         </ToastProvider>
@@ -225,6 +229,21 @@ describe("GradesSectionsPage", () => {
         { params: { path: { sectionId: "sec-10c", studentId: "student-1" } } },
       ),
     );
+  });
+
+  test("links a user who may import to the structure import, and hides the link from one who can't", async () => {
+    // The school admin holds `student:import`, the structure import's own permission.
+    await renderPage(["ORG_ADMIN"]);
+    const link = await screen.findByRole("link", { name: "Import from Excel" });
+    expect(link.getAttribute("href")).toBe("/portal/admin/import/structure?from=sections");
+    fireEvent.click(link);
+    expect(await screen.findByRole("heading", { name: "Structure import" })).toBeTruthy();
+    cleanup();
+
+    // A principal manages grades and sections but can't import, so the link isn't offered.
+    await renderPage(["PRINCIPAL"]);
+    await screen.findByRole("button", { name: "Edit Grade 10" });
+    expect(screen.queryByRole("link", { name: "Import from Excel" })).toBeNull();
   });
 
   test("has no accessibility violations on the page or the section roster", async () => {

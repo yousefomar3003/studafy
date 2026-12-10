@@ -98,8 +98,8 @@ export const SETUP_STEPS: readonly SetupStep[] = [
       ar: "أضف الصفوف والشُّعب، أو استوردها من ملف Excel",
     },
     why: {
-      en: "Students, timetables and marks are organised by section. Import data has an Excel template for the whole structure.",
-      ar: "يُنظَّم الطلبة والجداول والعلامات حسب الشُّعب. في «استيراد البيانات» نموذج Excel للهيكل كاملًا.",
+      en: "Students, timetables and marks are organised by section. On that page, Import from Excel brings in the whole structure from one template.",
+      ar: "يُنظَّم الطلبة والجداول والعلامات حسب الشُّعب. في تلك الصفحة، يجلب زر «استيراد من ملف Excel» الهيكل كاملًا من نموذج واحد.",
     },
   },
   {

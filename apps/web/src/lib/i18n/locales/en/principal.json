@@ -943,6 +943,7 @@
     },
     "classesLink": "Classes",
     "promotionLink": "Move students to next year",
+    "importLink": "Import from Excel",
     "nameAr": "Arabic name",
     "nameArHelper": "Optional. Shown on Arabic and bilingual documents.",
     "homeroomModal": {

@@ -25,7 +25,8 @@
     "examEntries": "Exam entries",
     "remedialPlans": "Remedial plans",
     "outcomes": "Learning outcomes",
-    "plans": "Lesson plans"
+    "plans": "Lesson plans",
+    "importMarks": "Import marks"
   },
   "common": {
     "loading": "Loading…",
@@ -180,7 +181,14 @@
       "AUTHZ_FORBIDDEN": "You don't have permission to do this.",
       "PREDICTED_GRADES_DISABLED": "Predicted grades aren't switched on for this grade this year.",
       "SUBJECT_COORDINATOR_DUPLICATE": "This person already coordinates this subject this year.",
-      "DIPLOMA_TOTAL_DISABLED": "This grade doesn't use the IB Diploma total this year."
+      "DIPLOMA_TOTAL_DISABLED": "This grade doesn't use the IB Diploma total this year.",
+      "MARKS_IMPORT_INVALID_FILE": "This file can't be read. Upload the Excel template (.xlsx) you downloaded here.",
+      "MARKS_IMPORT_WRONG_TEMPLATE": "This file is the template of another section, subject or term. Download this one's template.",
+      "MARKS_IMPORT_TEMPLATE_OUTDATED": "The assessments changed since this template was downloaded. Download it again and copy the marks in.",
+      "MARKS_IMPORT_STALE": "Someone changed these marks since the preview. Upload the file again to see the new preview.",
+      "MARKS_IMPORT_HAS_ERRORS": "Fix the errors in the file and upload it again.",
+      "MARKS_IMPORT_EXPIRED": "This preview has expired. Upload the file again.",
+      "IMPORT_FILE_TOO_LARGE": "The file is too large. Upload the template for one section and subject."
     }
   },
   "issues": {
@@ -2277,5 +2285,49 @@
     "materials": "Class materials",
     "homework": "Homework",
     "reflection": "Reflection"
+  },
+  "marksImport": {
+    "heading": "Import marks from Excel",
+    "help": "Download the template for one section and subject, fill in the marks in Excel, and upload it. You see every change and every error before anything is saved, and saving follows the same rules as typing the marks.",
+    "yearNotOpen": "Marks can be imported once this year's grading configuration is published.",
+    "section": "Section",
+    "subject": "Subject",
+    "term": "Term",
+    "allTerms": "All terms",
+    "choose": "Choose…",
+    "step1": "Download the template: the section's students, one column per assessment and the marks already entered.",
+    "download": "Download template",
+    "downloadFailed": "The template couldn't be downloaded",
+    "step2": "Upload the filled-in template (.xlsx)",
+    "reading": "Reading the file…",
+    "status": {
+      "absent": "Absent",
+      "excused": "Excused",
+      "not_applicable": "Not applicable"
+    },
+    "preview": {
+      "heading": "Preview of {{file}}",
+      "counts": "{{changes}} marks to save for {{students}} students; {{unchanged}} unchanged.",
+      "errors_one": "{{count}} error",
+      "errors_other": "{{count}} errors",
+      "blankKeeps": "Blank cells keep the marks already entered.",
+      "issuesCaption": "Errors to fix in the file",
+      "changesCaption": "Changes",
+      "where": "Where",
+      "problem": "Problem",
+      "row": "Row {{row}}",
+      "column": "Column {{column}}",
+      "student": "Student",
+      "assessment": "Assessment",
+      "old": "Now",
+      "new": "New",
+      "none": "None",
+      "noChanges": "The file changes no marks."
+    },
+    "confirm_one": "Save {{count}} mark",
+    "confirm_other": "Save {{count}} marks",
+    "saved_one": "{{count}} mark saved",
+    "saved_other": "{{count}} marks saved",
+    "startOver": "Start over"
   }
 }

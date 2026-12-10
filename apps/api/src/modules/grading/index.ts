@@ -5,6 +5,7 @@ export { gradingCoordinatorRoutes } from "./routes/coordinator-routes";
 export { gradingCurriculumTemplateRoutes } from "./routes/curriculum-template-routes";
 export { gradingDiplomaRoutes } from "./routes/diploma-routes";
 export { gradingDocumentLanguageRoutes } from "./routes/document-language-routes";
+export { gradingMarksImportRoutes } from "./routes/marks-import-routes";
 export { gradingMarksRoutes } from "./routes/marks-routes";
 export { gradingPredictedGradesRoutes } from "./routes/predicted-grades-routes";
 export { gradingReportCardRoutes } from "./routes/report-card-routes";

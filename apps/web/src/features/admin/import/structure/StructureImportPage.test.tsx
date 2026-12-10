@@ -141,13 +141,13 @@ function workbook(sheets: Record<string, string[][]>): ReturnType<typeof zipSync
   return zipSync(files);
 }
 
-async function renderPage() {
+async function renderPage(entry = "/portal/admin/import/structure") {
   const { default: Page } = (await import("./StructureImportPage")) as { default: ComponentType };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
           <main>
             <Page />
           </main>
@@ -190,6 +190,31 @@ describe("StructureImportPage", () => {
     expect(screen.getByRole("link", { name: "Past imports" }).getAttribute("href")).toBe(
       "/portal/admin/import/structure/history",
     );
+  });
+
+  test("opened from the Import data hub, the back link returns to the hub", async () => {
+    await renderPage();
+    expect(screen.getByRole("link", { name: "Back to Import data" }).getAttribute("href")).toBe(
+      "/portal/admin/import",
+    );
+  });
+
+  test("opened from Grades & sections, the back link returns there", async () => {
+    await renderPage("/portal/admin/import/structure?from=sections");
+    expect(
+      screen.getByRole("link", { name: "Back to Grades & sections" }).getAttribute("href"),
+    ).toBe("/portal/principal/sections");
+    expect(screen.queryByRole("link", { name: "Back to Import data" })).toBeNull();
+  });
+
+  test("an unknown `from` is ignored and the back link returns to the hub", async () => {
+    for (const from of ["https%3A%2F%2Fevil.example", "%2Fportal%2Fadmin%2Fusers", "toString"]) {
+      await renderPage(`/portal/admin/import/structure?from=${from}`);
+      expect(screen.getByRole("link", { name: "Back to Import data" }).getAttribute("href")).toBe(
+        "/portal/admin/import",
+      );
+      cleanup();
+    }
   });
 
   test("downloads the template", async () => {
