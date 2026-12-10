@@ -18,6 +18,7 @@ import 'widgets/grades_publish_banner.dart';
 import 'widgets/recent_grades_widgets.dart';
 import 'widgets/released_marks_widgets.dart';
 import 'widgets/subject_grades_card.dart';
+import 'widgets/subject_term_results_card.dart';
 import 'widgets/term_grade_summary_card.dart';
 import '../../../design/widgets/protected_screen.dart';
 
@@ -304,6 +305,12 @@ class _Report extends StatelessWidget {
           cumulativeSummary: report.cumulativeSummary,
         ),
         const SizedBox(height: AppSpacing.space16),
+        // Under the academic setup the subject results come from the server, finalized (or
+        // "not finalized yet"); the classwork cards below then carry no device-made average.
+        if (report.usesSetup || report.subjectResults.isNotEmpty) ...[
+          SubjectTermResultsCard(results: report.subjectResults),
+          const SizedBox(height: AppSpacing.space16),
+        ],
         if (report.isEmpty)
           const _EmptyTerm()
         else
@@ -312,6 +319,7 @@ class _Report extends StatelessWidget {
               key: subject.courseId == highlightCourseId ? highlightKey : null,
               subject: subject,
               highlighted: subject.courseId == highlightCourseId,
+              showAverage: !report.usesSetup,
             ),
             const SizedBox(height: AppSpacing.space16),
           ],
