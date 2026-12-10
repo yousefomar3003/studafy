@@ -251,6 +251,31 @@
       "resultUpdated": "{{count}} subjects in {{year}} now use this system.",
       "resultHasMarks": "Not changed because they already have marks: {{subjects}}.",
       "resultOther": "Not changed (set these up in Academic Setup): {{subjects}}."
+    },
+    "attendanceMode": {
+      "title": "Attendance",
+      "description": "How attendance is taken, and which days are school days.",
+      "loadError": "Unable to load the attendance settings.",
+      "modeLabel": "How attendance is taken",
+      "modes": {
+        "per_subject": "One register per subject",
+        "daily": "Once a day per section"
+      },
+      "modeHelp": {
+        "per_subject": "Each subject teacher takes a register for their class.",
+        "daily": "The attendance office, or the section's homeroom teacher, takes one register for each section every school day."
+      },
+      "daysLabel": "School days",
+      "daysHelp": "Registers can only be taken on these days, and reports and absence alerts count only these days. They are the same days as the timetable's school week.",
+      "daysRequired": "Choose at least one school day.",
+      "daysSuggested": "Suggested for your school's country. Check it and save.",
+      "notEnforced": "School days aren't enforced until you save these settings.",
+      "byGradeLabel": "Attendance by grade",
+      "byGradeHelp": "A grade can take attendance differently from the school, for example once a day in KG and primary and per subject in secondary.",
+      "sameAsSchool": "Same as school",
+      "fromTomorrow": "Changes apply from tomorrow. Today's registers and past registers stay as they were.",
+      "pending": "From {{date}}: {{mode}}, {{days}}.",
+      "updated": "Attendance settings saved. They apply from tomorrow."
     }
   },
   "timetable": {

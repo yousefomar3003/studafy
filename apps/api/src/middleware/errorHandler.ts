@@ -85,7 +85,11 @@ function mapError(error: unknown): MappedError {
   }
 
   if (error instanceof CodedHttpException) {
-    return { status: error.status, code: error.code, detail: error.message };
+    return {
+      status: error.status,
+      code: error.code,
+      detail: error.localized ? undefined : error.message,
+    };
   }
 
   if (error instanceof HTTPException) {

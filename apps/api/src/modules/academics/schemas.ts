@@ -709,6 +709,19 @@ export const sectionSchema = z
       description: "Arabic name (000264); null when there is none, and readers use `name`.",
     }),
     student_count: z.number().int().openapi({ description: "Students placed in this section." }),
+    homeroom_teacher_id: uuidSchema
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "The section's homeroom teacher (a teacher profile id), or null (000280). They may take " +
+          "the section's daily attendance register.",
+      }),
+    homeroom_teacher_name: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: "The homeroom teacher's display name, when there is one." }),
     archived_at: dateTimeSchema
       .nullable()
       .openapi({ description: "When the section was archived; null while it is in use." }),
@@ -718,6 +731,14 @@ export const sectionSchema = z
   .openapi("Section");
 
 export type Section = z.infer<typeof sectionSchema>;
+
+export const setSectionHomeroomTeacherBodySchema = z
+  .object({
+    teacher_id: uuidSchema.nullable().openapi({
+      description: "The teacher profile id to make homeroom teacher, or null to clear it.",
+    }),
+  })
+  .openapi("SetSectionHomeroomTeacherBody");
 
 export const createSectionBodySchema = z
   .object({

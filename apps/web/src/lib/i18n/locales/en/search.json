@@ -15,6 +15,11 @@
       "where": "Setup guide › School admin",
       "keywords": "school year, academic year, terms, semesters, first term, second term, year dates, new year, start this year, current year, setup step"
     },
+    "setup-step-attendance-settings": {
+      "title": "Choose school days and how attendance is taken",
+      "where": "Setup guide › School admin",
+      "keywords": "attendance, school days, school week, weekend, working days, daily attendance, once a day, per subject, homeroom, attendance mode, setup step"
+    },
     "setup-step-grades-sections": {
       "title": "Add grades and sections, or import them from Excel",
       "where": "Setup guide › School admin",

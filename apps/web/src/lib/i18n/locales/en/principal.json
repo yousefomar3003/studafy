@@ -862,7 +862,8 @@
       "columns": {
         "grade": "Grade",
         "section": "Section",
-        "students": "Students"
+        "students": "Students",
+        "homeroom": "Homeroom teacher"
       },
       "error": "Unable to load sections.",
       "empty": "No sections in this year yet.",
@@ -870,7 +871,10 @@
       "studentsLabel": "Students of {{section}}",
       "rename": "Rename",
       "renameLabel": "Rename {{section}}",
-      "deleteLabel": "Delete {{section}}"
+      "deleteLabel": "Delete {{section}}",
+      "noHomeroom": "None",
+      "homeroom": "Homeroom teacher",
+      "homeroomLabel": "Set the homeroom teacher of {{section}}"
     },
     "delete": {
       "action": "Delete",
@@ -939,7 +943,17 @@
     "classesLink": "Classes",
     "promotionLink": "Move students to next year",
     "nameAr": "Arabic name",
-    "nameArHelper": "Optional. Shown on Arabic and bilingual documents."
+    "nameArHelper": "Optional. Shown on Arabic and bilingual documents.",
+    "homeroomModal": {
+      "title": "Homeroom teacher",
+      "description": "The homeroom teacher of {{section}} can take its daily attendance register when the school takes attendance once a day.",
+      "teacher": "Teacher",
+      "none": "No homeroom teacher",
+      "save": "Save",
+      "saved": "Homeroom teacher saved",
+      "saveFailed": "Couldn't save the homeroom teacher",
+      "loadError": "Unable to load teachers."
+    }
   },
   "students": {
     "title": "Students",

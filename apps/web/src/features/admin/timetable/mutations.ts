@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
+import { ATTENDANCE_SETTINGS_KEY } from "../settings/queries";
 
 import { slotsQueryKey, TIMETABLE_SETTINGS_KEY, versionsQueryKey } from "./queries";
 
@@ -210,6 +211,8 @@ export function useUpdateTimetableSettings() {
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(TIMETABLE_SETTINGS_KEY, settings);
+      // The school week is also the attendance school days (000280): refresh the settings page's copy.
+      void queryClient.invalidateQueries({ queryKey: ATTENDANCE_SETTINGS_KEY });
     },
   });
 }

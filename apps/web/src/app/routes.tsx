@@ -501,6 +501,10 @@ const AttendanceRegisterPage = lazyWithCatalogs(
   ATTENDANCE_OFFICE_CATALOGS,
   () => import("../features/attendance-office/RegisterPage"),
 );
+const AttendanceSectionRegisterPage = lazyWithCatalogs(
+  ATTENDANCE_OFFICE_CATALOGS,
+  () => import("../features/attendance-office/SectionRegisterPage"),
+);
 const StudentAttendancePage = lazyWithCatalogs(
   ATTENDANCE_OFFICE_CATALOGS,
   () => import("../features/attendance-office/StudentAttendancePage"),
@@ -1382,6 +1386,14 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.ATTENDANCE_DASHBOARD_VIEW}>
                 <AttendanceRegisterPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "attendance/sections/:sectionId/register",
+            element: (
+              <RequirePermission permission={PERMISSIONS.ATTENDANCE_DASHBOARD_VIEW}>
+                <AttendanceSectionRegisterPage />
               </RequirePermission>
             ),
           },
