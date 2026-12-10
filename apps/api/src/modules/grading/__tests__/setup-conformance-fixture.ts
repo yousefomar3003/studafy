@@ -12,7 +12,14 @@
  * not approved. Amal also has an older-gradebook classwork grade (Homework 13/20, 65%) in a
  * Mathematics class graded with an A-F scheme that would call it a "D"; the setup calls it "Pass".
  *
- * Term 1 (hand-worked; subject percentages floor to 3 decimals, as does the average):
+ * Before term 1 is finalized (as seeded): Science's term 1 sheet still awaits approval, so a
+ * family's provisional term result counts Mathematics only (and Art, outside the average):
+ *
+ *   Amal  so far 77.5%  -> 15.5 / 20, Merit (provisional)
+ *   Carim nothing released yet: no average, a provisional display with nothing to show
+ *
+ * `finalizeTermOne` then approves Science and finalizes term 1. Term 1 (hand-worked; subject
+ * percentages floor to 3 decimals, as does the average):
  *
  *   Amal  Math   quiz 17/20 (85)  exam 30/40 (75)    .25*85 + .75*75     = 77.5     Merit  15.5 / 20
  *         Sci    test 20/30                         66.666...           -> 66.666   Pass   13.333 / 20
@@ -106,6 +113,7 @@ export interface ConformanceSchool {
     badr: string;
     carim: string;
     gradebookClass: string;
+    /** Term 1's finalization, once `finalizeTermOne` ran (empty before). */
     finalT1: string;
   };
   /** Login user ids. */
@@ -374,7 +382,10 @@ export async function seedConformanceSchool(db: TestDatabase): Promise<Conforman
     ["science", science],
     ["art", art],
   ] as const) {
-    await approve((await submit(setup.section7a, subjectId, term1)).id);
+    const termOne = await submit(setup.section7a, subjectId, term1);
+    // Science's term 1 sheet waits for approval until `finalizeTermOne`.
+    if (key === "science") pendingSheets["science:1"] = termOne.id;
+    else await approve(termOne.id);
     pendingSheets[`${key}:2`] = (await submit(setup.section7a, subjectId, term2)).id;
   }
 
@@ -386,9 +397,6 @@ export async function seedConformanceSchool(db: TestDatabase): Promise<Conforman
     ]),
   );
   await admin((tx) => updateReportCardSettings(tx, schoolId, { show_conduct: false }));
-  const finalT1 = await admin((tx) =>
-    finalizeSection(tx, schoolId, adminId, setup.section7a, term1, { allowIncomplete: false }),
-  );
 
   // The older gradebook: Amal's Mathematics class, graded with an A-F scheme saying 65% is a "D".
   const course = await createCourse(db.sql, schoolId, math, { name: "Mathematics 7" });
@@ -434,7 +442,7 @@ export async function seedConformanceSchool(db: TestDatabase): Promise<Conforman
       badr: badr.id,
       carim: carim.id,
       gradebookClass: gradebookClass.id,
-      finalT1: finalT1.id,
+      finalT1: "",
     },
     users: {
       amal: amal.userId,
@@ -523,6 +531,24 @@ async function seedPublishedClasswork(
   });
 }
 
+/** Approves Science's waiting term 1 sheet of 7A and finalizes term 1. */
+export async function finalizeTermOne(school: ConformanceSchool): Promise<string> {
+  const { schoolId } = school.tenant;
+  const adminId = school.tenant.users.ORG_ADMIN.id;
+  const admin = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+    withTenantTx(school.client, { schoolId, userId: adminId }, fn);
+  await admin((tx) =>
+    decideMarkSheet(tx, schoolId, adminId, school.pendingSheets["science:1"]!, "approve", null),
+  );
+  const finalization = await admin((tx) =>
+    finalizeSection(tx, schoolId, adminId, school.ids.section7a, school.ids.term1, {
+      allowIncomplete: false,
+    }),
+  );
+  school.ids.finalT1 = finalization.id;
+  return finalization.id;
+}
+
 /** Approves the waiting term 2 sheets of 7A and finalizes the year (term weights 40/60). */
 export async function approveTermTwoAndFinalizeYear(school: ConformanceSchool): Promise<string> {
   const { schoolId } = school.tenant;
@@ -575,6 +601,7 @@ export interface DisplayLike {
   percentage_text: string | null;
   label: string | null;
   status: string;
+  provisional: boolean;
   tone: string;
 }
 

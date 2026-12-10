@@ -262,11 +262,16 @@ function calculatePeriod(
  *
  * The rounded percentage, marks and pass/fail exist only when the result is complete. A preview of
  * an incomplete result is `provisionalPercentage`, never `percentage`.
+ *
+ * `soFar`: a provisional result over the marks given (for a family before results are finalized).
+ * Assessments still without a mark do not make it incomplete and are left out of the percentage
+ * (they stay listed in `missingAssessments`); a final exam not yet marked is not held against the
+ * student. It is complete as soon as anything counts, and is never a final grade.
  */
 export function calculateSubjectResult(
   config: SubjectGradingConfig,
   marks: readonly MarkInput[],
-  options: { termId?: string | null } = {},
+  options: { termId?: string | null; soFar?: boolean } = {},
 ): SubjectResult {
   const indexed = indexMarks(marks);
   const termId = options.termId ?? null;
@@ -316,7 +321,8 @@ export function calculateSubjectResult(
       .filter((outcome) => outcome.state === "missing")
       .map((outcome) => ({ assessmentId: outcome.assessmentId, name: outcome.name })),
   );
-  const incomplete = missingAssessments.length > 0 || provisional === null;
+  const incomplete =
+    provisional === null || (missingAssessments.length > 0 && options.soFar !== true);
 
   if (incomplete) {
     return {
@@ -352,6 +358,7 @@ export function calculateSubjectResult(
   if (config.finalExamPassPercentage !== null) {
     for (const category of allCategories) {
       if (category.kind !== "final_exam" || category.empty) continue;
+      if (options.soFar === true && category.percentage === null) continue;
       const actual =
         category.percentage === null ? null : roundTo(category.percentage, config.rounding);
       if (actual === null || !atLeast(actual, config.finalExamPassPercentage)) {

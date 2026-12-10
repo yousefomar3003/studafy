@@ -12,6 +12,7 @@ import {
 } from "@studafy/grades-reporting";
 
 import { CodedHttpException } from "../../../coded-http-exception";
+import { familyTermResult } from "../../grading/provisional-service";
 
 import type { PublishedGradeSnapshot } from "./schemas";
 import type { TransactionSql } from "postgres";
@@ -109,7 +110,9 @@ export async function refreshStudentTermSummary(
 
 /**
  * The term summary, cumulative summary and per-subject results from the academic setup: the
- * student's current finalized term results. Null when the student's grade has no academic setup
+ * student's current finalized term result, or before the term is finalized the provisional result
+ * so far over released marks (displays marked provisional; the cumulative counts finalized terms
+ * only). Null when the student's grade has no academic setup
  * for the term's year, where the older gradebook summaries still apply.
  */
 export async function setupTermSummary(
@@ -123,14 +126,20 @@ export async function setupTermSummary(
 > | null> {
   if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
   const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
-  const current = results.find((result) => result.term_id === termId) ?? null;
+  const current = await familyTermResult(
+    tx,
+    schoolId,
+    studentId,
+    termId,
+    results.find((result) => result.term_id === termId),
+  );
   const cumulative = setupCumulative(results);
   return {
     term_summary: {
       term_average_percentage: current?.average_percentage ?? null,
       term_gpa: current?.gpa ?? null,
       total_credits: current?.credits_attempted ?? 0,
-      calculated_at: current?.finalized_at.toISOString() ?? null,
+      calculated_at: current?.finalized_at?.toISOString() ?? null,
       source: "academic_setup",
       display: current?.display,
     },

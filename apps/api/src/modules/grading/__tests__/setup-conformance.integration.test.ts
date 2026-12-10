@@ -17,6 +17,7 @@ import {
   migrateDatabase,
 } from "../../../../tests/harness";
 import { withTenantTx } from "../../../db/tenant-tx";
+import { provisionalTermResult } from "../provisional-service";
 import { getStudentSubjectMarks } from "../student-subject-service";
 
 import {
@@ -24,6 +25,7 @@ import {
   collectDisplays,
   conformanceCall,
   expectDisplaysFollowSetup,
+  finalizeTermOne,
   seedConformanceSchool,
 } from "./setup-conformance-fixture";
 
@@ -100,6 +102,117 @@ const termOneResult = async (studentId: string, auth: TestAuthContext) => {
 };
 
 describeDb("academic setup conformance (plan item 12)", () => {
+  test("before term 1 is finalized, families see a provisional result over released marks only", async () => {
+    // Science's sheet awaits approval: so far Amal's term is Mathematics alone, 77.5% (15.5 / 20).
+    const soFar = { provisional: true, format: "out_of", text: "15.5 / 20", label: "Merit" };
+
+    const comparison = await get(
+      `/api/reports/children/comparison?term_id=${school.ids.term1}`,
+      school.auth.parent,
+    );
+    const child = (
+      comparison.children as {
+        student_id: string;
+        grade: Record<string, unknown> & { display?: DisplayLike };
+        grade_trend: { term_id: string; display?: DisplayLike }[];
+      }[]
+    ).find((row) => row.student_id === school.ids.amal)!;
+    expect(child.grade).toMatchObject({
+      source: "academic_setup",
+      term_average_percentage: 77.5,
+      term_gpa: null,
+    });
+    expect(child.grade.display).toMatchObject(soFar);
+    expect(child.grade_trend.at(-1)).toMatchObject({
+      term_id: school.ids.term1,
+      display: expect.objectContaining(soFar),
+    });
+
+    const breakdown = await get(
+      `/api/reports/children/${school.ids.amal}/breakdown?term_id=${school.ids.term1}`,
+      school.auth.parent,
+    );
+    expectDisplaysFollowSetup(breakdown);
+    const grade = breakdown.grade as {
+      term_summary: { calculated_at: string | null; display?: DisplayLike };
+      subject_results: { subject_id: string; display: DisplayLike }[];
+    };
+    expect(grade.term_summary.calculated_at).toBeNull();
+    expect(grade.term_summary.display).toMatchObject(soFar);
+    const bySubject = new Map(grade.subject_results.map((row) => [row.subject_id, row.display]));
+    expect(bySubject.get(school.ids.math)).toMatchObject(soFar);
+    // Science's marks are not released: the subject waits, and the unreleased 20/30 never counts.
+    expect(bySubject.has(school.ids.science)).toBe(false);
+    expect(bySubject.get(school.ids.art)).toMatchObject({
+      provisional: true,
+      format: "descriptor",
+    });
+
+    // The student's own grades screen shows the same so-far result.
+    const published = await get(
+      `/api/grades/published/students/${school.ids.amal}/terms/${school.ids.term1}`,
+      school.auth.amal,
+    );
+    expect(published.term_summary).toMatchObject({
+      source: "academic_setup",
+      term_average_percentage: 77.5,
+      display: expect.objectContaining(soFar),
+    });
+    expect(
+      (published.subject_results as { subject_id: string }[]).map((row) => row.subject_id).sort(),
+    ).toEqual([school.ids.art, school.ids.math].sort());
+
+    // Staff can read the unreleased Science marks, yet the provisional result still leaves them out.
+    const asStaff = await withTenantTx(
+      school.client,
+      { schoolId: school.tenant.schoolId, userId: school.tenant.users.ORG_ADMIN.id },
+      (tx) => provisionalTermResult(tx, school.tenant.schoolId, school.ids.amal, school.ids.term1),
+    );
+    expect(asStaff).toMatchObject({
+      average_percentage: 77.5,
+      display: expect.objectContaining(soFar),
+    });
+    expect(asStaff!.subjects.map((row) => row.subject_id).sort()).toEqual(
+      [school.ids.art, school.ids.math].sort(),
+    );
+
+    // Carim's only sheet is unapproved: a provisional display with nothing in it, not a blank.
+    const carim = await get(
+      `/api/grades/published/students/${school.ids.carim}/terms/${school.ids.term1}`,
+      school.auth.carim,
+    );
+    expect(carim.term_summary).toMatchObject({
+      source: "academic_setup",
+      term_average_percentage: null,
+      display: expect.objectContaining({ provisional: true, text: null }),
+    });
+  });
+
+  test("once term 1 is finalized, the official result replaces the provisional one", async () => {
+    await finalizeTermOne(school);
+    const comparison = await get(
+      `/api/reports/children/comparison?term_id=${school.ids.term1}`,
+      school.auth.parent,
+    );
+    const child = (
+      comparison.children as { student_id: string; grade: { display?: DisplayLike } }[]
+    ).find((row) => row.student_id === school.ids.amal)!;
+    expect(child.grade.display).toMatchObject({ provisional: false, text: "14.958 / 20" });
+    const published = await get(
+      `/api/grades/published/students/${school.ids.amal}/terms/${school.ids.term1}`,
+      school.auth.amal,
+    );
+    expect(published.term_summary).toMatchObject({
+      term_average_percentage: 74.791,
+      display: expect.objectContaining({ provisional: false, text: "14.958 / 20" }),
+    });
+    expect(
+      (published.subject_results as { display: DisplayLike }[]).every(
+        (row) => row.display.provisional === false,
+      ),
+    ).toBe(true);
+  });
+
   test("student: released marks show the raw mark under the setup's pass mark; unapproved marks stay hidden", async () => {
     const body = await get(`/api/grading/students/${school.ids.amal}/marks`, school.auth.amal);
     expectDisplaysFollowSetup(body);
