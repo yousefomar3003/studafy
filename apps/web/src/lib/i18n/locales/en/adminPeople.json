@@ -873,6 +873,7 @@
     "title": "Import school structure",
     "intro": "Grades, sections, the subjects each grade studies and who teaches what, from one Excel file. You see a preview first. Only what is missing is created: grades, sections, subjects and teachers the school already has are kept exactly as they are.",
     "back": "Back to Import data",
+    "backToSections": "Back to Grades & sections",
     "upload": {
       "region": "Upload the structure file",
       "downloadTemplate": "Download Excel template",
