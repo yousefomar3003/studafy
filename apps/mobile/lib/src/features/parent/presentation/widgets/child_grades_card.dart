@@ -154,7 +154,7 @@ class _ResultTile extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                        if (display.provisional)
+                        if (display.showsSoFar)
                           GradeProvisionalNote(color: colors.onContainer),
                       ],
                     ),

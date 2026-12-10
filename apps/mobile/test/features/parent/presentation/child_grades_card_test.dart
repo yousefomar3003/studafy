@@ -195,4 +195,38 @@ void main() {
       expect(icon.left, greaterThanOrEqualTo(tester.getRect(result).right));
     },
   );
+
+  testWidgets('before any mark is released it says so, not an empty value', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      childItem(
+        id: 'child-1',
+        name: 'Carim',
+        termAverage: null,
+        gpa: null,
+        gradeSource: 'academic_setup',
+        gradeDisplay: {
+          'format': 'out_of',
+          'value': null,
+          'max': 20,
+          'percentage': null,
+          'decimals': 3,
+          'text': null,
+          'percentage_text': null,
+          'label': null,
+          'gpa_points': null,
+          'status': 'incomplete',
+          'passed': null,
+          'provisional': true,
+          'tone': 'warning',
+        },
+      ),
+    );
+
+    expect(find.text('No marks released yet'), findsOneWidget);
+    expect(find.text('so far'), findsNothing);
+    expect(find.text('—'), findsNothing);
+  });
 }

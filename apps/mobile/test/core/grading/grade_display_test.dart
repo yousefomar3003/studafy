@@ -113,6 +113,24 @@ void main() {
     expect(find.text('Absent'), findsOneWidget);
   });
 
+  testWidgets('a provisional result with nothing released says so', (
+    tester,
+  ) async {
+    final display = gradeDisplayFromJson({
+      'format': 'out_of',
+      'max': 20,
+      'text': null,
+      'status': 'incomplete',
+      'provisional': true,
+      'tone': 'warning',
+    })!;
+    expect(display.nothingReleased, isTrue);
+    expect(display.showsSoFar, isFalse);
+    await _pump(tester, GradeDisplayPill(display: display));
+    expect(find.text('No marks released yet'), findsOneWidget);
+    expect(find.text('so far'), findsNothing);
+  });
+
   testWidgets('GradeDisplayPill marks a provisional value "so far"', (
     tester,
   ) async {

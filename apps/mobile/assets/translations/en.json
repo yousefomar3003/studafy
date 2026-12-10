@@ -405,7 +405,7 @@
     },
     "subjectResults": {
       "title": "Term results by subject",
-      "notFinalized": "Subject results appear once the school finalizes the term."
+      "notFinalized": "Subject results appear here as marks are released."
     },
     "trend": {
       "title": "Term average trend",
@@ -1911,6 +1911,8 @@
       "average": "Current average: {percentage}%",
       "noAverage": "No marks yet",
       "finalAverage": "{period} final average: {percentage}%",
+      "averageShown": "Current average: {value}{soFar}",
+      "finalAverageShown": "{period} final average: {value}",
       "sheet": {
         "readOnly": "Read only — you coordinate this subject",
         "outOf": "Out of {max}",
@@ -3270,6 +3272,7 @@
   "gradeDisplay": {
     "provisional": "so far",
     "notFinalized": "Not finalized yet",
+    "noneReleased": "No marks released yet",
     "status": {
       "absent": "Absent",
       "excused": "Excused",

@@ -306,7 +306,7 @@ class _MarksBody extends StatelessWidget {
             style: theme.textTheme.headlineSmall,
           ),
         if (display.separateLabel case final label?) Chip(label: Text(label)),
-        if (display.provisional && shown != null)
+        if (display.showsSoFar && shown != null)
           Chip(label: Text('teacher.student.marks.provisional'.tr())),
         if (statusLabel != null)
           AppStatusPill(label: statusLabel, tone: display.appTone),

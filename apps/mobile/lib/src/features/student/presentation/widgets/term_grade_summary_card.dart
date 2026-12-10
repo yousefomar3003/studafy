@@ -131,13 +131,13 @@ class TermResultStat extends StatelessWidget {
               color: tone == AppTone.neutral ? null : tone.colorsOf(context).solid,
             ),
           ),
-          if (letter != null || display.provisional)
+          if (letter != null || display.showsSoFar)
             Wrap(
               spacing: AppSpacing.space4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (letter != null) AppStatusPill(label: letter, tone: tone),
-                if (display.provisional) const GradeProvisionalNote(),
+                if (display.showsSoFar) const GradeProvisionalNote(),
               ],
             ),
         ],

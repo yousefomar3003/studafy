@@ -79,9 +79,21 @@ extension GradeDisplayView on GradeDisplay {
   bool get isNumeric =>
       format != GradeDisplayFormat.descriptor && text != null && value != null;
 
+  /// A term result before finalization with no marks released yet: the server sends a
+  /// provisional, incomplete display with nothing to show.
+  bool get nothingReleased =>
+      provisional &&
+      status == GradeDisplayStatus.incomplete &&
+      shownText == null;
+
+  /// Whether to mark the value "so far": a provisional value that has something to show.
+  bool get showsSoFar => provisional && !nothingReleased;
+
   /// The status in words when there is no number or letter to show (an absent, excused, not
   /// applicable or exempt mark), so it never prints as a bare dash; null otherwise.
   String? get statusWord => switch (status) {
+    GradeDisplayStatus.incomplete when nothingReleased =>
+      'gradeDisplay.noneReleased'.tr(),
     GradeDisplayStatus.absent => 'gradeDisplay.status.absent'.tr(),
     GradeDisplayStatus.excused => 'gradeDisplay.status.excused'.tr(),
     GradeDisplayStatus.notApplicable =>
@@ -93,6 +105,13 @@ extension GradeDisplayView on GradeDisplay {
   /// [shownText], else [statusWord], else [placeholder].
   String shownTextOr(String? placeholder) =>
       shownText ?? statusWord ?? placeholder ?? '—';
+
+  /// [shownTextOr] for use inside a sentence: a number is wrapped in a left-to-right isolate so
+  /// "15.5 / 20" keeps its order inside Arabic text.
+  String inlineTextOr(String? placeholder) {
+    final shown = shownTextOr(placeholder);
+    return isNumeric ? '\u2066$shown\u2069' : shown;
+  }
 
   bool get isFailing => status == GradeDisplayStatus.fail;
 
@@ -127,7 +146,7 @@ class GradeDisplayPill extends StatelessWidget {
               ? Directionality(textDirection: TextDirection.ltr, child: pill)
               : pill,
         ),
-        if (display.provisional) ...[
+        if (display.showsSoFar) ...[
           const SizedBox(width: AppSpacing.space4),
           const GradeProvisionalNote(),
         ],

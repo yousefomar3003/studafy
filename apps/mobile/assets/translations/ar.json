@@ -405,7 +405,7 @@
     },
     "subjectResults": {
       "title": "نتائج الفصل حسب المادة",
-      "notFinalized": "تظهر نتائج المواد بعد أن تعتمد المدرسة نتائج الفصل."
+      "notFinalized": "تظهر نتائج المواد هنا عند نشر الدرجات."
     },
     "trend": {
       "title": "اتجاه متوسط الفصل",
@@ -1922,6 +1922,8 @@
       "average": "المعدل الحالي: {percentage}%",
       "noAverage": "لا توجد علامات بعد",
       "finalAverage": "المعدل النهائي لـ{period}: {percentage}%",
+      "averageShown": "المعدل الحالي: {value}{soFar}",
+      "finalAverageShown": "المعدل النهائي لـ{period}: {value}",
       "sheet": {
         "readOnly": "للاطلاع فقط — أنت منسّق هذه المادة",
         "outOf": "من {max}",
@@ -3293,6 +3295,7 @@
   "gradeDisplay": {
     "provisional": "حتى الآن",
     "notFinalized": "لم تُعتمد بعد",
+    "noneReleased": "لم تُنشر أي درجات بعد",
     "status": {
       "absent": "غائب",
       "excused": "معذور",

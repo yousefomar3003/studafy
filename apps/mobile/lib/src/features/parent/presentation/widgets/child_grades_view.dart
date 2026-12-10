@@ -393,7 +393,7 @@ class _TrendValue extends StatelessWidget {
             color: tone == AppTone.neutral ? null : tone.colorsOf(context).solid,
           ),
         ),
-        if (display.provisional) ...[
+        if (display.showsSoFar) ...[
           const SizedBox(width: AppSpacing.space4),
           const GradeProvisionalNote(),
         ],

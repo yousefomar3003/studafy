@@ -342,7 +342,7 @@ class _HeroMark extends StatelessWidget {
           const SizedBox(height: AppSpacing.space4),
           AppStatusPill(label: label, tone: display.appTone),
         ],
-        if (display.provisional) ...[
+        if (display.showsSoFar) ...[
           const SizedBox(height: AppSpacing.space4),
           const GradeProvisionalNote(color: AppHeroCard.foreground),
         ],

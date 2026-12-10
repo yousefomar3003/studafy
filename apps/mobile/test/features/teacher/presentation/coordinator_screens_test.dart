@@ -11,6 +11,7 @@ import 'package:studafy_mobile/src/features/teacher/domain/coordinator.dart';
 import 'package:studafy_mobile/src/features/teacher/domain/mark_sheet.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/coordinator_subjects_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
 import '../mark_sheet_fixtures.dart';
@@ -312,5 +313,97 @@ void main() {
     expect(future, MarkSheetAccess.unknown);
     expect(future.isReadOnly, isTrue);
     expect(MarkSheetAccess.leadership.isReadOnly, isFalse);
+  });
+
+  group('class averages from the server display', () {
+    // Left-to-right isolate marks around a number inside a sentence.
+    final lri = String.fromCharCode(0x2066);
+    final pdi = String.fromCharCode(0x2069);
+
+    Map<String, Object?> withDisplays() {
+      final overview = _overview();
+      final subject = (overview['subjects']! as List).single as Map;
+      final section = (subject['sections']! as List).first as Map;
+      section['display'] = conformanceDisplayJson(
+        text: '15.8 / 20',
+        value: 15.8,
+        percentage: 79,
+        status: 'none',
+        provisional: true,
+        tone: 'neutral',
+      );
+      ((section['results']! as List).single
+          as Map)['display'] = conformanceDisplayJson(
+        text: '16.25 / 20',
+        value: 16.25,
+        percentage: 81.25,
+        status: 'none',
+        tone: 'neutral',
+      );
+      return overview;
+    }
+
+    String textOf(WidgetTester tester, String key) => tester
+        .widget<Text>(find.byKey(ValueKey(key)))
+        .data!
+        .replaceAll(lri, '')
+        .replaceAll(pdi, '');
+
+    testWidgets('show the average in the grade format as sent, marked so far', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const CoordinatorSubjectsScreen(),
+        overview: withDisplays(),
+      );
+      expect(
+        textOf(tester, 'coordinator-average-sec-1'),
+        'Current average: 15.8 / 20 (so far)',
+      );
+      expect(
+        textOf(tester, 'coordinator-final-sec-1-t1'),
+        'Term 1 final average: 16.25 / 20',
+      );
+      // No device-made percentage beside it.
+      expect(find.text('Current average: 79%'), findsNothing);
+      // Section B sends no display: unchanged.
+      expect(find.text('No marks yet'), findsOneWidget);
+    });
+
+    testWidgets('keep the number left to right inside Arabic text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        wrapWithLocalization(
+          ProviderScope(
+            overrides: [
+              coordinatorClientProvider.overrideWithValue(
+                _FakeCoordinatorClient(withDisplays()),
+              ),
+            ],
+            child: Builder(
+              builder: (context) => MaterialApp(
+                locale: context.locale,
+                supportedLocales: context.supportedLocales,
+                localizationsDelegates: context.localizationDelegates,
+                theme: AppTheme.light,
+                home: const CoordinatorSubjectsScreen(),
+              ),
+            ),
+          ),
+          startLocale: const Locale('ar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final data = tester
+          .widget<Text>(find.byKey(const ValueKey('coordinator-average-sec-1')))
+          .data!;
+      expect(data, contains('${lri}15.8 / 20$pdi'));
+      expect(data, contains('حتى الآن'));
+    });
   });
 }

@@ -168,7 +168,7 @@ class OverallResultSummary extends StatelessWidget {
                 value: shown.shownText ?? '—',
                 ltr: shown.isNumeric,
                 tone: shown.appTone,
-                provisional: shown.provisional,
+                provisional: shown.showsSoFar,
                 detail: _percentageDetail(shown),
               )
             else
@@ -652,7 +652,7 @@ class SubjectResultsTable extends StatelessWidget {
       // The term's grade as the server printed it; the percentage from an older server.
       final shown = term.display?.shownText;
       if (shown != null) {
-        final provisional = term.display!.provisional
+        final provisional = term.display!.showsSoFar
             ? ' (${'gradeDisplay.provisional'.tr()})'
             : '';
         parts.add(
@@ -709,7 +709,7 @@ class _SubjectShownResult extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        if (display.provisional) const GradeProvisionalNote(),
+        if (display.showsSoFar) const GradeProvisionalNote(),
       ],
     );
   }

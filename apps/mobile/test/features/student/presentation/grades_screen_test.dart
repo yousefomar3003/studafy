@@ -415,7 +415,7 @@ void main() {
 
       expect(find.text('Not finalized yet'), findsOneWidget);
       expect(
-        find.text('Subject results appear once the school finalizes the term.'),
+        find.text('Subject results appear here as marks are released.'),
         findsOneWidget,
       );
       expect(find.text('Weighted average'), findsNothing);

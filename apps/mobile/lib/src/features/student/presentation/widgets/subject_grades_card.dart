@@ -227,7 +227,7 @@ class _DisplayEntryRow extends StatelessWidget {
                       tone: StatusPillTone.neutral,
                     ),
                     if (letter != null) AppStatusPill(label: letter, tone: tone),
-                    if (display.provisional) const GradeProvisionalNote(),
+                    if (display.showsSoFar) const GradeProvisionalNote(),
                   ],
                 ),
               ],
