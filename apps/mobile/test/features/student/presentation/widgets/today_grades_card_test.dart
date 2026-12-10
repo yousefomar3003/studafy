@@ -8,7 +8,9 @@ import 'package:studafy_mobile/src/core/api/generated/models/cumulative_grade_su
 import 'package:studafy_mobile/src/core/api/generated/models/published_grade.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_grade_snapshot.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/published_term_summary.dart';
+import 'package:studafy_mobile/src/core/grading/grade_display.dart';
 import 'package:studafy_mobile/src/core/offline/cached_value.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/shell/application/shell_providers.dart';
 import 'package:studafy_mobile/src/features/shell/domain/shell_role.dart';
@@ -24,11 +26,17 @@ import 'package:studafy_mobile/src/features/student/presentation/grades_screen.d
 import 'package:studafy_mobile/src/features/student/presentation/widgets/today_grades_card.dart';
 import 'package:studafy_mobile/src/features/student/presentation/widgets/today_skeleton.dart';
 
+import '../../../../support/conformance_displays.dart';
 import '../../../../support/ensure_date_formatting.dart';
 import '../../../../support/fake_released_marks_client.dart';
 import '../../../../support/wrap_with_localization.dart';
 
-PublishedGrade _grade(String label, String courseName, DateTime publishedAt) {
+PublishedGrade _grade(
+  String label,
+  String courseName,
+  DateTime publishedAt, {
+  GradeDisplay? display,
+}) {
   return PublishedGrade(
     id: 'grade-$label',
     gradeSubmissionId: 'sub-$label',
@@ -43,6 +51,7 @@ PublishedGrade _grade(String label, String courseName, DateTime publishedAt) {
     gradeLabel: 'A',
     gpaPoints: 4,
     publishedAt: publishedAt,
+    display: display,
   );
 }
 
@@ -313,5 +322,55 @@ void main() {
     expect(find.byType(TodaySkeleton), findsNothing);
     expect(find.text("Grades aren't available yet."), findsOneWidget);
     expect(find.text('View all grades'), findsOneWidget);
+  });
+
+  testWidgets('shows exam marks and assignment grades exactly as the server formats them', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      marks: FakeReleasedMarksClient(
+        periods: singleReleasedExamPeriods(
+          releasedAt: examReleased,
+          score: 17,
+          display: amalQuizMarkJson,
+        ),
+      ),
+      grades: Stream.value(
+        _ready([
+          // The setup's letter, not the gradebook's "A"; the server's tone, not 18/20 = 90%.
+          _grade(
+            'Essay',
+            'English',
+            DateTime.utc(2026, 11, 17),
+            display: conformanceDisplay(badrExamMarkJson),
+          ),
+          _grade(
+            'Worksheet 3',
+            'Physics',
+            DateTime.utc(2026, 11, 10),
+            display: conformanceDisplay(amalMathProvisionalJson),
+          ),
+        ]),
+      ),
+    );
+
+    expect(find.text('17 / 20'), findsOneWidget);
+    expect(find.text('Distinction'), findsOneWidget);
+    expect(find.text('23 / 40'), findsOneWidget);
+    expect(find.text('Below'), findsOneWidget);
+    expect(find.text('18/20'), findsNothing);
+    // A failing grade is red; a pass green.
+    expect(
+      tester.widget<AppStatusPill>(find.widgetWithText(AppStatusPill, '23 / 40')).tone,
+      AppTone.danger,
+    );
+    expect(
+      tester.widget<AppStatusPill>(find.widgetWithText(AppStatusPill, '17 / 20')).tone,
+      AppTone.success,
+    );
+    // A provisional value says so.
+    expect(find.text('16.625 / 20'), findsOneWidget);
+    expect(find.text('so far'), findsOneWidget);
   });
 }

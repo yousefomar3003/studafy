@@ -6,6 +6,7 @@
 /// sheet status degrades to [MarkSheetPeriodStatus.unknown].
 library;
 
+import '../../../core/grading/grade_display.dart';
 import 'mark_sheet.dart';
 
 /// `GET /api/grading/my-coordinated-subjects`.
@@ -82,6 +83,7 @@ class CoordinatedSection {
     required this.completeCount,
     required this.sheets,
     required this.results,
+    this.display,
   });
 
   factory CoordinatedSection.fromJson(Map<String, Object?> json) =>
@@ -97,6 +99,7 @@ class CoordinatedSection {
         ],
         studentCount: (json['student_count'] as num?)?.toInt() ?? 0,
         averagePercentage: _num(json['average_percentage']),
+        display: gradeDisplayFromJson(json['display']),
         completeCount: (json['complete_count'] as num?)?.toInt() ?? 0,
         sheets: [
           for (final sheet in _list(json['sheets']))
@@ -125,6 +128,10 @@ class CoordinatedSection {
   /// where incomplete); null before any mark.
   final double? averagePercentage;
 
+  /// The class average ready to show, in the grade's result format and rounding (status none:
+  /// no pass/fail colour). Null from an older server, or without any percentage.
+  final GradeDisplay? display;
+
   /// Students whose current result is complete.
   final int completeCount;
 
@@ -143,6 +150,7 @@ class CoordinatedResult {
     required this.termName,
     required this.averagePercentage,
     required this.studentCount,
+    this.display,
   });
 
   factory CoordinatedResult.fromJson(Map<String, Object?> json) =>
@@ -150,6 +158,7 @@ class CoordinatedResult {
         termId: json['term_id'] as String?,
         termName: json['term_name'] as String?,
         averagePercentage: _num(json['average_percentage']),
+        display: gradeDisplayFromJson(json['display']),
         studentCount: (json['student_count'] as num?)?.toInt() ?? 0,
       );
 
@@ -157,6 +166,9 @@ class CoordinatedResult {
   final String? termId;
   final String? termName;
   final double? averagePercentage;
+
+  /// The finalized class average ready to show; null from an older server.
+  final GradeDisplay? display;
 
   /// Students with a complete result.
   final int studentCount;

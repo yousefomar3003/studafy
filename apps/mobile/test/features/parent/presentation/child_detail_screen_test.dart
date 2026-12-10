@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,10 @@ import 'package:studafy_mobile/src/features/parent/presentation/widgets/child_de
 import 'package:studafy_mobile/src/features/student/application/released_marks_providers.dart';
 import 'package:studafy_mobile/src/features/student/presentation/released_marks_screen.dart';
 import 'package:studafy_mobile/src/features/student/presentation/widgets/subject_grades_card.dart';
+import 'package:studafy_mobile/src/features/student/presentation/widgets/subject_term_results_card.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/fake_released_marks_client.dart';
 import '../../../support/wrap_with_localization.dart';
@@ -125,6 +128,130 @@ void main() {
     expect(find.text('Term summary'), findsOneWidget);
     expect(find.text('88%'), findsOneWidget);
     expect(find.byType(SubjectGradesCard), findsNWidgets(2));
+    // No display (older server or gradebook): the device-made weighted average stays.
+    expect(find.text('Weighted average'), findsNWidgets(2));
+    expect(find.byType(SubjectTermResultsCard), findsNothing);
+  });
+
+  group('grades tab under the academic setup (conformance school)', () {
+    ChildComparisonBreakdown setupBreakdown({
+      Map<String, Object?>? termDisplay,
+      List<Map<String, Object?>> subjectResults = const [],
+    }) => childBreakdown(
+      id: 'child-1',
+      termAverage: termDisplay == null ? null : 74.791,
+      termGpa: null,
+      gradeSource: 'academic_setup',
+      termDisplay: termDisplay,
+      subjectResults: subjectResults,
+      trendAverages: const [74.791, 81.51],
+      trendDisplays: [amalOverallT1Json, amalMathProvisionalJson],
+      gradeRows: [
+        gradeRowJson(
+          id: 'g1',
+          courseId: 'alg',
+          courseName: 'Algebra',
+          display: badrExamMarkJson,
+        ),
+      ],
+    );
+
+    Map<String, Object?> subjectResult(String id, String name, Map<String, Object?> display) => {
+      'subject_id': id,
+      'subject_code': id.toUpperCase(),
+      'subject_name': name,
+      'status': 'complete',
+      'percentage': display['percentage'],
+      'grade_label': display['label'],
+      'gpa_points': null,
+      'passed': display['passed'],
+      'display': display,
+    };
+
+    Future<void> pumpSetup(
+      WidgetTester tester,
+      ChildComparisonBreakdown breakdown, {
+      Locale locale = const Locale('en'),
+    }) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(wrapWithLocalization(
+        _scope(childIds: const ['child-1'], breakdowns: {'child-1': breakdown}),
+        startLocale: locale,
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    AppTone pillTone(WidgetTester tester, String label) => tester
+        .widget<AppStatusPill>(find.widgetWithText(AppStatusPill, label).first)
+        .tone;
+
+    testWidgets('shows the term and subject results exactly as sent, no device average',
+        (tester) async {
+      await pumpSetup(
+        tester,
+        setupBreakdown(
+          termDisplay: amalOverallT1Json,
+          subjectResults: [
+            subjectResult('math', 'Mathematics', amalMathT1Json),
+            subjectResult('sci', 'Science', badrMathT1Json),
+            subjectResult('art', 'Art', amalArtJson),
+          ],
+        ),
+      );
+
+      expect(find.text('Term result'), findsOneWidget);
+      // The term summary and the trend's first point both carry 14.958 / 20.
+      expect(find.text('14.958 / 20'), findsNWidgets(2));
+      expect(find.text('Merit'), findsWidgets);
+      expect(find.text('Term average'), findsNothing);
+      expect(find.text('15.5 / 20'), findsOneWidget);
+      expect(find.text('Excellent'), findsOneWidget);
+      expect(find.text('Weighted average'), findsNothing);
+      // The classwork grade, in the recent list and its subject's card: the display, not the
+      // older "80/100" and "B".
+      expect(find.text('23 / 40'), findsNWidgets(2));
+      expect(find.text('80/100'), findsNothing);
+      // A failing subject and a failing mark are red.
+      expect(pillTone(tester, '11.125 / 20'), AppTone.danger);
+      expect(pillTone(tester, 'Below'), AppTone.danger);
+      expect(pillTone(tester, '15.5 / 20'), AppTone.success);
+      // The trend's latest point is provisional and its change carries no device-made points.
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsOneWidget);
+      expect(find.text('Up since last term'), findsOneWidget);
+    });
+
+    testWidgets('before the term is finalized it says so', (tester) async {
+      await pumpSetup(tester, setupBreakdown());
+
+      expect(find.text('Not finalized yet'), findsOneWidget);
+      expect(
+        find.text('Subject results appear here as marks are released.'),
+        findsOneWidget,
+      );
+      expect(find.text('Weighted average'), findsNothing);
+    });
+
+    testWidgets('in Arabic the result keeps its left-to-right order', (tester) async {
+      await pumpSetup(
+        tester,
+        setupBreakdown(
+          termDisplay: badrOverallT1Json,
+          subjectResults: [subjectResult('math', 'Mathematics', badrMathT1Json)],
+        ),
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('نتيجة الفصل'), findsOneWidget);
+      final result = find.text('11.843 / 20');
+      expect(result, findsOneWidget);
+      expect(tester.widget<Text>(result).textDirection, TextDirection.ltr);
+      expect(Directionality.of(tester.element(result.first)), TextDirection.rtl);
+      expect(pillTone(tester, '11.125 / 20'), AppTone.danger);
+      expect(find.text('حتى الآن'), findsOneWidget);
+    });
   });
 
   testWidgets(

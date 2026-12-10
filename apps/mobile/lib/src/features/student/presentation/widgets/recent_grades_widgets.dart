@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/grading/grade_display.dart';
 import '../../../../design/kit/kit.dart';
 import '../../../../design/tokens/app_radius_tokens.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
@@ -123,6 +124,7 @@ class RecentGradeTile extends StatelessWidget {
         score: grade.score,
         maxScore: grade.maxScore,
         percentage: grade.percentage,
+        display: grade.display,
         onTap: onTap,
       ),
     };
@@ -130,7 +132,9 @@ class RecentGradeTile extends StatelessWidget {
 }
 
 /// A published assignment grade as a "Recent grades" row: the assignment kind's badge, [label]
-/// over [subtitle], "18/20" as a pill tinted by [percentage], and the "Assignment" chip.
+/// over [subtitle], the grade as the server's [display] sent it (its text in a pill tinted by its
+/// tone, the setup's letter under it), and the "Assignment" chip. From an older API with no
+/// [display], "18/20" as a pill tinted by [percentage].
 class AssignmentGradeTile extends StatelessWidget {
   const AssignmentGradeTile({
     required this.label,
@@ -138,6 +142,7 @@ class AssignmentGradeTile extends StatelessWidget {
     required this.score,
     required this.maxScore,
     this.percentage,
+    this.display,
     this.onTap,
     super.key,
   });
@@ -147,24 +152,36 @@ class AssignmentGradeTile extends StatelessWidget {
   final num? score;
   final num maxScore;
 
-  /// For the pill's tint; worked out from [score] and [maxScore] when not given.
+  /// For an older API's pill tint (no [display]); worked out from [score] and [maxScore] when not
+  /// given.
   final num? percentage;
+
+  /// The grade ready to show, from the academic setup; null from an older API.
+  final GradeDisplay? display;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     const kind = GradeKind.assignment;
     final score = this.score;
-    final percent = percentage ?? (score == null || maxScore <= 0 ? null : score / maxScore * 100);
+    final display = this.display;
+    final Widget trailing;
+    if (display != null) {
+      trailing = GradeMarkTrailing(display: display);
+    } else {
+      final percent =
+          percentage ?? (score == null || maxScore <= 0 ? null : score / maxScore * 100);
+      trailing = AppStatusPill(
+        label: score == null ? '—' : '$score/$maxScore',
+        tone: score == null ? AppTone.neutral : AppTone.forPercentage(percent),
+      );
+    }
     return AppIconListTile(
       icon: kind.icon,
       accent: kind.accent,
       title: label,
       subtitle: subtitle,
-      trailing: AppStatusPill(
-        label: score == null ? '—' : '$score/$maxScore',
-        tone: score == null ? AppTone.neutral : AppTone.forPercentage(percent),
-      ),
+      trailing: trailing,
       footer: const GradeKindChip(kind: kind),
       onTap: onTap,
     );

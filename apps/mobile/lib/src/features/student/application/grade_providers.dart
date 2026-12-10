@@ -134,6 +134,7 @@ final gradeTrendProvider = Provider.autoDispose<List<GradeTrendPoint>>((ref) {
         termSequenceNumber: term.sequenceNumber,
         termAveragePercentage: summary.termAveragePercentage?.toDouble(),
         termGpa: summary.termGpa?.toDouble(),
+        display: summary.display,
       ),
     );
   }

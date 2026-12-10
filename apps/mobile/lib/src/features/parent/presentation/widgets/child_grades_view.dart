@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/generated/models/grade_trend_point.dart';
 import '../../../../core/api/generated/models/published_grade.dart';
 import '../../../../core/api/generated/models/published_term_summary.dart';
+import '../../../../core/api/generated/models/setup_subject_term_result.dart';
+import '../../../../core/grading/grade_display.dart';
 import '../../../../design/kit/kit.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../../exam_weeks/presentation/exam_timetable_screen.dart';
@@ -13,10 +15,14 @@ import '../../../student/domain/recent_grades.dart';
 import '../../../student/presentation/academic_results_screen.dart';
 import '../../../student/presentation/released_marks_screen.dart';
 import '../../../student/presentation/widgets/recent_grades_widgets.dart';
+import '../../../student/domain/grade_report.dart';
 import '../../../student/presentation/widgets/subject_grades_card.dart';
+import '../../../student/presentation/widgets/subject_term_results_card.dart';
+import '../../../student/presentation/widgets/term_grade_summary_card.dart';
 import '../../application/child_detail_providers.dart';
 import '../../domain/child_subject_grades.dart';
 import 'child_detail_placeholders.dart';
+import 'child_grades_card.dart';
 import '../../../../design/layout/bottom_inset_padding.dart';
 
 /// The Grades tab of `ChildDetailScreen`, keeping the child's two kinds of mark apart the way
@@ -91,12 +97,20 @@ class ChildGradesView extends ConsumerWidget {
           _InlineMessage(messageKey: 'parent.childDetail.error', icon: Icons.error_outline),
         ]),
         data: (data) {
-          final subjects = groupChildSubjects(data.grade.grades);
+          final usesSetup = publishedGradesUseSetup(data.grade.termSummary);
+          final subjectResults = data.grade.subjectResults ?? const <SetupSubjectTermResult>[];
+          final subjects = groupChildSubjects(data.grade.grades, usesSetup: usesSetup);
           return page(data.grade.grades, [
             _TermSummaryCard(summary: data.grade.termSummary),
             const SizedBox(height: AppSpacing.space16),
             if (_TrendCard.hasTrend(data.gradeTrend)) ...[
               _TrendCard(points: data.gradeTrend),
+              const SizedBox(height: AppSpacing.space16),
+            ],
+            // Under the academic setup the subject results come from the server (finalized, or
+            // "not finalized yet"), so the classwork cards below carry no device-made average.
+            if (usesSetup || subjectResults.isNotEmpty) ...[
+              SubjectTermResultsCard(results: subjectResults),
               const SizedBox(height: AppSpacing.space16),
             ],
             if (subjects.isEmpty)
@@ -106,7 +120,7 @@ class ChildGradesView extends ConsumerWidget {
               )
             else
               for (final subject in subjects) ...[
-                SubjectGradesCard(subject: subject),
+                SubjectGradesCard(subject: subject, showAverage: !usesSetup),
                 const SizedBox(height: AppSpacing.space16),
               ],
           ]);
@@ -260,14 +274,21 @@ class _TermSummaryCard extends StatelessWidget {
               spacing: AppSpacing.space24,
               runSpacing: AppSpacing.space16,
               children: [
-                _Stat(
-                  label: 'parent.childDetail.grades.termAverage'.tr(),
-                  value: _percent(summary.termAveragePercentage),
-                ),
-                _Stat(
-                  label: 'parent.childDetail.grades.gpa'.tr(),
-                  value: _decimal(summary.termGpa),
-                ),
+                if (summary.display != null || publishedGradesUseSetup(summary))
+                  TermResultStat(
+                    label: 'parent.grades.termResult'.tr(),
+                    display: summary.display,
+                  )
+                else ...[
+                  _Stat(
+                    label: 'parent.childDetail.grades.termAverage'.tr(),
+                    value: _percent(summary.termAveragePercentage),
+                  ),
+                  _Stat(
+                    label: 'parent.childDetail.grades.gpa'.tr(),
+                    value: _decimal(summary.termGpa),
+                  ),
+                ],
                 _Stat(
                   label: 'parent.childDetail.grades.credits'.tr(),
                   value: _decimal(summary.totalCredits),
@@ -290,9 +311,13 @@ class _TrendCard extends StatelessWidget {
 
   final List<GradeTrendPoint> points;
 
-  /// Whether there are at least two terms with a recorded average — one point is not a trend.
-  static bool hasTrend(List<GradeTrendPoint> points) =>
-      points.where((p) => p.termAveragePercentage != null).length >= 2;
+  /// A term with a result to show: the server's display (academic setup), or the older
+  /// gradebook's recorded average.
+  static bool _hasValue(GradeTrendPoint point) =>
+      point.display?.shownText != null || point.termAveragePercentage != null;
+
+  /// Whether there are at least two terms with a result — one point is not a trend.
+  static bool hasTrend(List<GradeTrendPoint> points) => points.where(_hasValue).length >= 2;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +325,7 @@ class _TrendCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final averaged = [
       for (final point in points)
-        if (point.termAveragePercentage != null) point,
+        if (_hasValue(point)) point,
     ];
 
     return Card(
@@ -323,21 +348,14 @@ class _TrendCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: Text(point.termName, style: textTheme.bodyMedium)),
-                    Text(
-                      '${_trim(point.termAveragePercentage!)}%',
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: index == averaged.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
-                    ),
+                    _TrendValue(point: point, latest: index == averaged.length - 1),
                   ],
                 ),
               ),
-            if (_deltaLabel(averaged) case final label?) ...[
+            if (childGradeTrend(averaged) case final trend?) ...[
               const SizedBox(height: AppSpacing.space8),
               Text(
-                label,
+                trend.label,
                 style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
@@ -346,20 +364,41 @@ class _TrendCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  String? _deltaLabel(List<GradeTrendPoint> averaged) {
-    if (averaged.length < 2) return null;
-    final delta =
-        (averaged.last.termAveragePercentage! -
-                averaged[averaged.length - 2].termAveragePercentage!)
-            .round();
-    if (delta > 0) {
-      return 'parent.grades.trendUp'.tr(namedArgs: {'points': delta.toString()});
+/// One term's value on the trend: the server's display as sent, coloured by its tone and marked
+/// "so far" while provisional; the older gradebook's average as a percentage otherwise.
+class _TrendValue extends StatelessWidget {
+  const _TrendValue({required this.point, required this.latest});
+
+  final GradeTrendPoint point;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontWeight: latest ? FontWeight.w700 : FontWeight.w400,
+    );
+    final display = point.display;
+    if (display == null || display.shownText == null) {
+      return Text('${_trim(point.termAveragePercentage!)}%', style: style);
     }
-    if (delta < 0) {
-      return 'parent.grades.trendDown'.tr(namedArgs: {'points': (-delta).toString()});
-    }
-    return 'parent.grades.trendFlat'.tr();
+    final tone = display.appTone;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GradeDisplayText(
+          display: display,
+          style: style?.copyWith(
+            color: tone == AppTone.neutral ? null : tone.colorsOf(context).solid,
+          ),
+        ),
+        if (display.showsSoFar) ...[
+          const SizedBox(width: AppSpacing.space4),
+          const GradeProvisionalNote(),
+        ],
+      ],
+    );
   }
 }
 
