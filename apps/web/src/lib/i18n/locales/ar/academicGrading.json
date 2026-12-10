@@ -25,7 +25,8 @@
     "examEntries": "تسجيل الامتحانات",
     "remedialPlans": "الخطط العلاجية",
     "outcomes": "نواتج التعلّم",
-    "plans": "خطط الدروس"
+    "plans": "خطط الدروس",
+    "importMarks": "استيراد العلامات"
   },
   "common": {
     "loading": "جارٍ التحميل…",
@@ -180,7 +181,14 @@
       "AUTHZ_FORBIDDEN": "ليست لديك صلاحية للقيام بذلك.",
       "PREDICTED_GRADES_DISABLED": "الدرجات المتوقعة غير مفعّلة لهذا الصف في هذا العام.",
       "SUBJECT_COORDINATOR_DUPLICATE": "هذا الشخص منسّق لهذه المادة مسبقًا في هذا العام.",
-      "DIPLOMA_TOTAL_DISABLED": "لا يستخدم هذا الصف مجموع دبلوم البكالوريا الدولية في هذا العام."
+      "DIPLOMA_TOTAL_DISABLED": "لا يستخدم هذا الصف مجموع دبلوم البكالوريا الدولية في هذا العام.",
+      "MARKS_IMPORT_INVALID_FILE": "تعذّرت قراءة هذا الملف. ارفع قالب Excel (.xlsx) الذي نزّلته من هنا.",
+      "MARKS_IMPORT_WRONG_TEMPLATE": "هذا الملف قالب شعبة أو مادة أو فصل آخر. نزّل قالب هذه الورقة.",
+      "MARKS_IMPORT_TEMPLATE_OUTDATED": "تغيّرت التقييمات منذ تنزيل هذا القالب. نزّله مرة أخرى وانسخ العلامات إليه.",
+      "MARKS_IMPORT_STALE": "غيّر أحدهم هذه العلامات منذ المعاينة. ارفع الملف مرة أخرى لترى المعاينة الجديدة.",
+      "MARKS_IMPORT_HAS_ERRORS": "صحّح الأخطاء في الملف ثم ارفعه مرة أخرى.",
+      "MARKS_IMPORT_EXPIRED": "انتهت صلاحية هذه المعاينة. ارفع الملف مرة أخرى.",
+      "IMPORT_FILE_TOO_LARGE": "الملف كبير جدًا. ارفع قالب شعبة ومادة واحدة."
     }
   },
   "issues": {
@@ -2335,5 +2343,61 @@
     "materials": "مواد الصف",
     "homework": "الواجب",
     "reflection": "التأمل بعد الحصة"
+  },
+  "marksImport": {
+    "heading": "استيراد العلامات من Excel",
+    "help": "نزّل قالب شعبة ومادة، واملأ العلامات في Excel، ثم ارفعه. سترى كل تغيير وكل خطأ قبل حفظ أي شيء، ويتبع الحفظ القواعد نفسها لإدخال العلامات يدويًا.",
+    "yearNotOpen": "يمكن استيراد العلامات بعد نشر إعدادات التقييم لهذا العام.",
+    "section": "الشعبة",
+    "subject": "المادة",
+    "term": "الفصل",
+    "allTerms": "كل الفصول",
+    "choose": "اختر…",
+    "step1": "نزّل القالب: طلاب الشعبة، وعمود لكل تقييم، والعلامات المُدخلة مسبقًا.",
+    "download": "تنزيل القالب",
+    "downloadFailed": "تعذّر تنزيل القالب",
+    "step2": "ارفع القالب بعد تعبئته (.xlsx)",
+    "reading": "جارٍ قراءة الملف…",
+    "status": {
+      "absent": "غائب",
+      "excused": "معذور",
+      "not_applicable": "لا ينطبق"
+    },
+    "preview": {
+      "heading": "معاينة {{file}}",
+      "counts": "{{changes}} علامة للحفظ لـ {{students}} طالب؛ {{unchanged}} دون تغيير.",
+      "errors_zero": "لا أخطاء",
+      "errors_one": "خطأ واحد",
+      "errors_two": "خطآن",
+      "errors_few": "{{count}} أخطاء",
+      "errors_many": "{{count}} خطأً",
+      "errors_other": "{{count}} خطأ",
+      "blankKeeps": "الخلايا الفارغة تُبقي العلامات المُدخلة مسبقًا.",
+      "issuesCaption": "أخطاء يجب تصحيحها في الملف",
+      "changesCaption": "التغييرات",
+      "where": "الموضع",
+      "problem": "المشكلة",
+      "row": "الصف {{row}}",
+      "column": "العمود {{column}}",
+      "student": "الطالب",
+      "assessment": "التقييم",
+      "old": "الحالية",
+      "new": "الجديدة",
+      "none": "لا شيء",
+      "noChanges": "لا يغيّر الملف أي علامة."
+    },
+    "confirm_zero": "حفظ العلامات",
+    "confirm_one": "حفظ علامة واحدة",
+    "confirm_two": "حفظ علامتين",
+    "confirm_few": "حفظ {{count}} علامات",
+    "confirm_many": "حفظ {{count}} علامة",
+    "confirm_other": "حفظ {{count}} علامة",
+    "saved_zero": "لم تُحفظ أي علامة",
+    "saved_one": "حُفظت علامة واحدة",
+    "saved_two": "حُفظت علامتان",
+    "saved_few": "حُفظت {{count}} علامات",
+    "saved_many": "حُفظت {{count}} علامة",
+    "saved_other": "حُفظت {{count}} علامة",
+    "startOver": "البدء من جديد"
   }
 }

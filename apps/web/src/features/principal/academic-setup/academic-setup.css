@@ -926,3 +926,17 @@
   gap: var(--space-8);
   align-items: end;
 }
+
+/* Import marks: the numbered steps (download the template, then upload it). */
+.ag-steps {
+  display: grid;
+  gap: var(--space-16);
+  margin-block: var(--space-16);
+  padding-inline-start: var(--space-24);
+}
+
+.ag-steps > li {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+}

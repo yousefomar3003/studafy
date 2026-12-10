@@ -352,6 +352,8 @@ export function planMarksImport(file: ReadWorkbook, scope: PlanScope): MarksImpo
       outsider = student ? undefined : scope.others.byAdmission.get(key);
     }
     if (!student) {
+      // Nothing but notes in other columns: no student and no mark, nothing to report.
+      if (!idText && !admission && !typedName && markCells.length === 0) continue;
       if (outsider !== undefined) {
         issue("student_not_in_section", { row: row.row, name: outsider || typedName }, {});
       } else {
