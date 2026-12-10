@@ -193,6 +193,8 @@ export async function loadSectionsGradingData(
   sections: readonly Pick<SectionRow, "id" | "grade_level_id">[],
   /** The year's configs and their details when the caller already has them (any superset). */
   preloaded?: Pick<SectionsGradingData, "configs" | "details">,
+  /** Only this student's placement, choices and marks (a family's provisional result). */
+  onlyStudentId?: string,
 ): Promise<SectionsGradingData> {
   const sectionIds = sections.map((section) => section.id);
   const configs =
@@ -203,7 +205,16 @@ export async function loadSectionsGradingData(
     }));
   const [details, placements, sheetRows] = await Promise.all([
     preloaded?.details ?? loadConfigDetails(tx, schoolId, yearId, configs),
-    loadPlacements(tx, schoolId, sectionIds),
+    loadPlacements(tx, schoolId, sectionIds).then((byId) =>
+      onlyStudentId === undefined
+        ? byId
+        : new Map(
+            [...byId].map(([sectionId, students]) => [
+              sectionId,
+              students.filter((student) => student.student_id === onlyStudentId),
+            ]),
+          ),
+    ),
     sectionIds.length === 0
       ? Promise.resolve(
           [] as {
@@ -250,6 +261,11 @@ export function computeLoadedSection(
   data: SectionsGradingData,
   section: SectionRow,
   termId: string | null,
+  /**
+   * soFar: each subject over the marks given (see calculateSubjectResult), and the overall over
+   * the subjects with something to count. A provisional view for families, never finalized.
+   */
+  options: { soFar?: boolean } = {},
 ): SectionComputation {
   const sectionId = section.id;
   const program = data.details.program(section.grade_level_id);
@@ -321,11 +337,10 @@ export function computeLoadedSection(
         exempt,
         result: exempt
           ? null
-          : calculateSubjectResult(
-              engine,
-              toMarkInputs(marks, student.student_id),
-              termId === null ? {} : { termId },
-            ),
+          : calculateSubjectResult(engine, toMarkInputs(marks, student.student_id), {
+              ...(termId === null ? {} : { termId }),
+              ...(options.soFar ? { soFar: true } : {}),
+            }),
       });
     }
   }
@@ -344,7 +359,15 @@ export function computeLoadedSection(
           admission_number: student.admission_number,
         },
         subjects: subjectsOfStudent,
-        overall: overallFor(subjectsOfStudent, data.diplomaCore.get(student.student_id)),
+        overall: overallFor(
+          // So far, a subject with nothing to count yet is left out instead of holding back the rest.
+          options.soFar
+            ? subjectsOfStudent.filter(
+                (subject) => subject.exempt || subject.result?.status === "complete",
+              )
+            : subjectsOfStudent,
+          data.diplomaCore.get(student.student_id),
+        ),
       };
     }),
   };

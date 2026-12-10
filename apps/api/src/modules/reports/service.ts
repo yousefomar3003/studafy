@@ -31,8 +31,10 @@ import {
 } from "@studafy/grades-reporting";
 
 import { CodedHttpException } from "../../coded-http-exception";
+import { familyTermResult } from "../grading/provisional-service";
 
-import type { GradeSource, SetupSubjectResult, SetupTermResult } from "@studafy/grades-reporting";
+import type { FamilyTermResult } from "../grading/provisional-service";
+import type { GradeSource, SetupSubjectResult } from "@studafy/grades-reporting";
 import type { GradeDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
@@ -218,31 +220,42 @@ export async function queryStudentTermGradeTrend(
 
 /**
  * The child's grades from the academic setup for a term: the finalized term results through it
- * (the trend), and the term's own. Null when the child's grade has no academic setup for the
- * term's year, where the older gradebook summaries still apply.
+ * (the trend), and the term's own -- before the term is finalized, the provisional result so far
+ * over released marks, which also ends the trend (its display is marked provisional). Null when
+ * the child's grade has no academic setup for the term's year, where the older gradebook
+ * summaries still apply.
  */
 async function setupGrades(
   tx: TransactionSql,
   schoolId: string,
   studentId: string,
   termId: string,
-): Promise<{ trend: GradeTrendPoint[]; current: SetupTermResult | null } | null> {
+): Promise<{ trend: GradeTrendPoint[]; current: FamilyTermResult | null } | null> {
   if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
   const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
+  const finalized = results.find((result) => result.term_id === termId);
+  const current = await familyTermResult(tx, schoolId, studentId, termId, finalized);
+  const point = (result: {
+    term_id: string;
+    term_name: string;
+    average_percentage: number | null;
+    gpa: number | null;
+    display: GradeDisplay;
+  }): GradeTrendPoint => ({
+    term_id: result.term_id,
+    term_name: result.term_name,
+    term_average_percentage: result.average_percentage,
+    term_gpa: result.gpa,
+    source: "academic_setup" as const,
+    display: result.display,
+  });
   return {
-    trend: results.map((result) => ({
-      term_id: result.term_id,
-      term_name: result.term_name,
-      term_average_percentage: result.average_percentage,
-      term_gpa: result.gpa,
-      source: "academic_setup" as const,
-      display: result.display,
-    })),
-    current: results.find((result) => result.term_id === termId) ?? null,
+    trend: [...results.map(point), ...(current && !finalized ? [point(current)] : [])],
+    current,
   };
 }
 
-function setupSummary(current: SetupTermResult | null) {
+function setupSummary(current: FamilyTermResult | null) {
   return {
     term_average_percentage: current?.average_percentage ?? null,
     term_gpa: current?.gpa ?? null,
@@ -415,7 +428,7 @@ export async function collectChildBreakdown(
       term_summary: setup
         ? {
             ...setupSummary(setup.current),
-            calculated_at: setup.current?.finalized_at.toISOString() ?? null,
+            calculated_at: setup.current?.finalized_at?.toISOString() ?? null,
           }
         : summary
           ? mapTermSummary(summary)

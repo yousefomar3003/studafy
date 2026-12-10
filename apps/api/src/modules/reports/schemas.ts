@@ -71,8 +71,9 @@ export const gradeTrendPointSchema = z
     term_gpa: z.number().nullable(),
     source: gradeSourceSchema.optional(),
     /**
-     * academic_setup: the finalized term result ready to show, in the grade's format. Absent for
-     * gradebook.
+     * academic_setup: the finalized term result ready to show, in the grade's format; the term
+     * asked for, when not finalized yet, ends the trend with its result so far (`provisional`
+     * true). Absent for gradebook.
      */
     display: gradeDisplaySchema.optional(),
   })
@@ -87,7 +88,7 @@ export const childComparisonItemSchema = z
       .object({
         term_average_percentage: z.number().min(0).max(100).nullable().openapi({
           description:
-            "academic_setup: the finalized term result's average (null until the term is finalized). gradebook: the older summary.",
+            "academic_setup: the finalized term result's average; before the term is finalized, the provisional average so far over released marks (display.provisional is true), null while nothing is released. gradebook: the older summary.",
         }),
         term_gpa: z.number().nullable().openapi({
           description:
@@ -98,7 +99,8 @@ export const childComparisonItemSchema = z
         /**
          * academic_setup: the finalized term result ready to show (16.5 / 20, 3.25 / 4, 82.5%),
          * with its academic status and tone. Show this instead of rounding term_average_percentage.
-         * Absent until finalized, and for gradebook.
+         * Before the term is finalized, the result so far over released marks with `provisional`
+         * true. Absent for gradebook.
          */
         display: gradeDisplaySchema.optional(),
       })
@@ -123,7 +125,7 @@ export const childGradeSnapshotSchema = z
     term_summary: publishedTermSummarySchema,
     subject_results: z.array(setupSubjectResultSchema).optional().openapi({
       description:
-        "The academic setup's finalized term result per subject (empty until finalized, and for gradebook).",
+        "The academic setup's term result per subject: finalized, or before that the provisional result so far over released marks (display.provisional is true). Empty for gradebook.",
     }),
   })
   .openapi("ChildGradeSnapshot");

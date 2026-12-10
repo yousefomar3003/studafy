@@ -83,7 +83,7 @@ export const publishedTermSummarySchema = z
   .object({
     term_average_percentage: z.number().min(0).max(100).nullable().openapi({
       description:
-        "academic_setup: the finalized term result's average (null until leadership finalizes the term). gradebook: the older materialized summary.",
+        "academic_setup: the finalized term result's average; before leadership finalizes the term, the provisional average so far over released marks (display.provisional is true), null while nothing is released. gradebook: the older materialized summary.",
     }),
     term_gpa: z.number().nullable().openapi({
       description:
@@ -97,8 +97,8 @@ export const publishedTermSummarySchema = z
     source: gradeSourceSchema.optional(),
     /**
      * academic_setup: the finalized term result ready to show, in the grade's format (16.5 / 20,
-     * 3.25 / 4, 82.5%) with its academic status. Absent until finalized, and always absent for
-     * gradebook.
+     * 3.25 / 4, 82.5%) with its academic status. Before the term is finalized, the result so far
+     * over released marks with `provisional` true. Always absent for gradebook.
      */
     display: gradeDisplaySchema.optional(),
   })
@@ -126,7 +126,7 @@ export const publishedGradeSnapshotSchema = z
     cumulative_summary: cumulativeGradeSummarySchema,
     subject_results: z.array(setupSubjectResultSchema).optional().openapi({
       description:
-        "The academic setup's finalized term result per subject (empty until leadership finalizes the term, and for gradebook). Show these instead of averaging the classwork grades on the device. Always sent.",
+        "The academic setup's term result per subject: finalized, or before that the provisional result so far over released marks (display.provisional is true). Empty for gradebook. Show these instead of averaging the classwork grades on the device. Always sent.",
     }),
   })
   .openapi("PublishedGradeSnapshot");
