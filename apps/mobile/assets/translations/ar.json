@@ -3275,5 +3275,9 @@
       "forbidden": "لا يمكنك تعديل هذه الخطة.",
       "generic": "حدث خطأ ما. حاول مرة أخرى."
     }
+  },
+  "gradeDisplay": {
+    "provisional": "حتى الآن",
+    "notFinalized": "لم تُعتمد بعد"
   }
 }

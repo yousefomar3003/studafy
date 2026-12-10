@@ -3252,5 +3252,9 @@
       "forbidden": "You can't change this plan.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "gradeDisplay": {
+    "provisional": "so far",
+    "notFinalized": "Not finalized yet"
   }
 }
