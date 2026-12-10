@@ -65,15 +65,25 @@ const SUBSCRIPTION_OVERVIEW = {
   storage: { usedBytes: 524_288_000, capBytes: 1_048_576_000, fractionUsed: 0.5 },
 };
 
+type Mode = "per_subject" | "daily";
+interface GradeLevelModeFixture {
+  grade_level_id: string;
+  attendance_mode: Mode;
+}
+
 interface AttendanceSettingsFixture {
-  attendance_mode: "per_subject" | "daily";
+  attendance_mode: Mode;
   school_days: number[];
+  grade_level_modes: GradeLevelModeFixture[];
   is_school_day_today: boolean;
   today: string;
   saved_at: string | null;
+  school_days_enforced: boolean;
+  suggested_school_days: number[] | null;
   pending: {
-    attendance_mode: "per_subject" | "daily";
+    attendance_mode: Mode;
     school_days: number[];
+    grade_level_modes: GradeLevelModeFixture[];
     effective_from: string;
   } | null;
 }
@@ -81,17 +91,43 @@ interface AttendanceSettingsFixture {
 const initialAttendanceSettings = (): AttendanceSettingsFixture => ({
   attendance_mode: "per_subject",
   school_days: [7, 1, 2, 3, 4],
+  grade_level_modes: [],
   is_school_day_today: true,
   today: "2026-08-16",
   saved_at: null,
+  school_days_enforced: false,
+  suggested_school_days: null,
   pending: null,
 });
 
 let attendanceSettings = initialAttendanceSettings();
 
+const gradeLevel = (id: string, name: string, archived = false) => ({
+  id,
+  school_id: "school-1",
+  name,
+  name_ar: null,
+  sort_order: 0,
+  archived_at: archived ? "2026-08-01T00:00:00.000Z" : null,
+  created_at: "2026-08-01T00:00:00.000Z",
+  updated_at: "2026-08-01T00:00:00.000Z",
+});
+
+const GRADE_LEVELS = [
+  gradeLevel("g-kg", "KG 1"),
+  gradeLevel("g-1", "Grade 1"),
+  gradeLevel("g-10", "Grade 10"),
+  gradeLevel("g-old", "Old grade", true),
+];
+
 function getMockImplementation(path: string) {
   if (path === "/api/attendance/settings") {
     return Promise.resolve<unknown>({ data: attendanceSettings });
+  }
+  if (path === "/api/academics/grade-levels") {
+    return Promise.resolve<unknown>({
+      data: { grade_levels: GRADE_LEVELS, total: GRADE_LEVELS.length },
+    });
   }
   if (path === "/api/schools/current/settings") {
     return Promise.resolve<unknown>({ data: schoolSettings });
@@ -144,11 +180,22 @@ function postMockImplementation(path: string) {
 /** `PUT /api/attendance/settings`: a change always applies from the school's next day. */
 function putMockImplementation(path: string, init?: { body?: Record<string, unknown> }) {
   if (path === "/api/attendance/settings") {
-    const body = init?.body as { attendance_mode: "per_subject" | "daily"; school_days: number[] };
+    const body = init?.body as {
+      attendance_mode: Mode;
+      school_days: number[];
+      grade_level_modes?: GradeLevelModeFixture[];
+    };
     attendanceSettings = {
       ...attendanceSettings,
       saved_at: "2026-08-16T00:00:00.000Z",
-      pending: { ...body, effective_from: "2026-08-17" },
+      school_days_enforced: true,
+      suggested_school_days: null,
+      pending: {
+        attendance_mode: body.attendance_mode,
+        school_days: body.school_days,
+        grade_level_modes: body.grade_level_modes ?? attendanceSettings.grade_level_modes,
+        effective_from: "2026-08-17",
+      },
     };
     return Promise.resolve<unknown>({ data: attendanceSettings });
   }
@@ -267,6 +314,7 @@ describe("SchoolSettingsPage — Attendance", () => {
     const card = screen.getByRole("region", { name: "Attendance" });
     const daily = within(card).getByRole("radio", { name: "Once a day per section" });
     await waitFor(() => expect((daily as HTMLInputElement).disabled).toBe(false));
+    await within(card).findByRole("group", { name: "Attendance by grade" });
     fireEvent.click(daily);
     fireEvent.click(within(card).getByRole("checkbox", { name: "Thursday" }));
     fireEvent.click(within(card).getByRole("checkbox", { name: "Saturday" }));
@@ -274,7 +322,7 @@ describe("SchoolSettingsPage — Attendance", () => {
 
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith("/api/attendance/settings", {
-        body: { attendance_mode: "daily", school_days: [7, 1, 2, 3, 6] },
+        body: { attendance_mode: "daily", school_days: [7, 1, 2, 3, 6], grade_level_modes: [] },
       }),
     );
     const pending = await within(card).findByTestId("attendance-mode-pending");
@@ -300,7 +348,12 @@ describe("SchoolSettingsPage — Attendance", () => {
   test("a pending change is what the form edits, and is listed", async () => {
     attendanceSettings = {
       ...initialAttendanceSettings(),
-      pending: { attendance_mode: "daily", school_days: [1, 2], effective_from: "2026-08-17" },
+      pending: {
+        attendance_mode: "daily",
+        school_days: [1, 2],
+        grade_level_modes: [],
+        effective_from: "2026-08-17",
+      },
     };
     await renderAsOrgAdmin(await loadPage());
 
@@ -309,6 +362,138 @@ describe("SchoolSettingsPage — Attendance", () => {
     await waitFor(() => expect((daily as HTMLInputElement).checked).toBe(true));
     expect(within(card).getByTestId("attendance-mode-pending").textContent).toBe(
       "From 2026-08-17: Once a day per section, Monday, Tuesday.",
+    );
+  });
+
+  test("until the first save it says school days aren't enforced; once saved it doesn't", async () => {
+    await renderAsOrgAdmin(await loadPage());
+    const card = screen.getByRole("region", { name: "Attendance" });
+    expect((await within(card).findByTestId("attendance-days-not-enforced")).textContent).toBe(
+      "School days aren't enforced until you save these settings.",
+    );
+    cleanup();
+
+    attendanceSettings = {
+      ...initialAttendanceSettings(),
+      saved_at: "2026-08-10T00:00:00.000Z",
+      school_days_enforced: true,
+    };
+    await renderAsOrgAdmin(await loadPage());
+    const savedCard = screen.getByRole("region", { name: "Attendance" });
+    const sunday = within(savedCard).getByRole("checkbox", { name: "Sunday" }) as HTMLInputElement;
+    await waitFor(() => expect(sunday.disabled).toBe(false));
+    expect(within(savedCard).queryByTestId("attendance-days-not-enforced")).toBeNull();
+  });
+
+  test("before the first save the suggested week fills the school days, with a hint", async () => {
+    attendanceSettings = { ...initialAttendanceSettings(), suggested_school_days: [1, 2, 3, 4, 5] };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const friday = within(card).getByRole("checkbox", { name: "Friday" }) as HTMLInputElement;
+    await waitFor(() => expect(friday.checked).toBe(true));
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday"]) {
+      expect((within(card).getByRole("checkbox", { name: day }) as HTMLInputElement).checked).toBe(
+        true,
+      );
+    }
+    expect(
+      (within(card).getByRole("checkbox", { name: "Sunday" }) as HTMLInputElement).checked,
+    ).toBe(false);
+    expect(within(card).getByTestId("attendance-days-suggested").textContent).toBe(
+      "Suggested for your school's country. Check it and save.",
+    );
+  });
+
+  test("no hint when there is no suggested week", async () => {
+    await renderAsOrgAdmin(await loadPage());
+    const card = screen.getByRole("region", { name: "Attendance" });
+    await within(card).findByTestId("attendance-days-not-enforced");
+    expect(within(card).queryByTestId("attendance-days-suggested")).toBeNull();
+  });
+
+  test("each grade's select starts from its override, else 'Same as school'", async () => {
+    attendanceSettings = {
+      ...initialAttendanceSettings(),
+      grade_level_modes: [{ grade_level_id: "g-kg", attendance_mode: "daily" }],
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const group = await within(card).findByRole("group", { name: "Attendance by grade" });
+    await waitFor(() =>
+      expect(within(group).getByRole("combobox", { name: "KG 1" }).textContent).toContain(
+        "Once a day per section",
+      ),
+    );
+    expect(within(group).getByRole("combobox", { name: "Grade 1" }).textContent).toContain(
+      "Same as school",
+    );
+    expect(within(group).getByRole("combobox", { name: "Grade 10" }).textContent).toContain(
+      "Same as school",
+    );
+    // An archived grade isn't offered.
+    expect(within(group).queryByRole("combobox", { name: "Old grade" })).toBeNull();
+  });
+
+  test("a pending change's grade overrides are what the selects edit", async () => {
+    attendanceSettings = {
+      ...initialAttendanceSettings(),
+      grade_level_modes: [{ grade_level_id: "g-kg", attendance_mode: "daily" }],
+      pending: {
+        attendance_mode: "per_subject",
+        school_days: [7, 1, 2, 3, 4],
+        grade_level_modes: [{ grade_level_id: "g-1", attendance_mode: "daily" }],
+        effective_from: "2026-08-17",
+      },
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const group = await within(card).findByRole("group", { name: "Attendance by grade" });
+    await waitFor(() =>
+      expect(within(group).getByRole("combobox", { name: "Grade 1" }).textContent).toContain(
+        "Once a day per section",
+      ),
+    );
+    expect(within(group).getByRole("combobox", { name: "KG 1" }).textContent).toContain(
+      "Same as school",
+    );
+  });
+
+  test("saving sends only the grades that don't follow the school", async () => {
+    attendanceSettings = {
+      ...initialAttendanceSettings(),
+      grade_level_modes: [
+        { grade_level_id: "g-kg", attendance_mode: "daily" },
+        { grade_level_id: "g-10", attendance_mode: "daily" },
+      ],
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = screen.getByRole("region", { name: "Attendance" });
+    const group = await within(card).findByRole("group", { name: "Attendance by grade" });
+    const grade10 = within(group).getByRole("combobox", { name: "Grade 10" });
+    await waitFor(() => expect(grade10.textContent).toContain("Once a day per section"));
+
+    // Grade 1 now takes attendance once a day; Grade 10 goes back to following the school.
+    fireEvent.click(within(group).getByRole("combobox", { name: "Grade 1" }));
+    fireEvent.click(within(group).getByRole("option", { name: "Once a day per section" }));
+    fireEvent.click(grade10);
+    fireEvent.click(within(group).getByRole("option", { name: "Same as school" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/api/attendance/settings", {
+        body: {
+          attendance_mode: "per_subject",
+          school_days: [7, 1, 2, 3, 4],
+          grade_level_modes: [
+            { grade_level_id: "g-kg", attendance_mode: "daily" },
+            { grade_level_id: "g-1", attendance_mode: "daily" },
+          ],
+        },
+      }),
     );
   });
 });

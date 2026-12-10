@@ -18,6 +18,7 @@ import {
   useDailySections,
   useSectionRoster,
   useSubmitDailyRegister,
+  useUpdateDailyRegisterRecords,
 } from "./queries";
 
 import type { AttendanceRecord, AttendanceStatus, BatchRecordItem } from "./queries";
@@ -46,15 +47,42 @@ function apiErrorDescription(error: unknown, t: TFunction): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
   const code = REGISTER_DAY_ERROR_CODES.find((known) => known === error.code);
   if (code) return t(`attendanceOffice.errors.${code}`);
+  // The API's own message says who to ask for a correction; the fallback says the same.
+  if (error.code === "ATTENDANCE_EDIT_WINDOW_CLOSED") {
+    return error.detail ?? t("attendanceOffice.errors.ATTENDANCE_EDIT_WINDOW_CLOSED");
+  }
   return error.detail ?? error.title;
 }
 
+/** A recorded mark as the register's editable form starts it; `null` for a mark it doesn't offer. */
+function markOfRecord(record: AttendanceRecord): Mark | null {
+  if (record.status === "remote") return null;
+  return {
+    status: record.status,
+    minutesLate: record.minutes_late ? String(record.minutes_late) : "",
+  };
+}
+
+function batchItem(studentId: string, mark: Mark): BatchRecordItem {
+  return mark.status === "late"
+    ? { student_id: studentId, status: "late", minutes_late: Number(mark.minutesLate) }
+    : { student_id: studentId, status: mark.status };
+}
+
+function lateWithoutMinutes(mark: Mark): boolean {
+  return mark.status === "late" && !(Number.parseInt(mark.minutesLate, 10) >= 1);
+}
+
 /**
- * One section's daily register when the school takes attendance once a day
+ * One section's daily register when its grade takes attendance once a day
  * (`/portal/attendance/sections/:sectionId/register?date=YYYY-MM-DD`). It works like the class
  * register ({@link ./RegisterPage}): everyone not yet recorded starts as present, "Submit register"
  * opens the day's register if needed, records the marks in batches and submits it, and a submitted
  * register offers "Correct" on each record.
+ *
+ * On its own day a submitted register stays editable: "Save changes" re-posts the changed marks
+ * (the records endpoint is an upsert). The API refuses that from the next day with
+ * `ATTENDANCE_EDIT_WINDOW_CLOSED`, whose message is shown as is.
  *
  * The day's mode, school-day status and register come from `GET /api/attendance/daily-sections`.
  * On a day that is not a school day nothing can be taken; an existing register stays viewable.
@@ -75,8 +103,13 @@ export default function SectionRegisterPage() {
   const register = section?.register ?? null;
   const records = useDailyRegisterRecords(register?.id);
   const submit = useSubmitDailyRegister();
+  const update = useUpdateDailyRegisterRecords();
   const isSchoolDay = daily.data?.is_school_day ?? true;
-  const wrongMode = daily.data !== undefined && daily.data.attendance_mode !== "daily";
+  // The section's grade may take attendance differently from the school; a section the day doesn't
+  // list falls back to the school-wide mode.
+  const wrongMode =
+    daily.data !== undefined &&
+    (section?.effective_attendance_mode ?? daily.data.attendance_mode) !== "daily";
   const canTake =
     permissions.has(PERMISSIONS.ATTENDANCE_RECORD_CREATE) && isSchoolDay && !wrongMode;
   const canCorrect = permissions.has(PERMISSIONS.ATTENDANCE_RECORD_CORRECT);
@@ -90,28 +123,71 @@ export default function SectionRegisterPage() {
   // The roster arrives ordered by name.
   const students = roster.data ?? [];
   const isSubmitted = register?.status === "submitted" || register?.status === "locked";
+  // A submitted register stays editable on its own day (the API re-checks the school-local day);
+  // from the next day a change is a correction.
+  const editingSubmitted =
+    canTake && register?.status === "submitted" && register.session_date === todayIso();
   const toMark = students.filter((student) => !recordByStudent.has(student.id)).map((s) => s.id);
 
-  const markOf = (studentId: string) => marks.get(studentId) ?? DEFAULT_MARK;
+  const markOf = (studentId: string): Mark => {
+    const record = recordByStudent.get(studentId);
+    return marks.get(studentId) ?? (record && markOfRecord(record)) ?? DEFAULT_MARK;
+  };
   const setMark = (studentId: string, patch: Partial<Mark>) =>
     setMarks((current) => new Map(current).set(studentId, { ...markOf(studentId), ...patch }));
 
-  const lateMissingMinutes = toMark.filter((id) => {
-    const mark = markOf(id);
-    return mark.status === "late" && !(Number.parseInt(mark.minutesLate, 10) >= 1);
-  });
+  // Same-day edit: the recorded students whose mark changed, and anyone not recorded yet.
+  const changed = editingSubmitted
+    ? students
+        .map((student) => student.id)
+        .filter((studentId) => {
+          const record = recordByStudent.get(studentId);
+          if (!record) return true;
+          const mark = marks.get(studentId);
+          if (!mark) return false;
+          return (
+            mark.status !== record.status ||
+            (mark.status === "late" && Number(mark.minutesLate) !== record.minutes_late)
+          );
+        })
+    : [];
+  const lateMissingMinutes = (editingSubmitted ? changed : toMark).filter((id) =>
+    lateWithoutMinutes(markOf(id)),
+  );
+
+  const handleSaveChanges = () => {
+    if (!register) return;
+    if (lateMissingMinutes.length > 0) {
+      show({ variant: "error", title: t("attendanceOffice.register.lateNeedsMinutes") });
+      return;
+    }
+    update.mutate(
+      {
+        registerId: register.id,
+        date,
+        records: changed.map((studentId) => batchItem(studentId, markOf(studentId))),
+      },
+      {
+        onSuccess: () => {
+          setMarks(new Map());
+          show({ variant: "success", title: t("attendanceOffice.register.changesSaved") });
+        },
+        onError: (error) =>
+          show({
+            variant: "error",
+            title: t("attendanceOffice.register.saveChangesFailed"),
+            description: apiErrorDescription(error, t),
+          }),
+      },
+    );
+  };
 
   const handleSubmit = () => {
     if (lateMissingMinutes.length > 0) {
       show({ variant: "error", title: t("attendanceOffice.register.lateNeedsMinutes") });
       return;
     }
-    const batch: BatchRecordItem[] = toMark.map((studentId) => {
-      const mark = markOf(studentId);
-      return mark.status === "late"
-        ? { student_id: studentId, status: "late", minutes_late: Number(mark.minutesLate) }
-        : { student_id: studentId, status: mark.status };
-    });
+    const batch = toMark.map((studentId) => batchItem(studentId, markOf(studentId)));
     submit.mutate(
       { sectionId, date, existingRegister: register, records: batch },
       {
@@ -166,10 +242,24 @@ export default function SectionRegisterPage() {
       <p>
         {!canTake
           ? t("attendanceOffice.register.viewOnlyDescription")
-          : isSubmitted
-            ? t("attendanceOffice.register.submittedDescription")
-            : t("attendanceOffice.register.description")}
+          : editingSubmitted
+            ? t("attendanceOffice.register.submittedEditableDescription")
+            : isSubmitted
+              ? t("attendanceOffice.register.submittedDescription")
+              : t("attendanceOffice.register.description")}
       </p>
+
+      {editingSubmitted ? (
+        <div className="attendance-office__toolbar">
+          <Button
+            onClick={handleSaveChanges}
+            loading={update.isPending}
+            disabled={changed.length === 0}
+          >
+            {t("attendanceOffice.register.saveChanges")}
+          </Button>
+        </div>
+      ) : null}
 
       {canTake && !isSubmitted && toMark.length > 0 ? (
         <div className="attendance-office__toolbar">
@@ -216,7 +306,9 @@ export default function SectionRegisterPage() {
         >
           {students.map(({ id: studentId, name }) => {
             const record = recordByStudent.get(studentId);
-            if (record) {
+            // On the register's own day a submitted mark stays editable (a "remote" mark, which
+            // the register doesn't offer, stays as it is and can be corrected).
+            if (record && !(editingSubmitted && markOfRecord(record))) {
               return (
                 <Table.Row key={studentId}>
                   <Table.Cell>{name}</Table.Cell>
@@ -279,7 +371,9 @@ export default function SectionRegisterPage() {
                         aria-checked={mark.status === status}
                         className="attendance-office__status"
                         data-status={status}
-                        disabled={isSubmitted || submit.isPending}
+                        disabled={
+                          (isSubmitted && !editingSubmitted) || submit.isPending || update.isPending
+                        }
                         onClick={() => setMark(studentId, { status })}
                       >
                         {t(`attendanceOffice.status.${status}`)}

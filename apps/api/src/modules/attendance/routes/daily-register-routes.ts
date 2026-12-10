@@ -31,7 +31,7 @@ import {
   attendanceCalendarSchema,
   attendanceSessionRecordsSchema,
   attendanceSettingsSchema,
-  batchRecordAttendanceResponseSchema,
+  dailyRegisterRecordsResponseSchema,
   dailyRegisterListSchema,
   dailyRegisterQuerySchema,
   dailyRegisterRecordsBodySchema,
@@ -261,9 +261,15 @@ const recordRegisterRoute = createRoute({
   operationId: "recordDailyAttendanceRegister",
   summary: "Record attendance in a daily register",
   description:
-    "Records up to 50 students of the section in one call. Idempotent: students already " +
-    "recorded are skipped. Refused on a day that is not a school day (422 " +
-    "ATTENDANCE_NOT_SCHOOL_DAY) and for a student outside the section (400 " +
+    "Records up to 50 students of the section in one call. An upsert: posting a student who is " +
+    "already recorded replaces their mark (updated_count). Accepted while the register is open, " +
+    "and after it was submitted on the register's own school-local day only; on a later day a " +
+    "submitted register is refused with 409 ATTENDANCE_EDIT_WINDOW_CLOSED and the change is a " +
+    "correction (PATCH /api/attendance/records/{recordId}, by the attendance office or a school " +
+    "admin). A homeroom teacher may write only on the register's own day (409 " +
+    "ATTENDANCE_EDIT_WINDOW_CLOSED otherwise). Refused on a day that is not a school day (422 " +
+    "ATTENDANCE_NOT_SCHOOL_DAY), when the section's grade is not in daily mode that day (409 " +
+    "ATTENDANCE_MODE_MISMATCH), and for a student outside the section (400 " +
     "ATTENDANCE_STUDENT_NOT_IN_SECTION).",
   security: [{ bearerAuth: [] }],
   request: {
@@ -276,12 +282,12 @@ const recordRegisterRoute = createRoute({
   responses: standardResponses(
     {
       200: {
-        description: "All requested records already existed.",
-        schema: batchRecordAttendanceResponseSchema,
+        description: "No record was created (existing records may have been updated).",
+        schema: dailyRegisterRecordsResponseSchema,
       },
       201: {
         description: "One or more records were created.",
-        schema: batchRecordAttendanceResponseSchema,
+        schema: dailyRegisterRecordsResponseSchema,
       },
     },
     [400, 401, 403, 404, 409, 422, 500],
@@ -474,6 +480,7 @@ export function dailyRegisterRoutes(
         attendance_session_id: registerId,
         records: result.records,
         created_count: result.created_count,
+        updated_count: result.updated_count,
         total_count: result.records.length,
       },
       result.created_count > 0 ? 201 : 200,

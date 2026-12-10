@@ -52,8 +52,9 @@ function studentPath(studentId: string): string {
  * attendance officer, school admin, principal and teachers. Every number is read under the caller's
  * row scope, so a teacher sees only the classes they teach and the whole school for everyone else.
  *
- * Sections: student search (opens a student's attendance profile), the chosen day's numbers, every
- * class's daily register state, the students below the school's alert
+ * Sections: student search (opens a student's attendance profile), the chosen day's numbers, the
+ * day's register state for every section of a daily grade and every class of a per-subject grade,
+ * the students below the school's alert
  * threshold, and every student's term attendance. Only the attendance officer takes registers
  * (`attendance:record:create`); for everyone else the register links are view-only.
  */
@@ -78,14 +79,25 @@ export default function AttendanceOfficePage() {
   const day = useAttendanceSummary({ startDate: date, endDate: date }, "class");
   const students = useAttendanceSummary(termId ? { termId } : undefined, "student");
 
+  // A grade can take attendance differently from the school, so one day can have both kinds of
+  // register: the sections of the daily grades and the classes of the per-subject ones. A class the
+  // day's modes don't list follows the school-wide mode.
+  const classModes = new Map(
+    (daily.data?.class_modes ?? []).map((item) => [item.class_id, item.effective_attendance_mode]),
+  );
   const classList = [...(classes.data ?? [])]
     .filter((klass) => klass.status !== "cancelled")
+    .filter((klass) => (classModes.get(klass.id) ?? daily.data?.attendance_mode) !== "daily")
     .sort((a, b) => a.code.localeCompare(b.code));
+  // A school that is all daily shows only its sections, even when there are none to take.
+  const showSections = dailyMode || sectionList.length > 0;
+  const showClasses = !dailyMode || classList.length > 0;
   const sessionByClass = sessions.data ?? new Map<string, AttendanceSession>();
   const counts = { notStarted: 0, inProgress: 0, submitted: 0 };
-  if (dailyMode) {
+  if (showSections) {
     for (const section of sectionList) counts[dailyRegisterState(section.register)] += 1;
-  } else {
+  }
+  if (showClasses) {
     for (const klass of classList) counts[registerState(sessionByClass.get(klass.id))] += 1;
   }
 
@@ -143,7 +155,9 @@ export default function AttendanceOfficePage() {
           <p role="status" className="attendance-office__notice">
             {t("attendanceOffice.home.notSchoolDay", { date })}
           </p>
-        ) : dailyMode ? (
+        ) : showSections && showClasses ? (
+          <p className="attendance-office__muted">{t("attendanceOffice.home.mixedMode")}</p>
+        ) : showSections ? (
           <p className="attendance-office__muted">{t("attendanceOffice.home.dailyMode")}</p>
         ) : null}
         <div className="principal-school__summary" aria-live="polite">
@@ -154,7 +168,7 @@ export default function AttendanceOfficePage() {
           ))}
         </div>
 
-        {dailyMode ? (
+        {showSections ? (
           <SectionRegisters
             date={date}
             sections={sectionList}
@@ -163,7 +177,8 @@ export default function AttendanceOfficePage() {
             canTake={canTake}
             isSchoolDay={isSchoolDay}
           />
-        ) : (
+        ) : null}
+        {showClasses ? (
           <Table caption={t("attendanceOffice.home.tableCaption", { date })}>
             <Table.Header>
               <Table.Row>
@@ -212,7 +227,7 @@ export default function AttendanceOfficePage() {
               })}
             </Table.Body>
           </Table>
-        )}
+        ) : null}
       </section>
 
       <section aria-labelledby="attendance-at-risk-title" className="attendance-office__section">

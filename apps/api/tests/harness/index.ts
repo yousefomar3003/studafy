@@ -24,6 +24,7 @@ export {
   createMaterial,
   createFullTenant,
   openEveryDay,
+  setGradeLevelAttendanceMode,
   setAttendanceCalendar,
   createUserDevice,
   createRefreshSession,

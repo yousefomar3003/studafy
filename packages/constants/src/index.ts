@@ -29,6 +29,11 @@ export type { ErrorCode } from "./errors";
 export { NOTIFICATION_TYPES, MANDATORY_NOTIFICATION_TYPES } from "./notifications";
 export type { NotificationType } from "./notifications";
 export { PERMISSIONS, ROLE_PERMISSIONS } from "./permissions";
+export {
+  defaultSchoolDaysForCountry,
+  SCHOOL_WEEK_MONDAY_TO_FRIDAY,
+  SCHOOL_WEEK_SUNDAY_TO_THURSDAY,
+} from "./school-days";
 export type { Permission } from "./permissions";
 export {
   DEAD_LETTER_QUEUE_NAMES,

@@ -222,6 +222,11 @@ export interface AttendanceCalendarOverrides {
   mode?: "per_subject" | "daily";
   /** First date these settings govern; '-infinity' (the default) means always. */
   effectiveFrom?: string;
+  /**
+   * Mark the settings as saved long ago, which is what turns the school days on: a school that
+   * never saved them has every day open (000280).
+   */
+  saved?: boolean;
 }
 
 /**
@@ -232,7 +237,12 @@ export interface AttendanceCalendarOverrides {
 export async function setAttendanceCalendar(
   sql: Sql,
   schoolId: string,
-  { schoolDays, mode = "per_subject", effectiveFrom = "-infinity" }: AttendanceCalendarOverrides,
+  {
+    schoolDays,
+    mode = "per_subject",
+    effectiveFrom = "-infinity",
+    saved = false,
+  }: AttendanceCalendarOverrides,
 ): Promise<void> {
   await asAdmin(sql, async (tx) => {
     await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
@@ -240,6 +250,14 @@ export async function setAttendanceCalendar(
       INSERT INTO app.school_settings (school_id) VALUES (${schoolId})
       ON CONFLICT (school_id) DO NOTHING
     `;
+    if (saved) {
+      await tx`
+        UPDATE app.school_settings
+        SET attendance_settings_saved_at =
+              COALESCE(attendance_settings_saved_at, '2000-01-01T00:00:00Z'::timestamptz)
+        WHERE school_id = ${schoolId}
+      `;
+    }
     await tx`
       INSERT INTO app.attendance_settings_history
         (school_id, effective_from, attendance_mode, school_days)
@@ -259,6 +277,30 @@ export async function setAttendanceCalendar(
  */
 export async function openEveryDay(sql: Sql, schoolId: string): Promise<void> {
   await setAttendanceCalendar(sql, schoolId, { schoolDays: [1, 2, 3, 4, 5, 6, 7] });
+}
+
+/**
+ * Gives a grade level its own attendance mode (null: the school's) from `effectiveFrom`, written
+ * straight into the history as setAttendanceCalendar does (the grade's saved column is left alone).
+ */
+export async function setGradeLevelAttendanceMode(
+  sql: Sql,
+  schoolId: string,
+  gradeLevelId: string,
+  mode: "per_subject" | "daily" | null,
+  effectiveFrom = "-infinity",
+): Promise<void> {
+  await asAdmin(sql, async (tx) => {
+    await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+    await tx`
+      INSERT INTO app.grade_level_attendance_mode_history
+        (school_id, grade_level_id, effective_from, attendance_mode)
+      VALUES (${schoolId}, ${gradeLevelId}, (${effectiveFrom}::text)::date,
+              ${mode}::app.attendance_mode)
+      ON CONFLICT (grade_level_id, effective_from) DO UPDATE
+        SET attendance_mode = EXCLUDED.attendance_mode
+    `;
+  });
 }
 
 // ---------------------------------------------------------------------------

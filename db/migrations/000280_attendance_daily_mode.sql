@@ -19,7 +19,16 @@
 --                                                  school-week editor writes the same column, so the
 --                                                  two stay in step with no second copy of the week.
 --   * app.school_calendar(from, to)             -- per date: the mode in force and whether it was a
---                                                  school day. Everything below reads it.
+--                                                  school day. Everything below reads it. School
+--                                                  days are enforced only from the day after the
+--                                                  school first saves its attendance settings:
+--                                                  until then every date is a school day, exactly
+--                                                  as before this migration.
+--   * app.grade_levels.attendance_mode          -- optional per-grade override of the school's mode
+--                                                  (e.g. KG and primary daily, secondary per
+--                                                  subject), versioned the same way in
+--                                                  app.grade_level_attendance_mode_history and
+--                                                  resolved per register by app.attendance_mode_for().
 --   * app.sections.homeroom_teacher_id          -- optional; may take that section's daily register.
 --   * app.attendance_sessions.section_id        -- a daily register is a session for a SECTION
 --                                                  (class_id NULL, period NULL); a subject register
@@ -184,10 +193,111 @@ BEGIN
 END
 $backfill$;
 
--- Per date in [from_date, to_date]: the mode in force and whether it was a school day (ISO weekday
--- in the school days in force). A school with no history (no settings row yet) is on the defaults:
--- per_subject, Sunday to Thursday (000122's column default, which the timetable also falls back
--- to). SECURITY INVOKER: it reads the armed school's own rows under tenant isolation.
+-- ---------------------------------------------------------------------------------------------------
+-- 2b. Per grade level: an optional override of the school's mode
+-- ---------------------------------------------------------------------------------------------------
+
+-- NULL (every existing grade) means "same as the school". Saved from the attendance settings.
+ALTER TABLE app.grade_levels
+  ADD COLUMN attendance_mode app.attendance_mode;
+
+COMMENT ON COLUMN app.grade_levels.attendance_mode IS
+  'How this grade takes attendance (000280), overriding the school''s attendance_mode; NULL means the same as the school. A change applies from the school''s next day; see app.grade_level_attendance_mode_history.';
+
+CREATE TABLE app.grade_level_attendance_mode_history (
+  school_id uuid NOT NULL,
+  grade_level_id uuid NOT NULL,
+  -- The first school-local date this override governs.
+  effective_from date NOT NULL,
+  -- NULL: from this date the grade follows the school's mode again.
+  attendance_mode app.attendance_mode,
+  recorded_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT pk_grade_level_attendance_mode_history PRIMARY KEY (grade_level_id, effective_from),
+  CONSTRAINT fk_grade_level_attendance_mode_history_school FOREIGN KEY (school_id)
+    REFERENCES app.schools (id) ON UPDATE RESTRICT ON DELETE CASCADE,
+  -- Part of the grade: it goes when the grade goes.
+  CONSTRAINT fk_grade_level_attendance_mode_history_grade FOREIGN KEY (grade_level_id, school_id)
+    REFERENCES app.grade_levels (id, school_id) ON UPDATE RESTRICT ON DELETE CASCADE
+);
+
+CREATE INDEX idx_grade_level_attendance_mode_history_school
+  ON app.grade_level_attendance_mode_history (school_id, grade_level_id, effective_from);
+
+COMMENT ON TABLE app.grade_level_attendance_mode_history IS
+  'Each grade level''s attendance-mode override in force from each date (000280). Written only by app.record_grade_level_attendance_mode_history(); read through app.attendance_mode_for().';
+
+REVOKE ALL PRIVILEGES ON TABLE app.grade_level_attendance_mode_history
+  FROM PUBLIC, studafy_app, studafy_system;
+GRANT SELECT ON TABLE app.grade_level_attendance_mode_history TO studafy_app, studafy_system;
+
+SELECT app.apply_tenant_isolation('app', 'grade_level_attendance_mode_history');
+
+-- Same rule as the school's settings: a grade created with an override governs from -infinity; a
+-- change governs from the school's next local day (two on one day leave the last). Runs in the
+-- grade's own tenant context, restored afterwards.
+CREATE FUNCTION app.record_grade_level_attendance_mode_history()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  starts date;
+  previous_school text := pg_catalog.current_setting('app.school_id', true);
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.attendance_mode IS NOT DISTINCT FROM OLD.attendance_mode THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP = 'INSERT' AND NEW.attendance_mode IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  PERFORM pg_catalog.set_config('app.school_id', NEW.school_id::text, true);
+
+  IF TG_OP = 'INSERT' THEN
+    starts := '-infinity'::date;
+  ELSE
+    starts := (
+      CURRENT_TIMESTAMP AT TIME ZONE COALESCE(
+        (SELECT settings.timezone FROM app.school_settings AS settings
+         WHERE settings.school_id = NEW.school_id),
+        'Africa/Casablanca'
+      )
+    )::date + 1;
+  END IF;
+
+  INSERT INTO app.grade_level_attendance_mode_history
+    (school_id, grade_level_id, effective_from, attendance_mode)
+  VALUES (NEW.school_id, NEW.id, starts, NEW.attendance_mode)
+  ON CONFLICT ON CONSTRAINT pk_grade_level_attendance_mode_history DO UPDATE
+    SET attendance_mode = EXCLUDED.attendance_mode,
+        recorded_at = CURRENT_TIMESTAMP;
+
+  PERFORM pg_catalog.set_config('app.school_id', COALESCE(previous_school, ''), true);
+
+  RETURN NULL;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION app.record_grade_level_attendance_mode_history()
+  FROM PUBLIC, studafy_app, studafy_system;
+
+CREATE TRIGGER trg_grade_levels_attendance_mode_history
+AFTER INSERT OR UPDATE OF attendance_mode
+ON app.grade_levels
+FOR EACH ROW EXECUTE FUNCTION app.record_grade_level_attendance_mode_history();
+
+-- Per date in [from_date, to_date]: the school's mode in force and whether it was a school day.
+-- A school with no history (no settings row yet) is on the defaults: per_subject, Sunday to
+-- Thursday (000122's column default, which the timetable also falls back to).
+--
+-- School days are ENFORCED only from the school-local day after the school first saved its
+-- attendance settings (attendance_settings_saved_at). Before that -- every existing school on the
+-- day this ships, and every date before a school's first save -- every date is a school day, so
+-- registers open on any day and reports, alerts and notices count every day that has registers,
+-- exactly as they did before this migration.
+--
+-- SECURITY INVOKER: it reads the armed school's own rows under tenant isolation.
 CREATE FUNCTION app.school_calendar(from_date date, to_date date)
 RETURNS TABLE (calendar_date date, attendance_mode app.attendance_mode, is_school_day boolean)
 LANGUAGE sql
@@ -196,11 +306,19 @@ SET search_path = pg_catalog
 AS $function$
   SELECT day.day::date,
          COALESCE(setting.attendance_mode, 'per_subject'::app.attendance_mode),
-         pg_catalog.date_part('isodow', day.day)::smallint
-           = ANY (COALESCE(setting.school_days, ARRAY[7, 1, 2, 3, 4]::smallint[]))
+         day.day::date < COALESCE(enforcement.starts, 'infinity'::date)
+           OR pg_catalog.date_part('isodow', day.day)::smallint
+                = ANY (COALESCE(setting.school_days, ARRAY[7, 1, 2, 3, 4]::smallint[]))
   FROM pg_catalog.generate_series(
          from_date::timestamp, to_date::timestamp, INTERVAL '1 day'
        ) AS day (day)
+  LEFT JOIN (
+    SELECT (settings.attendance_settings_saved_at AT TIME ZONE settings.timezone)::date + 1
+             AS starts
+    FROM app.school_settings AS settings
+    WHERE settings.school_id
+            = NULLIF(pg_catalog.current_setting('app.school_id', true), '')::uuid
+  ) AS enforcement ON true
   LEFT JOIN LATERAL (
     SELECT history.attendance_mode, history.school_days
     FROM app.attendance_settings_history AS history
@@ -217,6 +335,54 @@ GRANT EXECUTE ON FUNCTION app.school_calendar(date, date) TO studafy_app, studaf
 
 COMMENT ON FUNCTION app.school_calendar(date, date) IS
   'Per date: the attendance mode in force and whether it was a school day, for the armed school (000280).';
+
+-- The mode a register on on_date must follow: the override of the register's grade level in force
+-- that day, else the school's mode that day. A daily register's grade is its section's; a subject
+-- register's is its class's section's. A class with no section follows the school. Definer, so the
+-- answer does not depend on whether the caller may read the section.
+CREATE FUNCTION app.attendance_mode_for(
+  on_date date,
+  target_class_id uuid,
+  target_section_id uuid
+)
+RETURNS app.attendance_mode
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+  WITH grade AS (
+    SELECT COALESCE(
+      (SELECT section.grade_level_id
+       FROM app.sections AS section
+       WHERE section.id = target_section_id
+         AND section.school_id = current_setting('app.school_id')::uuid),
+      (SELECT section.grade_level_id
+       FROM app.classes AS class
+       JOIN app.sections AS section
+         ON section.id = class.section_id AND section.school_id = class.school_id
+       WHERE class.id = target_class_id
+         AND class.school_id = current_setting('app.school_id')::uuid)
+    ) AS id
+  )
+  SELECT COALESCE(
+    (SELECT history.attendance_mode
+     FROM app.grade_level_attendance_mode_history AS history, grade
+     WHERE history.grade_level_id = grade.id
+       AND history.school_id = current_setting('app.school_id')::uuid
+       AND history.effective_from <= on_date
+     ORDER BY history.effective_from DESC
+     LIMIT 1),
+    (SELECT calendar.attendance_mode FROM app.school_calendar(on_date, on_date) AS calendar),
+    'per_subject'::app.attendance_mode
+  )
+$function$;
+
+REVOKE ALL ON FUNCTION app.attendance_mode_for(date, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.attendance_mode_for(date, uuid, uuid) TO studafy_app, studafy_system;
+
+COMMENT ON FUNCTION app.attendance_mode_for(date, uuid, uuid) IS
+  'The attendance mode a register (by class or by section) must follow on a date: its grade level''s override, else the school''s (000280).';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 3. Daily registers: a session for a section
@@ -361,6 +527,57 @@ AS $function$
     OR app.is_homeroom_teacher_of(target_section_id)
 $function$;
 
+-- Who may WRITE a section's daily register for on_date (open it, record it, change its status or
+-- correct its records): a school admin or principal and the attendance officer on any date; the
+-- homeroom teacher only on the school's own today. After that day the homeroom teacher goes through
+-- the school's correction flow like everyone else.
+CREATE FUNCTION app.can_take_section_register(target_section_id uuid, on_date date)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+  SELECT app.current_user_is_school_admin()
+    OR app.current_user_is_attendance_officer()
+    OR (app.is_homeroom_teacher_of(target_section_id) AND on_date = app.school_today())
+$function$;
+
+-- Write scope on sessions (INSERT/UPDATE policies below). Subject registers keep the rules the API
+-- already enforces (000133): this predicate adds nothing for them.
+CREATE FUNCTION app.can_write_attendance_session(
+  target_class_id uuid,
+  target_section_id uuid,
+  target_session_date date
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+  SELECT target_section_id IS NULL
+    OR app.can_take_section_register(target_section_id, target_session_date)
+$function$;
+
+-- Write scope on records, through the session's registry row (one index probe).
+CREATE FUNCTION app.can_write_attendance_record(target_session_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+  SELECT COALESCE(
+    (SELECT register.section_id IS NULL
+              OR app.can_take_section_register(register.section_id, register.session_date)
+     FROM app.attendance_session_keys AS register
+     WHERE register.school_id = current_setting('app.school_id')::uuid
+       AND register.attendance_session_id = target_session_id),
+    true
+  )
+$function$;
+
 -- Session visibility: a subject register by its class (000133), a daily register by its section.
 CREATE FUNCTION app.can_read_attendance_session(target_class_id uuid, target_section_id uuid)
 RETURNS boolean
@@ -435,6 +652,9 @@ $function$;
 REVOKE ALL ON FUNCTION
   app.is_homeroom_teacher_of(uuid),
   app.can_access_section_register(uuid),
+  app.can_take_section_register(uuid, date),
+  app.can_write_attendance_session(uuid, uuid, date),
+  app.can_write_attendance_record(uuid),
   app.can_read_attendance_session(uuid, uuid),
   app.reads_homeroom_register(uuid),
   app.can_read_attendance_record(uuid, uuid),
@@ -443,6 +663,9 @@ FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
   app.is_homeroom_teacher_of(uuid),
   app.can_access_section_register(uuid),
+  app.can_take_section_register(uuid, date),
+  app.can_write_attendance_session(uuid, uuid, date),
+  app.can_write_attendance_record(uuid),
   app.can_read_attendance_session(uuid, uuid),
   app.reads_homeroom_register(uuid),
   app.can_read_attendance_record(uuid, uuid),
@@ -458,6 +681,23 @@ ALTER POLICY role_scope_visibility ON app.attendance_sessions
 
 ALTER POLICY role_scope_visibility ON app.attendance_records
   USING (app.can_read_attendance_record(student_id, attendance_session_id));
+
+-- Write scope for daily registers (the homeroom teacher's same-day rule), as RESTRICTIVE INSERT
+-- and UPDATE policies beside tenant isolation. Subject registers pass unchanged.
+CREATE POLICY register_write_scope_insert ON app.attendance_sessions
+  AS RESTRICTIVE FOR INSERT TO studafy_app
+  WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date));
+CREATE POLICY register_write_scope_update ON app.attendance_sessions
+  AS RESTRICTIVE FOR UPDATE TO studafy_app
+  USING (app.can_write_attendance_session(class_id, section_id, session_date))
+  WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date));
+CREATE POLICY register_write_scope_insert ON app.attendance_records
+  AS RESTRICTIVE FOR INSERT TO studafy_app
+  WITH CHECK (app.can_write_attendance_record(attendance_session_id));
+CREATE POLICY register_write_scope_update ON app.attendance_records
+  AS RESTRICTIVE FOR UPDATE TO studafy_app
+  USING (app.can_write_attendance_record(attendance_session_id))
+  WITH CHECK (app.can_write_attendance_record(attendance_session_id));
 
 DO $do$
 DECLARE
@@ -478,10 +718,36 @@ BEGIN
         'USING (app.can_read_attendance_session(class_id, section_id))',
         leaf.name
       );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_insert ON app.%I '
+        'AS RESTRICTIVE FOR INSERT TO studafy_app '
+        'WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date))',
+        leaf.name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_update ON app.%I '
+        'AS RESTRICTIVE FOR UPDATE TO studafy_app '
+        'USING (app.can_write_attendance_session(class_id, section_id, session_date)) '
+        'WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date))',
+        leaf.name
+      );
     ELSE
       EXECUTE pg_catalog.format(
         'ALTER POLICY role_scope_visibility ON app.%I '
         'USING (app.can_read_attendance_record(student_id, attendance_session_id))',
+        leaf.name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_insert ON app.%I '
+        'AS RESTRICTIVE FOR INSERT TO studafy_app '
+        'WITH CHECK (app.can_write_attendance_record(attendance_session_id))',
+        leaf.name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_update ON app.%I '
+        'AS RESTRICTIVE FOR UPDATE TO studafy_app '
+        'USING (app.can_write_attendance_record(attendance_session_id)) '
+        'WITH CHECK (app.can_write_attendance_record(attendance_session_id))',
         leaf.name
       );
     END IF;
@@ -576,11 +842,37 @@ BEGIN
         'USING (app.can_read_attendance_session(class_id, section_id))',
         partition_name
       );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_insert ON app.%I '
+        'AS RESTRICTIVE FOR INSERT TO studafy_app '
+        'WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date))',
+        partition_name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_update ON app.%I '
+        'AS RESTRICTIVE FOR UPDATE TO studafy_app '
+        'USING (app.can_write_attendance_session(class_id, section_id, session_date)) '
+        'WITH CHECK (app.can_write_attendance_session(class_id, section_id, session_date))',
+        partition_name
+      );
     ELSE
       EXECUTE pg_catalog.format(
         'CREATE POLICY role_scope_visibility ON app.%I '
         'AS RESTRICTIVE FOR SELECT TO studafy_app '
         'USING (app.can_read_attendance_record(student_id, attendance_session_id))',
+        partition_name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_insert ON app.%I '
+        'AS RESTRICTIVE FOR INSERT TO studafy_app '
+        'WITH CHECK (app.can_write_attendance_record(attendance_session_id))',
+        partition_name
+      );
+      EXECUTE pg_catalog.format(
+        'CREATE POLICY register_write_scope_update ON app.%I '
+        'AS RESTRICTIVE FOR UPDATE TO studafy_app '
+        'USING (app.can_write_attendance_record(attendance_session_id)) '
+        'WITH CHECK (app.can_write_attendance_record(attendance_session_id))',
         partition_name
       );
     END IF;

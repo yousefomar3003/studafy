@@ -182,6 +182,7 @@
   "ATTENDANCE_NOT_SCHOOL_DAY": "This day is not a school day, so no attendance register can be taken for it. Check the school days in the attendance settings.",
   "ATTENDANCE_MODE_MISMATCH": "This register does not match how the school takes attendance on this day. Check the attendance mode in the school settings.",
   "ATTENDANCE_STUDENT_NOT_IN_SECTION": "This student is not in the section for this register",
+  "ATTENDANCE_EDIT_WINDOW_CLOSED": "This daily register can only be taken or changed on its own school day. To change it now, ask the attendance office for a correction.",
   "ATTENDANCE_RECORD_FORBIDDEN": "You are not allowed to record attendance for this session",
   "ATTENDANCE_RECORD_NOT_FOUND": "Attendance record not found",
   "ATTENDANCE_CORRECTION_WINDOW_EXPIRED": "The correction window for this attendance record has closed; only a principal may amend it now",

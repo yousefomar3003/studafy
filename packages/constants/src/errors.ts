@@ -315,6 +315,9 @@ export const ERROR_CODES = {
   ATTENDANCE_NOT_SCHOOL_DAY: "ATTENDANCE_NOT_SCHOOL_DAY",
   ATTENDANCE_MODE_MISMATCH: "ATTENDANCE_MODE_MISMATCH",
   ATTENDANCE_STUDENT_NOT_IN_SECTION: "ATTENDANCE_STUDENT_NOT_IN_SECTION",
+  // A daily register can be taken or edited by its homeroom teacher only on its own school day, and
+  // a submitted one re-recorded only on that day; after it, changes go through a correction.
+  ATTENDANCE_EDIT_WINDOW_CLOSED: "ATTENDANCE_EDIT_WINDOW_CLOSED",
   // A section's homeroom teacher must be an active teacher of the school (000280).
   SECTION_HOMEROOM_TEACHER_INVALID: "SECTION_HOMEROOM_TEACHER_INVALID",
 

@@ -45,6 +45,7 @@
     "sectionsError": "Unable to load sections or registers.",
     "notSchoolDay": "{{date}} is not a school day, so no registers are taken.",
     "dailyMode": "The school takes attendance once a day for each section.",
+    "mixedMode": "Some grades take attendance once a day for each section, and the others take one register per subject.",
     "actionLabelSection": {
       "notStarted": "Take attendance for {{section}}",
       "inProgress": "Finish the register for {{section}}",
@@ -71,6 +72,10 @@
     "title": "{{class}} — {{date}}",
     "description": "Everyone starts as present. Change who is absent, late or excused, then submit the register.",
     "submittedDescription": "This register is submitted. Use Correct to change a record; the change is kept in its history.",
+    "submittedEditableDescription": "This register is submitted. You can still change marks today and save the changes. From tomorrow, a change needs a correction.",
+    "saveChanges": "Save changes",
+    "changesSaved": "Changes saved.",
+    "saveChangesFailed": "Couldn't save the changes.",
     "markAllPresent": "Mark all present",
     "submitRecorded": "Submit register",
     "submit_one": "Submit register ({{count}} student)",
@@ -154,6 +159,7 @@
   },
   "errors": {
     "ATTENDANCE_NOT_SCHOOL_DAY": "That day is not a school day, so no register can be taken.",
-    "ATTENDANCE_MODE_MISMATCH": "The school takes attendance a different way on that day. Check the attendance settings."
+    "ATTENDANCE_MODE_MISMATCH": "The school takes attendance a different way on that day. Check the attendance settings.",
+    "ATTENDANCE_EDIT_WINDOW_CLOSED": "This register can only be changed on its own day. Ask the attendance office for a correction."
   }
 }
