@@ -11,9 +11,13 @@
  * Grades and attendance delegate to the shared @studafy/grades-reporting and
  * @studafy/attendance-reporting packages, guaranteeing the report reconciles with the published
  * grades API and the attendance summary API: classwork letters come from the academic setup's
- * grade scale, and the term result from the setup's finalized term result, printed as the
- * grading engine formats it (the grade's result format and rounding). The school's report card
- * options apply: attendance and subject teachers' comments are left out when switched off.
+ * grade scale. The term result and the subject results come from the academic setup through
+ * familyTermResultFor, the same result the published grades and parent reports return: the
+ * finalized result, or before the term is finalized the result so far over released marks only,
+ * labelled "Result so far, not final" in the report card language (en, ar or bilingual; "viewer"
+ * is the requester's own app language). Both are printed as the grading engine formats them (the
+ * grade's result format and rounding). The school's report card options apply: attendance and
+ * subject teachers' comments are left out when switched off.
  */
 
 import notoSansArabic from "@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff" with { type: "file" };
@@ -27,12 +31,11 @@ import {
 import {
   calculateGradeBreakdown,
   loadPublishedGradeRows,
-  loadSetupTermResults,
   queryStudentTermSummary,
   round2,
-  studentHasSetup,
   type PublishedGradeItem,
 } from "@studafy/grades-reporting";
+import { familyTermResultFor } from "@studafy/grades-reporting/grading/provisional";
 import {
   queryStudentIdentity,
   queryTeacherTermComments,
@@ -46,8 +49,10 @@ import bidiFactory from "bidi-js";
 import { PDFDocument, rgb } from "pdf-lib";
 
 import { withTenantTx } from "../../db/tenant-tx";
+import { recipientLocale } from "../notifications/templates/renderer";
 
 import type { ReportRenderDeps } from "./report-types";
+import type { FamilyTermResult } from "@studafy/grades-reporting/grading/provisional";
 import type { TransactionSql } from "postgres";
 
 export function progressReportStorageKey(data: ProgressReportJobData): string {
@@ -62,15 +67,39 @@ export function progressContentDisposition(): string {
   return `attachment; filename="progress-report.pdf"`;
 }
 
+/** The language the report card options print report cards in ("viewer" is resolved first). */
+export type ReportLanguage = "en" | "ar" | "bilingual";
+
+type GradeDisplay = FamilyTermResult["display"];
+
+/** One subject of the term result as the report prints it. */
+export interface ReportSubjectResult {
+  name: string;
+  /** The subject's Arabic name, when the school keeps one. */
+  name_ar: string | null;
+  display: GradeDisplay;
+}
+
+/** The academic setup's term result as the report prints it. */
+export interface ReportTermResult {
+  /** True before the term is finalized: the result so far over released marks, not final. */
+  provisional: boolean;
+  display: GradeDisplay;
+  credits: number;
+  /** Finalized: every subject. So far: the subjects with released marks. */
+  subjects: ReportSubjectResult[];
+}
+
 export interface TermSummaryDisplay {
   term_average_percentage: number | null;
   term_gpa: number | null;
   total_credits: number;
   /**
-   * The academic setup's finalized term result as text ("16.5 / 20 (82.5%) — Merit — pass"); absent
-   * for a student whose grade has no academic setup, null until the term is finalized.
+   * The academic setup's term result: the finalized one, or before that the result so far. Absent
+   * for a student whose grade has no academic setup (the gradebook summary above applies); null
+   * when the student has no section in the term's year.
    */
-  result_text?: string | null;
+  setup_result?: ReportTermResult | null;
 }
 
 /** Which report card sections the school shows (report_card_settings; no row: all of them). */
@@ -89,13 +118,140 @@ export interface ProgressReportRenderInput {
   comments: TeacherTermComment[];
   /** Absent: every section is shown. */
   sections?: ReportSectionsShown;
+  /** The term result's language. Absent: English. */
+  language?: ReportLanguage;
+}
+
+type LineLanguage = "en" | "ar";
+
+const LABELS: Record<
+  LineLanguage,
+  {
+    termResult: string;
+    soFar: string;
+    subjects: string;
+    credits: string;
+    nothingReleased: string;
+    notAvailable: string;
+    status: Record<GradeDisplay["status"], string | null>;
+  }
+> = {
+  en: {
+    termResult: "Term result",
+    soFar: "Result so far, not final",
+    subjects: "Subject results",
+    credits: "Credits",
+    nothingReleased: "No marks released yet",
+    notAvailable: "n/a",
+    status: {
+      pass: "Pass",
+      fail: "Fail",
+      supplementary: "Supplementary exams",
+      incomplete: "Incomplete",
+      absent: "Absent",
+      excused: "Excused",
+      not_applicable: "Not applicable",
+      pending: "Pending",
+      exempt: "Exempt",
+      none: null,
+    },
+  },
+  ar: {
+    termResult: "نتيجة الفصل",
+    soFar: "النتيجة حتى الآن، غير نهائية",
+    subjects: "نتائج المواد",
+    credits: "الساعات المعتمدة",
+    nothingReleased: "لم تُعتمد أي درجات بعد",
+    notAvailable: "غير متاح",
+    status: {
+      pass: "ناجح",
+      fail: "راسب",
+      supplementary: "دور ثانٍ",
+      incomplete: "غير مكتملة",
+      absent: "غائب",
+      excused: "معذور",
+      not_applicable: "لا ينطبق",
+      pending: "قيد الإنجاز",
+      exempt: "معفى",
+      none: null,
+    },
+  },
+};
+
+/**
+ * A value kept in its own reading order inside an Arabic line ("15.5 / 20" must not become
+ * "20 / 15.5"). The isolate marks are dropped once the line is laid out (see visualPdfText).
+ */
+const isolate = (value: string): string => `\u2068${value}\u2069`;
+
+function displayText(display: GradeDisplay, language: LineLanguage): string {
+  const labels = LABELS[language];
+  const parts: string[] = [];
+  if (display.text !== null) {
+    parts.push(
+      display.format === "percentage" || display.percentage_text === null
+        ? display.text
+        : `${display.text} (${display.percentage_text})`,
+    );
+  }
+  // A descriptive subject's text is its descriptor already.
+  if (display.label && display.label !== display.text) parts.push(display.label);
+  const status = labels.status[display.status];
+  if (status) parts.push(status);
+  if (parts.length === 0) return labels.notAvailable;
+  return (language === "ar" ? parts.map(isolate) : parts).join(" — ");
+}
+
+/** One printed line of the term result. */
+export interface ReportLine {
+  text: string;
+  bold: boolean;
+  /** The "not final" note, printed in the warning colour. */
+  note: boolean;
+}
+
+/**
+ * The term result's lines in the report's language: bilingual prints each line in English, then
+ * in Arabic. Before finalization the result is labelled "Result so far, not final".
+ */
+export function termResultLines(result: ReportTermResult, language: ReportLanguage): ReportLine[] {
+  const languages: LineLanguage[] = language === "bilingual" ? ["en", "ar"] : [language];
+  const lines: ReportLine[] = [];
+  const add = (kind: "bold" | "note" | "body", text: (language: LineLanguage) => string) => {
+    for (const each of languages) {
+      lines.push({ text: text(each), bold: kind !== "body", note: kind === "note" });
+    }
+  };
+  add("bold", (each) => {
+    const labels = LABELS[each];
+    const value =
+      result.provisional && result.display.text === null
+        ? labels.nothingReleased
+        : displayText(result.display, each);
+    const credits = each === "ar" ? isolate(String(result.credits)) : String(result.credits);
+    return `${labels.termResult}: ${value} | ${labels.credits}: ${credits}`;
+  });
+  if (result.provisional) add("note", (each) => LABELS[each].soFar);
+  if (result.subjects.length > 0) {
+    add("body", (each) => LABELS[each].subjects);
+    for (const subject of result.subjects) {
+      add("body", (each) =>
+        each === "ar"
+          ? `${isolate(subject.name_ar ?? subject.name)}: ${displayText(subject.display, each)}`
+          : `${subject.name}: ${displayText(subject.display, each)}`,
+      );
+    }
+  }
+  return lines;
 }
 
 const bidi = bidiFactory();
 const ARABIC_PATTERN = /[\u0600-\u06ff]/;
+/** Directional isolate marks: they steer the layout and are never drawn. */
+const ISOLATE_MARKS = /[\u2066-\u2069]/gu;
 
 function visualPdfText(value: string): string {
-  if (!ARABIC_PATTERN.test(value)) return value;
+  if (!ARABIC_PATTERN.test(value)) return value.replace(ISOLATE_MARKS, "");
   const characters = [...value];
   const levels = bidi.getEmbeddingLevels(value, "rtl");
   for (const [start, end] of bidi.getReorderSegments(value, levels)) {
@@ -105,7 +261,7 @@ function visualPdfText(value: string): string {
   for (const [index, replacement] of bidi.getMirroredCharactersMap(value, levels)) {
     characters[index] = replacement;
   }
-  return characters.join("");
+  return characters.join("").replace(ISOLATE_MARKS, "");
 }
 
 /** Wrap a long logical string into fixed-width lines for page drawing. */
@@ -192,13 +348,29 @@ export async function renderProgressReportPdf(
         ` — ${grade.course.credit_hours} credit${grade.course.credit_hours === 1 ? "" : "s"}`;
       bodyText(line);
     }
+  }
+  const setupResult = input.termSummary.setup_result;
+  if (setupResult !== undefined) {
+    // The academic setup's term result, finalized or so far, with or without gradebook grades.
+    nextRow();
+    if (setupResult === null) {
+      drawLine(`Term result: n/a | Credits: ${input.termSummary.total_credits}`, 9, true);
+      nextRow();
+    } else {
+      for (const line of termResultLines(setupResult, input.language ?? "en")) {
+        if (line.bold) {
+          drawLine(line.text, 9, true, line.note ? rgb(0.6, 0.33, 0) : undefined);
+          nextRow();
+        } else {
+          bodyText(line.text);
+        }
+      }
+    }
+  } else if (input.grades.length > 0) {
     const summaryLine =
-      input.termSummary.result_text !== undefined
-        ? `Term result: ${input.termSummary.result_text ?? "not finalized yet"} | ` +
-          `Credits: ${input.termSummary.total_credits}`
-        : `Term average: ${input.termSummary.term_average_percentage === null ? "n/a" : `${input.termSummary.term_average_percentage}%`} | ` +
-          `Term GPA: ${input.termSummary.term_gpa ?? "n/a"} | ` +
-          `Credits: ${input.termSummary.total_credits}`;
+      `Term average: ${input.termSummary.term_average_percentage === null ? "n/a" : `${input.termSummary.term_average_percentage}%`} | ` +
+      `Term GPA: ${input.termSummary.term_gpa ?? "n/a"} | ` +
+      `Credits: ${input.termSummary.total_credits}`;
     nextRow();
     drawLine(summaryLine, 9, true);
     nextRow();
@@ -243,6 +415,7 @@ interface ProgressReportData {
   attendance: { summary: AttendanceSummaryResult; trends: AttendanceTrendPoint[] };
   comments: TeacherTermComment[];
   sections: ReportSectionsShown;
+  language: ReportLanguage;
 }
 
 async function reportSectionsShown(
@@ -260,31 +433,54 @@ async function reportSectionsShown(
   };
 }
 
-/** The setup's finalized term result as one line of text, or null until finalized. */
-async function setupResultText(
+/**
+ * The language report cards are printed in (report card language, 000264): en, ar or bilingual as
+ * the school set it; "viewer" (or no setting) is the requester's own app language.
+ */
+async function reportLanguage(
   tx: TransactionSql,
   schoolId: string,
-  studentId: string,
-  termId: string,
-): Promise<{ text: string | null; credits: number } | null> {
-  if (!(await studentHasSetup(tx, schoolId, studentId, termId))) return null;
-  const results = await loadSetupTermResults(tx, schoolId, studentId, termId);
-  const current = results.find((result) => result.term_id === termId);
-  if (!current?.display.text) return { text: null, credits: current?.credits_attempted ?? 0 };
-  const display = current.display;
-  const parts = [
-    display.format === "percentage" || display.percentage_text === null
-      ? display.text
-      : `${display.text} (${display.percentage_text})`,
-    ...(display.label ? [display.label] : []),
-    display.status,
-  ];
-  return { text: parts.join(" — "), credits: current.credits_attempted ?? 0 };
+  userId: string,
+): Promise<ReportLanguage> {
+  const [row] = await tx<{ report_card_language: string }[]>`
+    SELECT report_card_language
+    FROM app.document_language_settings
+    WHERE school_id = ${schoolId}::uuid
+  `;
+  const setting = row?.report_card_language;
+  if (setting === "en" || setting === "ar" || setting === "bilingual") return setting;
+  return recipientLocale(tx, userId);
+}
+
+/** The family term result as the report prints it, with the subjects' Arabic names. */
+async function reportTermResult(
+  tx: TransactionSql,
+  result: FamilyTermResult,
+): Promise<ReportTermResult> {
+  const ids = result.subjects.map((subject) => subject.subject_id);
+  const namesAr =
+    ids.length === 0
+      ? []
+      : await tx<{ subject_id: string; name_ar: string }[]>`
+          SELECT subject_id, name_ar FROM app.subject_names_ar(${ids}::uuid[])
+        `;
+  const nameAr = new Map(namesAr.map((row) => [row.subject_id, row.name_ar]));
+  return {
+    provisional: result.finalized_at === null,
+    display: result.display,
+    credits: result.credits_attempted ?? 0,
+    subjects: result.subjects.map((subject) => ({
+      name: subject.subject_name,
+      name_ar: nameAr.get(subject.subject_id) ?? null,
+      display: subject.display,
+    })),
+  };
 }
 
 async function collectProgressReport(
   tx: TransactionSql,
   schoolId: string,
+  userId: string,
   studentId: string,
   termId: string,
 ): Promise<ProgressReportData> {
@@ -297,8 +493,10 @@ async function collectProgressReport(
   const rows = await loadPublishedGradeRows(tx, schoolId, studentId, termId);
   const { grades } = await calculateGradeBreakdown(tx, schoolId, rows);
   const summary = await queryStudentTermSummary(tx, schoolId, studentId, termId);
-  const setup = await setupResultText(tx, schoolId, studentId, termId);
+  const family = await familyTermResultFor(tx, schoolId, studentId, termId);
+  const setupResult = family ? await reportTermResult(tx, family) : family;
   const sections = await reportSectionsShown(tx, schoolId);
+  const language = await reportLanguage(tx, schoolId, userId);
 
   const attendanceFilter: ResolvedReportFilter = {
     termId,
@@ -319,25 +517,29 @@ async function collectProgressReport(
     student,
     term,
     grades,
-    termSummary: setup
-      ? {
-          term_average_percentage: null,
-          term_gpa: null,
-          total_credits: setup.credits,
-          result_text: setup.text,
-        }
-      : {
-          term_average_percentage:
-            summary === null || summary.term_average_percentage === null
-              ? null
-              : round2(Number(summary.term_average_percentage)),
-          term_gpa:
-            summary === null || summary.term_gpa === null ? null : round2(Number(summary.term_gpa)),
-          total_credits: summary ? round2(Number(summary.total_credits)) : 0,
-        },
+    termSummary:
+      setupResult !== undefined
+        ? {
+            term_average_percentage: null,
+            term_gpa: null,
+            total_credits: setupResult?.credits ?? 0,
+            setup_result: setupResult,
+          }
+        : {
+            term_average_percentage:
+              summary === null || summary.term_average_percentage === null
+                ? null
+                : round2(Number(summary.term_average_percentage)),
+            term_gpa:
+              summary === null || summary.term_gpa === null
+                ? null
+                : round2(Number(summary.term_gpa)),
+            total_credits: summary ? round2(Number(summary.total_credits)) : 0,
+          },
     attendance,
     comments,
     sections,
+    language,
   };
 }
 
@@ -350,7 +552,8 @@ export async function renderProgressReport(
   const report = await withTenantTx(
     replica,
     { schoolId: data.schoolId, userId: data.requestedByUserId },
-    (tx) => collectProgressReport(tx, data.schoolId, data.studentId, data.termId),
+    (tx) =>
+      collectProgressReport(tx, data.schoolId, data.requestedByUserId, data.studentId, data.termId),
     { readOnly: true },
   );
   return renderProgressReportPdf({ generatedAt: deps.now, ...report });
