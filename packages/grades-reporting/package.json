@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
+    },
+    "./grading/*": {
+      "types": "./dist/grading/*.d.ts",
+      "default": "./src/grading/*.ts"
     }
   },
   "scripts": {
@@ -18,6 +22,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@studafy/constants": "workspace:*",
     "@studafy/grading-engine": "workspace:*",
     "postgres": "3.4.9"
   },

@@ -17,7 +17,7 @@ import {
   migrateDatabase,
 } from "../../../../tests/harness";
 import { withTenantTx } from "../../../db/tenant-tx";
-import { provisionalTermResult } from "../provisional-service";
+import { familyTermResultFor, provisionalTermResult } from "../provisional-service";
 import { getStudentSubjectMarks } from "../student-subject-service";
 
 import {
@@ -59,6 +59,14 @@ const get = async (path: string, auth: TestAuthContext) => {
   expect(response.status, `${path}: ${JSON.stringify(response.body)}`).toBe(200);
   return response.body;
 };
+
+/** Amal's term 1 result as the progress report worker reads it: as her parent, who asked for it. */
+const reportTermResult = () =>
+  withTenantTx(
+    school.client,
+    { schoolId: school.tenant.schoolId, userId: school.users.parent },
+    (tx) => familyTermResultFor(tx, school.tenant.schoolId, school.ids.amal, school.ids.term1),
+  );
 
 /** A display's visible parts, for comparing endpoints with each other. */
 const shown = (display: DisplayLike | null | undefined) =>
@@ -186,6 +194,19 @@ describeDb("academic setup conformance (plan item 12)", () => {
       term_average_percentage: null,
       display: expect.objectContaining({ provisional: true, text: null }),
     });
+
+    // The progress report PDF (workers) prints the same result, read through familyTermResultFor
+    // as the parent who asked for it.
+    const forReport = await reportTermResult();
+    expect(forReport).toMatchObject({
+      finalized_at: null,
+      average_percentage: 77.5,
+      display: expect.objectContaining(soFar),
+    });
+    expect(forReport!.subjects.map((row) => row.subject_id).sort()).toEqual(
+      [school.ids.art, school.ids.math].sort(),
+    );
+    expect(forReport!.subjects.every((row) => row.display.provisional)).toBe(true);
   });
 
   test("once term 1 is finalized, the official result replaces the provisional one", async () => {
@@ -211,6 +232,18 @@ describeDb("academic setup conformance (plan item 12)", () => {
         (row) => row.display.provisional === false,
       ),
     ).toBe(true);
+
+    // The progress report now prints the official result, every subject included.
+    const forReport = await reportTermResult();
+    expect(forReport).toMatchObject({
+      finalized_at: expect.any(Date),
+      average_percentage: 74.791,
+      display: expect.objectContaining({ provisional: false, text: "14.958 / 20" }),
+    });
+    expect(forReport!.subjects.map((row) => row.subject_id).sort()).toEqual(
+      [school.ids.art, school.ids.math, school.ids.science].sort(),
+    );
+    expect(forReport!.subjects.every((row) => !row.display.provisional)).toBe(true);
   });
 
   test("student: released marks show the raw mark under the setup's pass mark; unapproved marks stay hidden", async () => {
