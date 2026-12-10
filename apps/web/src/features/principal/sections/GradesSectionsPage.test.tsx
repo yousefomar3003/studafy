@@ -235,7 +235,7 @@ describe("GradesSectionsPage", () => {
     // The school admin holds `student:import`, the structure import's own permission.
     await renderPage(["ORG_ADMIN"]);
     const link = await screen.findByRole("link", { name: "Import from Excel" });
-    expect(link.getAttribute("href")).toBe("/portal/admin/import/structure");
+    expect(link.getAttribute("href")).toBe("/portal/admin/import/structure?from=sections");
     fireEvent.click(link);
     expect(await screen.findByRole("heading", { name: "Structure import" })).toBeTruthy();
     cleanup();

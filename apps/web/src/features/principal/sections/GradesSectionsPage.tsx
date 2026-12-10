@@ -114,7 +114,7 @@ export default function GradesSectionsPage() {
           {/* The existing structure import (grades, sections, subjects) — the setup guide's "Add
               grades and sections" step lands here. Gated like its route: `student:import`. */}
           {permissions.has(PERMISSIONS.STUDENT_IMPORT) ? (
-            <LinkButton href="/portal/admin/import/structure" variant="secondary">
+            <LinkButton href="/portal/admin/import/structure?from=sections" variant="secondary">
               {t("principal.sections.importLink")}
             </LinkButton>
           ) : null}

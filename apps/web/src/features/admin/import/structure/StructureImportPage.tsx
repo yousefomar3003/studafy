@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Select } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { downloadBlob } from "../../../../lib/csv";
 import { useTranslation } from "../../../../lib/i18n";
@@ -29,6 +29,21 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 }
 
 /**
+ * Where the back link leads. `?from=sections` (the Grades & sections page's "Import from Excel")
+ * goes back there; any other `from`, or none, goes to the Import data hub. Only that one value is
+ * honoured, so the param can never send anyone to an arbitrary URL.
+ */
+const SECTIONS_BACK = {
+  to: "/portal/principal/sections",
+  label: "adminPeople.structureImport.backToSections",
+} as const;
+const HUB_BACK = { to: "/portal/admin/import", label: "adminPeople.structureImport.back" } as const;
+
+function backLink(from: string | null) {
+  return from === "sections" ? SECTIONS_BACK : HUB_BACK;
+}
+
+/**
  * School structure import (`/portal/admin/import/structure`): download the Excel template, fill in
  * grades, sections, subjects per grade and who teaches what, upload it, review the preview (every
  * row is to be created, already there and kept, or an error) and confirm. Additive only: nothing
@@ -39,6 +54,8 @@ function apiErrorMessage(error: unknown, fallback: string): string {
  */
 export default function StructureImportPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const back = backLink(searchParams.get("from"));
   const [record, setRecord] = useState<StructureImport | null>(null);
   const [yearId, setYearId] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -136,7 +153,7 @@ export default function StructureImportPage() {
           <Link to="/portal/admin/import/structure/history">
             {t("adminPeople.structureImport.history.link")}
           </Link>
-          <Link to="/portal/admin/import">{t("adminPeople.structureImport.back")}</Link>
+          <Link to={back.to}>{t(back.label)}</Link>
         </div>
       </div>
 
