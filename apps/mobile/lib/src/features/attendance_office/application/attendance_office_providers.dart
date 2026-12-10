@@ -273,6 +273,7 @@ final attendanceDayProvider = FutureProvider.family<AttendanceDay, DateTime>((
     gradeModes: gradeModes,
     dailySections: sections.sections,
     sectionGrades: grades,
+    classModes: sections.classModes,
   );
 });
 

@@ -182,6 +182,9 @@ class FakeAttendanceOfficeClient extends Fake
   /// Daily-mode sections the caller may take (their registers come from [dailyRegisters]).
   List<DailySection> daySections;
   Map<String, SectionGrade> sectionGrades;
+
+  /// The daily-sections `class_modes` (each subject class's mode that day).
+  Map<String, AttendanceMode> classModes = const {};
   Map<String, List<RosterStudent>> sectionRosters;
 
   /// The day's register per section id.
@@ -228,6 +231,7 @@ class FakeAttendanceOfficeClient extends Fake
             register: dailyRegisters[section.sectionId],
           ),
       ],
+      classModes: classModes,
     );
   }
 

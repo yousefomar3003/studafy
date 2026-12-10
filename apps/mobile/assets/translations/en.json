@@ -2542,7 +2542,7 @@
       "notSchoolDay": "School is closed on this day, so no register can be taken.",
       "modeMismatch": "This grade takes attendance a different way on this day. The list has been refreshed.",
       "studentNotInSection": "A student on this register is no longer in the section. Refresh and try again.",
-      "editWindowClosed": "This register can only be changed on the day it was taken. Request a correction instead."
+      "editWindowClosed": "This register can only be changed on the day it was taken. Ask the attendance office for a correction."
     },
     "section": {
       "empty": "No students are enrolled in this section.",
@@ -2556,9 +2556,7 @@
       "editConfirmBody": "Update {count} students for {class} on {date}?",
       "save": "Save",
       "changesSaved": "Changes saved.",
-      "requestCorrectionHint": "This register is submitted. To change a record, request a correction.",
-      "requestCorrection": "Request a correction",
-      "requestCorrectionLabel": "Request a correction for {student}"
+      "askOfficeHint": "This register is submitted. To change a record, ask the attendance office for a correction."
     }
   },
   "account": {

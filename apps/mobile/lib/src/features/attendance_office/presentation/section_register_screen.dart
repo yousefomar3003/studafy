@@ -22,7 +22,8 @@ enum SectionRegisterRole {
   office,
 
   /// The section's homeroom teacher: takes their own section's register, may change it again on
-  /// the same school day (even after submitting), and on later days requests a correction.
+  /// the same school day (even after submitting), and on later days asks the office to correct it
+  /// (the server refuses a homeroom teacher's correction).
   homeroom,
 }
 
@@ -32,7 +33,8 @@ enum SectionRegisterRole {
 /// Taking works like the class RegisterScreen: everyone starts present, submit opens the day's
 /// register if needed, records the marks in batches and submits it. Once submitted the attendance
 /// office gets "Correct" on each record; the homeroom teacher gets "Edit register" for the rest of
-/// that school day (re-posting the changed students), and "Request a correction" afterwards.
+/// that school day (re-posting the changed students); afterwards the register is read-only and
+/// points them to the attendance office for a correction.
 ///
 /// On a closed day (once the school has saved its school days) nothing can be started.
 class SectionRegisterScreen extends ConsumerStatefulWidget {
@@ -67,7 +69,7 @@ class _SectionRegisterScreenState extends ConsumerState<SectionRegisterScreen> {
   bool _showValidation = false;
   bool _editing = false;
 
-  /// The server refused a same-day edit (the day is over): offer a correction request instead.
+  /// The server refused a same-day edit (the day is over): read-only from here on.
   bool _editWindowClosed = false;
 
   SectionRegisterScope get _scope =>
@@ -396,8 +398,7 @@ class _SectionRegisterScreenState extends ConsumerState<SectionRegisterScreen> {
   }
 
   /// Re-reads whatever a refusal says is stale. The marks stay on screen for a retry, except
-  /// after a refused edit: the day is over, so the register goes back to read-only with
-  /// "Request a correction".
+  /// after a refused edit: the day is over, so the register goes back to read-only.
   void _afterRefusal(String? code, SectionRegisterData data) {
     switch (code) {
       case AttendanceDayErrorCodes.editWindowClosed:
@@ -428,15 +429,14 @@ class _SectionRegisterScreenState extends ConsumerState<SectionRegisterScreen> {
         if (!rosterIds.contains(record.studentId)) record.studentId,
     ];
     final canEdit = _canEditToday(data);
-    final requestsCorrection = _isHomeroom && !canEdit;
 
     return Column(
       children: [
         RegisterBanner(
           text: canEdit
               ? 'attendanceOffice.section.editableToday'.tr()
-              : requestsCorrection
-              ? 'attendanceOffice.section.requestCorrectionHint'.tr()
+              : _isHomeroom
+              ? 'attendanceOffice.section.askOfficeHint'.tr()
               : 'attendanceOffice.register.submittedDescription'.tr(),
         ),
         if (canEdit)
@@ -485,18 +485,14 @@ class _SectionRegisterScreenState extends ConsumerState<SectionRegisterScreen> {
                     trailingNote: 'attendanceOffice.register.notRecorded'.tr(),
                   );
                 }
+                // Only the office corrects: a homeroom teacher's correction is refused (403),
+                // so they are pointed to the office instead.
                 return RegisterRecordedRow(
                   name: name,
                   record: record,
-                  onCorrect: canEdit
+                  onCorrect: _isHomeroom
                       ? null
                       : () => _openCorrection(record, name),
-                  actionLabelKey: requestsCorrection
-                      ? 'attendanceOffice.section.requestCorrection'
-                      : 'attendanceOffice.register.correct',
-                  actionSemanticsKey: requestsCorrection
-                      ? 'attendanceOffice.section.requestCorrectionLabel'
-                      : 'attendanceOffice.register.correctLabel',
                 );
               },
             ),
@@ -511,9 +507,7 @@ class _SectionRegisterScreenState extends ConsumerState<SectionRegisterScreen> {
       context,
       record: record,
       studentLabel: name,
-      windowExpiredMessageKey: _isHomeroom
-          ? 'teacher.attendance.correction.windowExpired'
-          : 'attendanceOffice.register.windowExpired',
+      windowExpiredMessageKey: 'attendanceOffice.register.windowExpired',
     );
     if (saved == true && mounted) {
       ref.invalidate(dailyRegisterRecordsProvider(record.attendanceSessionId));

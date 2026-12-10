@@ -11,7 +11,6 @@ import 'package:studafy_mobile/src/features/attendance_office/application/attend
 import 'package:studafy_mobile/src/features/attendance_office/domain/attendance_office.dart';
 import 'package:studafy_mobile/src/features/attendance_office/domain/daily_attendance.dart';
 import 'package:studafy_mobile/src/features/attendance_office/presentation/section_register_screen.dart';
-import 'package:studafy_mobile/src/features/teacher/presentation/widgets/attendance_correction_sheet.dart';
 
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
@@ -20,6 +19,9 @@ import '../support.dart';
 
 final _today = dateOnly(DateTime.now());
 final _yesterday = _today.subtract(const Duration(days: 1));
+
+const _askOffice =
+    'This register is submitted. To change a record, ask the attendance office for a correction.';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -195,7 +197,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Correct'), findsNothing);
-      expect(find.text('Request a correction'), findsNothing);
 
       await tester.tap(find.text('Edit register'));
       await tester.pumpAndSettle();
@@ -217,7 +218,7 @@ void main() {
       expect(find.text('Edit register'), findsOneWidget);
     });
 
-    testWidgets('on a later day is offered a correction request, not editing', (
+    testWidgets('on a later day is pointed to the office for a correction', (
       tester,
     ) async {
       final office = _section(
@@ -232,57 +233,44 @@ void main() {
       );
 
       expect(find.text('Edit register'), findsNothing);
+      expect(find.text(_askOffice), findsOneWidget);
+      // The server refuses a homeroom teacher's correction, so none is offered.
+      expect(find.text('Correct'), findsNothing);
+      expect(find.text('Absent'), findsOneWidget);
+    });
+
+    testWidgets('an edit the server refuses as too late points to the office', (
+      tester,
+    ) async {
+      final office =
+          _section(
+              register: _submitted(_today),
+              recorded: {'s1': 'present', 's2': 'present'},
+            )
+            ..throwOnDailyRecord = apiErrorFor(
+              'ATTENDANCE_EDIT_WINDOW_CLOSED',
+              status: 409,
+            );
+      await _pump(tester, office, role: SectionRegisterRole.homeroom);
+
+      await tester.tap(find.text('Edit register'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Attendance for Zaid Omar: Late'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('minutes-s2')), '10');
+      await tester.pumpAndSettle();
+      await _confirm(tester, 'Save changes (1)', 'Save');
+
       expect(
         find.text(
-          'This register is submitted. To change a record, request a correction.',
+          'This register can only be changed on the day it was taken. Ask the attendance office for a correction.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Request a correction'), findsNWidgets(2));
-      expect(
-        find.bySemanticsLabel('Request a correction for Zaid Omar'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Request a correction').first);
-      await tester.pumpAndSettle();
-      expect(find.byType(AttendanceCorrectionSheet), findsOneWidget);
+      expect(find.text('Edit register'), findsNothing);
+      expect(find.text(_askOffice), findsOneWidget);
+      expect(find.text('Correct'), findsNothing);
     });
-
-    testWidgets(
-      'an edit the server refuses as too late falls back to a correction request',
-      (tester) async {
-        final office =
-            _section(
-                register: _submitted(_today),
-                recorded: {'s1': 'present', 's2': 'present'},
-              )
-              ..throwOnDailyRecord = apiErrorFor(
-                'ATTENDANCE_EDIT_WINDOW_CLOSED',
-                status: 409,
-              );
-        await _pump(tester, office, role: SectionRegisterRole.homeroom);
-
-        await tester.tap(find.text('Edit register'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.bySemanticsLabel('Attendance for Zaid Omar: Late'),
-        );
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byKey(const ValueKey('minutes-s2')), '10');
-        await tester.pumpAndSettle();
-        await _confirm(tester, 'Save changes (1)', 'Save');
-
-        expect(
-          find.text(
-            'This register can only be changed on the day it was taken. Request a correction instead.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Edit register'), findsNothing);
-        expect(find.text('Request a correction'), findsNWidgets(2));
-      },
-    );
 
     testWidgets('in Arabic the same-day edit reads right-to-left', (
       tester,

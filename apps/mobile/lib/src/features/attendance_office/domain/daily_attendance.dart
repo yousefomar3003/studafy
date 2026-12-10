@@ -250,6 +250,7 @@ class DailySectionsDay {
     required this.mode,
     required this.isSchoolDay,
     required this.sections,
+    this.classModes = const {},
   });
 
   final DateTime date;
@@ -257,10 +258,25 @@ class DailySectionsDay {
   final bool isSchoolDay;
   final List<DailySection> sections;
 
+  /// `class_modes`: each subject class's mode that day, by class id, when the server sends it.
+  final Map<String, AttendanceMode> classModes;
+
   factory DailySectionsDay.fromJson(Map<String, Object?> json, DateTime date) {
     final isSchoolDay = json['is_school_day'];
     final rows = json['sections'];
+    final classRows = json['class_modes'];
     return DailySectionsDay(
+      classModes: {
+        if (classRows is List)
+          for (final row in classRows)
+            if (row is Map &&
+                row['class_id'] is String &&
+                AttendanceMode.tryParse(row['effective_attendance_mode']) !=
+                    null)
+              row['class_id'] as String: AttendanceMode.tryParse(
+                row['effective_attendance_mode'],
+              )!,
+      },
       date: parseYmd(json['date']) ?? date,
       mode:
           AttendanceMode.tryParse(json['attendance_mode']) ??
@@ -317,6 +333,7 @@ class AttendanceDay {
     this.gradeModes = const {},
     this.dailySections = const [],
     this.sectionGrades = const {},
+    this.classModes = const {},
   });
 
   /// Per-subject on an open day: how every school worked before daily attendance.
@@ -343,6 +360,9 @@ class AttendanceDay {
   /// Section id → grade, for subject classes. Empty when not needed or not readable.
   final Map<String, SectionGrade> sectionGrades;
 
+  /// The server's mode per subject class that day (`class_modes`), by class id.
+  final Map<String, AttendanceMode> classModes;
+
   /// "School is closed on this day": only once the school has saved its settings.
   bool get isClosed => schoolDaysEnforced && !isSchoolDay;
 
@@ -356,9 +376,12 @@ class AttendanceDay {
   AttendanceMode modeForGrade(String? gradeLevelId) =>
       (gradeLevelId == null ? null : gradeModes[gradeLevelId]) ?? defaultMode;
 
-  /// The mode a subject class follows: its section's grade's mode (a section listed as daily is
-  /// daily), else the school-wide mode — also for a class with no section.
+  /// The mode a subject class follows: the server's `class_modes` entry when there is one, else
+  /// its section's grade's mode (a section listed as daily is daily), else the school-wide mode —
+  /// also for a class with no section.
   AttendanceMode modeForClass(Class classInfo) {
+    final fromServer = classModes[classInfo.id];
+    if (fromServer != null) return fromServer;
     final sectionId = classInfo.sectionId;
     if (sectionId == null) return defaultMode;
     if (dailySections.any((s) => s.sectionId == sectionId)) {

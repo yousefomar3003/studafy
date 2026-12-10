@@ -82,6 +82,42 @@ void main() {
     expect(day.sections.single.studentCount, isNull);
   });
 
+  test('class_modes are read per class and win over the grade lookup', () {
+    final sections = DailySectionsDay.fromJson({
+      'date': '2026-10-13',
+      'attendance_mode': 'per_subject',
+      'is_school_day': true,
+      'sections': <Object>[],
+      'class_modes': [
+        {'class_id': 'c-kg', 'effective_attendance_mode': 'daily'},
+        {'class_id': 'c-10', 'effective_attendance_mode': 'per_subject'},
+        {'class_id': 'c-bad', 'effective_attendance_mode': 'weekly'},
+      ],
+    }, DateTime(2026, 10, 13));
+    expect(sections.classModes, {
+      'c-kg': AttendanceMode.daily,
+      'c-10': AttendanceMode.perSubject,
+    });
+
+    final day = AttendanceDay(
+      date: DateTime(2026, 10, 13),
+      defaultMode: AttendanceMode.perSubject,
+      isSchoolDay: true,
+      schoolDaysEnforced: true,
+      gradeModes: const {'grade-kg1': AttendanceMode.daily},
+      classModes: sections.classModes,
+    );
+    // No section grades were read, yet the server says the KG class is daily.
+    expect(
+      day.modeForClass(officeClass(id: 'c-kg', code: 'K', sectionId: 's-kg')),
+      AttendanceMode.daily,
+    );
+    expect(
+      day.modeForClass(officeClass(id: 'c-10', code: 'M', sectionId: 's-10')),
+      AttendanceMode.perSubject,
+    );
+  });
+
   test('section names follow the language, falling back to the default', () {
     final section = dailySectionFixture(
       id: 'sec-a',

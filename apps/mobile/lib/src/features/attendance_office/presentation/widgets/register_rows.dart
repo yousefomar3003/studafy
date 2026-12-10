@@ -168,8 +168,6 @@ class RegisterRecordedRow extends StatelessWidget {
     required this.record,
     this.trailingNote,
     this.onCorrect,
-    this.actionLabelKey = 'attendanceOffice.register.correct',
-    this.actionSemanticsKey = 'attendanceOffice.register.correctLabel',
     super.key,
   });
 
@@ -177,11 +175,6 @@ class RegisterRecordedRow extends StatelessWidget {
   final AttendanceRecord? record;
   final String? trailingNote;
   final VoidCallback? onCorrect;
-
-  /// The action's label and its screen-reader label (which takes `{student}`): "Correct" by
-  /// default, "Request a correction" for a homeroom teacher.
-  final String actionLabelKey;
-  final String actionSemanticsKey;
 
   @override
   Widget build(BuildContext context) {
@@ -219,13 +212,15 @@ class RegisterRecordedRow extends StatelessWidget {
             const SizedBox(width: AppSpacing.space4),
             Semantics(
               container: true,
-              label: actionSemanticsKey.tr(namedArgs: {'student': name}),
+              label: 'attendanceOffice.register.correctLabel'.tr(
+                namedArgs: {'student': name},
+              ),
               button: true,
               excludeSemantics: true,
               onTap: onCorrect,
               child: TextButton(
                 onPressed: onCorrect,
-                child: Text(actionLabelKey.tr()),
+                child: Text('attendanceOffice.register.correct'.tr()),
               ),
             ),
           ],

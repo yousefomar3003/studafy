@@ -158,6 +158,26 @@ void main() {
       officeClass(id: 'c-10', code: 'MATH10-A', sectionId: 'sec-10'),
     ];
 
+    testWidgets(
+      "the server's class_modes decide when section grades are unknown",
+      (tester) async {
+        final office = school()
+          ..sectionGrades = const {}
+          ..classModes = const {
+            'c-kg': AttendanceMode.daily,
+            'c-10': AttendanceMode.perSubject,
+          };
+        await _pump(tester, office, classes: classes);
+
+        await _take(tester);
+
+        final screen = tester.widget<RegisterScreen>(
+          find.byType(RegisterScreen),
+        );
+        expect(screen.classId, 'c-10');
+      },
+    );
+
     testWidgets('a subject teacher goes straight to the grade 10 class', (
       tester,
     ) async {
