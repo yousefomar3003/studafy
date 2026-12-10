@@ -35,6 +35,9 @@ export interface SectionRow {
   /** Arabic name (000264); null falls back to `name`. */
   name_ar: string | null;
   student_count: number;
+  /** Optional homeroom teacher (000280): may take the section's daily register. */
+  homeroom_teacher_id: string | null;
+  homeroom_teacher_name: string | null;
   archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -200,6 +203,12 @@ const sectionColumns = (tx: TransactionSql) => tx`
     SELECT count(*)::int FROM app.student_sections AS ss
     WHERE ss.section_id = s.id AND ss.school_id = s.school_id
   ) AS student_count,
+  s.homeroom_teacher_id,
+  (
+    SELECT u.display_name FROM app.teachers AS t
+    JOIN app.users AS u ON u.id = t.user_id AND u.school_id = t.school_id
+    WHERE t.id = s.homeroom_teacher_id AND t.school_id = s.school_id
+  ) AS homeroom_teacher_name,
   s.archived_at, s.created_at, s.updated_at
 `;
 
@@ -360,6 +369,9 @@ export async function deleteSection(
       (SELECT count(*) FROM app.classes WHERE section_id = ${sectionId} AND school_id = ${schoolId})
       + (SELECT count(*) FROM app.student_sections
          WHERE section_id = ${sectionId} AND school_id = ${schoolId})
+      -- Daily attendance registers taken for the section (000280) keep it too.
+      + (SELECT count(*) FROM app.attendance_session_keys
+         WHERE section_id = ${sectionId} AND school_id = ${schoolId})
     )::int AS count
   `;
   if (Number(count) > 0) {
@@ -392,6 +404,56 @@ export async function deleteSection(
       academic_year_id: gone!.academic_year_id,
     },
   });
+}
+
+/**
+ * Sets or clears the section's homeroom teacher (000280). The teacher must be a teacher profile of
+ * this school that is not terminated or archived.
+ */
+export async function setSectionHomeroomTeacher(
+  tx: TransactionSql,
+  schoolId: string,
+  sectionId: string,
+  teacherId: string | null,
+): Promise<SectionRow> {
+  const [before] = await tx<{ homeroom_teacher_id: string | null }[]>`
+    SELECT homeroom_teacher_id FROM app.sections
+    WHERE id = ${sectionId} AND school_id = ${schoolId}
+  `;
+  if (!before) {
+    throw new HTTPException(404, { message: "Section not found" });
+  }
+
+  if (teacherId !== null) {
+    const [teacher] = await tx<{ id: string }[]>`
+      SELECT id FROM app.teachers
+      WHERE id = ${teacherId} AND school_id = ${schoolId}
+        AND employment_status NOT IN ('terminated', 'archived')
+    `;
+    if (!teacher) {
+      throw new CodedHttpException(
+        400,
+        ERROR_CODES.SECTION_HOMEROOM_TEACHER_INVALID,
+        "The homeroom teacher must be an active teacher of this school",
+      );
+    }
+  }
+
+  await tx`
+    UPDATE app.sections
+    SET homeroom_teacher_id = ${teacherId}, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${sectionId} AND school_id = ${schoolId}
+  `;
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "sections",
+    targetId: sectionId,
+    oldValues: { homeroom_teacher_id: before.homeroom_teacher_id },
+    newValues: { homeroom_teacher_id: teacherId },
+  });
+
+  return requireSection(tx, schoolId, sectionId);
 }
 
 // ---------------------------------------------------------------------------

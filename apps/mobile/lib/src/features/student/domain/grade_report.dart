@@ -1,7 +1,9 @@
 import '../../../core/api/generated/models/cumulative_grade_summary.dart';
+import '../../../core/api/generated/models/grade_source.dart';
 import '../../../core/api/generated/models/published_grade.dart';
 import '../../../core/api/generated/models/published_grade_snapshot.dart';
 import '../../../core/api/generated/models/published_term_summary.dart';
+import '../../../core/api/generated/models/setup_subject_term_result.dart';
 import '../../../core/api/generated/models/term.dart';
 import '../../../core/api/generated/models/term_status.dart';
 import '../../../core/offline/cached_value.dart';
@@ -36,16 +38,21 @@ class GradeReportUnavailable extends GradeReportStatus {
 /// (`apps/api/src/modules/grades/published`). It already filters to `status = 'published' AND
 /// published_at IS NOT NULL` server-side (`@studafy/grades-reporting` `loadPublishedGradeRows`),
 /// so "only published grades render" is enforced at the source — this layer renders exactly the
-/// `grades` array it is handed and derives nothing from anywhere else. The per-subject
-/// [SubjectGrades.weightedAverage] replicates that same package's `calculateClasses` formula
-/// (weight-weighted mean of `score / max_score * 100`), because the snapshot returns the raw
-/// grade rows and the term/cumulative summaries but not the per-class aggregate.
+/// `grades` array it is handed and derives nothing from anywhere else.
+///
+/// Under the academic setup ([usesSetup], plan item 12) the term's result per subject comes from
+/// the server ([subjectResults], each with a ready-to-show display) and nothing is averaged on the
+/// device. Only for a student with no setup (the older gradebook, or a server from before plan
+/// item 12) does [SubjectGrades.weightedAverage] replicate `@studafy/grades-reporting`'s
+/// `calculateClasses` (weight-weighted mean of `score / max_score * 100`).
 class GradeReport {
   const GradeReport({
     required this.term,
     required this.subjects,
     required this.termSummary,
     required this.cumulativeSummary,
+    this.subjectResults = const [],
+    this.usesSetup = false,
   });
 
   final Term term;
@@ -57,8 +64,21 @@ class GradeReport {
   final PublishedTermSummary termSummary;
   final CumulativeGradeSummary cumulativeSummary;
 
+  /// The academic setup's finalized term result per subject; empty until the term is finalized,
+  /// and always for the older gradebook.
+  final List<SetupSubjectTermResult> subjectResults;
+
+  /// Whether the student's grade follows the academic setup: its results come from the server,
+  /// so the screen shows no device-made average.
+  final bool usesSetup;
+
   bool get isEmpty => subjects.isEmpty;
 }
+
+/// Whether a published-grades response follows the academic setup (its `source`), rather than
+/// the older gradebook or a server from before plan item 12 (no source).
+bool publishedGradesUseSetup(PublishedTermSummary summary) =>
+    summary.source == GradeSource.academicSetup;
 
 /// One subject's published grades for the term: its identity, the credit-weighted average across
 /// its scored entries, and the individual entries that make up the category breakdown.
@@ -88,7 +108,9 @@ class SubjectGrades {
   final List<PublishedGrade> entries;
 
   /// Weight-weighted mean of `score / max_score * 100` over the entries that carry a score, or
-  /// null when none of them do. Mirrors `@studafy/grades-reporting` `calculateClasses`.
+  /// null when none of them do, and always null when the grade follows the academic setup (its
+  /// subject results come from the server). Mirrors `@studafy/grades-reporting`
+  /// `calculateClasses`.
   final double? weightedAverage;
 }
 
@@ -98,8 +120,23 @@ GradeReport assembleGradeReport({
   required Term term,
   required PublishedGradeSnapshot snapshot,
 }) {
+  final usesSetup = publishedGradesUseSetup(snapshot.termSummary);
+  return GradeReport(
+    term: term,
+    subjects: groupSubjectGrades(snapshot.grades, usesSetup: usesSetup),
+    termSummary: snapshot.termSummary,
+    cumulativeSummary: snapshot.cumulativeSummary,
+    subjectResults: snapshot.subjectResults ?? const [],
+    usesSetup: usesSetup,
+  );
+}
+
+/// Groups published-grade rows into one [SubjectGrades] per course, ascending by course name,
+/// each course's rows by publish time then label. [usesSetup] leaves out the device-made
+/// average: under the academic setup the server sends the subject results instead.
+List<SubjectGrades> groupSubjectGrades(List<PublishedGrade> grades, {required bool usesSetup}) {
   final byCourse = <String, List<PublishedGrade>>{};
-  for (final grade in snapshot.grades) {
+  for (final grade in grades) {
     byCourse.putIfAbsent(grade.course.id, () => []).add(grade);
   }
 
@@ -120,26 +157,21 @@ GradeReport assembleGradeReport({
         classCode: first.classValue.code,
         creditHours: first.course.creditHours,
         entries: rows,
-        weightedAverage: weightedSubjectAverage(rows),
+        weightedAverage: usesSetup ? null : weightedSubjectAverage(rows),
       ),
     );
   }
   subjects.sort(
     (a, b) => a.courseName.toLowerCase().compareTo(b.courseName.toLowerCase()),
   );
-
-  return GradeReport(
-    term: term,
-    subjects: subjects,
-    termSummary: snapshot.termSummary,
-    cumulativeSummary: snapshot.cumulativeSummary,
-  );
+  return subjects;
 }
 
 /// Weight-weighted mean of `score / max_score * 100` across [entries] that carry a score, or
 /// null when the total weight of scored entries is zero. Kept byte-for-byte in step with
 /// `@studafy/grades-reporting` `calculateClasses` so a subject row reconciles with the web read
-/// API's own class aggregate.
+/// API's own class aggregate. Only for the older gradebook: a grade that follows the academic
+/// setup shows the server's subject results instead.
 double? weightedSubjectAverage(List<PublishedGrade> entries) {
   var weighted = 0.0;
   var totalWeight = 0.0;

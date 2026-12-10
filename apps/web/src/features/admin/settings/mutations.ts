@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
+import { TIMETABLE_SETTINGS_KEY } from "../timetable/queries";
 
-import { SCHOOL_SETTINGS_KEY } from "./queries";
+import { ATTENDANCE_SETTINGS_KEY, SCHOOL_SETTINGS_KEY } from "./queries";
 
-import type { SchoolSettings } from "./queries";
+import type { AttendanceSettings, SchoolSettings } from "./queries";
 import type { components } from "@studafy/api-client";
 
 export type UpdateSchoolSettingsBody = components["schemas"]["UpdateSchoolSettings"];
@@ -27,6 +28,29 @@ export function useUpdateSchoolSettings() {
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(SCHOOL_SETTINGS_KEY, settings);
+    },
+  });
+}
+
+export type UpdateAttendanceSettingsBody = components["schemas"]["UpdateAttendanceSettingsBody"];
+
+/**
+ * `PUT /api/attendance/settings` — the attendance mode and the school days. The school days are the
+ * timetable's school week (the same `school_settings.school_days`), so the timetable's cached week
+ * is refreshed too.
+ */
+export function useUpdateAttendanceSettings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (body: UpdateAttendanceSettingsBody) => {
+      const { data } = await api.PUT("/api/attendance/settings", { body });
+      if (!data) throw new Error("Attendance settings update returned no data.");
+      return data as AttendanceSettings;
+    },
+    onSuccess: (settings) => {
+      queryClient.setQueryData(ATTENDANCE_SETTINGS_KEY, settings);
+      void queryClient.invalidateQueries({ queryKey: TIMETABLE_SETTINGS_KEY });
     },
   });
 }

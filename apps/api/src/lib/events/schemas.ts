@@ -119,10 +119,11 @@ export const eventPayloadSchemas = {
   }),
 
   // ── Attendance ────────────────────────────────────────────────────────
-  [DOMAIN_EVENTS.ATTENDANCE_SESSION_SUBMITTED]: z.object({
-    sessionId: uid,
-    classId: uid,
-  }),
+  // A class register carries classId; a section's daily register (000280) carries sectionId.
+  [DOMAIN_EVENTS.ATTENDANCE_SESSION_SUBMITTED]: z.union([
+    z.object({ sessionId: uid, classId: uid }),
+    z.object({ sessionId: uid, sectionId: uid }),
+  ]),
 
   // ── Submission ────────────────────────────────────────────────────────
   [DOMAIN_EVENTS.SUBMISSION_CREATED]: z.object({

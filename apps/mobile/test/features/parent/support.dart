@@ -55,6 +55,11 @@ ChildComparisonItem childItem({
   num? gpa = 3.1,
   List<num?> trendAverages = const [],
   String admissionNumber = 'ADM-1',
+  // Plan item 12: `source` and the server's ready-to-show `display` (absent unless given, as from
+  // an older server); [trendDisplays] lines up with [trendAverages].
+  String? gradeSource,
+  Map<String, Object?>? gradeDisplay,
+  List<Map<String, Object?>?> trendDisplays = const [],
 }) {
   return ChildComparisonItem.fromJson({
     'student_id': id,
@@ -64,6 +69,8 @@ ChildComparisonItem childItem({
       'term_average_percentage': termAverage,
       'term_gpa': gpa,
       'total_credits': 12,
+      'source': ?gradeSource,
+      'display': ?gradeDisplay,
     },
     'grade_trend': [
       for (var i = 0; i < trendAverages.length; i++)
@@ -72,6 +79,7 @@ ChildComparisonItem childItem({
           'term_name': 'Term $i',
           'term_average_percentage': trendAverages[i],
           'term_gpa': null,
+          if (i < trendDisplays.length && trendDisplays[i] != null) 'display': trendDisplays[i],
         },
     ],
     'attendance': {
@@ -107,6 +115,7 @@ Map<String, Object?> gradeRowJson({
   num? percentage = 80,
   String? gradeLabel = 'B',
   String publishedAt = '2026-02-01T00:00:00.000Z',
+  Map<String, Object?>? display,
 }) {
   return {
     'id': id,
@@ -127,6 +136,7 @@ Map<String, Object?> gradeRowJson({
     'grade_label': gradeLabel,
     'gpa_points': 3,
     'published_at': publishedAt,
+    'display': ?display,
   };
 }
 
@@ -152,6 +162,13 @@ ChildComparisonBreakdown childBreakdown({
   int submitted = 9,
   int onTime = 8,
   int late = 1,
+  // Plan item 12: the term summary's `source` and `display`, the setup's `subject_results`, and
+  // the trend's displays (lined up with [trendAverages]). Absent unless given, as from an older
+  // server.
+  String? gradeSource,
+  Map<String, Object?>? termDisplay,
+  List<Map<String, Object?>>? subjectResults,
+  List<Map<String, Object?>?> trendDisplays = const [],
 }) {
   final presentCount = totalRecords - absentCount - lateCount - excusedCount;
   return ChildComparisonBreakdown.fromJson({
@@ -173,6 +190,7 @@ ChildComparisonBreakdown childBreakdown({
           'term_name': 'Term ${i + 1}',
           'term_average_percentage': trendAverages[i],
           'term_gpa': null,
+          if (i < trendDisplays.length && trendDisplays[i] != null) 'display': trendDisplays[i],
         },
     ],
     'grade': {
@@ -182,7 +200,10 @@ ChildComparisonBreakdown childBreakdown({
         'term_gpa': termGpa,
         'total_credits': totalCredits,
         'calculated_at': null,
+        'source': ?gradeSource,
+        'display': ?termDisplay,
       },
+      'subject_results': ?subjectResults,
     },
     'attendance': {
       'totals': {
@@ -239,6 +260,7 @@ ChildRecentGrade recentGrade({
   num? score = 17.5,
   num maxScore = 20,
   String? descriptorLabel,
+  Map<String, Object?>? display,
 }) {
   return ChildRecentGrade.fromJson({
     'kind': kind,
@@ -255,6 +277,7 @@ ChildRecentGrade recentGrade({
     'score': score,
     'max_score': maxScore,
     'descriptor_label': descriptorLabel,
+    'display': ?display,
   });
 }
 

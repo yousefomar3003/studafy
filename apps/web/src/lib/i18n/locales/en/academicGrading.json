@@ -872,6 +872,21 @@
     "gpaUnavailable": "GPA not available",
     "points_total": "IB Diploma points total (e.g. out of 45)"
   },
+  "gradeDisplay": {
+    "soFar": "so far",
+    "status": {
+      "pass": "Pass",
+      "fail": "Fail",
+      "supplementary": "Supplementary",
+      "incomplete": "Incomplete",
+      "absent": "Absent",
+      "excused": "Excused",
+      "not_applicable": "Not applicable",
+      "pending": "Pending",
+      "exempt": "Exempt",
+      "none": "—"
+    }
+  },
   "credits": {
     "label": "Credits",
     "column": "Credits",
@@ -1338,6 +1353,7 @@
     "empty": "No students are ranked yet.",
     "caption": "Top students of {{group}}",
     "rankedBy": "Ranked by {{basis}}",
+    "rankedValue": "{{basis}}: {{value}}",
     "columns": {
       "rank": "Rank",
       "student": "Student",
@@ -1810,7 +1826,9 @@
       "grade_label": "Grade label",
       "gpa": "GPA",
       "status": "Result (pass, fail… / promoted, retained…)",
-      "constant": "Fixed text"
+      "constant": "Fixed text",
+      "result": "Result in the grade's format (e.g. 16.5)",
+      "result_max": "Result out of (e.g. 20)"
     },
     "run": {
       "heading": "Export results",

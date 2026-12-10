@@ -124,6 +124,13 @@ jobs:
       - name: Academic grading lifecycle (000160)
         run: bun test src/modules/grading/__tests__/grading.integration.test.ts --timeout 120000
         working-directory: apps/api
+      # Its own step for the same reason: plan item 12's conformance school (out of 20, 60% pass
+      # mark, 3 decimals floored, custom letters, unequal weights, a descriptive subject, staff-only
+      # rank, hidden conduct, a sheet awaiting approval) read through every endpoint each role's
+      # screens use. A screen-facing endpoint that ignores part of the setup fails here.
+      - name: Academic setup conformance (plan item 12)
+        run: bun test src/modules/grading/__tests__/setup-conformance.integration.test.ts --timeout 180000
+        working-directory: apps/api
       # Its own step rather than folded into test:integration, which globs only tests/harness. The
       # session suites need a database (test:integration's does too, but tests/auth also holds the
       # ST-070 probe-app tests, which do not and run in the main unit suite).

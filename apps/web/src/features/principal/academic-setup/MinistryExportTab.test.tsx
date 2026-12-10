@@ -331,6 +331,46 @@ describe("MinistryExportTab", () => {
     expect((save as HTMLButtonElement).disabled).toBe(true);
   });
 
+  test("a column can hold the result in the grade's format and what it is out of", async () => {
+    await renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Jordan MoE" }));
+    const second = await screen.findByRole("group", { name: "Column 2" });
+    fireEvent.click(within(second).getByRole("combobox", { name: "Holds" }));
+    expect(screen.getByRole("option", { name: "Result out of (e.g. 20)" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("option", { name: "Result in the grade's format (e.g. 16.5)" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
+
+    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+    const [, init] = putMock.mock.calls[0] as [string, { body: { columns: { field: string }[] } }];
+    expect(init.body.columns.map((column) => column.field)).toEqual(["national_id", "result"]);
+  });
+
+  test("the preview shows the result columns exactly as the API wrote them", async () => {
+    postMock.mockImplementationOnce(() =>
+      Promise.resolve<unknown>({
+        data: {
+          ...PREVIEW,
+          total_rows: 1,
+          students: 1,
+          header: ["Student number", "Result", "Out of"],
+          rows: [{ cells: ["A-1", "14.958", "20"] }],
+          issues: [],
+        },
+      }),
+    );
+    await renderTab();
+    await screen.findByRole("button", { name: "Edit Jordan MoE" });
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    const table = await screen.findByRole("table", { name: "Export preview" });
+    expect(within(table).getByRole("columnheader", { name: "Result" })).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "Out of" })).toBeTruthy();
+    expect(within(table).getByText("14.958")).toBeTruthy();
+    expect(within(table).getByText("20")).toBeTruthy();
+  });
+
   test("previews the year's export with what is missing, then downloads the file", async () => {
     const created: Blob[] = [];
     const originalCreate = URL.createObjectURL;

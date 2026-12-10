@@ -82,24 +82,20 @@ afterEach(() => {
   cleanup();
 });
 
-describe("weightedAverage", () => {
-  test("weights each graded assessment and skips ungraded ones", async () => {
-    const { weightedAverage } = await import("./PrincipalGradesPage");
-    // (8/10 × 1 + 45/50 × 3) / 4 = (0.8 + 2.7) / 4 = 87.5%
-    expect(weightedAverage(SUBMISSIONS[0]!)).toBeCloseTo(87.5);
-    expect(weightedAverage(SUBMISSIONS[1]!)).toBeNull();
-  });
-});
-
 describe("PrincipalGradesPage", () => {
-  test("shows the current term's first class gradebook with averages and statuses", async () => {
+  test("shows the current term's first class gradebook with scores and statuses, no average", async () => {
     await renderPage();
 
     expect(await screen.findByText("Yara Khalil")).toBeTruthy();
     expect(screen.getByText("Adam Fares")).toBeTruthy();
     expect(screen.getByText("Quiz 1 (10)")).toBeTruthy();
     expect(screen.getByText("Final (50)")).toBeTruthy();
-    expect(screen.getByText("87.5%")).toBeTruthy();
+    // No average is made up in the browser: (8/10 × 1 + 45/50 × 3) / 4 would be 87.5%.
+    expect(screen.queryByText("87.5%")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Average" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See the official results" }).getAttribute("href"),
+    ).toBe("/portal/principal/academic-setup/results");
     expect(screen.getByText("Awaiting approval")).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(

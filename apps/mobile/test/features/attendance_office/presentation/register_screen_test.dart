@@ -226,6 +226,36 @@ void main() {
     },
   );
 
+  for (final (code, status, message) in [
+    (
+      'ATTENDANCE_MODE_MISMATCH',
+      409,
+      'This grade takes attendance a different way on this day. The list has been refreshed.',
+    ),
+    (
+      'ATTENDANCE_NOT_SCHOOL_DAY',
+      422,
+      'School is closed on this day, so no register can be taken.',
+    ),
+  ]) {
+    testWidgets('a $code refusal is explained in plain words', (tester) async {
+      final office = FakeAttendanceOfficeClient(
+        rosters: {
+          'c1': ['s1'],
+        },
+        names: {'s1': 'Amal Saleh'},
+      )..throwOnWrite = apiErrorFor(code, status: status);
+      await _pump(tester, office);
+
+      await _confirmSubmit(tester, count: 1);
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.textContaining(code), findsNothing);
+      // The marks stay for a retry.
+      expect(find.text('Submit register (1)'), findsOneWidget);
+    });
+  }
+
   testWidgets('an offline submit keeps the marks and says nothing was sent', (
     tester,
   ) async {

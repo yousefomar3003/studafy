@@ -8,6 +8,7 @@
 /// `grading/schemas.ts` (`StudentReleasedMarks`).
 library;
 
+import '../../../core/grading/grade_display.dart';
 import '../../../core/localization/localized_name.dart';
 
 /// How one attempt at an assessment was marked.
@@ -31,6 +32,7 @@ class ReleasedMarkAttempt {
     required this.status,
     required this.score,
     this.descriptorLabel,
+    this.display,
   });
 
   factory ReleasedMarkAttempt.fromJson(Map<String, Object?> json) =>
@@ -39,6 +41,7 @@ class ReleasedMarkAttempt {
         status: ReleasedMarkStatus.fromWire(json['status']),
         score: _num(json['score']),
         descriptorLabel: json['descriptor_label'] as String?,
+        display: gradeDisplayFromJson(json['display']),
       );
 
   /// 1, or 2 for a retake.
@@ -48,6 +51,10 @@ class ReleasedMarkAttempt {
 
   /// Descriptive subjects (no marks): the descriptor the skill was given.
   final String? descriptorLabel;
+
+  /// This attempt ready to show, worked out from the academic setup (text, letter, pass/fail,
+  /// tone). Null from an older API: the screen then prints [score] itself.
+  final GradeDisplay? display;
 }
 
 class ReleasedAssessment {
@@ -58,6 +65,7 @@ class ReleasedAssessment {
     required this.attempts,
     this.assessmentDate,
     this.releasedAt,
+    this.display,
   });
 
   factory ReleasedAssessment.fromJson(Map<String, Object?> json) =>
@@ -69,6 +77,7 @@ class ReleasedAssessment {
           json['assessment_date'] as String? ?? '',
         ),
         releasedAt: DateTime.tryParse(json['released_at'] as String? ?? ''),
+        display: gradeDisplayFromJson(json['display']),
         attempts: [
           for (final row in _list(json['attempts']))
             ReleasedMarkAttempt.fromJson(row),
@@ -89,23 +98,17 @@ class ReleasedAssessment {
   /// The first attempt, then the retake when there is one.
   final List<ReleasedMarkAttempt> attempts;
 
+  /// The attempt that counts under the subject's retake policy, ready to show. Null from an older
+  /// API.
+  final GradeDisplay? display;
+
+  /// What a summary line shows: the mark that counts, else the latest attempt's own display;
+  /// null from an older API (the screen then works the mark out from [latestAttempt]).
+  GradeDisplay? get countingDisplay => display ?? latestAttempt?.display;
+
   /// The attempt that counts for a summary line: the retake when there is one.
   ReleasedMarkAttempt? get latestAttempt =>
       attempts.isEmpty ? null : attempts.last;
-
-  /// The mark as a percentage of [maxMarks], for tinting; null when not a scored mark.
-  double? get latestPercentage {
-    final attempt = latestAttempt;
-    final score = attempt?.score;
-    if (attempt == null ||
-        attempt.status != ReleasedMarkStatus.graded ||
-        attempt.descriptorLabel != null ||
-        score == null ||
-        maxMarks <= 0) {
-      return null;
-    }
-    return score / maxMarks * 100;
-  }
 }
 
 class ReleasedMarkCategory {

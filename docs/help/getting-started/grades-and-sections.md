@@ -39,7 +39,7 @@ order: 10
 
 Students, timetables and marks are organised by section, such as Grade 10 – A.
 You add the school's grades once, then give each grade its sections for the
-school year, on the `Grades & sections` page. This is the third step of the
+school year, on the `Grades & sections` page. This is the fourth step of the
 school admin's `Setup guide`. Create and start the school year first: see
 [Create the school year and its terms](/help/school-year-and-terms).
 

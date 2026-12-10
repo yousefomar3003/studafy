@@ -60,8 +60,18 @@ const SECONDARY_ATTENDANCE = {
   excused_percent: 0,
 };
 
-const PRIMARY_GRADE = { term_average_percentage: 85, term_gpa: 3.75, total_credits: 3 };
-const SECONDARY_GRADE = { term_average_percentage: 70, term_gpa: 2.5, total_credits: 3 };
+const PRIMARY_GRADE = {
+  term_average_percentage: 85,
+  term_gpa: 3.75,
+  total_credits: 3,
+  source: "gradebook" as const,
+};
+const SECONDARY_GRADE = {
+  term_average_percentage: 70,
+  term_gpa: 2.5,
+  total_credits: 3,
+  source: "gradebook" as const,
+};
 
 const PRIMARY_ASSIGNMENTS = {
   total: 3,
@@ -94,12 +104,18 @@ interface ComparisonItem {
   student_id: string;
   student_name: string;
   admission_number: string;
-  grade: { term_average_percentage: number | null; term_gpa: number | null; total_credits: number };
+  grade: {
+    term_average_percentage: number | null;
+    term_gpa: number | null;
+    total_credits: number;
+    source?: "gradebook" | "academic_setup";
+  };
   grade_trend: {
     term_id: string;
     term_name: string;
     term_average_percentage: number | null;
     term_gpa: number | null;
+    source?: "gradebook" | "academic_setup";
   }[];
   attendance: AttendanceMetrics;
   assignments: {
@@ -494,6 +510,7 @@ describeDb("parent child comparison report HTTP API", () => {
         term_name: `Term T1-${fixture!.schoolSlug}`,
         term_average_percentage: 85,
         term_gpa: 3.75,
+        source: "gradebook",
       },
     ]);
     expect(primary.attendance).toEqual(PRIMARY_ATTENDANCE);
@@ -508,6 +525,7 @@ describeDb("parent child comparison report HTTP API", () => {
         term_name: `Term T1-${fixture!.schoolSlug}`,
         term_average_percentage: 70,
         term_gpa: 2.5,
+        source: "gradebook",
       },
     ]);
     expect(secondary.attendance).toEqual(SECONDARY_ATTENDANCE);

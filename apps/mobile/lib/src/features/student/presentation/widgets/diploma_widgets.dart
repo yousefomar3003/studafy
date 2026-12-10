@@ -32,12 +32,17 @@ String diplomaConditionText(DiplomaFailingCondition condition) {
   return text == key ? condition.code : text;
 }
 
-/// The IB Diploma part of a result (000263): award status, total out of 45, core points, the TOK,
-/// Extended Essay and CAS used, and why the diploma is not awarded (or what is still missing).
+/// The IB Diploma part of a result (000263): award status, total out of the server's maximum,
+/// core points, the TOK, Extended Essay and CAS used, and why the diploma is not awarded (or what
+/// is still missing).
 class DiplomaOutcomeView extends StatelessWidget {
-  const DiplomaOutcomeView({required this.diploma, super.key});
+  const DiplomaOutcomeView({required this.diploma, this.totalText, super.key});
 
   final DiplomaOutcome diploma;
+
+  /// The total as the server printed it ("38 / 45", the result's `display.text`); null falls back
+  /// to the diploma's own total and maximum.
+  final String? totalText;
 
   @override
   Widget build(BuildContext context) {
@@ -85,14 +90,19 @@ class DiplomaOutcomeView extends StatelessWidget {
         const SizedBox(height: AppSpacing.space4),
         Text(
           [
-            diploma.total == null
-                ? 'academicResults.diploma.totalPending'.tr()
-                : 'academicResults.diploma.total'.tr(
-                    namedArgs: {
-                      'value': formatResultNumber(diploma.total!),
-                      'max': formatResultNumber(diploma.max),
-                    },
-                  ),
+            if (totalText case final shown?)
+              'academicResults.diploma.totalShown'.tr(
+                namedArgs: {'total': isolateLtr(shown)},
+              )
+            else if (diploma.total == null)
+              'academicResults.diploma.totalPending'.tr()
+            else
+              'academicResults.diploma.total'.tr(
+                namedArgs: {
+                  'value': formatResultNumber(diploma.total!),
+                  'max': _n(diploma.max),
+                },
+              ),
             'academicResults.diploma.corePoints'.tr(
               namedArgs: {'points': _n(diploma.corePoints)},
             ),

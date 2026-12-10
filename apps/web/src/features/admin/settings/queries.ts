@@ -37,3 +37,19 @@ export async function fetchMyProfile(userId: string): Promise<MyProfile> {
   // admin/timetable/queries.ts for the same cast). The shape is identical; this just restores it.
   return data as MyProfile;
 }
+
+// ---------------------------------------------------------------------------
+// Attendance mode and school days (`GET/PUT /api/attendance/settings`)
+// ---------------------------------------------------------------------------
+
+export type AttendanceSettings = components["schemas"]["AttendanceSettings"];
+export type AttendanceMode = AttendanceSettings["attendance_mode"];
+
+export const ATTENDANCE_SETTINGS_KEY = ["settings", "attendance"] as const;
+
+export async function fetchAttendanceSettings(): Promise<AttendanceSettings> {
+  const { data } = await api.GET("/api/attendance/settings");
+  if (!data) throw new Error("Attendance settings fetch returned no data.");
+  // Same generated-response array typing gap as `fetchMyProfile`; the shape is identical.
+  return data as AttendanceSettings;
+}

@@ -18,7 +18,13 @@ import {
   attendanceTrendPointSchema,
   reportPeriodSchema,
 } from "../attendance/reports/schemas";
-import { publishedGradeSchema, publishedTermSummarySchema } from "../grades/published/schemas";
+import {
+  gradeSourceSchema,
+  publishedGradeSchema,
+  publishedTermSummarySchema,
+  setupSubjectResultSchema,
+} from "../grades/published/schemas";
+import { gradeDisplaySchema } from "../grading/schemas";
 
 export const childComparisonQuerySchema = z
   .object({
@@ -63,6 +69,13 @@ export const gradeTrendPointSchema = z
     term_name: z.string(),
     term_average_percentage: z.number().min(0).max(100).nullable(),
     term_gpa: z.number().nullable(),
+    source: gradeSourceSchema.optional(),
+    /**
+     * academic_setup: the finalized term result ready to show, in the grade's format; the term
+     * asked for, when not finalized yet, ends the trend with its result so far (`provisional`
+     * true). Absent for gradebook.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("GradeTrendPoint");
 
@@ -71,11 +84,27 @@ export const childComparisonItemSchema = z
     student_id: uuidSchema,
     student_name: z.string(),
     admission_number: z.string(),
-    grade: z.object({
-      term_average_percentage: z.number().min(0).max(100).nullable(),
-      term_gpa: z.number().nullable(),
-      total_credits: z.number().min(0),
-    }),
+    grade: z
+      .object({
+        term_average_percentage: z.number().min(0).max(100).nullable().openapi({
+          description:
+            "academic_setup: the finalized term result's average; before the term is finalized, the provisional average so far over released marks (display.provisional is true), null while nothing is released. gradebook: the older summary.",
+        }),
+        term_gpa: z.number().nullable().openapi({
+          description:
+            "academic_setup: the finalized GPA when the grade shows a GPA; null for other formats.",
+        }),
+        total_credits: z.number().min(0),
+        source: gradeSourceSchema.optional(),
+        /**
+         * academic_setup: the finalized term result ready to show (16.5 / 20, 3.25 / 4, 82.5%),
+         * with its academic status and tone. Show this instead of rounding term_average_percentage.
+         * Before the term is finalized, the result so far over released marks with `provisional`
+         * true. Absent for gradebook.
+         */
+        display: gradeDisplaySchema.optional(),
+      })
+      .openapi("ChildComparisonGrade"),
     grade_trend: z.array(gradeTrendPointSchema),
     attendance: attendanceMetricsSchema,
     assignments: assignmentCompletionSchema,
@@ -94,6 +123,10 @@ export const childGradeSnapshotSchema = z
   .object({
     grades: z.array(publishedGradeSchema),
     term_summary: publishedTermSummarySchema,
+    subject_results: z.array(setupSubjectResultSchema).optional().openapi({
+      description:
+        "The academic setup's term result per subject: finalized, or before that the provisional result so far over released marks (display.provisional is true). Empty for gradebook.",
+    }),
   })
   .openapi("ChildGradeSnapshot");
 
@@ -215,6 +248,12 @@ export const childRecentGradeSchema = z
     descriptor_label: z.string().nullable().openapi({
       description: "Descriptive subjects: the descriptor the skill was given.",
     }),
+    /**
+     * The mark ready to show under the academic setup: for an exam, the attempt that counts under
+     * the retake policy; the setup's letter, pass/fail against the subject's pass mark and a tone
+     * to colour by.
+     */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("ChildRecentGrade");
 

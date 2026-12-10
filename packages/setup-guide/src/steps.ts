@@ -71,9 +71,26 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     },
   },
   {
-    id: "grades_sections",
+    id: "attendance_settings",
     role: "ORG_ADMIN",
     order: 3,
+    path: "/portal/admin/settings",
+    skippable: false,
+    // Done once the school saved its attendance settings (school days and mode) at least once
+    // (000280), even when it kept the defaults.
+    title: {
+      en: "Choose school days and how attendance is taken",
+      ar: "اختر أيام الدوام وطريقة تسجيل الحضور",
+    },
+    why: {
+      en: "Registers can only be taken on school days, and reports count only those days. Choose one register per subject, or one register a day for each section.",
+      ar: "لا يُسجَّل الحضور إلا في أيام الدوام، والتقارير تحتسب هذه الأيام فقط. اختر سجلًّا لكل مادة، أو سجلًّا واحدًا في اليوم لكل شعبة.",
+    },
+  },
+  {
+    id: "grades_sections",
+    role: "ORG_ADMIN",
+    order: 4,
     path: "/portal/principal/sections",
     skippable: false,
     title: {
@@ -88,7 +105,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "teachers_staff",
     role: "ORG_ADMIN",
-    order: 4,
+    order: 5,
     path: "/portal/admin/teachers",
     skippable: false,
     title: { en: "Add teachers and staff", ar: "أضف المعلمين والموظفين" },
@@ -100,7 +117,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "records",
     role: "ORG_ADMIN",
-    order: 5,
+    order: 6,
     path: "/portal/admin/settings/records",
     skippable: false,
     title: { en: "Publish a record template", ar: "انشر نموذج السجلات" },
@@ -112,7 +129,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "students_parents",
     role: "ORG_ADMIN",
-    order: 6,
+    order: 7,
     path: "/portal/admin/family-links?show=students",
     skippable: false,
     title: {
@@ -128,7 +145,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "timetable",
     role: "ORG_ADMIN",
-    order: 7,
+    order: 8,
     path: "/portal/admin/timetable",
     skippable: false,
     title: { en: "Publish the timetable", ar: "اعتمد الجدول الدراسي" },
@@ -140,7 +157,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "finance_access",
     role: "ORG_ADMIN",
-    order: 8,
+    order: 9,
     path: "/portal/accounts",
     skippable: true,
     title: { en: "Give someone the finance role", ar: "امنح أحد الموظفين دور المالية" },
@@ -152,7 +169,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "login_slips",
     role: "ORG_ADMIN",
-    order: 9,
+    order: 10,
     path: "/portal/admin/import/slips",
     skippable: false,
     title: { en: "Hand out login slips", ar: "وزّع بطاقات الدخول" },
@@ -166,7 +183,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "first_announcement",
     role: "ORG_ADMIN",
-    order: 10,
+    order: 11,
     path: "/portal/admin/announcements",
     skippable: false,
     title: { en: "Send your first announcement", ar: "أرسل أول إعلان" },

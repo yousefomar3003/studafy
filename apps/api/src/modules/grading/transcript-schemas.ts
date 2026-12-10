@@ -8,8 +8,9 @@ import { diplomaResultSchema } from "./diploma-schemas";
 import {
   documentArabicStudentNameFields,
   documentClassRankSchema,
+  documentResultDisplaySchema,
+  gradeDisplaySchema,
   nameArField,
-  resultDisplaySchema,
 } from "./schemas";
 
 /**
@@ -66,6 +67,8 @@ const transcriptSubjectSchema = z
           .openapi("TranscriptSkill"),
       )
       .optional(),
+    /** The subject ready to show, as issued. Absent on transcripts issued before plan item 12. */
+    display: gradeDisplaySchema.optional(),
   })
   .openapi("TranscriptSubject");
 
@@ -90,7 +93,7 @@ const transcriptYearSchema = z
         grade_label: z.string().nullable(),
         subjects_failed: z.number().int(),
         academic_status: z.string(),
-        display: resultDisplaySchema.nullable(),
+        display: documentResultDisplaySchema.nullable(),
         weighted_gpa: z.number().nullable().optional().openapi({
           description:
             "The year's GPA with boosted subjects' weighted points. Absent when there is none.",
@@ -148,6 +151,8 @@ const transcriptCumulativeShape = z.object({
   }),
   years_covered: z.number().int(),
   subjects_counted: z.number().int(),
+  /** The cumulative result in the latest year's chosen format beside average_percentage: rescaled for an out-of grade (16.5 / 20), the cumulative GPA for a GPA grade, the percentage otherwise. Absent on transcripts issued before plan item 12. */
+  display: gradeDisplaySchema.optional(),
 });
 
 export const transcriptCumulativeSchema = transcriptCumulativeShape.openapi("TranscriptCumulative");

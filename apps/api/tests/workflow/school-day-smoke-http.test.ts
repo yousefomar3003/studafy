@@ -33,6 +33,7 @@ import {
   assignRole,
   authenticatedRequest,
   createFullTenant,
+  openEveryDay,
   createTestApp,
   createTestDatabase,
   createUser,
@@ -154,6 +155,8 @@ beforeAll(async () => {
   harness = created;
   const sql = database.sql;
   tenant = await createFullTenant(sql);
+  // Registers are refused on days that are not school days (000280); "today" must be one.
+  await openEveryDay(sql, tenant.schoolId);
 
   await assignRole(sql, tenant.schoolId, tenant.teachers[0]!.userId, ROLES.INSTRUCTOR);
   await assignRole(sql, tenant.schoolId, tenant.students[0]!.userId, ROLES.STUDENT);

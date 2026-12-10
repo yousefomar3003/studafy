@@ -10,13 +10,25 @@
  * The rules are intentionally pinned here and covered by unit + reconciliation tests:
  *  - only `published` grade submissions with a non-null `published_at` count;
  *  - per-class percentage is the weight-weighted average of `score / max_score * 100`;
- *  - the letter grade and GPA points come from the class's term grading scheme when one is
- *    assigned, falling back to the school's inherited default boundaries;
- *  - the term GPA / average / credits are read from `app.student_term_summaries`, which the
- *    publication flow materializes, so the report always agrees with the released snapshot.
+ *  - the letter grade and GPA points come from the academic setup's grade scale for the student's
+ *    grade level and the course's subject (plan item 12, see `setup.ts`); only where the grade has
+ *    no academic setup for the year do they fall back to the class's term grading scheme, then to
+ *    the standard letter scale. The admin "Grading scheme" setting (`school_settings.grading_scheme`)
+ *    is no longer read;
+ *  - the term GPA / average / credits come from the academic setup's finalized term result
+ *    (`loadSetupTermResults`); `app.student_term_summaries`, which the publication flow still
+ *    materializes, is read only for students whose grade has no academic setup.
  */
 
+import { displayMark } from "@studafy/grading-engine";
+
+import { loadSetupContexts, setupKey } from "./setup";
+
+import type { GradeSource, SetupContext } from "./setup";
+import type { GradeBand, GradeDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
+
+export * from "./setup";
 
 export type GradingSchemeType = "letter" | "percentage" | "gpa" | "numeric" | "pass_fail";
 
@@ -30,6 +42,10 @@ export interface GradeBoundary {
 /** One published grade row as read from app.grades (column names preserved from the API port). */
 export interface PublishedGradeRow {
   id: string;
+  /** The student, the course's subject and the class's term: the academic setup's keys. */
+  student_id: string;
+  subject_id: string;
+  term_id: string;
   grade_submission_id: string;
   gradebook_id: string;
   class_id: string;
@@ -85,6 +101,13 @@ export interface PublishedGradeItem {
   grade_label: string | null;
   gpa_points: number | null;
   published_at: string;
+  /**
+   * Where `grade_label` and `gpa_points` come from: the academic setup's grade scale, or (only
+   * when the student's grade has no academic setup for the year) the gradebook's own scheme.
+   */
+  grade_source: GradeSource;
+  /** The grade ready to show: "8 / 10", its percentage, the letter and pass/fail. */
+  display: GradeDisplay;
 }
 
 export interface TermSummaryRow {
@@ -123,8 +146,8 @@ export function matchBoundary(
 }
 
 /**
- * Default grade boundaries per scheme type, derived from school_settings.grading_scheme.
- * Ported from apps/api gradebook-config-service so both processes agree on the fallback scale.
+ * Default grade boundaries per scheme type. Ported from apps/api gradebook-config-service so both
+ * processes agree on the fallback scale.
  */
 export function getDefaultBoundaries(schemeType: GradingSchemeType): GradeBoundary[] {
   switch (schemeType) {
@@ -169,19 +192,107 @@ export function getDefaultBoundaries(schemeType: GradingSchemeType): GradeBounda
 }
 
 /**
- * Read the school's grading_scheme type from school_settings and return default boundaries.
- * Creates the settings row if it does not exist (lazy init, same as tenancy/settings/service).
+ * The fallback scheme a term inherits when it has none: the standard letter scale.
+ *
+ * This used to follow the admin "Grading scheme" setting (`school_settings.grading_scheme`). Owner's
+ * decision 8 (plan item 12) retires that setting: letters come from the academic setup's grade
+ * scale, and the setting no longer affects anything. The settings endpoint still accepts and
+ * returns the value for older clients; it is never read here. `tx` and `schoolId` are kept so
+ * callers need not change.
  */
 export async function getInheritedSchemeBoundaries(
+  _tx: TransactionSql,
+  _schoolId: string,
+): Promise<{ schemeType: GradingSchemeType; boundaries: GradeBoundary[] }> {
+  return { schemeType: "letter", boundaries: getDefaultBoundaries("letter") };
+}
+
+/** Engine bands as gradebook boundaries. */
+function bandsAsBoundaries(bands: readonly GradeBand[]): GradeBoundary[] {
+  return bands.map((band) => ({
+    label: band.label,
+    min: band.minPercentage,
+    max: 100,
+    gpa_points: band.gpaPoints,
+  }));
+}
+
+/**
+ * The boundaries a published grade row's letter comes from, and where they come from: the academic
+ * setup's scale when the student's grade has a setup with a scale, else the gradebook's scheme.
+ */
+type GradeKeys = Pick<
+  PublishedGradeRow,
+  "student_id" | "subject_id" | "term_id" | "grading_scheme_id"
+>;
+
+function boundariesFor(
+  row: GradeKeys,
+  setup: ReadonlyMap<string, SetupContext>,
+  boundariesByScheme: ReadonlyMap<string, GradeBoundary[]>,
+  fallbackBoundaries: GradeBoundary[],
+): { boundaries: GradeBoundary[]; source: GradeSource; context: SetupContext | undefined } {
+  const context = setup.get(
+    setupKey({ studentId: row.student_id, subjectId: row.subject_id, termId: row.term_id }),
+  );
+  if (context?.hasProgram) {
+    return { boundaries: bandsAsBoundaries(context.scale), source: "academic_setup", context };
+  }
+  return {
+    boundaries: row.grading_scheme_id
+      ? (boundariesByScheme.get(row.grading_scheme_id) ?? fallbackBoundaries)
+      : fallbackBoundaries,
+    source: "gradebook",
+    context,
+  };
+}
+
+/**
+ * The display of classwork grades read outside the published snapshot (the parent home's recent
+ * grades): each row's letter boundaries resolved exactly as {@link calculateGradeBreakdown} does,
+ * then {@link classworkDisplay}.
+ */
+export async function classworkDisplays(
   tx: TransactionSql,
   schoolId: string,
-): Promise<{ schemeType: GradingSchemeType; boundaries: GradeBoundary[] }> {
-  const [settings] = await tx<SchoolSettingsRow[]>`
-    SELECT grading_scheme FROM app.school_settings WHERE school_id = ${schoolId}::uuid
-  `;
+  rows: readonly (GradeKeys & { score: number | null; max_score: number })[],
+): Promise<{ display: GradeDisplay; grade_source: GradeSource }[]> {
+  const boundariesByScheme = await loadBoundaries(tx, schoolId, rows);
+  const { boundaries: fallbackBoundaries } = await getInheritedSchemeBoundaries(tx, schoolId);
+  const setup = await setupContextsFor(tx, schoolId, rows);
+  return rows.map((row) => {
+    const { boundaries, source, context } = boundariesFor(
+      row,
+      setup,
+      boundariesByScheme,
+      fallbackBoundaries,
+    );
+    return {
+      display: classworkDisplay(
+        row.score,
+        row.max_score,
+        boundaries,
+        source === "academic_setup" ? context : undefined,
+      ),
+      grade_source: source,
+    };
+  });
+}
 
-  const schemeType = (settings?.grading_scheme ?? "letter") as GradingSchemeType;
-  return { schemeType, boundaries: getDefaultBoundaries(schemeType) };
+async function setupContextsFor(
+  tx: TransactionSql,
+  schoolId: string,
+  rows: readonly GradeKeys[],
+): Promise<Map<string, SetupContext>> {
+  return loadSetupContexts(
+    tx,
+    schoolId,
+    rows.map((row) => ({
+      studentId: row.student_id,
+      subjectId: row.subject_id,
+      termId: row.term_id,
+    })),
+  );
 }
 
 export async function loadPublishedGradeRows(
@@ -193,6 +304,9 @@ export async function loadPublishedGradeRows(
   return tx<PublishedGradeRow[]>`
     SELECT
       g.id,
+      gs.student_id,
+      co.subject_id,
+      c.term_id,
       gs.id AS grade_submission_id,
       gb.id AS gradebook_id,
       c.id AS class_id,
@@ -240,7 +354,7 @@ export async function loadPublishedGradeRows(
 export async function loadBoundaries(
   tx: TransactionSql,
   schoolId: string,
-  rows: readonly PublishedGradeRow[],
+  rows: readonly Pick<PublishedGradeRow, "grading_scheme_id">[],
 ): Promise<Map<string, GradeBoundary[]>> {
   const schemeIds = [
     ...new Set(rows.flatMap((row) => (row.grading_scheme_id ? [row.grading_scheme_id] : []))),
@@ -281,9 +395,11 @@ export async function calculateClasses(
   classes: ClassResult[];
   boundariesByScheme: Map<string, GradeBoundary[]>;
   fallbackBoundaries: GradeBoundary[];
+  setup: Map<string, SetupContext>;
 }> {
   const boundariesByScheme = await loadBoundaries(tx, schoolId, rows);
   const { boundaries: fallbackBoundaries } = await getInheritedSchemeBoundaries(tx, schoolId);
+  const setup = await setupContextsFor(tx, schoolId, rows);
   const byClass = new Map<string, PublishedGradeRow[]>();
 
   for (const row of rows) {
@@ -307,9 +423,7 @@ export async function calculateClasses(
     if (totalWeight === 0) continue;
     const percentage = weightedPercentage / totalWeight;
     const first = classRows[0]!;
-    const boundaries = first.grading_scheme_id
-      ? (boundariesByScheme.get(first.grading_scheme_id) ?? fallbackBoundaries)
-      : fallbackBoundaries;
+    const { boundaries } = boundariesFor(first, setup, boundariesByScheme, fallbackBoundaries);
     const grade = matchBoundary(percentage, boundaries);
 
     classes.push({
@@ -320,7 +434,7 @@ export async function calculateClasses(
     });
   }
 
-  return { classes, boundariesByScheme, fallbackBoundaries };
+  return { classes, boundariesByScheme, fallbackBoundaries, setup };
 }
 
 /**
@@ -334,7 +448,7 @@ export async function calculateGradeBreakdown(
   schoolId: string,
   rows: readonly PublishedGradeRow[],
 ): Promise<{ classes: ClassResult[]; grades: PublishedGradeItem[] }> {
-  const { classes, boundariesByScheme, fallbackBoundaries } = await calculateClasses(
+  const { classes, boundariesByScheme, fallbackBoundaries, setup } = await calculateClasses(
     tx,
     schoolId,
     rows,
@@ -343,9 +457,12 @@ export async function calculateGradeBreakdown(
   const grades = rows.map((row) => {
     const percentage =
       row.score === null ? null : (Number(row.score) / Number(row.max_score)) * 100;
-    const boundaries = row.grading_scheme_id
-      ? (boundariesByScheme.get(row.grading_scheme_id) ?? fallbackBoundaries)
-      : fallbackBoundaries;
+    const { boundaries, source, context } = boundariesFor(
+      row,
+      setup,
+      boundariesByScheme,
+      fallbackBoundaries,
+    );
     const grade = percentage === null ? null : matchBoundary(percentage, boundaries);
 
     return {
@@ -368,6 +485,13 @@ export async function calculateGradeBreakdown(
       grade_label: grade?.label ?? null,
       gpa_points: grade?.gpaPoints ?? null,
       published_at: row.published_at.toISOString(),
+      grade_source: source,
+      display: classworkDisplay(
+        row.score === null ? null : Number(row.score),
+        Number(row.max_score),
+        boundaries,
+        source === "academic_setup" ? context : undefined,
+      ),
     };
   });
 
@@ -410,4 +534,29 @@ export async function queryStudentTermSummary(
       AND academic_term_id = ${termId}::uuid
   `;
   return summary ?? null;
+}
+
+/**
+ * A classwork grade ready to show: the raw score out of its maximum, its percentage, the letter
+ * from `boundaries` (the academic setup's scale when there is one) and, under the setup, pass/fail
+ * against the subject's pass percentage with the subject's rounding.
+ */
+export function classworkDisplay(
+  score: number | null,
+  maxScore: number,
+  boundaries: readonly GradeBoundary[],
+  context: SetupContext | undefined,
+): GradeDisplay {
+  return displayMark(
+    { status: score === null ? "pending" : "graded", score, maxMarks: maxScore },
+    {
+      rounding: context?.rounding ?? { decimals: 2, mode: "half_up" },
+      scale: boundaries.map((boundary) => ({
+        label: boundary.label,
+        minPercentage: boundary.min,
+        gpaPoints: boundary.gpa_points,
+      })),
+      passPercentage: context?.passPercentage ?? null,
+    },
+  );
 }

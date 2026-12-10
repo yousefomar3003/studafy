@@ -398,6 +398,14 @@ const EXPECTED_MUTATING_ROUTES = [
   // Attendance corrections (ST-109). Amends a submitted record; the before/after diff reaches
   // audit_logs from the service, alongside the immutable version-chain row.
   "PATCH /api/attendance/records/{recordId}",
+  // Daily attendance (000280): the attendance settings, and opening, closing and recording a
+  // section's daily register.
+  "PUT /api/attendance/settings",
+  "POST /api/attendance/daily-registers",
+  "PATCH /api/attendance/daily-registers/{registerId}",
+  "POST /api/attendance/daily-registers/{registerId}/records",
+  // A section's homeroom teacher (000280), set or cleared.
+  "PUT /api/academics/sections/{sectionId}/homeroom-teacher",
   // Grade entry (ST-113). Bulk update grades and submission status transitions.
   // Audit rows are written by auditAction middleware in grade-entry-routes.ts.
   "POST /api/grades/gradebooks/{gradebookId}/assessments",

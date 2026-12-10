@@ -920,6 +920,21 @@
     "gpaUnavailable": "المعدل التراكمي غير متاح",
     "points_total": "مجموع نقاط دبلوم البكالوريا الدولية (مثلاً من 45)"
   },
+  "gradeDisplay": {
+    "soFar": "حتى الآن",
+    "status": {
+      "pass": "ناجح",
+      "fail": "راسب",
+      "supplementary": "إكمال",
+      "incomplete": "غير مكتمل",
+      "absent": "غائب",
+      "excused": "معذور",
+      "not_applicable": "لا ينطبق",
+      "pending": "قيد الانتظار",
+      "exempt": "معفى",
+      "none": "—"
+    }
+  },
   "credits": {
     "label": "الساعات المعتمدة",
     "column": "الساعات",
@@ -1390,6 +1405,7 @@
     "empty": "لا يوجد طلاب مُرتَّبون بعد.",
     "caption": "أوائل {{group}}",
     "rankedBy": "الترتيب حسب {{basis}}",
+    "rankedValue": "{{basis}}: {{value}}",
     "columns": {
       "rank": "المرتبة",
       "student": "الطالب",
@@ -1866,7 +1882,9 @@
       "grade_label": "التقدير",
       "gpa": "المعدل التراكمي",
       "status": "النتيجة (pass وfail… / promoted وretained…)",
-      "constant": "نص ثابت"
+      "constant": "نص ثابت",
+      "result": "النتيجة بصيغة الصف (مثل 16.5)",
+      "result_max": "النتيجة من (مثل 20)"
     },
     "run": {
       "heading": "تصدير النتائج",

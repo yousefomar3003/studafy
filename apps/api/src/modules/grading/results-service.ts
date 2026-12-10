@@ -1,5 +1,10 @@
 import { ERROR_CODES } from "@studafy/constants";
-import { calculateOverallResult, calculateSubjectResult } from "@studafy/grading-engine";
+import {
+  computeLoadedSection,
+  loadSectionsGradingData,
+  overallFor,
+} from "@studafy/grades-reporting/grading/section-results";
+import { calculateSubjectResult } from "@studafy/grading-engine";
 
 import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
@@ -12,41 +17,29 @@ import { requireYear } from "./access";
 import { attachClassRanks } from "./class-rank-service";
 import { diplomaView, loadFinalDiplomaCore, storedDiploma } from "./diploma-service";
 import {
-  buildSnapshot,
-  effectiveSubjects,
-  loadConfigDetails,
-  loadMarks,
-  loadPlacements,
-  loadSubjectChoices,
-  loadYearConfigs,
-  requireSectionRow,
-  rosterFrom,
-  sectionConfigs,
-  toEngineConfig,
-  toMarkInputs,
-} from "./engine-config";
+  overallDisplay,
+  snapshotOverallRules,
+  storedPeriodDisplay,
+  storedSubjectDisplay,
+} from "./display-service";
+import { loadMarks, requireSectionRow, toMarkInputs } from "./engine-config";
 import { readReportNotes, snapshotReportNotes } from "./report-card-service";
 
 import type { ClassRank, RankAudience } from "./class-rank-service";
 import type { DiplomaResultView } from "./diploma-service";
-import type {
-  ConfigDetails,
-  ConfigSnapshot,
-  MarkRow,
-  PlacedStudent,
-  RosterStudent,
-  SectionRow,
-  SubjectConfigRow,
-} from "./engine-config";
+import type { ConfigSnapshot } from "./engine-config";
 import type { ReportNotes } from "./report-card-service";
 import type { OutcomeAchievementView } from "../academic-planning/report-snapshot";
 import type {
-  DiplomaCoreInput,
+  SectionComputation,
+  StudentComputation,
+  StudentSubjectComputation,
+} from "@studafy/grades-reporting/grading/section-results";
+import type {
   FailReason,
+  GradeDisplay,
   MarkInput,
-  OverallResult,
   ResultDisplay,
-  SubjectOutcomeForOverall,
   SubjectResult,
 } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
@@ -64,29 +57,16 @@ import type { TransactionSql } from "postgres";
 // Types
 // ---------------------------------------------------------------------------
 
-export interface StudentSubjectComputation {
-  subject_id: string;
-  subject_name: string;
-  subject_code: string;
-  config_id: string;
-  snapshot: ConfigSnapshot;
-  exempt: boolean;
-  result: SubjectResult | null;
-}
-
-export interface StudentComputation {
-  student: { id: string; first_name: string; last_name: string; admission_number: string };
-  subjects: StudentSubjectComputation[];
-  overall: OverallResult;
-}
-
-export interface SectionComputation {
-  section: SectionRow;
-  term_id: string | null;
-  students: StudentComputation[];
-  /** Mark sheets for the period(s) not yet approved, as "Subject (term)" labels. */
-  unapproved_sheets: string[];
-}
+export type {
+  SectionComputation,
+  SectionsGradingData,
+  StudentComputation,
+  StudentSubjectComputation,
+} from "@studafy/grades-reporting/grading/section-results";
+export {
+  computeLoadedSection,
+  loadSectionsGradingData,
+} from "@studafy/grades-reporting/grading/section-results";
 
 export interface FinalizationRow {
   id: string;
@@ -105,35 +85,6 @@ export interface FinalizationRow {
 // ---------------------------------------------------------------------------
 // Computing a section
 // ---------------------------------------------------------------------------
-
-/**
- * A student's overall result from their subjects. `core` is the student's final IB Diploma core
- * grades (TOK, EE, CAS); only a points_total grade reads them (see diploma-service).
- */
-function overallFor(subjects: StudentSubjectComputation[], core?: DiplomaCoreInput): OverallResult {
-  const outcomes: SubjectOutcomeForOverall[] = subjects.map((subject) => ({
-    subjectId: subject.subject_id,
-    requirement: subject.snapshot.requirement,
-    includeInAverage: subject.snapshot.include_in_average,
-    averageWeight: subject.snapshot.average_weight,
-    credits: subject.snapshot.credits ?? null,
-    courseLevel: subject.snapshot.course_level ?? null,
-    exempt: subject.exempt,
-    result: subject.result,
-  }));
-  const first = subjects[0]?.snapshot.program;
-  return calculateOverallResult(
-    outcomes,
-    {
-      rounding: first?.rounding ?? { decimals: 2, mode: "half_up" },
-      maxFailedSubjectsForSupplementary: first?.max_failed_subjects_for_supplementary ?? 0,
-      scale: first?.scale ?? null,
-      resultFormat: first?.result_format,
-      ...(first?.diploma ? { diploma: first.diploma } : {}),
-    },
-    core,
-  );
-}
 
 /**
  * Run the engine over every student and subject of a section for a term (or the year), using the
@@ -161,186 +112,6 @@ export async function computeSection(
   }
   const data = await loadSectionsGradingData(tx, schoolId, section.academic_year_id, [section]);
   return computeLoadedSection(data, section, termId);
-}
-
-/** Everything {@link computeLoadedSection} reads, for every section of one year it will compute. */
-export interface SectionsGradingData {
-  configs: SubjectConfigRow[];
-  details: ConfigDetails;
-  placements: Map<string, PlacedStudent[]>;
-  choices: Map<string, string>;
-  marksByStudent: Map<string, MarkRow[]>;
-  sheets: Map<string, { subject_id: string; term_id: string | null; status: string }[]>;
-  /** Final IB Diploma core grades by student (000263); read only by points_total grades. */
-  diplomaCore: Map<string, DiplomaCoreInput>;
-}
-
-/**
- * Load, in a fixed number of queries, the configuration, rosters, marks and mark sheets of some
- * sections of one year — instead of a round of queries per section and subject.
- */
-export async function loadSectionsGradingData(
-  tx: TransactionSql,
-  schoolId: string,
-  yearId: string,
-  sections: readonly Pick<SectionRow, "id" | "grade_level_id">[],
-  /** The year's configs and their details when the caller already has them (any superset). */
-  preloaded?: Pick<SectionsGradingData, "configs" | "details">,
-): Promise<SectionsGradingData> {
-  const sectionIds = sections.map((section) => section.id);
-  const configs =
-    preloaded?.configs ??
-    (await loadYearConfigs(tx, schoolId, yearId, {
-      gradeLevelIds: [...new Set(sections.map((section) => section.grade_level_id))],
-      sectionIds,
-    }));
-  const [details, placements, sheetRows] = await Promise.all([
-    preloaded?.details ?? loadConfigDetails(tx, schoolId, yearId, configs),
-    loadPlacements(tx, schoolId, sectionIds),
-    sectionIds.length === 0
-      ? Promise.resolve(
-          [] as {
-            section_id: string;
-            subject_id: string;
-            term_id: string | null;
-            status: string;
-          }[],
-        )
-      : tx<{ section_id: string; subject_id: string; term_id: string | null; status: string }[]>`
-          SELECT section_id, subject_id, term_id, status FROM app.mark_sheets
-          WHERE school_id = ${schoolId}::uuid AND section_id = ANY (${sectionIds}::uuid[])
-        `,
-  ]);
-  const studentIds = [...placements.values()].flat().map((student) => student.student_id);
-  const assessmentIds = details.assessments
-    .filter((assessment) => assessment.status === "active")
-    .map((assessment) => assessment.id);
-  const [choices, marks, diplomaCore] = await Promise.all([
-    loadSubjectChoices(tx, schoolId, yearId, studentIds),
-    loadMarks(tx, schoolId, assessmentIds, studentIds),
-    loadFinalDiplomaCore(tx, schoolId, yearId, studentIds),
-  ]);
-  const marksByStudent = new Map<string, MarkRow[]>();
-  for (const mark of marks) {
-    const list = marksByStudent.get(mark.student_id);
-    if (list) list.push(mark);
-    else marksByStudent.set(mark.student_id, [mark]);
-  }
-  const sheets = new Map<
-    string,
-    { subject_id: string; term_id: string | null; status: string }[]
-  >();
-  for (const { section_id, ...sheet } of sheetRows) {
-    const list = sheets.get(section_id);
-    if (list) list.push(sheet);
-    else sheets.set(section_id, [sheet]);
-  }
-  return { configs, details, placements, choices, marksByStudent, sheets, diplomaCore };
-}
-
-/** {@link computeSection} over loaded data: no queries. */
-export function computeLoadedSection(
-  data: SectionsGradingData,
-  section: SectionRow,
-  termId: string | null,
-): SectionComputation {
-  const sectionId = section.id;
-  const program = data.details.program(section.grade_level_id);
-  const programScale = data.details.scale(program.grade_scale_id).bands;
-  const subjects = effectiveSubjects(sectionConfigs(data.configs, section)).filter(
-    (subject) => subject.config_id !== null,
-  );
-
-  const placed = data.placements.get(sectionId) ?? [];
-  const perStudent = new Map<string, StudentSubjectComputation[]>(
-    placed.map((s) => [s.student_id, []]),
-  );
-  const unapproved: string[] = [];
-  const sheets = data.sheets.get(sectionId) ?? [];
-  const terms = data.details.terms;
-
-  for (const subject of subjects) {
-    const loaded = data.details.get(subject.config_id!);
-    const engine = toEngineConfig(loaded, { sectionId });
-    // A term report covers the subjects graded in that term; an annual-only subject has nothing to
-    // report for a term and must not make every student's term result incomplete.
-    if (termId !== null && !engine.assessments.some((assessment) => assessment.termId === termId)) {
-      continue;
-    }
-    const snapshot = buildSnapshot(loaded, subject.source, engine, program, programScale);
-    const roster: RosterStudent[] = rosterFrom(
-      placed,
-      data.choices,
-      subject.subject_id,
-      subject.requirement,
-    );
-
-    // Every period that feeds this computation needs an approved sheet (when approval is on).
-    const periods = new Set(
-      engine.assessments
-        .filter((assessment) =>
-          termId === null
-            ? // Total-points and descriptive subjects count every term; weighted ones only weighted terms.
-              engine.method !== "weighted" ||
-              assessment.termId === null ||
-              (engine.terms.find((term) => term.termId === assessment.termId)?.weight ?? 0) > 0
-            : assessment.termId === termId,
-        )
-        .map((assessment) => assessment.termId),
-    );
-    for (const period of periods) {
-      const sheet = sheets.find((s) => s.subject_id === subject.subject_id && s.term_id === period);
-      if (sheet?.status !== "approved") {
-        const label =
-          period === null ? "annual" : (terms.find((t) => t.id === period)?.name ?? "term");
-        unapproved.push(`${subject.subject_name} (${label})`);
-      }
-    }
-
-    const assessmentIds = new Set(engine.assessments.map((assessment) => assessment.id));
-    for (const student of roster) {
-      const list = perStudent.get(student.student_id);
-      if (!list) continue;
-      const exempt = student.status === "exempt";
-      const marks = (data.marksByStudent.get(student.student_id) ?? []).filter((mark) =>
-        assessmentIds.has(mark.assessment_id),
-      );
-      list.push({
-        subject_id: subject.subject_id,
-        subject_name: subject.subject_name,
-        subject_code: subject.subject_code,
-        config_id: subject.config_id!,
-        snapshot,
-        exempt,
-        result: exempt
-          ? null
-          : calculateSubjectResult(
-              engine,
-              toMarkInputs(marks, student.student_id),
-              termId === null ? {} : { termId },
-            ),
-      });
-    }
-  }
-
-  return {
-    section,
-    term_id: termId,
-    unapproved_sheets: program.mark_approval_required ? unapproved : [],
-    students: placed.map((student) => {
-      const subjectsOfStudent = perStudent.get(student.student_id) ?? [];
-      return {
-        student: {
-          id: student.student_id,
-          first_name: student.first_name,
-          last_name: student.last_name,
-          admission_number: student.admission_number,
-        },
-        subjects: subjectsOfStudent,
-        overall: overallFor(subjectsOfStudent, data.diplomaCore.get(student.student_id)),
-      };
-    }),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -860,7 +631,7 @@ export interface StoredSubjectResult {
   include_in_average: boolean;
   include_on_certificate: boolean;
   requirement: string;
-  terms: { term_id: string | null; percentage: number | null }[];
+  terms: { term_id: string | null; percentage: number | null; display: GradeDisplay }[];
   fail_reasons: StoredFailReason[];
   /** The subject teacher's report card comment, as finalized; null when there is none. */
   comment: string | null;
@@ -871,6 +642,8 @@ export interface StoredSubjectResult {
   skills: DescriptiveSkill[];
   /** Learning outcome achievement as finalized (000268); empty when the school does not show it. */
   outcomes: OutcomeAchievementView[];
+  /** The subject result ready to show, under the rules it was finalized with. */
+  display: GradeDisplay;
 }
 
 export interface DescriptiveSkill {
@@ -943,6 +716,8 @@ export interface StoredStudentResult {
    * the grade does not rank, or when the reader may not see it.
    */
   class_rank: ClassRank | null;
+  /** The overall result ready to show, in the grade's format with its academic status. */
+  display: GradeDisplay;
 }
 
 const n = (value: string | null): number | null => (value === null ? null : Number(value));
@@ -1055,6 +830,18 @@ export async function readFinalizationResults(
   );
   const outcomeSnapshot = await readOutcomeSnapshot(tx, schoolId, finalizationId, filter.studentId);
   return overall.map((row) => ({
+    display: overallDisplay(
+      {
+        status: row.status,
+        average_percentage: n(row.average_percentage),
+        result_display: storedDisplay(row),
+        grade_label: row.grade_label,
+        academic_status: row.academic_status,
+      },
+      snapshotOverallRules(
+        subjects.find((subject) => subject.student_id === row.student_id)?.config_snapshot,
+      ),
+    ),
     report: report.notes.get(row.student_id) ?? null,
     class_rank: null,
     student_id: row.student_id,
@@ -1100,6 +887,7 @@ export async function readFinalizationResults(
         terms: (subject.breakdown.terms ?? []).map((term) => ({
           term_id: term.termId,
           percentage: term.percentage,
+          display: storedPeriodDisplay(subject.config_snapshot, term),
         })),
         fail_reasons: (subject.breakdown.failReasons ?? []).map(failReasonView),
         comment: report.subjectComments.get(`${row.student_id}|${subject.subject_id}`) ?? null,
@@ -1107,6 +895,14 @@ export async function readFinalizationResults(
         average_points: subject.breakdown.descriptor?.averagePoints ?? null,
         skills: descriptiveSkills(subject.breakdown),
         outcomes: outcomeSnapshot.get(`${row.student_id}|${subject.subject_id}`) ?? [],
+        display: storedSubjectDisplay(subject.config_snapshot, {
+          status: subject.status,
+          percentage: n(subject.percentage),
+          grade_label: subject.grade_label,
+          gpa_points: n(subject.gpa_points),
+          passed: subject.passed,
+          is_descriptive: subject.breakdown.descriptive === true,
+        }),
       }))
       .sort((a, b) => a.subject_name.localeCompare(b.subject_name)),
   }));
@@ -1256,6 +1052,16 @@ export function computationView(computation: SectionComputation) {
       computation.unapproved_sheets.length === 0 &&
       computation.students.every((s) => s.overall.status === "complete"),
     students: computation.students.map((student) => ({
+      display: overallDisplay(
+        {
+          status: student.overall.status,
+          average_percentage: student.overall.averagePercentage,
+          result_display: student.overall.display,
+          grade_label: student.overall.gradeLabel,
+          academic_status: student.overall.academicStatus,
+        },
+        snapshotOverallRules(student.subjects[0]?.snapshot),
+      ),
       student_id: student.student.id,
       first_name: student.student.first_name,
       last_name: student.student.last_name,
@@ -1292,6 +1098,18 @@ export function computationView(computation: SectionComputation) {
         passed: subject.result?.passed ?? null,
         missing_assessments: subject.result?.missingAssessments.map((m) => m.name) ?? [],
         is_descriptive: subject.snapshot.engine.method === "descriptive",
+        display: storedSubjectDisplay(
+          subject.snapshot,
+          {
+            status: subject.exempt ? "exempt" : (subject.result?.status ?? "incomplete"),
+            percentage: subject.result?.percentage ?? null,
+            grade_label: subject.result?.gradeLabel ?? subject.result?.descriptor?.label ?? null,
+            gpa_points: subject.result?.gpaPoints ?? null,
+            passed: subject.result?.passed ?? null,
+            is_descriptive: subject.snapshot.engine.method === "descriptive",
+          },
+          subject.result?.provisionalPercentage ?? null,
+        ),
       })),
     })),
   };
