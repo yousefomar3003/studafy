@@ -363,6 +363,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...ACADEMIC,
     alsoRequires: [P.APPROVAL_REVIEW],
   }),
+  entry("academic-import-marks", "page", `${SETUP}/import-marks`, {
+    ...ACADEMIC,
+    alsoRequires: [P.GRADE_UPDATE],
+  }),
   entry("academic-results", "page", `${SETUP}/results`, {
     ...ACADEMIC,
     alsoRequiresAny: [P.RESULT_FINALIZE, P.ACADEMIC_CERTIFICATE_ISSUE],

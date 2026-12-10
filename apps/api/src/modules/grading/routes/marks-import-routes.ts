@@ -33,7 +33,6 @@ import type { Context } from "hono";
 const TAGS = ["Marks"];
 const security = [{ bearerAuth: [] }];
 const BASE = "/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports";
-const HONO_BASE = "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports";
 
 const REQUEST_ID_HEADER = {
   required: true,
@@ -154,21 +153,26 @@ export function gradingMarksImportRoutes(database: Database): OpenAPIHono<AppEnv
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
   routes.use(
-    HONO_BASE,
+    "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports",
     requirePermission(PERMISSIONS.GRADE_READ),
     requirePermission(PERMISSIONS.GRADE_UPDATE),
   );
   routes.use(
-    `${HONO_BASE}/*`,
+    "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports/*",
     requirePermission(PERMISSIONS.GRADE_READ),
     requirePermission(PERMISSIONS.GRADE_UPDATE),
   );
-  routes.use(HONO_BASE, async (c, next) =>
-    c.req.method === "POST" ? auditAction("insert", "mark_imports")(c, next) : next(),
-  );
-  routes.use(`${HONO_BASE}/:importId/confirm`, auditAction("update", "student_marks"));
   routes.use(
-    HONO_BASE,
+    "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports",
+    async (c, next) =>
+      c.req.method === "POST" ? auditAction("insert", "mark_imports")(c, next) : next(),
+  );
+  routes.use(
+    "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports/:importId/confirm",
+    auditAction("update", "student_marks"),
+  );
+  routes.use(
+    "/api/grading/sections/:sectionId/subjects/:subjectId/mark-imports",
     bodyLimit({
       maxSize: MAX_BODY_BYTES,
       onError: () => {
