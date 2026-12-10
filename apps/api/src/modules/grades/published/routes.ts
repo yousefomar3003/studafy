@@ -10,7 +10,12 @@ import { standardResponses } from "../../../openapi/responses";
 
 import { loadPublishedGradeSnapshotCached } from "./cache";
 import { publishedGradeParamsSchema, publishedGradeSnapshotSchema } from "./schemas";
-import { assertPublishedGradeAccess, assertTermExists, getPublishedGradeSnapshot } from "./service";
+import {
+  assertPublishedGradeAccess,
+  assertTermExists,
+  getPublishedGradeSnapshot,
+  setupTermSummary,
+} from "./service";
 
 import type { Database } from "../../../db/client";
 import type { Logger } from "../../../logger";
@@ -25,9 +30,12 @@ const getPublishedGradesRoute = createRoute({
   operationId: "getPublishedGrades",
   summary: "Get a student's published grades for a term",
   description:
-    "Returns only published gradebook records, a credit-weighted term summary, and cumulative " +
-    "GPA through the requested term. Students may request only themselves; parents may request " +
-    "only children linked through parent_child_links.",
+    "Returns only published gradebook records (classwork), with letters from the academic setup's " +
+    "grade scale, and the term summary and cumulative GPA through the requested term. For a " +
+    "student whose grade has an academic setup, the summaries come from the finalized term " +
+    "results (source academic_setup); otherwise from the older gradebook summaries (source " +
+    "gradebook). Students may request only themselves; parents may request only children linked " +
+    "through parent_child_links.",
   security: [{ bearerAuth: [] }],
   request: { params: publishedGradeParamsSchema },
   responses: standardResponses(
@@ -96,6 +104,12 @@ export function publishedGradeRoutes(
         termId,
         load: loadAuthorized,
       });
+      // The summaries follow finalized results, which the grades.published invalidation does not
+      // see: read them fresh over the cached classwork (a handful of indexed reads).
+      const setup = await withTenantTx(database, tenantFrom(c), (tx) =>
+        setupTermSummary(tx, auth.schoolId, studentId, termId),
+      );
+      if (setup) snapshot = { ...snapshot, ...setup };
     } else {
       snapshot = await loadAuthorized();
     }

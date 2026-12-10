@@ -400,7 +400,12 @@
       "average": "متوسط الفصل",
       "gpa": "معدّل الفصل",
       "credits": "الساعات المعتمدة",
-      "cumulativeGpa": "المعدّل التراكمي"
+      "cumulativeGpa": "المعدّل التراكمي",
+      "result": "نتيجة الفصل"
+    },
+    "subjectResults": {
+      "title": "نتائج الفصل حسب المادة",
+      "notFinalized": "تظهر نتائج المواد هنا عند نشر الدرجات."
     },
     "trend": {
       "title": "اتجاه متوسط الفصل",
@@ -1199,6 +1204,7 @@
         "passed": "ناجح",
         "failed": "غير ناجح",
         "thisTerm": "هذا الفصل: {value}٪",
+        "thisTermLabel": "هذا الفصل",
         "exempt": "معفى من هذه المادة.",
         "noAssessments": "لم تُعدّ أي تقييمات بعد.",
         "status": {
@@ -1921,6 +1927,8 @@
       "average": "المعدل الحالي: {percentage}%",
       "noAverage": "لا توجد علامات بعد",
       "finalAverage": "المعدل النهائي لـ{period}: {percentage}%",
+      "averageShown": "المعدل الحالي: {value}{soFar}",
+      "finalAverageShown": "المعدل النهائي لـ{period}: {value}",
       "sheet": {
         "readOnly": "للاطلاع فقط — أنت منسّق هذه المادة",
         "outOf": "من {max}",
@@ -2101,7 +2109,10 @@
       "gpa": "المعدّل التراكمي",
       "trendUp": "ارتفاع {points} نقطة عن الفصل السابق",
       "trendDown": "انخفاض {points} نقطة عن الفصل السابق",
-      "trendFlat": "لا تغيّر عن الفصل السابق"
+      "trendFlat": "لا تغيّر عن الفصل السابق",
+      "termResult": "نتيجة الفصل",
+      "trendUpPlain": "ارتفاع عن الفصل السابق",
+      "trendDownPlain": "انخفاض عن الفصل السابق"
     },
     "fees": {
       "title": "الرسوم المستحقّة",
@@ -2824,11 +2835,14 @@
     "subjectCol": "المادة",
     "marksCol": "الدرجة",
     "percentCol": "%",
+    "resultCol": "النتيجة",
     "gradeCol": "التقدير",
     "pass": "ناجح",
     "fail": "راسب",
     "exempt": "معفى",
     "subjectIncomplete": "غير مكتملة",
+    "subjectSupplementary": "دور ثانٍ",
+    "subjectAbsent": "غائب",
     "byTerm": "حسب الفصل",
     "certificates": "الشهادات وبطاقات التقارير",
     "certificatesEmpty": "لم تصدر أي شهادات أو بطاقات تقارير بعد.",
@@ -2845,6 +2859,7 @@
       "title": "السجل الأكاديمي",
       "needsReissue": "تغيّرت النتائج بعد إصدار هذا السجل. ستصدر المدرسة نسخة محدّثة.",
       "cumulative": "النتيجة التراكمية",
+      "cumulativeResult": "النتيجة",
       "cumulativeAverage": "المعدل التراكمي",
       "cumulativeGpa": "المعدل التراكمي بالنقاط (GPA)",
       "cumulativeWeightedGpa": "المعدل التراكمي الموزون",
@@ -2998,6 +3013,7 @@
     "diploma": {
       "title": "دبلوم البكالوريا الدولية",
       "total": "{value} / {max} نقطة",
+      "totalShown": "{total} نقطة",
       "totalPending": "المجموع قيد الانتظار",
       "corePoints": "نقاط المكوّنات الأساسية: {points}",
       "core": "نظرية المعرفة {tok} · المقالة الموسعة {ee} · الإبداع والنشاط والخدمة {cas}",
@@ -3315,6 +3331,17 @@
       "invalid": "راجع الخطة: هناك حقل ناقص أو غير مسموح.",
       "forbidden": "لا يمكنك تعديل هذه الخطة.",
       "generic": "حدث خطأ ما. حاول مرة أخرى."
+    }
+  },
+  "gradeDisplay": {
+    "provisional": "حتى الآن",
+    "notFinalized": "لم تُعتمد بعد",
+    "noneReleased": "لم تُنشر أي درجات بعد",
+    "status": {
+      "absent": "غائب",
+      "excused": "معذور",
+      "notApplicable": "لا ينطبق",
+      "exempt": "معفى"
     }
   }
 }

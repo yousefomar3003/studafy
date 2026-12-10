@@ -22,9 +22,17 @@ export const timezoneSchema = z
     example: "Africa/Casablanca",
   });
 
+/**
+ * Retired by owner's decision 8 (plan item 12): letters, averages, GPA and pass/fail all come from
+ * the academic setup (grade programs, subject configurations, grade scales). The value is still
+ * accepted and returned so older clients keep working, but nothing reads it any more. The column
+ * stays until the settings screen is gone everywhere.
+ */
 const gradingSchemeEnum = z.enum(["letter", "percentage", "gpa", "numeric", "pass_fail"]).openapi({
-  description: "Grading scheme used across the school's academic records.",
+  description:
+    "Deprecated and ignored: grades follow the academic setup's grade scales. Still accepted and returned for older clients; it no longer affects any letter, average or GPA.",
   example: "letter",
+  deprecated: true,
 });
 
 const invitationExpiryDaysSchema = z.number().int().min(1).max(365).openapi({
@@ -57,7 +65,10 @@ export const updateSchoolSettingsBodySchema = z
   .object({
     locale: localeEnum.optional().openapi({ description: "Default locale for the school." }),
     timezone: timezoneSchema.optional().openapi({ description: "IANA timezone." }),
-    grading_scheme: gradingSchemeEnum.optional().openapi({ description: "Grading scheme." }),
+    grading_scheme: gradingSchemeEnum.optional().openapi({
+      description: "Deprecated and ignored (accepted for older clients).",
+      deprecated: true,
+    }),
     invitation_expiry_days: invitationExpiryDaysSchema.optional().openapi({
       description: "Invitation validity in days.",
     }),
@@ -123,7 +134,10 @@ export const schoolSettingsResponseSchema = z
   .object({
     locale: localeEnum.openapi({ description: "School locale." }),
     timezone: timezoneSchema.openapi({ description: "IANA timezone." }),
-    grading_scheme: gradingSchemeEnum.openapi({ description: "Grading scheme." }),
+    grading_scheme: gradingSchemeEnum.openapi({
+      description: "Deprecated and ignored: the last value saved, returned for older clients.",
+      deprecated: true,
+    }),
     invitation_expiry_days: z.number().int().openapi({ description: "Invitation expiry (days)." }),
     attendance_alert_threshold: z.number().openapi({
       description: "Attendance alert threshold (%).",

@@ -25,6 +25,26 @@ export {
   resolveAssessment,
   resultDisplay,
 } from "./calculate";
+export {
+  displayMark,
+  displayOverallResult,
+  displayPercentageInFormat,
+  displayPeriodResult,
+  displaySubjectResult,
+  formatGradeNumber,
+} from "./display";
+export type {
+  GradeDisplay,
+  GradeDisplayFormat,
+  GradeDisplayStatus,
+  GradeDisplayTone,
+  MarkDisplayInput,
+  MarkDisplayRules,
+  OverallDisplayInput,
+  OverallDisplayRules,
+  SubjectDisplayInput,
+  SubjectDisplayRules,
+} from "./display";
 export { GPA_ROUNDING, calculateCumulativeResult, creditTotals } from "./cumulative";
 export type {
   CumulativeGpaUnavailableReason,

@@ -400,7 +400,12 @@
       "average": "Term average",
       "gpa": "Term GPA",
       "credits": "Credits",
-      "cumulativeGpa": "Cumulative GPA"
+      "cumulativeGpa": "Cumulative GPA",
+      "result": "Term result"
+    },
+    "subjectResults": {
+      "title": "Term results by subject",
+      "notFinalized": "Subject results appear here as marks are released."
     },
     "trend": {
       "title": "Term average trend",
@@ -1188,6 +1193,7 @@
         "passed": "Passing",
         "failed": "Not passing",
         "thisTerm": "This term: {value}%",
+        "thisTermLabel": "This term",
         "exempt": "Exempt from this subject.",
         "noAssessments": "No assessments set up yet.",
         "status": {
@@ -1910,6 +1916,8 @@
       "average": "Current average: {percentage}%",
       "noAverage": "No marks yet",
       "finalAverage": "{period} final average: {percentage}%",
+      "averageShown": "Current average: {value}{soFar}",
+      "finalAverageShown": "{period} final average: {value}",
       "sheet": {
         "readOnly": "Read only — you coordinate this subject",
         "outOf": "Out of {max}",
@@ -2090,7 +2098,10 @@
       "gpa": "GPA",
       "trendUp": "Up {points} pts vs last term",
       "trendDown": "Down {points} pts vs last term",
-      "trendFlat": "No change vs last term"
+      "trendFlat": "No change vs last term",
+      "termResult": "Term result",
+      "trendUpPlain": "Up since last term",
+      "trendDownPlain": "Down since last term"
     },
     "fees": {
       "title": "Fees due",
@@ -2798,11 +2809,14 @@
     "subjectCol": "Subject",
     "marksCol": "Marks",
     "percentCol": "%",
+    "resultCol": "Result",
     "gradeCol": "Grade",
     "pass": "Pass",
     "fail": "Fail",
     "exempt": "Exempt",
     "subjectIncomplete": "Incomplete",
+    "subjectSupplementary": "Supplementary",
+    "subjectAbsent": "Absent",
     "byTerm": "By term",
     "certificates": "Certificates and report cards",
     "certificatesEmpty": "No certificates or report cards issued yet.",
@@ -2819,6 +2833,7 @@
       "title": "Academic transcript",
       "needsReissue": "Results changed after this transcript was issued. The school will issue an updated one.",
       "cumulative": "Cumulative result",
+      "cumulativeResult": "Result",
       "cumulativeAverage": "Cumulative average",
       "cumulativeGpa": "Cumulative GPA",
       "cumulativeWeightedGpa": "Cumulative weighted GPA",
@@ -2972,6 +2987,7 @@
     "diploma": {
       "title": "IB Diploma",
       "total": "{value} / {max} points",
+      "totalShown": "{total} points",
       "totalPending": "Total pending",
       "corePoints": "Core points: {points}",
       "core": "TOK {tok} · Extended Essay {ee} · CAS {cas}",
@@ -3289,6 +3305,17 @@
       "invalid": "Check the plan: a field is missing or not allowed.",
       "forbidden": "You can't change this plan.",
       "generic": "Something went wrong. Try again."
+    }
+  },
+  "gradeDisplay": {
+    "provisional": "so far",
+    "notFinalized": "Not finalized yet",
+    "noneReleased": "No marks released yet",
+    "status": {
+      "absent": "Absent",
+      "excused": "Excused",
+      "notApplicable": "N/A",
+      "exempt": "Exempt"
     }
   }
 }

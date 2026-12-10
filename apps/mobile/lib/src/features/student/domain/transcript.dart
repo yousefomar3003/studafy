@@ -6,6 +6,7 @@
 /// and status types it reuses): the stored `content` is rendered exactly as issued.
 library;
 
+import '../../../core/grading/grade_display.dart';
 import '../../../core/localization/localized_name.dart';
 import 'academic_results.dart';
 import 'graduation_requirements.dart';
@@ -80,6 +81,7 @@ class TranscriptCumulative {
     this.weightedGpa,
     this.creditsAttempted,
     this.creditsEarned,
+    this.display,
   });
 
   factory TranscriptCumulative.fromJson(Map<String, Object?> json) =>
@@ -107,6 +109,8 @@ class TranscriptCumulative {
         weightedGpa: _num(json['weighted_gpa']),
         creditsAttempted: _num(json['credits_attempted']),
         creditsEarned: _num(json['credits_earned']),
+        // Absent on transcripts issued before plan item 12.
+        display: gradeDisplayFromJson(json['display']),
       );
 
   final double? averagePercentage;
@@ -125,6 +129,10 @@ class TranscriptCumulative {
   /// Credits across every covered year; null when no subject carries credits.
   final double? creditsAttempted;
   final double? creditsEarned;
+
+  /// The cumulative result in the latest year's format, ready to show ("16.302 / 20"); null on
+  /// transcripts issued before plan item 12, which show [averagePercentage].
+  final GradeDisplay? display;
 }
 
 /// A transcript exactly as issued (`content`).

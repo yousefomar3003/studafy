@@ -61,7 +61,27 @@ void main() {
     expect(AppAccent.subjectHues, isNot(contains(AppAccent.slate)));
   });
 
-  test('AppTone.forPercentage bands marks', () {
+  test(
+    'AppTone.forGrade follows the server tone, and a fail is always danger',
+    () {
+      expect(
+        AppTone.forGrade(tone: 'success', status: 'pass'),
+        AppTone.success,
+      );
+      expect(AppTone.forGrade(tone: 'warning'), AppTone.warning);
+      expect(AppTone.forGrade(tone: 'danger', status: 'fail'), AppTone.danger);
+      expect(
+        AppTone.forGrade(tone: 'neutral', status: 'none'),
+        AppTone.neutral,
+      );
+      // A fail is red even if the tone were to say otherwise.
+      expect(AppTone.forGrade(tone: 'success', status: 'fail'), AppTone.danger);
+      expect(AppTone.forGrade(tone: null), AppTone.neutral);
+      expect(AppTone.forGrade(tone: 'sparkly'), AppTone.neutral);
+    },
+  );
+
+  test('AppTone.forPercentage bands non-grade rates', () {
     expect(AppTone.forPercentage(null), AppTone.neutral);
     expect(AppTone.forPercentage(92), AppTone.success);
     expect(AppTone.forPercentage(85), AppTone.success);

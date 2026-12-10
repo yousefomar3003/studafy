@@ -4,6 +4,8 @@
 /// fields and owns its parsing, so a schema addition never needs a client regeneration.
 library;
 
+import '../../../core/grading/grade_display.dart';
+
 class StudentOverview {
   const StudentOverview({
     required this.classCode,
@@ -92,6 +94,8 @@ class StudentMarks {
     required this.passed,
     required this.termPercentage,
     required this.assessments,
+    this.display,
+    this.termDisplay,
   });
 
   factory StudentMarks.fromJson(Map<String, Object?> json) => StudentMarks(
@@ -106,6 +110,8 @@ class StudentMarks {
     gradeLabel: json['grade_label'] as String?,
     passed: json['passed'] as bool?,
     termPercentage: _num(json['term_percentage']),
+    display: gradeDisplayFromJson(json['display']),
+    termDisplay: gradeDisplayFromJson(json['term_display']),
     assessments: [
       for (final item in _list(json['assessments']))
         StudentAssessmentMark(
@@ -115,6 +121,7 @@ class StudentMarks {
           score: _num(item['score']),
           descriptorLabel: item['descriptor_label'] as String?,
           date: DateTime.tryParse(item['assessment_date'] as String? ?? ''),
+          display: gradeDisplayFromJson(item['display']),
         ),
     ],
   );
@@ -140,6 +147,13 @@ class StudentMarks {
   final num? termPercentage;
   final List<StudentAssessmentMark> assessments;
 
+  /// The subject result ready to show, from the academic setup (provisional while incomplete);
+  /// null from an older server, when the screen formats [displayValue] itself.
+  final GradeDisplay? display;
+
+  /// This term's grade ready to show; null without a term or marks in it, or from an older server.
+  final GradeDisplay? termDisplay;
+
   bool get descriptive => gradingMethod == 'descriptive';
 }
 
@@ -151,6 +165,7 @@ class StudentAssessmentMark {
     required this.score,
     required this.descriptorLabel,
     required this.date,
+    this.display,
   });
 
   final String name;
@@ -161,6 +176,10 @@ class StudentAssessmentMark {
   final num? score;
   final String? descriptorLabel;
   final DateTime? date;
+
+  /// The mark ready to show (raw out of the assessment, the setup's letter, pass/fail); null from
+  /// an older server.
+  final GradeDisplay? display;
 }
 
 class StudentAttendance {

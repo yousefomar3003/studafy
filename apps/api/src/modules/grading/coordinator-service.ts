@@ -1,5 +1,5 @@
 import { ERROR_CODES, SCHOOL_STAFF_ROLES } from "@studafy/constants";
-import { calculateSubjectResult } from "@studafy/grading-engine";
+import { calculateSubjectResult, displayPercentageInFormat } from "@studafy/grading-engine";
 
 import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
@@ -9,6 +9,7 @@ import {
   effectiveSubjects,
   loadConfigDetails,
   loadYearConfigs,
+  programResultFormat,
   rosterFrom,
   sectionConfigs,
   toEngineConfig,
@@ -19,6 +20,7 @@ import { loadSectionsGradingData } from "./results-service";
 
 import type { CoordinatedSubject } from "./access";
 import type { MarkSheetStatus } from "./marks-service";
+import type { GradeDisplay } from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -267,12 +269,15 @@ export interface CoordinatedSectionView {
   teacher_names: string[];
   student_count: number;
   average_percentage: number | null;
+  /** The class average in the grade's result format and average rounding (a class aggregate). */
+  display?: GradeDisplay;
   complete_count: number;
   sheets: { term_id: string | null; term_name: string | null; status: MarkSheetStatus }[];
   results: {
     term_id: string | null;
     term_name: string | null;
     average_percentage: number | null;
+    display?: GradeDisplay;
     student_count: number;
     finalized_at: string;
   }[];
@@ -403,6 +408,19 @@ async function coordinatedSections(
       : (details.terms.find((term) => term.id === termId)?.sequence_number ?? 0);
 
   return taught.map(({ section, effective }) => {
+    const program = details.program(section.grade_level_id);
+    // A class average, not a student's result: the grade's format and average rounding, no
+    // pass/fail of its own.
+    const classDisplay = (average: number | null) =>
+      average === null
+        ? undefined
+        : displayPercentageInFormat(average, {
+            resultFormat: programResultFormat(program),
+            rounding: {
+              decimals: program.average_rounding_decimals,
+              mode: program.average_rounding_mode,
+            },
+          });
     const engine = toEngineConfig(details.get(effective!.config_id!), { sectionId: section.id });
     const roster = rosterFrom(
       data.placements.get(section.id) ?? [],
@@ -436,6 +454,11 @@ async function coordinatedSections(
         percentages.length === 0
           ? null
           : round2(percentages.reduce((sum, value) => sum + value, 0) / percentages.length),
+      display: classDisplay(
+        percentages.length === 0
+          ? null
+          : percentages.reduce((sum, value) => sum + value, 0) / percentages.length,
+      ),
       complete_count: complete,
       sheets: periodsOf(engine).map((termId) => ({
         term_id: termId,
@@ -450,6 +473,7 @@ async function coordinatedSections(
           term_id: row.term_id,
           term_name: termName(row.term_id),
           average_percentage: row.average === null ? null : round2(Number(row.average)),
+          display: classDisplay(row.average === null ? null : Number(row.average)),
           student_count: Number(row.complete),
           finalized_at: row.finalized_at.toISOString(),
         })),

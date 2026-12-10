@@ -177,22 +177,10 @@
       "updated": "Locale and timezone updated",
       "timezonePlaceholder": "Choose a time zone"
     },
-    "grading": {
-      "title": "Grading scheme",
-      "description": "How grades are displayed across report cards and gradebooks school-wide.",
-      "label": "Grading scheme",
-      "help": "Changes how every existing grade is labeled, not just new ones.",
-      "updated": "Grading scheme updated",
-      "confirmTitle": "Change grading scheme?",
-      "confirmBody": "This changes how every existing grade at this school is displayed — from {{from}} to {{to}}. It takes effect immediately across every report card and gradebook.",
-      "currentScheme": "the current scheme",
-      "schemes": {
-        "letter": "Letter (A, B, C…)",
-        "percentage": "Percentage (0-100%)",
-        "gpa": "GPA (0-4.5)",
-        "numeric": "Numeric score",
-        "pass_fail": "Pass / fail"
-      }
+    "gradesNote": {
+      "title": "Grades and letters",
+      "body": "Grades, letters and pass marks are set in Academic setup.",
+      "link": "Open Academic setup"
     },
     "attendance": {
       "title": "Attendance alerts",

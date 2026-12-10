@@ -21,9 +21,24 @@ enum AppTone {
   /// This tone's colours for the ambient theme's brightness.
   AppAccentColors colorsOf(BuildContext context) => accent.colorsOf(context);
 
-  /// The tint for a mark or rate: [success] from 85%, [brand] from 70%, [warning] from 50%,
-  /// [danger] below, [neutral] when there is none. Whatever shows it still prints the number, so
-  /// the colour only reinforces it.
+  /// The tint for a mark or result the server has already judged: [tone] and [status] are a
+  /// `GradeDisplay`'s wire values (`success` / `warning` / `danger` / `neutral`, and `pass`,
+  /// `fail`, …). A failing mark is always [danger], whatever the tone says; an unknown or missing
+  /// tone is [neutral]. The device never picks a colour from the number itself.
+  static AppTone forGrade({required String? tone, String? status}) {
+    if (status == 'fail') return AppTone.danger;
+    return switch (tone) {
+      'success' => AppTone.success,
+      'warning' => AppTone.warning,
+      'danger' => AppTone.danger,
+      _ => AppTone.neutral,
+    };
+  }
+
+  /// The tint for a rate that is not a grade (attendance, completion): [success] from 85%,
+  /// [brand] from 70%, [warning] from 50%, [danger] below, [neutral] when there is none. Marks and
+  /// results use [forGrade] instead. Whatever shows it still prints the number, so the colour
+  /// only reinforces it.
   static AppTone forPercentage(num? percentage) {
     if (percentage == null) return AppTone.neutral;
     if (percentage >= 85) return AppTone.success;

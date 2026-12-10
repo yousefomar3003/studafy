@@ -85,6 +85,7 @@ class _RecentGradeRow extends ConsumerWidget {
         subtitle: subtitle,
         score: item.score,
         maxScore: item.maxScore,
+        display: item.display,
         onTap: () async {
           ref.read(childDetailGradesRequestProvider.notifier).request();
           await ref.read(selectedChildControllerProvider.notifier).select(item.studentId);
@@ -98,6 +99,7 @@ class _RecentGradeRow extends ConsumerWidget {
       status: ReleasedMarkStatus.fromWire(item.status.json),
       score: item.score?.toDouble(),
       descriptorLabel: item.descriptorLabel,
+      display: item.display,
     );
     return ReleasedMarkTile(
       key: ValueKey('parent-recent-grade-${item.studentId}-${item.id}'),
@@ -107,6 +109,7 @@ class _RecentGradeRow extends ConsumerWidget {
         maxMarks: item.maxScore.toDouble(),
         releasedAt: item.releasedAt,
         attempts: [attempt],
+        display: item.display,
       ),
       attempt: attempt,
       icon: GradeKind.exam.icon,

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/grading/grade_display.dart';
 import '../../../core/localization/localized_name.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
@@ -191,10 +192,27 @@ class _Document extends StatelessWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: AppSpacing.space8),
+                    // The cumulative result as the server printed it, in the latest year's
+                    // format; transcripts issued before plan item 12 show the average only.
+                    if (cumulative.display case final shown?)
+                      _Field(
+                        label: 'academicResults.transcript.cumulativeResult'
+                            .tr(),
+                        value: shown.shownText ?? '—',
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: GradeDisplayPill(
+                            key: const ValueKey('transcript-cumulative'),
+                            display: shown,
+                          ),
+                        ),
+                      ),
                     _Field(
                       label: 'academicResults.transcript.cumulativeAverage'
                           .tr(),
-                      value: formatResultPercent(cumulative.averagePercentage),
+                      value:
+                          cumulative.display?.percentageText ??
+                          formatResultPercent(cumulative.averagePercentage),
                     ),
                     _Field(
                       label: 'academicResults.transcript.cumulativeGpa'.tr(),
@@ -312,10 +330,13 @@ class _Document extends StatelessWidget {
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.value});
+  const _Field({required this.label, required this.value, this.child});
 
   final String label;
   final String value;
+
+  /// Shown in place of [value]'s plain text (a result pill).
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -337,10 +358,12 @@ class _Field extends StatelessWidget {
           const SizedBox(width: AppSpacing.space12),
           Expanded(
             flex: 3,
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: theme.textTheme.bodyMedium,
-            ),
+            child:
+                child ??
+                Text(
+                  value.isEmpty ? '—' : value,
+                  style: theme.textTheme.bodyMedium,
+                ),
           ),
         ],
       ),

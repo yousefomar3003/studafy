@@ -1,14 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { ERROR_CODES } from "@studafy/constants";
-import { calculateCumulativeResult } from "@studafy/grading-engine";
+import {
+  GPA_ROUNDING,
+  calculateCumulativeResult,
+  displayOverallResult,
+  displayPercentageInFormat,
+} from "@studafy/grading-engine";
 
 import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 import { transcriptExternalExams } from "../external-exams/service";
 import { transcriptGraduationRequirements } from "../graduation-requirements/service";
 
-import { blockingReasons, withDocumentRank } from "./certificate-service";
+import { blockingReasons, documentDisplay, withDocumentRank } from "./certificate-service";
 import { attachClassRanks } from "./class-rank-service";
 import { withDocumentDiploma } from "./diploma-service";
 import {
@@ -18,13 +23,19 @@ import {
 } from "./document-language-service";
 import { readFinalizationResults } from "./results-service";
 
+import type { DocumentResultDisplay } from "./certificate-service";
 import type { DocumentClassRank } from "./class-rank-service";
 import type { DiplomaResultView } from "./diploma-service";
 import type { DocumentLanguage } from "./document-language-service";
 import type { StoredStudentResult } from "./results-service";
 import type { TranscriptExternalExam } from "../external-exams/service";
 import type { TranscriptGraduationRequirement } from "../graduation-requirements/service";
-import type { CumulativeResult, ResultDisplay, RoundingRule } from "@studafy/grading-engine";
+import type {
+  CumulativeResult,
+  GradeDisplay,
+  ResultDisplay,
+  RoundingRule,
+} from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 /**
@@ -70,6 +81,8 @@ export interface TranscriptSubject {
   descriptive?: boolean;
   /** A descriptive subject's skills and the descriptor each was given. */
   skills?: { name: string; category_name: string; descriptor_label: string | null }[];
+  /** The subject ready to show, as issued; absent on transcripts issued before plan item 12. */
+  display?: GradeDisplay;
 }
 
 export interface TranscriptYear {
@@ -88,8 +101,11 @@ export interface TranscriptYear {
     grade_label: string | null;
     subjects_failed: number;
     academic_status: string;
-    /** The year's result in its grade's format (out of 20, GPA...); null on a percentage-only row. */
-    display: ResultDisplay | null;
+    /**
+     * The year's result in its grade's format (out of 20, GPA...); null on a percentage-only row.
+     * From plan item 12 a full GradeDisplay (a superset of ResultDisplay).
+     */
+    display: DocumentResultDisplay | null;
     /** Weighted GPA and credit totals: present only when the year has them (from 000253). */
     weighted_gpa?: number;
     credits_attempted?: number;
@@ -120,6 +136,12 @@ export interface TranscriptCumulative {
   credits_earned?: number | null;
   years_covered: number;
   subjects_counted: number;
+  /**
+   * The cumulative result in the latest year's chosen format beside the percentage: rescaled for
+   * an out-of grade, the cumulative GPA for a GPA grade, the percentage otherwise. Absent on
+   * transcripts issued before plan item 12.
+   */
+  display?: GradeDisplay;
 }
 
 export interface TranscriptContent {
@@ -331,7 +353,43 @@ function cumulativeOf(years: readonly CoveredYear[]): TranscriptCumulative {
     credits_earned: result.creditsEarned,
     years_covered: years.length,
     subjects_counted: result.subjectsCounted,
+    display: cumulativeDisplay(years.at(-1), result, rounding),
   };
+}
+
+/** The cumulative average (or GPA) in the latest year's result format. */
+function cumulativeDisplay(
+  latest: CoveredYear | undefined,
+  result: CumulativeResult,
+  rounding: RoundingRule,
+): GradeDisplay {
+  const format = latest?.result.result_display;
+  if (format?.format === "gpa") {
+    const gpa = displayOverallResult(
+      {
+        status: result.gpa === null ? "incomplete" : "complete",
+        averagePercentage: result.averagePercentage,
+        display: {
+          format: "gpa",
+          value: result.gpa,
+          max: result.gpaScaleMax ?? format.max,
+        },
+        gradeLabel: null,
+        academicStatus: result.gpa === null ? "incomplete" : "promoted",
+      },
+      { rounding: GPA_ROUNDING },
+    );
+    return {
+      ...gpa,
+      status: result.gpa === null ? "incomplete" : "none",
+      passed: null,
+      tone: "neutral",
+    };
+  }
+  return displayPercentageInFormat(result.averagePercentage, {
+    rounding,
+    ...(format?.format === "out_of" ? { resultFormat: { format: "out_of", max: format.max } } : {}),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -395,6 +453,7 @@ function renderYear(year: CoveredYear): TranscriptYear {
               })),
             }
           : {}),
+        display: subject.display,
       })),
     overall: {
       average_percentage: result.average_percentage,
@@ -403,7 +462,7 @@ function renderYear(year: CoveredYear): TranscriptYear {
       grade_label: result.grade_label,
       subjects_failed: result.subjects_failed,
       academic_status: result.academic_status,
-      display: result.result_display,
+      display: documentDisplay(result),
       ...(result.weighted_gpa !== null ? { weighted_gpa: result.weighted_gpa } : {}),
       ...(result.credits_attempted !== null
         ? { credits_attempted: result.credits_attempted, credits_earned: result.credits_earned! }

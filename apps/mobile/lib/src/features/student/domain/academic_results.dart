@@ -8,6 +8,7 @@
 /// `CertificateContent`).
 library;
 
+import '../../../core/grading/grade_display.dart';
 import '../../../core/localization/localized_name.dart';
 
 /// A student's year-end standing, as finalized.
@@ -46,6 +47,7 @@ class SubjectResult {
     this.weightedGpaPoints,
     this.nameAr,
     this.outcomes = const [],
+    this.display,
   });
 
   factory SubjectResult.fromJson(Map<String, Object?> json) => SubjectResult(
@@ -66,6 +68,7 @@ class SubjectResult {
           termId: term['term_id'] as String?,
           termName: term['term_name'] as String?,
           percentage: _num(term['percentage']),
+          display: gradeDisplayFromJson(term['display']),
         ),
     ],
     comment: _text(json['comment']),
@@ -102,6 +105,8 @@ class SubjectResult {
             labelAr: _text(outcome['label_ar']),
           ),
     ],
+    // The subject ready to show (plan item 12); absent from older servers and documents.
+    display: gradeDisplayFromJson(json['display']),
   );
 
   final String subjectId;
@@ -119,8 +124,22 @@ class SubjectResult {
   final String? gradeLabel;
   final bool? passed;
 
-  /// Per-term percentages (`termName` is set only on certificate content).
-  final List<({String? termId, String? termName, double? percentage})> terms;
+  /// Per-term percentages (`termName` is set only on certificate content), each with the term's
+  /// grade ready to show when the server sends it.
+  final List<
+    ({
+      String? termId,
+      String? termName,
+      double? percentage,
+      GradeDisplay? display,
+    })
+  >
+  terms;
+
+  /// The subject result ready to show, in the grade's format with the setup's letter and
+  /// pass/fail (plan item 12). Null from older servers and documents: the screen falls back to
+  /// [percentage], [gradeLabel] and [passed].
+  final GradeDisplay? display;
 
   /// The subject teacher's report card comment; null when there is none (and on results and
   /// certificates from before report card notes).
@@ -263,7 +282,7 @@ class DiplomaOutcome {
     return DiplomaOutcome(
       status: DiplomaStatus.fromWire(json['status']),
       total: _num(json['total']),
-      max: _num(json['max']) ?? 45,
+      max: _num(json['max']),
       subjectPoints: _num(json['subject_points']),
       corePoints: _num(json['core_points']),
       tokGrade: _text(json['tok_grade']),
@@ -285,7 +304,9 @@ class DiplomaOutcome {
 
   /// Null while pending (TOK/EE grade or a subject result missing).
   final double? total;
-  final double max;
+
+  /// The total's maximum as the server sent it (no assumed 45); null when it sent none.
+  final double? max;
   final double? subjectPoints;
   final double? corePoints;
   final String? tokGrade;
@@ -330,6 +351,7 @@ class OverallResult {
     required this.subjectsFailed,
     required this.academicStatus,
     this.display,
+    this.gradeDisplay,
     this.weightedGpa,
     this.creditsAttempted,
     this.creditsEarned,
@@ -347,6 +369,9 @@ class OverallResult {
     subjectsFailed: (json['subjects_failed'] as num?)?.toInt() ?? 0,
     academicStatus: AcademicStatus.fromWire(json['academic_status']),
     display: ResultDisplay.fromJson(json['result_display'] ?? json['display']),
+    // A result's `display`, or a certificate's / transcript year's `display` when it carries the
+    // plan item 12 fields; null from older servers and documents.
+    gradeDisplay: gradeDisplayFromJson(json['display']),
     // Absent from older servers and documents: no weighted GPA, no credits.
     weightedGpa: _num(json['weighted_gpa']),
     creditsAttempted: _num(json['credits_attempted']),
@@ -364,6 +389,10 @@ class OverallResult {
   final int subjectsFailed;
   final AcademicStatus academicStatus;
   final ResultDisplay? display;
+
+  /// The overall result ready to show (text, letter, status, tone) from the academic setup; null
+  /// from older servers and documents, which fall back to [display] and [averagePercentage].
+  final GradeDisplay? gradeDisplay;
 
   /// The GPA with Honors/AP/HL boosts, beside a GPA [display]; null when there is none.
   final double? weightedGpa;

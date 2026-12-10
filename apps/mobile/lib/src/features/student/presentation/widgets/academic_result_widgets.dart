@@ -1,7 +1,9 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
+import '../../../../core/grading/grade_display.dart';
 import '../../../../core/localization/localized_name.dart';
+import '../../../../design/kit/kit.dart';
 import '../../../../design/theme/app_semantic_colors.dart';
 import '../../../../design/tokens/app_radius_tokens.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
@@ -9,7 +11,13 @@ import '../../domain/academic_results.dart';
 import 'diploma_widgets.dart';
 import 'status_pill.dart';
 
-/// Up to two decimals, trailing zeros dropped — "92", "87.5", "66.67".
+/// [text] isolated left to right ("16.5 / 20" stays "16.5 / 20" inside an Arabic sentence, where
+/// the bidi algorithm would otherwise print "20 / 16.5").
+String isolateLtr(String text) => '\u2066$text\u2069';
+
+/// The fallback formatting for results from an older server or document that carries no
+/// `display`: up to two decimals, trailing zeros dropped — "92", "87.5", "66.67". Results with a
+/// `display` print its text as sent instead.
 String formatResultNumber(num value) {
   final fixed = value.toDouble().toStringAsFixed(2);
   return fixed.contains('.')
@@ -117,7 +125,21 @@ String certificateKindLabel(String kind) => kind == 'term_report'
     ? 'academicResults.kind.termReport'.tr()
     : 'academicResults.kind.annualCertificate'.tr();
 
-/// The overall line: academic status, average, total, grade and subjects failed.
+/// The percentage beside a result shown in another format ("74.791%" under "14.958 / 20"); null
+/// when the text already is the percentage.
+String? _percentageDetail(GradeDisplay display) {
+  final percent = display.percentageText;
+  if (percent == null ||
+      display.format == GradeDisplayFormat.percentage ||
+      percent == display.text) {
+    return null;
+  }
+  return percent;
+}
+
+/// The overall line: academic status, average, total, grade and subjects failed. With the
+/// server's `display` (plan item 12) the result, its percentage, letter and colour are printed as
+/// sent; without it (older servers and documents) they are formatted here as before.
 class OverallResultSummary extends StatelessWidget {
   const OverallResultSummary({required this.overall, super.key});
 
@@ -129,6 +151,7 @@ class OverallResultSummary extends StatelessWidget {
         ? '${formatResultNumber(overall.totalObtained!)} / '
               '${formatResultNumber(overall.totalMax!)}'
         : '—';
+    final shown = overall.gradeDisplay;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -138,20 +161,32 @@ class OverallResultSummary extends StatelessWidget {
           spacing: AppSpacing.space24,
           runSpacing: AppSpacing.space12,
           children: [
-            _Stat(
-              label: 'academicResults.average'.tr(),
-              value: formatResultValue(
-                overall.display,
-                overall.averagePercentage,
+            if (shown != null)
+              _Stat(
+                key: const ValueKey('overall-result'),
+                label: 'academicResults.average'.tr(),
+                value: shown.shownText ?? '—',
+                ltr: shown.isNumeric,
+                tone: shown.appTone,
+                provisional: shown.showsSoFar,
+                detail: _percentageDetail(shown),
+              )
+            else
+              _Stat(
+                key: const ValueKey('overall-result'),
+                label: 'academicResults.average'.tr(),
+                value: formatResultValue(
+                  overall.display,
+                  overall.averagePercentage,
+                ),
+                // The percentage stays visible beside another format.
+                detail:
+                    overall.display == null ||
+                        overall.display!.format == ResultFormat.percentage ||
+                        overall.averagePercentage == null
+                    ? null
+                    : formatResultPercent(overall.averagePercentage),
               ),
-              // The percentage stays visible beside another format.
-              detail:
-                  overall.display == null ||
-                      overall.display!.format == ResultFormat.percentage ||
-                      overall.averagePercentage == null
-                  ? null
-                  : formatResultPercent(overall.averagePercentage),
-            ),
             // Honors/AP/HL boosts: only results that have them carry a weighted GPA.
             if (overall.weightedGpa case final weighted?)
               _Stat(
@@ -179,10 +214,15 @@ class OverallResultSummary extends StatelessWidget {
                         },
                       ),
               ),
-            _Stat(label: 'academicResults.total'.tr(), value: total),
             _Stat(
+              label: 'academicResults.total'.tr(),
+              value: total,
+              ltr: total != '—',
+            ),
+            _Stat(
+              key: const ValueKey('overall-grade'),
               label: 'academicResults.grade'.tr(),
-              value: overall.gradeLabel ?? '—',
+              value: shown?.label ?? overall.gradeLabel ?? '—',
             ),
             _Stat(
               label: 'academicResults.failed'.tr(),
@@ -192,7 +232,13 @@ class OverallResultSummary extends StatelessWidget {
         ),
         if (overall.diploma case final diploma?) ...[
           const SizedBox(height: AppSpacing.space12),
-          DiplomaOutcomeView(diploma: diploma),
+          DiplomaOutcomeView(
+            diploma: diploma,
+            // The diploma total as the server printed it ("38 / 45"), when it sent one.
+            totalText: shown?.format == GradeDisplayFormat.pointsTotal
+                ? shown?.text
+                : null,
+          ),
         ],
       ],
     );
@@ -345,15 +391,35 @@ class ReportNotesSection extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, this.detail});
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.detail,
+    this.ltr = false,
+    this.tone,
+    this.provisional = false,
+    super.key,
+  });
 
   final String label;
   final String value;
   final String? detail;
 
+  /// A number ("14.958 / 20"): laid out left to right in Arabic too.
+  final bool ltr;
+
+  /// Colours the value (the server's tone); null or neutral keeps the text colour.
+  final AppTone? tone;
+
+  /// Marks the value "so far": a preview, not a final result.
+  final bool provisional;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tint = tone == null || tone == AppTone.neutral
+        ? null
+        : tone!.colorsOf(context).solid;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -367,17 +433,21 @@ class _Stat extends StatelessWidget {
         const SizedBox(height: AppSpacing.space4),
         Text(
           value,
+          textDirection: ltr ? TextDirection.ltr : null,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
+            color: tint,
           ),
         ),
         if (detail != null)
           Text(
             detail!,
+            textDirection: ltr ? TextDirection.ltr : null,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+        if (provisional) const GradeProvisionalNote(),
       ],
     );
   }
@@ -419,12 +489,16 @@ class SubjectResultsTable extends StatelessWidget {
       ],
     );
 
+    // With the server's displays the third column is the result in the grade's own format
+    // ("15.5 / 20"), not always a percentage.
+    final shownResults = subjects.any((subject) => subject.display != null);
+
     return Table(
-      columnWidths: const {
-        0: FlexColumnWidth(3),
-        1: FlexColumnWidth(2),
-        2: FlexColumnWidth(1.6),
-        3: FlexColumnWidth(2),
+      columnWidths: {
+        0: const FlexColumnWidth(3),
+        1: const FlexColumnWidth(2),
+        2: FlexColumnWidth(shownResults ? 2 : 1.6),
+        3: const FlexColumnWidth(2),
       },
       defaultVerticalAlignment: TableCellVerticalAlignment.top,
       children: [
@@ -432,7 +506,12 @@ class SubjectResultsTable extends StatelessWidget {
           [
             Text('academicResults.subjectCol'.tr(), style: header),
             Text('academicResults.marksCol'.tr(), style: header),
-            Text('academicResults.percentCol'.tr(), style: header),
+            Text(
+              shownResults
+                  ? 'academicResults.resultCol'.tr()
+                  : 'academicResults.percentCol'.tr(),
+              style: header,
+            ),
             Text('academicResults.gradeCol'.tr(), style: header),
           ],
           decoration: BoxDecoration(
@@ -505,20 +584,29 @@ class SubjectResultsTable extends StatelessWidget {
                     ? '—'
                     : '${formatResultNumber(subject.marksObtained!)} / '
                           '${formatResultNumber(subject.maxMarks)}',
+                textDirection: subject.isExempt || subject.marksObtained == null
+                    ? null
+                    : TextDirection.ltr,
                 style: theme.textTheme.bodyMedium,
               ),
-              Text(
-                subject.isExempt || subject.isDescriptive
-                    ? '—'
-                    : formatResultPercent(subject.percentage),
-                style: theme.textTheme.bodyMedium,
-              ),
+              if (subject.display case final shown?)
+                _SubjectShownResult(subject: subject, display: shown)
+              else
+                Text(
+                  subject.isExempt || subject.isDescriptive
+                      ? '—'
+                      : formatResultPercent(subject.percentage),
+                  style: theme.textTheme.bodyMedium,
+                ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!subject.isExempt && subject.gradeLabel != null)
+                  if ((subject.isExempt
+                          ? null
+                          : subject.display?.label ?? subject.gradeLabel)
+                      case final letter?)
                     Text(
-                      subject.gradeLabel!,
+                      letter,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -560,10 +648,70 @@ class SubjectResultsTable extends StatelessWidget {
       final name =
           term.termName ??
           (term.termId == null ? null : termNames[term.termId]);
-      if (name == null || term.percentage == null) continue;
+      if (name == null) continue;
+      // The term's grade as the server printed it; the percentage from an older server.
+      final shown = term.display?.shownText;
+      if (shown != null) {
+        final provisional = term.display!.showsSoFar
+            ? ' (${'gradeDisplay.provisional'.tr()})'
+            : '';
+        parts.add(
+          '$name ${term.display!.isNumeric ? isolateLtr(shown) : shown}'
+          '$provisional',
+        );
+        continue;
+      }
+      if (term.percentage == null) continue;
       parts.add('$name ${formatResultPercent(term.percentage)}');
     }
     return parts.isEmpty ? null : parts.join(' · ');
+  }
+}
+
+/// A subject's result as the server printed it: "15.5 / 20" (left to right in Arabic too) with
+/// its percentage under it when the grade shows another format, marked "so far" while
+/// provisional. A descriptive subject's descriptor goes in the grade column instead.
+class _SubjectShownResult extends StatelessWidget {
+  const _SubjectShownResult({required this.subject, required this.display});
+
+  final SubjectResult subject;
+  final GradeDisplay display;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text =
+        subject.isExempt || display.format == GradeDisplayFormat.descriptor
+        ? null
+        : display.text;
+    if (text == null) {
+      return Text('—', style: theme.textTheme.bodyMedium);
+    }
+    final percent = _percentageDetail(display);
+    final tone = display.appTone;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text,
+          textDirection: display.isNumeric ? TextDirection.ltr : null,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: tone == AppTone.neutral
+                ? null
+                : tone.colorsOf(context).solid,
+          ),
+        ),
+        if (percent != null)
+          Text(
+            percent,
+            textDirection: TextDirection.ltr,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (display.showsSoFar) const GradeProvisionalNote(),
+      ],
+    );
   }
 }
 
@@ -574,6 +722,32 @@ class _SubjectOutcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final display = subject.display;
+    if (display != null && !subject.isExempt) {
+      // Pass/fail as the server decided it, tinted by its tone (a fail is always red).
+      final label = switch (display.status) {
+        GradeDisplayStatus.pass => 'academicResults.pass'.tr(),
+        GradeDisplayStatus.fail => 'academicResults.fail'.tr(),
+        GradeDisplayStatus.supplementary =>
+          'academicResults.subjectSupplementary'.tr(),
+        GradeDisplayStatus.incomplete =>
+          'academicResults.subjectIncomplete'.tr(),
+        GradeDisplayStatus.absent => 'academicResults.subjectAbsent'.tr(),
+        GradeDisplayStatus.exempt => 'academicResults.exempt'.tr(),
+        _ => null,
+      };
+      if (label == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.space4),
+        child: AppStatusPill(
+          key: ValueKey(
+            'subject-outcome-${subject.subjectId.isEmpty ? subject.code : subject.subjectId}',
+          ),
+          label: label,
+          tone: display.appTone,
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final (label, color) = subject.isExempt
         ? ('academicResults.exempt'.tr(), theme.colorScheme.onSurfaceVariant)

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/grading/grade_display.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../application/grade_providers.dart';
 import '../../domain/grade_trend.dart';
@@ -63,9 +64,12 @@ class _Sparkline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final plottable = points.where((p) => p.termAveragePercentage != null).toList();
-    final values = plottable.map((p) => p.termAveragePercentage!).toList();
-    final lowest = values.reduce((a, b) => a < b ? a : b);
-    final highest = values.reduce((a, b) => a > b ? a : b);
+    final lowest = plottable.reduce(
+      (a, b) => a.termAveragePercentage! <= b.termAveragePercentage! ? a : b,
+    );
+    final highest = plottable.reduce(
+      (a, b) => a.termAveragePercentage! >= b.termAveragePercentage! ? a : b,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,13 +92,13 @@ class _Sparkline extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '${plottable.first.termName} · ${_fmt(plottable.first.termAveragePercentage!)}%',
+              '${plottable.first.termName} · ${_value(plottable.first)}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             Text(
-              '${plottable.last.termName} · ${_fmt(plottable.last.termAveragePercentage!)}%',
+              '${plottable.last.termName} · ${_value(plottable.last)}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -103,13 +107,21 @@ class _Sparkline extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.space4),
         Text(
-          '${_fmt(lowest)}% – ${_fmt(highest)}%',
+          '${_value(lowest)} – ${_value(highest)}',
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
     );
+  }
+
+  /// The term's result as the server sent it (isolated left to right, so "14.958 / 20" keeps
+  /// its order inside an Arabic line); the older gradebook's average as a percentage otherwise.
+  static String _value(GradeTrendPoint point) {
+    final shown = point.display?.shownText;
+    if (shown != null) return '\u2066$shown\u2069';
+    return '${_fmt(point.termAveragePercentage!)}%';
   }
 
   static String _fmt(double value) {

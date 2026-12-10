@@ -14,6 +14,8 @@
 /// are the ones documented in the API's `grading/schemas.ts` (`markSheetSchema`).
 library;
 
+import '../../../core/grading/grade_display.dart';
+
 /// Approval state of one period's mark sheet (a term, or the annual period).
 enum MarkSheetPeriodStatus {
   draft,
@@ -423,6 +425,7 @@ class RecordedMark {
     required this.remarks,
     required this.updatedAt,
     this.descriptorId,
+    this.display,
   });
 
   factory RecordedMark.fromJson(Map<String, Object?> json) => RecordedMark(
@@ -434,6 +437,7 @@ class RecordedMark {
     descriptorId: json['descriptor_id'] as String?,
     remarks: json['remarks'] as String?,
     updatedAt: json['updated_at']! as String,
+    display: gradeDisplayFromJson(json['display']),
   );
 
   final String id;
@@ -446,6 +450,10 @@ class RecordedMark {
   final String? descriptorId;
   final String? remarks;
   final String updatedAt;
+
+  /// The mark ready to show (raw out of the assessment, the setup's letter, pass/fail against the
+  /// subject's pass mark); null from an older server.
+  final GradeDisplay? display;
 }
 
 /// The engine's live calculation for one student. [percentage] is set only when [isComplete];
@@ -459,6 +467,7 @@ class MarkPreview {
     required this.passed,
     required this.missingAssessmentIds,
     required this.termPercentages,
+    this.display,
   });
 
   factory MarkPreview.fromJson(Map<String, Object?> json) => MarkPreview(
@@ -467,6 +476,7 @@ class MarkPreview {
     provisionalPercentage: _num(json['provisional_percentage']),
     gradeLabel: json['grade_label'] as String?,
     passed: json['passed'] as bool?,
+    display: gradeDisplayFromJson(json['display']),
     missingAssessmentIds: [
       for (final id
           in (json['missing_assessment_ids'] as List<Object?>?) ??
@@ -479,6 +489,7 @@ class MarkPreview {
           termId: term['term_id'] as String?,
           percentage: _num(term['percentage']),
           incomplete: term['incomplete'] as bool? ?? false,
+          display: gradeDisplayFromJson(term['display']),
         ),
     ],
   );
@@ -489,8 +500,23 @@ class MarkPreview {
   final String? gradeLabel;
   final bool? passed;
   final List<String> missingAssessmentIds;
-  final List<({String? termId, double? percentage, bool incomplete})>
+
+  /// Each term's share of the result; [display] is that term's grade ready to show (null from an
+  /// older server).
+  final List<
+    ({
+      String? termId,
+      double? percentage,
+      bool incomplete,
+      GradeDisplay? display,
+    })
+  >
   termPercentages;
+
+  /// The subject result ready to show, in the grade's result format: provisional (no pass/fail)
+  /// while incomplete. Null from an older server, when [percentage] / [provisionalPercentage]
+  /// are shown instead.
+  final GradeDisplay? display;
 }
 
 class MarkSheetStudent {

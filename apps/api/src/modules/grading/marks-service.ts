@@ -15,6 +15,14 @@ import {
 } from "./access";
 import { descriptorViews } from "./descriptor-service";
 import {
+  contextFromLoaded,
+  effectiveMarkDisplay,
+  livePeriodDisplay,
+  liveSubjectDisplay,
+  loadSubjectDisplayContexts,
+  markDisplayFor,
+} from "./display-service";
+import {
   effectiveSubjects,
   loadConfigDetail,
   loadMarks,
@@ -30,6 +38,7 @@ import {
 
 import type { GradingConfigStatus, SectionSubjectAccess } from "./access";
 import type { DescriptorView } from "./descriptor-service";
+import type { SubjectDisplayContext } from "./display-service";
 import type {
   EffectiveSubject,
   LoadedConfig,
@@ -37,7 +46,12 @@ import type {
   RosterStudent,
   SectionRow,
 } from "./engine-config";
-import type { MarkStatus, SubjectGradingConfig, SubjectResult } from "@studafy/grading-engine";
+import type {
+  GradeDisplay,
+  MarkStatus,
+  SubjectGradingConfig,
+  SubjectResult,
+} from "@studafy/grading-engine";
 import type { TransactionSql } from "postgres";
 
 // ---------------------------------------------------------------------------
@@ -174,16 +188,25 @@ export interface MarkSheetView {
       descriptor_id: string | null;
       remarks: string | null;
       updated_at: string;
+      /** The mark ready to show under the subject's academic setup. */
+      display: GradeDisplay;
     }[];
     /** Engine preview. `percentage` only when complete; `provisional_percentage` otherwise. */
     preview: {
+      /** The preview ready to show, in the grade's result format (provisional while incomplete). */
+      display?: GradeDisplay;
       status: "complete" | "incomplete";
       percentage: number | null;
       provisional_percentage: number | null;
       grade_label: string | null;
       passed: boolean | null;
       missing_assessment_ids: string[];
-      terms: { term_id: string | null; percentage: number | null; incomplete: boolean }[];
+      terms: {
+        term_id: string | null;
+        percentage: number | null;
+        incomplete: boolean;
+        display?: GradeDisplay;
+      }[];
     } | null;
   }[];
 }
@@ -485,8 +508,10 @@ function releaseView(release: AssessmentReleaseRow | undefined, sheet: MarkSheet
 
 export function previewOf(
   result: SubjectResult,
+  context?: SubjectDisplayContext,
 ): NonNullable<MarkSheetView["students"][number]["preview"]> {
   return {
+    ...(context ? { display: liveSubjectDisplay(context, result) } : {}),
     status: result.status,
     percentage: result.percentage,
     provisional_percentage:
@@ -500,6 +525,7 @@ export function previewOf(
       term_id: term.termId,
       percentage: term.percentage,
       incomplete: term.incomplete,
+      ...(context ? { display: livePeriodDisplay(context, term) } : {}),
     })),
   };
 }
@@ -528,6 +554,17 @@ export async function getMarkSheet(
   const releases = await loadReleases(tx, schoolId, sectionId, subjectId);
   const enrolled = roster.filter((student) => student.status === "enrolled");
   const engineAssessments = new Map(engine.assessments.map((a) => [a.id, a]));
+  const display = contextFromLoaded(
+    loaded,
+    await requireProgram(tx, schoolId, section.academic_year_id, section.grade_level_id),
+  );
+  const categoryKind = new Map(loaded.categories.map((category) => [category.id, category.kind]));
+  const assessmentById = new Map(
+    visibleAssessments.map((assessment) => [assessment.id, assessment]),
+  );
+  const descriptorById = new Map(
+    loaded.descriptors.map((descriptor) => [descriptor.id, descriptor]),
+  );
 
   return {
     section: {
@@ -628,11 +665,27 @@ export async function getMarkSheet(
           descriptor_id: mark.descriptor_id,
           remarks: mark.remarks,
           updated_at: mark.updated_at.toISOString(),
+          display: markDisplayFor(display, {
+            status: mark.status,
+            score: mark.score === null ? null : Number(mark.score),
+            maxMarks: Number(assessmentById.get(mark.assessment_id)?.max_marks ?? 0),
+            categoryKind:
+              categoryKind.get(assessmentById.get(mark.assessment_id)?.category_id ?? "") ?? "",
+            descriptorLabel: mark.descriptor_id
+              ? (descriptorById.get(mark.descriptor_id)?.label ?? null)
+              : null,
+            descriptorNotAchieved: mark.descriptor_id
+              ? (descriptorById.get(mark.descriptor_id)?.notAchieved ?? null)
+              : null,
+          }),
         })),
         preview:
           student.status === "exempt"
             ? null
-            : previewOf(calculateSubjectResult(engine, toMarkInputs(counted, student.student_id))),
+            : previewOf(
+                calculateSubjectResult(engine, toMarkInputs(counted, student.student_id)),
+                display,
+              ),
       };
     }),
   };
@@ -1592,6 +1645,8 @@ export interface ReleasedMarkAttempt {
   score: number | null;
   /** Descriptive subjects: the chosen descriptor of a graded mark. */
   descriptor_label: string | null;
+  /** This attempt ready to show, under the subject's academic setup. */
+  display: GradeDisplay;
 }
 
 export interface ReleasedAssessment {
@@ -1602,6 +1657,8 @@ export interface ReleasedAssessment {
   /** When this assessment's marks reached the family: its own approval or its period sheet's. */
   released_at: string;
   attempts: ReleasedMarkAttempt[];
+  /** The attempt that counts under the subject's retake policy, ready to show. */
+  display: GradeDisplay;
 }
 
 export interface ReleasedCategory {
@@ -1674,6 +1731,8 @@ export async function listReleasedStudentMarks(
       status: MarkStatus;
       score: string | null;
       descriptor_label: string | null;
+      descriptor_not_achieved: boolean | null;
+      config_id: string;
     }[]
   >`
     SELECT year.id AS academic_year_id, year.name AS academic_year_name,
@@ -1684,7 +1743,8 @@ export async function listReleasedStudentMarks(
            category.id AS category_id, category.name AS category_name, category.kind AS category_kind,
            assessment.id AS assessment_id, assessment.name AS assessment_name, assessment.max_marks,
            assessment.assessment_date::text AS assessment_date,
-           mark.attempt, mark.status, mark.score, descriptor.label AS descriptor_label
+           mark.attempt, mark.status, mark.score, descriptor.label AS descriptor_label,
+           descriptor.not_achieved AS descriptor_not_achieved, config.id AS config_id
     FROM app.student_marks AS mark
     LEFT JOIN app.grade_program_descriptors AS descriptor
       ON descriptor.id = mark.descriptor_id AND descriptor.school_id = mark.school_id
@@ -1723,11 +1783,24 @@ export async function listReleasedStudentMarks(
              category.sort_order, category.name, assessment.sort_order, assessment.name, mark.attempt
   `;
 
+  const contexts = await loadSubjectDisplayContexts(
+    tx,
+    schoolId,
+    rows.map((row) => row.config_id),
+  );
   const periods: ReleasedPeriod[] = [];
   const periodByKey = new Map<string, ReleasedPeriod>();
   const subjectByKey = new Map<string, ReleasedSubject>();
   const categoryByKey = new Map<string, ReleasedCategory>();
   const assessmentByKey = new Map<string, ReleasedAssessment>();
+  const attemptsByAssessment = new Map<
+    string,
+    {
+      context: SubjectDisplayContext;
+      kind: string;
+      attempts: Parameters<typeof effectiveMarkDisplay>[2][number][];
+    }
+  >();
   for (const row of rows) {
     const periodKey = `${row.academic_year_id}:${row.term_id ?? "annual"}`;
     let period = periodByKey.get(periodKey);
@@ -1769,6 +1842,7 @@ export async function listReleasedStudentMarks(
       categoryByKey.set(categoryKey, category);
       subject.categories.push(category);
     }
+    const context = contexts.get(row.config_id)!;
     let assessment = assessmentByKey.get(row.assessment_id);
     if (!assessment) {
       assessment = {
@@ -1778,16 +1852,51 @@ export async function listReleasedStudentMarks(
         assessment_date: row.assessment_date,
         released_at: row.released_at.toISOString(),
         attempts: [],
+        display: undefined as unknown as GradeDisplay,
       };
       assessmentByKey.set(row.assessment_id, assessment);
       category.assessments.push(assessment);
+      attemptsByAssessment.set(row.assessment_id, {
+        context,
+        kind: row.category_kind,
+        attempts: [],
+      });
     }
+    const score = row.score === null ? null : Number(row.score);
     assessment.attempts.push({
       attempt: row.attempt,
       status: row.status,
-      score: row.score === null ? null : Number(row.score),
+      score,
       descriptor_label: row.descriptor_label,
+      display: markDisplayFor(context, {
+        status: row.status,
+        score,
+        maxMarks: assessment.max_marks,
+        categoryKind: row.category_kind,
+        descriptorLabel: row.descriptor_label,
+        descriptorNotAchieved: row.descriptor_not_achieved,
+      }),
     });
+    attemptsByAssessment.get(row.assessment_id)!.attempts.push({
+      attempt: row.attempt,
+      status: row.status,
+      score,
+      descriptorLabel: row.descriptor_label,
+      descriptorNotAchieved: row.descriptor_not_achieved,
+    });
+  }
+  for (const assessment of assessmentByKey.values()) {
+    const { context, kind, attempts } = attemptsByAssessment.get(assessment.assessment_id)!;
+    assessment.display = effectiveMarkDisplay(
+      context,
+      {
+        id: assessment.assessment_id,
+        name: assessment.name,
+        maxMarks: assessment.max_marks,
+        categoryKind: kind,
+      },
+      attempts,
+    );
   }
   return periods;
 }

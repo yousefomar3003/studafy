@@ -1,10 +1,12 @@
 import 'package:drift/native.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studafy_mobile/src/core/localization/app_locales.dart';
 import 'package:studafy_mobile/src/core/offline/offline_database.dart';
 import 'package:studafy_mobile/src/core/offline/offline_providers.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/messaging/application/messaging_providers.dart';
 import 'package:studafy_mobile/src/features/messaging/domain/messaging.dart';
@@ -14,6 +16,7 @@ import 'package:studafy_mobile/src/features/teacher/application/student_overview
 import 'package:studafy_mobile/src/features/teacher/domain/student_overview.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/teacher_student_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
 import '../../messaging/support.dart';
@@ -145,6 +148,7 @@ Future<void> _pump(
   required Map<String, Object?> overview,
   FakeMessagingClient? client,
   List<String> roles = const ['INSTRUCTOR'],
+  Locale locale = AppLocales.fallback,
 }) async {
   await tester.pumpWidget(
     wrapWithLocalization(
@@ -176,10 +180,36 @@ Future<void> _pump(
           ),
         ),
       ),
+      startLocale: locale,
     ),
   );
   await tester.pumpAndSettle();
 }
+
+/// [_outOf20] as a plan item 12 server sends it: a `display` on the result, the term and each
+/// assessment, from the setup conformance school.
+Map<String, Object?> _withDisplays({
+  Map<String, Object?>? result,
+  Map<String, Object?>? term,
+  Map<String, Object?>? firstMark,
+}) => {
+  ..._outOf20,
+  'display': result ?? amalOverallT1Json,
+  'term_display': term ?? amalMathT1Json,
+  'assessments': [
+    {
+      ...(_outOf20['assessments']! as List<Object?>)[0]!
+          as Map<String, Object?>,
+      'display': firstMark ?? amalQuizMarkJson,
+    },
+    (_outOf20['assessments']! as List<Object?>)[1],
+  ],
+};
+
+AppStatusPill _pillWith(WidgetTester tester, String text) =>
+    tester.widget<AppStatusPill>(
+      find.ancestor(of: find.text(text), matching: find.byType(AppStatusPill)),
+    );
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) => tester
     .scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
@@ -213,6 +243,85 @@ void main() {
       expect(find.text('This subject, this term'), findsOneWidget);
     },
   );
+
+  group('with the server display (setup conformance)', () {
+    testWidgets('shows the result, term and marks exactly as sent', (
+      tester,
+    ) async {
+      await _pump(tester, overview: _overviewJson(marks: _withDisplays()));
+
+      expect(find.text('14.958 / 20'), findsOneWidget);
+      expect(find.text('Merit'), findsOneWidget);
+      expect(_pillWith(tester, 'Passing').tone, AppTone.success);
+      // Not the device's own formatting of display_value or the old letter.
+      expect(find.text('17 out of 20'), findsNothing);
+      expect(find.text('B'), findsNothing);
+
+      expect(find.text('This term'), findsOneWidget);
+      expect(find.text('15.5 / 20'), findsOneWidget);
+      expect(find.text('17 / 20'), findsOneWidget);
+      expect(find.text('Distinction'), findsOneWidget);
+      expect(find.text('85 / 100'), findsNothing);
+      // An assessment without a display keeps the old wording.
+      expect(find.text('Not marked'), findsOneWidget);
+    });
+
+    testWidgets('a failing result and mark are red', (tester) async {
+      await _pump(
+        tester,
+        overview: _overviewJson(
+          marks: _withDisplays(
+            result: badrOverallT1Json,
+            firstMark: badrExamMarkJson,
+          ),
+        ),
+      );
+
+      expect(find.text('11.843 / 20'), findsOneWidget);
+      expect(_pillWith(tester, 'Not passing').tone, AppTone.danger);
+      expect(_pillWith(tester, '23 / 40').tone, AppTone.danger);
+    });
+
+    testWidgets('a provisional result is marked so far', (tester) async {
+      await _pump(
+        tester,
+        overview: _overviewJson(
+          marks: _withDisplays(result: amalMathProvisionalJson),
+        ),
+      );
+
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('So far'), findsOneWidget);
+      expect(find.text('Passing'), findsNothing);
+    });
+
+    testWidgets('Arabic: right to left, the number stays left to right', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        overview: _overviewJson(
+          marks: _withDisplays(term: amalMathProvisionalJson),
+        ),
+        locale: const Locale('ar'),
+      );
+
+      expect(
+        Directionality.of(tester.element(find.text('هذا الفصل'))),
+        TextDirection.rtl,
+      );
+      expect(
+        tester.widget<Text>(find.text('14.958 / 20')).textDirection,
+        TextDirection.ltr,
+      );
+      expect(
+        Directionality.of(tester.element(find.text('16.625 / 20'))),
+        TextDirection.ltr,
+      );
+      expect(find.text('حتى الآن'), findsOneWidget);
+      expect(find.text('ناجح'), findsOneWidget);
+    });
+  });
 
   testWidgets('a GPA grade shows GPA', (tester) async {
     await _pump(

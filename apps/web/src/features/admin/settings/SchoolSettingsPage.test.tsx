@@ -13,8 +13,9 @@ import type { ComponentType } from "react";
 /**
  * Interaction coverage for the settings hub: each section loads its current value, saves a change
  * through its own `PATCH`, and reflects the response back into the field — the acceptance criterion
- * ("each setting persists and reflects") exercised directly rather than only via e2e. Grading scheme
- * and the discipline-visibility toggle additionally confirm the destructive-change dialog fires.
+ * ("each setting persists and reflects") exercised directly rather than only via e2e. The
+ * discipline-visibility toggle additionally confirms the destructive-change dialog fires. Grading
+ * is not a school setting any more: a note points to Academic setup.
  */
 
 const USER_ID = "user-1";
@@ -558,34 +559,19 @@ describe("SchoolSettingsPage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  test("grading scheme no longer offers GPA", async () => {
+  test("grading is not a school setting: a note points to Academic setup instead", async () => {
     await renderAsOrgAdmin(await loadPage());
 
-    fireEvent.click(await screen.findByRole("combobox", { name: "Grading scheme" }));
-    expect(screen.queryByRole("option", { name: /GPA/ })).toBeNull();
-    expect(screen.getByRole("option", { name: "Percentage (0-100%)" })).toBeTruthy();
-  });
-
-  test("grading scheme change asks for confirmation before saving", async () => {
-    await renderAsOrgAdmin(await loadPage());
-
-    fireEvent.click(await screen.findByRole("combobox", { name: "Grading scheme" }));
-    fireEvent.click(screen.getByRole("option", { name: "Percentage (0-100%)" }));
-
-    const gradingCard = screen.getByRole("region", { name: "Grading scheme" });
-    fireEvent.click(within(gradingCard).getByRole("button", { name: "Save changes" }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Change grading scheme?" });
-    expect(patchMock).not.toHaveBeenCalled();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save anyway" }));
-
-    await waitFor(() => {
-      expect(patchMock).toHaveBeenCalledWith(
-        "/api/schools/current/settings",
-        expect.objectContaining({ body: { grading_scheme: "percentage" } }),
-      );
-    });
+    const note = await screen.findByRole("region", { name: "Grades and letters" });
+    expect(
+      within(note).getByText("Grades, letters and pass marks are set in Academic setup."),
+    ).toBeTruthy();
+    expect(
+      within(note).getByRole("link", { name: "Open Academic setup" }).getAttribute("href"),
+    ).toBe("/portal/principal/academic-setup");
+    expect(within(note).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Grading scheme" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Grading scheme" })).toBeNull();
   });
 
   test("toggling parent discipline visibility asks for confirmation before saving", async () => {

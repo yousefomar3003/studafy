@@ -33,13 +33,15 @@ class FakeReleasedMarksClient implements ReleasedMarksClient {
 /// own — the "First month" exam — and the term's mark sheet was never submitted: one term, one
 /// subject not yet period-approved, no `approved_at`, one assessment with its `released_at`.
 /// Field for field what `released-marks-single-assessment.integration.test.ts` reads from the
-/// real route.
+/// real route. [display], when given, is sent on the assessment and its attempt as a server from
+/// plan item 12 does.
 List<Map<String, Object?>> singleReleasedExamPeriods({
   required DateTime releasedAt,
   String subject = 'Mathematics',
   String assessment = 'First month',
   num score = 17.5,
   num maxMarks = 20,
+  Map<String, Object?>? display,
 }) => [
   {
     'academic_year_id': 'year-1',
@@ -65,12 +67,14 @@ List<Map<String, Object?>> singleReleasedExamPeriods({
                 'max_marks': maxMarks,
                 'assessment_date': '2026-11-01',
                 'released_at': releasedAt.toUtc().toIso8601String(),
+                'display': ?display,
                 'attempts': [
                   {
                     'attempt': 1,
                     'status': 'graded',
                     'score': score,
                     'descriptor_label': null,
+                    'display': ?display,
                   },
                 ],
               },
