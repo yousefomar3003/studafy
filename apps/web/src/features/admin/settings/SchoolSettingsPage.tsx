@@ -8,7 +8,6 @@ import { useTranslation } from "../../../lib/i18n";
 
 import { AttendanceAlertsSection } from "./AttendanceAlertsSection";
 import { ExamStructureSection } from "./ExamStructureSection";
-import { GradingSchemeSection } from "./GradingSchemeSection";
 import { LocaleTimezoneSection } from "./LocaleTimezoneSection";
 import { ParentAppSection } from "./ParentAppSection";
 import { ProfileSection } from "./ProfileSection";
@@ -45,7 +44,21 @@ export default function SchoolSettingsPage() {
       <div className="settings-page__grid">
         <ProfileSection />
         <LocaleTimezoneSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
-        <GradingSchemeSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        {/* Grades, letters and pass marks follow each grade's academic setup. The old school-wide
+            grading scheme setting no longer changes anything, so it is not offered here. */}
+        <Card as="section" aria-labelledby="settings-grades-note-heading">
+          <Card.Header>
+            <h2 id="settings-grades-note-heading">{t("adminSchool.settings.gradesNote.title")}</h2>
+          </Card.Header>
+          <Card.Body>
+            <p>{t("adminSchool.settings.gradesNote.body")}</p>
+            {permissions.has(PERMISSIONS.ACADEMIC_CONFIG_READ) ? (
+              <Link to="/portal/principal/academic-setup">
+                {t("adminSchool.settings.gradesNote.link")}
+              </Link>
+            ) : null}
+          </Card.Body>
+        </Card>
         <ExamStructureSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <AttendanceAlertsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <ParentAppSection settings={settingsQuery.data} loading={settingsQuery.isPending} />

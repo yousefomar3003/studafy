@@ -685,7 +685,9 @@
   },
   "grades": {
     "title": "Grades",
-    "description": "Each class's gradebook for the term: scores per assessment, every student's weighted average, and where their grades are in the approval workflow.",
+    "description": "Each class's gradebook for the term: scores per assessment, and where their grades are in the approval workflow.",
+    "officialResults": "Averages, letters and pass or fail come from the academic setup.",
+    "officialResultsLink": "See the official results",
     "caption": "Gradebook for {{class}}",
     "empty": "No grades have been entered for this class yet.",
     "error": "Unable to load this class's gradebook.",
@@ -693,7 +695,6 @@
     "reviewPending_other": "Review {{count}} pending submissions →",
     "columns": {
       "student": "Student",
-      "average": "Average",
       "status": "Status"
     },
     "status": {

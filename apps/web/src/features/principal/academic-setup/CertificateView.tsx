@@ -8,10 +8,16 @@ import {
   CourseLevel,
   CreditsEarned,
   DocumentRankFact,
+  GradeStatusText,
+  GradeValue,
+  gradeLetter,
   Num,
   Percent,
   QueryState,
+  readyGrade,
   ResultValue,
+  SubjectMarks,
+  SubjectPercentage,
   WeightedGpa,
 } from "./components";
 import { setupHref } from "./context";
@@ -177,33 +183,39 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
                 {name(subject.name, subject.name_ar)}
                 <CourseLevel level={subject.course_level} />
               </th>
-              {termColumns.map((column) => (
-                <td key={column.term_id}>
-                  <Percent
-                    value={
-                      subject.terms.find((term) => term.term_id === column.term_id)?.percentage
-                    }
+              {termColumns.map((column) => {
+                const term = subject.terms.find((entry) => entry.term_id === column.term_id);
+                const termGrade = readyGrade(term?.display);
+                return (
+                  <td key={column.term_id}>
+                    {termGrade ? (
+                      <GradeValue display={termGrade} />
+                    ) : (
+                      <Percent value={term?.percentage} />
+                    )}
+                  </td>
+                );
+              })}
+              <td>
+                {subject.exempt || subject.descriptive ? (
+                  "—"
+                ) : (
+                  <SubjectMarks
+                    display={subject.display}
+                    obtained={subject.marks_obtained}
+                    max={subject.max_marks}
                   />
-                </td>
-              ))}
-              <td>
-                {subject.exempt || subject.descriptive ? (
-                  "—"
-                ) : (
-                  <>
-                    <Num value={subject.marks_obtained} /> / <Num value={subject.max_marks} />
-                  </>
                 )}
               </td>
               <td>
                 {subject.exempt || subject.descriptive ? (
                   "—"
                 ) : (
-                  <Percent value={subject.percentage} />
+                  <SubjectPercentage display={subject.display} percentage={subject.percentage} />
                 )}
               </td>
               <td>
-                {subject.grade_label ?? "—"}
+                {gradeLetter(subject.display, subject.grade_label)}
                 <WeightedGpa value={subject.weighted_gpa_points} />
               </td>
               {hasCredits ? (
@@ -212,13 +224,7 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
                 </td>
               ) : null}
               <td>
-                {subject.exempt
-                  ? t("academicGrading.certificate.exempt")
-                  : subject.passed === null
-                    ? "—"
-                    : subject.passed
-                      ? t("academicGrading.certificate.pass")
-                      : t("academicGrading.certificate.fail")}
+                <SubjectOutcome subject={subject} />
               </td>
             </tr>
           ))}
@@ -236,6 +242,7 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
               display={content.overall.display}
               percentage={content.overall.average_percentage}
               weightedGpa={content.overall.weighted_gpa}
+              grade={content.overall.display}
             />
           </dd>
         </div>
@@ -274,7 +281,7 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
         </div>
         <div>
           <dt>{t("academicGrading.certificate.overallGrade")}</dt>
-          <dd>{content.overall.grade_label ?? "—"}</dd>
+          <dd>{gradeLetter(content.overall.display, content.overall.grade_label)}</dd>
         </div>
         <div>
           <dt>{t("academicGrading.certificate.failedSubjects")}</dt>
@@ -323,6 +330,22 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
         </div>
       </footer>
     </article>
+  );
+}
+
+/** A subject's pass/fail: the API's `display.status` when it sent one, else its `passed` flag. */
+function SubjectOutcome({ subject }: { subject: CertificateContent["subjects"][number] }) {
+  const { label: t } = useDocumentText();
+  if (subject.exempt) return <>{t("academicGrading.certificate.exempt")}</>;
+  const status = readyGrade(subject.display)?.status;
+  if (status) return <GradeStatusText status={status} />;
+  if (subject.passed === null) return <>—</>;
+  return (
+    <>
+      {subject.passed
+        ? t("academicGrading.certificate.pass")
+        : t("academicGrading.certificate.fail")}
+    </>
   );
 }
 

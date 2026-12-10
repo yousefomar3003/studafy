@@ -3,9 +3,11 @@ import { useId, useState } from "react";
 
 import { useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
 
+import { useDocumentText } from "./document-language";
 import { problemMessage } from "./errors";
 
 import type { ClassRank, DocumentClassRank, GradingStatus, SubjectSource } from "./queries";
+import type { components } from "@studafy/api-client";
 import type { FormEvent, ReactNode } from "react";
 
 export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger" | "override";
@@ -164,6 +166,163 @@ export function WeightSlider({
   );
 }
 
+type GradeDisplay = components["schemas"]["GradeDisplay"];
+export type GradeStatus = GradeDisplay["status"];
+
+/**
+ * The parts of the API's `GradeDisplay` a screen shows: a mark or result already formatted,
+ * rounded, lettered and judged by the academic setup. A document's overall result
+ * (`DocumentResultDisplay`) carries them only when issued from plan item 12 on, so each may be
+ * missing there.
+ */
+export interface GradeDisplayFields {
+  format?: GradeDisplay["format"] | null;
+  text?: string | null;
+  percentage_text?: string | null;
+  label?: string | null;
+  status?: GradeStatus;
+  provisional?: boolean;
+  tone?: GradeDisplay["tone"];
+}
+
+/** A `GradeDisplay` the API sent with its text: render it, never recompute it. */
+export type ReadyGrade = GradeDisplayFields & { text: string | null };
+
+/**
+ * The ready-to-show grade, or undefined when the response has none (an older response or
+ * document): the caller then keeps its own rendering of the raw numbers.
+ */
+export function readyGrade(display: GradeDisplayFields | null | undefined): ReadyGrade | undefined {
+  if (!display || display.text === undefined) return undefined;
+  return display as ReadyGrade;
+}
+
+/** Statuses a reader must not miss when the value's colour is all that sets them apart. */
+const NOTED_STATUSES: ReadonlySet<GradeStatus> = new Set([
+  "fail",
+  "supplementary",
+  "incomplete",
+  "absent",
+]);
+
+/**
+ * A grade exactly as the API wrote it (`display.text`: "14.958 / 20", "74.791%", "Excellent"),
+ * coloured by `display.tone` (failing is the danger colour), with the percentage beside a result
+ * in another format, and "so far" while it is provisional. No rounding, letter or colour is chosen
+ * here.
+ */
+export function GradeValue({
+  display,
+  withPercentage = false,
+}: {
+  display: ReadyGrade;
+  /** Show `percentage_text` in brackets after a value that is not itself a percentage. */
+  withPercentage?: boolean;
+}) {
+  // A document (certificate, transcript) prints these in its own language.
+  const { label: t } = useDocumentText();
+  const tone = display.tone ?? "neutral";
+  const showPercentage =
+    withPercentage &&
+    display.text !== null &&
+    Boolean(display.percentage_text) &&
+    display.format !== "percentage" &&
+    display.format !== "descriptor";
+  return (
+    <span className={`ag-grade ag-grade--${tone}`} data-tone={tone}>
+      <bdi>{display.text ?? "—"}</bdi>
+      {showPercentage ? (
+        <>
+          {" "}
+          <small className="ag-result-percentage">
+            (<bdi>{display.percentage_text}</bdi>)
+          </small>
+        </>
+      ) : null}
+      {display.status && NOTED_STATUSES.has(display.status) ? (
+        <span className="sf-visually-hidden">
+          {" "}
+          ({t(`academicGrading.gradeDisplay.status.${display.status}`)})
+        </span>
+      ) : null}
+      {display.provisional ? (
+        <>
+          {" "}
+          <small className="ag-grade__provisional">{t("academicGrading.gradeDisplay.soFar")}</small>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** The setup's letter or band (`display.label`) when the API sent a display; else the old label. */
+export function gradeLetter(
+  display: GradeDisplayFields | null | undefined,
+  fallback: string | null | undefined,
+): string {
+  const grade = readyGrade(display);
+  return (grade ? grade.label : fallback) ?? "—";
+}
+
+/**
+ * A subject's "Marks" cell on a certificate or transcript: its result in the grade's format as the
+ * API wrote it ("15.5 / 20"), or the raw marks when there is no display. A percentage-format
+ * result is shown in the percentage cell instead, so it is not printed twice.
+ */
+export function SubjectMarks({
+  display,
+  obtained,
+  max,
+}: {
+  display: GradeDisplayFields | null | undefined;
+  obtained: number | null;
+  max: number;
+}) {
+  const ready = readyGrade(display);
+  if (ready && ready.format !== "percentage") return <GradeValue display={ready} />;
+  return (
+    <>
+      <Num value={obtained} /> / <Num value={max} />
+    </>
+  );
+}
+
+/** A subject's "Percentage" cell: the API's `percentage_text`, or the raw percentage without one. */
+export function SubjectPercentage({
+  display,
+  percentage,
+}: {
+  display: GradeDisplayFields | null | undefined;
+  percentage: number | null | undefined;
+}) {
+  const ready = readyGrade(display);
+  if (!ready) return <Percent value={percentage} />;
+  if (ready.format === "percentage") return <GradeValue display={ready} />;
+  return <bdi>{ready.percentage_text ?? "—"}</bdi>;
+}
+
+/**
+ * An average that is not one finalized result (a transcript's cumulative average): the API's
+ * display in the grade's format with its percentage, or the raw percentage without one.
+ */
+export function AverageValue({
+  display,
+  percentage,
+}: {
+  display: GradeDisplayFields | null | undefined;
+  percentage: number | null | undefined;
+}) {
+  const ready = readyGrade(display);
+  return ready ? <GradeValue display={ready} withPercentage /> : <Percent value={percentage} />;
+}
+
+/** A grade's pass/fail as the API decided it (`display.status`), in words. */
+export function GradeStatusText({ status }: { status: GradeStatus }) {
+  const { label: t } = useDocumentText();
+  if (status === "none") return <>—</>;
+  return <>{t(`academicGrading.gradeDisplay.status.${status}`)}</>;
+}
+
 /** A final result as the grade shows it (see the API's ResultDisplay). */
 export interface ResultDisplayValue {
   format: "percentage" | "out_of" | "gpa" | "points_total";
@@ -173,20 +332,33 @@ export interface ResultDisplayValue {
 
 /**
  * A final result in the grade's chosen format, with the percentage beside it: "16.5 / 20 (82.5%)",
- * "GPA 3.4 / 4 (85%)". Results with no format (or a percentage format) show the percentage alone.
+ * "GPA 3.4 / 4 (85%)". With the API's `grade` (GradeDisplay) its text is shown as sent; without one
+ * (older responses), results with no format (or a percentage format) show the percentage alone.
  */
 export function ResultValue({
   display,
   percentage,
   weightedGpa,
+  grade,
 }: {
   display: ResultDisplayValue | null | undefined;
   percentage: number | null | undefined;
   /** The weighted GPA beside a GPA (Honors/AP boosts); absent on older results. */
   weightedGpa?: number | null;
+  /** The ready-to-show result; when present it replaces the formatting below. */
+  grade?: GradeDisplayFields | null;
 }) {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
+  const ready = readyGrade(grade);
+  if (ready) {
+    return (
+      <>
+        <GradeValue display={ready} withPercentage />
+        {ready.format === "gpa" && ready.text !== null ? <WeightedGpa value={weightedGpa} /> : null}
+      </>
+    );
+  }
   if (!display || display.format === "percentage") return <Percent value={percentage} />;
   const value =
     display.value === null ? null : formatNumber(display.value, { maximumFractionDigits: 2 });

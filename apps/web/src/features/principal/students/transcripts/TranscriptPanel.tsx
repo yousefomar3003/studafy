@@ -6,10 +6,10 @@ import { Link } from "react-router-dom";
 import { usePermissions } from "../../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../../lib/i18n";
 import {
+  AverageValue,
   Badge,
   CreditsEarned,
   Num,
-  Percent,
   ReasonModal,
   WeightedGpa,
 } from "../../academic-setup/components";
@@ -141,7 +141,10 @@ export function TranscriptPanel({ studentId }: { studentId: string }) {
                   <div>
                     <dt>{t("academicGrading.transcript.cumulativeAverage")}</dt>
                     <dd>
-                      <Percent value={readiness.data.cumulative.average_percentage} />
+                      <AverageValue
+                        display={readiness.data.cumulative.display}
+                        percentage={readiness.data.cumulative.average_percentage}
+                      />
                     </dd>
                   </div>
                   <div>
