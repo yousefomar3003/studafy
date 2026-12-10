@@ -158,7 +158,7 @@ describe("setup reminders", () => {
       email: principal.email,
       locale: "en",
       doneCount: 0,
-      totalCount: 10,
+      totalCount: 11,
       nextStepId: "school_profile",
       unsubscribeToken: row!.unsubscribe_token,
     });
@@ -197,9 +197,9 @@ describe("setup reminders", () => {
     const result = await run(schoolId, new Date(now.getTime() + DAY));
     expect(result).toMatchObject({ eligible: 1, sent: 1 });
     const [event] = await events(schoolId);
-    // 10 school admin steps + 4 finance steps (Student AI billing does not apply here). The
+    // 11 school admin steps + 4 finance steps (Student AI billing does not apply here). The
     // FINANCE role itself ticks the school admin's "finance_access" step.
-    expect(event).toMatchObject({ totalCount: 14, doneCount: 1, nextStepId: "school_profile" });
+    expect(event).toMatchObject({ totalCount: 15, doneCount: 1, nextStepId: "school_profile" });
   });
 
   jobTest("waits while the person made progress in the last 48 hours", async () => {
@@ -229,7 +229,7 @@ describe("setup reminders", () => {
     // 48 hours after the progress, the reminder goes out, counting the skipped step as finished.
     const later = await run(schoolId, new Date(now.getTime() + 3 * DAY));
     expect(later.sent).toBe(1);
-    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 10 });
+    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 11 });
   });
 
   jobTest("stops once the person's checklist is complete", async () => {

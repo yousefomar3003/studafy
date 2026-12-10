@@ -50,13 +50,15 @@ describe("SetupProgressBanner", () => {
     current = progressFixture(["ORG_ADMIN"], {
       school_profile: "done",
       academic_year: "done",
+      attendance_settings: "done",
       grades_sections: "done",
       finance_access: "skipped",
     });
     await renderBanner(["ORG_ADMIN"]);
 
     const banner = await screen.findByRole("region", { name: "Setup progress" });
-    expect(banner.textContent).toContain("Setup 40% done");
+    // 5 of the school admin's 11 steps are done or not needed.
+    expect(banner.textContent).toContain("Setup 45% done");
     expect(screen.getByRole("link", { name: "Continue" }).getAttribute("href")).toBe(
       "/portal/setup",
     );

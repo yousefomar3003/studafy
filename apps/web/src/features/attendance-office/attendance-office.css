@@ -60,6 +60,14 @@
   color: var(--color-muted-foreground);
 }
 
+/* A day the school is closed: no register can be taken. */
+.attendance-office__notice {
+  padding-block: var(--space-8);
+  padding-inline: var(--space-12);
+  border-inline-start: 4px solid var(--color-warning);
+  background: var(--color-muted);
+}
+
 /* Dashboard sections, student search and the at-risk marker. */
 .attendance-office__section {
   margin-block: var(--space-24);

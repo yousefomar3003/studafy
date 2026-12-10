@@ -208,6 +208,12 @@ async function seedFixture(
     `;
     const schoolId = school!.id;
     await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+    // Every day is a school day, so the fixtures' consecutive calendar days all count (only
+    // school days are evidence of absence since 000280; the default week is Sunday–Thursday).
+    await tx`
+      INSERT INTO app.school_settings (school_id, school_days)
+      VALUES (${schoolId}::uuid, '{1,2,3,4,5,6,7}'::smallint[])
+    `;
 
     const [studentUser] = await tx<{ id: string }[]>`
       INSERT INTO app.users (school_id, email, normalized_email, display_name, status)

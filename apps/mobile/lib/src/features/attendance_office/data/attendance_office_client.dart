@@ -10,6 +10,7 @@ import '../../../core/api/generated/models/attendance_session_status.dart';
 import '../../../core/api/generated/models/class.dart';
 import '../../../core/api/generated/models/term.dart';
 import '../domain/attendance_office.dart';
+import '../domain/daily_attendance.dart';
 
 /// Largest `records` array `POST /api/attendance/records/batch` accepts in one call.
 const int officeBatchSize = 50;
@@ -175,6 +176,201 @@ class AttendanceOfficeClient {
         'attendance_session_id': sessionId,
         'records': [for (final record in records) record.toJson()],
       },
+    );
+  }
+
+  // --- Daily attendance (000280) -------------------------------------------
+
+  /// `GET /api/attendance/settings`: the mode, per-grade overrides and whether closed days are
+  /// enforced, as in force today.
+  Future<AttendanceSettingsInfo> getSettings() async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/settings',
+    );
+    return AttendanceSettingsInfo.fromJson(response.data ?? const {});
+  }
+
+  /// `GET /api/attendance/calendar` for one day; null when the server returned no row for it.
+  Future<SchoolCalendarDay?> getCalendarDay(DateTime date) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/calendar',
+      queryParameters: {'start_date': ymd(date), 'end_date': ymd(date)},
+    );
+    for (final row in _list(response.data, 'days')) {
+      final day = SchoolCalendarDay.tryParse(row);
+      if (day != null && day.date == dateOnly(date)) return day;
+    }
+    return null;
+  }
+
+  /// `GET /api/attendance/daily-sections?date=`: the daily-mode sections the caller may take.
+  Future<DailySectionsDay> listDaySections(DateTime date) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/daily-sections',
+      queryParameters: {'date': ymd(date)},
+    );
+    return DailySectionsDay.fromJson(response.data ?? const {}, dateOnly(date));
+  }
+
+  /// Every section's grade (`GET /api/academics/sections`), keyed by section id.
+  Future<Map<String, SectionGrade>> listSectionGrades() async {
+    final rows = await fetchAllPages((limit, offset) async {
+      final response = await _dio.get<Map<String, Object?>>(
+        '/api/academics/sections',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
+      return (
+        rows: [
+          for (final row in _list(response.data, 'sections'))
+            ?SectionGrade.tryParse(row),
+        ],
+        total: _total(response.data),
+      );
+    });
+    return {for (final row in rows) row.sectionId: row};
+  }
+
+  /// The section's enrolled students, by name (`GET /api/attendance/sections/{id}/roster`).
+  Future<List<RosterStudent>> listSectionRoster(String sectionId) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/sections/$sectionId/roster',
+    );
+    return [
+      for (final row in _list(response.data, 'students'))
+        if (row['id'] is String)
+          (id: row['id']! as String, name: (row['name'] as String?) ?? ''),
+    ];
+  }
+
+  /// The section's register on [date], or null when none was opened.
+  Future<DailyRegister?> findDailyRegister({
+    required String sectionId,
+    required DateTime date,
+  }) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/daily-registers',
+      queryParameters: {'section_id': sectionId, 'session_date': ymd(date)},
+    );
+    for (final row in _list(response.data, 'registers')) {
+      final register = DailyRegister.tryParse(row);
+      if (register != null && register.sectionId == sectionId) return register;
+    }
+    return null;
+  }
+
+  /// Opens (or returns the existing) daily register for [sectionId] on [date].
+  Future<DailyRegister> openDailyRegister({
+    required String sectionId,
+    required DateTime date,
+  }) async {
+    final response = await _dio.post<Map<String, Object?>>(
+      '/api/attendance/daily-registers',
+      data: {'section_id': sectionId, 'session_date': ymd(date)},
+    );
+    return _register(response.data);
+  }
+
+  /// `PATCH /api/attendance/daily-registers/{id}` — `open` (from draft) or `submitted`.
+  Future<DailyRegister> updateDailyRegisterStatus(
+    String registerId,
+    String status,
+  ) async {
+    final response = await _dio.patch<Map<String, Object?>>(
+      '/api/attendance/daily-registers/$registerId',
+      data: {'status': status},
+    );
+    return _register(response.data);
+  }
+
+  Future<List<AttendanceRecord>> listDailyRegisterRecords(
+    String registerId,
+  ) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '/api/attendance/daily-registers/$registerId/records',
+    );
+    return [
+      for (final row in _list(response.data, 'records'))
+        AttendanceRecord.fromJson(row),
+    ];
+  }
+
+  /// Records up to [officeBatchSize] students on a daily register. A homeroom teacher re-posting
+  /// on the register's own school day updates existing records; later the server refuses.
+  Future<void> recordDailyRegister(
+    String registerId,
+    List<OfficeBatchItem> records,
+  ) async {
+    await _dio.post<Map<String, Object?>>(
+      '/api/attendance/daily-registers/$registerId/records',
+      data: {
+        'records': [for (final record in records) record.toJson()],
+      },
+    );
+  }
+}
+
+DailyRegister _register(Map<String, Object?>? body) {
+  final register = DailyRegister.tryParse(body);
+  if (register == null) {
+    throw const FormatException('The server returned no daily register.');
+  }
+  return register;
+}
+
+/// Saves a section's daily register in one go, like [submitOfficeRegister] for a class: open (or
+/// reuse) the day's register, move a draft to `open`, record [records] in batches, then submit.
+/// Every step is idempotent server-side. Returns the register id.
+Future<String> submitDailyRegister(
+  AttendanceOfficeClient client, {
+  required String sectionId,
+  required DateTime date,
+  required DailyRegister? existingRegister,
+  required List<OfficeBatchItem> records,
+}) async {
+  var register =
+      existingRegister ??
+      await client.openDailyRegister(sectionId: sectionId, date: date);
+
+  switch (register.status) {
+    case AttendanceSessionStatus.cancelled:
+      throw const RegisterCancelledException();
+    case AttendanceSessionStatus.submitted:
+    case AttendanceSessionStatus.locked:
+      return register.id;
+    case AttendanceSessionStatus.draft:
+      register = await client.updateDailyRegisterStatus(register.id, 'open');
+    case AttendanceSessionStatus.open:
+    case AttendanceSessionStatus.$unknown:
+      break;
+  }
+
+  final registerId = register.id;
+  await _inBatches(
+    records,
+    (batch) => client.recordDailyRegister(registerId, batch),
+  );
+  await client.updateDailyRegisterStatus(registerId, 'submitted');
+  return registerId;
+}
+
+/// A homeroom teacher's same-day edit of a submitted daily register: re-posts [records] (the
+/// changed students) in batches. The server updates them, or refuses once the day is over.
+Future<void> editDailyRegister(
+  AttendanceOfficeClient client, {
+  required String registerId,
+  required List<OfficeBatchItem> records,
+}) => _inBatches(
+  records,
+  (batch) => client.recordDailyRegister(registerId, batch),
+);
+
+Future<void> _inBatches(
+  List<OfficeBatchItem> records,
+  Future<void> Function(List<OfficeBatchItem> batch) send,
+) async {
+  for (var start = 0; start < records.length; start += officeBatchSize) {
+    await send(
+      records.sublist(start, math.min(start + officeBatchSize, records.length)),
     );
   }
 }

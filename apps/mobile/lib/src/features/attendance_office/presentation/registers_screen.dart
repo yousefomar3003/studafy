@@ -9,7 +9,9 @@ import '../../../design/widgets/today_date_hero.dart';
 import '../../student/presentation/widgets/status_pill.dart';
 import '../application/attendance_office_providers.dart';
 import '../domain/attendance_office.dart';
+import '../domain/daily_attendance.dart';
 import 'register_screen.dart';
+import 'section_register_screen.dart';
 
 /// The attendance officer's home tab: today's date and time, then every class in the term in
 /// view, with the state of its daily register on the chosen date (not started / in progress /
@@ -33,9 +35,11 @@ class _RegistersScreenState extends ConsumerState<RegistersScreen> {
     ref
       ..invalidate(officeTermSelectionProvider)
       ..invalidate(officeClassesProvider)
-      ..invalidate(dailySessionsProvider(date));
+      ..invalidate(dailySessionsProvider(date))
+      ..invalidate(attendanceSettingsProvider)
+      ..invalidate(attendanceDayProvider(date));
     try {
-      await ref.read(officeRegistersProvider.future);
+      await ref.read(officeDayProvider.future);
     } catch (_) {
       // The error state renders from the provider itself.
     }
@@ -45,7 +49,7 @@ class _RegistersScreenState extends ConsumerState<RegistersScreen> {
   Widget build(BuildContext context) {
     final date = ref.watch(registerDateProvider);
     final selection = ref.watch(officeTermSelectionProvider).value;
-    final registers = ref.watch(officeRegistersProvider);
+    final registers = ref.watch(officeDayProvider);
 
     final children = <Widget>[
       const TodayDateHero(),
@@ -67,7 +71,19 @@ class _RegistersScreenState extends ConsumerState<RegistersScreen> {
             onRetry: _refresh,
           ),
         ],
-        data: (list) => _buildData(list, selection),
+        data: (day) => switch (day) {
+          OfficeDayClosed() => [
+            _Message(
+              icon: Icons.event_busy_outlined,
+              message: 'attendanceOffice.closed'.tr(),
+            ),
+          ],
+          OfficeDayPerSubject(:final registers) => _buildData(
+            registers,
+            selection,
+          ),
+          OfficeDayGrouped() => _buildGrouped(day, date),
+        },
       ),
     ];
 
@@ -159,6 +175,101 @@ class _RegistersScreenState extends ConsumerState<RegistersScreen> {
           ),
           const SizedBox(height: AppSpacing.space8),
         ],
+    ];
+  }
+
+  /// Daily attendance (in some grades or all): one block per grade with its daily sections or its
+  /// subject classes, the same count chips and a search over section names and class codes.
+  List<Widget> _buildGrouped(OfficeDayGrouped day, DateTime date) {
+    if (day.rowCount == 0) {
+      return [
+        _Message(
+          icon: Icons.school_outlined,
+          message: 'attendanceOffice.registers.emptyDay'.tr(),
+        ),
+      ];
+    }
+    final language = context.locale.languageCode;
+    final states = day.states.toList();
+    final query = _query.trim().toLowerCase();
+    bool matches(String text, RegisterState state) =>
+        (query.isEmpty || text.toLowerCase().contains(query)) &&
+        (_stateFilter == null || state == _stateFilter);
+
+    final blocks = <Widget>[];
+    for (final group in day.groups) {
+      final sections = [
+        for (final section in group.sections)
+          if (matches(section.label(language), section.state)) section,
+      ];
+      final classes = [
+        for (final register in group.classes)
+          if (matches(register.classInfo.code, register.state)) register,
+      ];
+      if (sections.isEmpty && classes.isEmpty) continue;
+      blocks.add(
+        _GroupHeader(
+          title: group.gradeLevelId == null
+              ? 'attendanceOffice.registers.otherClasses'.tr()
+              : group.localizedName(language),
+          subtitle: sections.isNotEmpty
+              ? 'attendanceOffice.registers.groupDaily'.tr()
+              : 'attendanceOffice.registers.groupPerSubject'.tr(),
+        ),
+      );
+      for (final section in sections) {
+        blocks
+          ..add(_SectionTile(section: section, date: date))
+          ..add(const SizedBox(height: AppSpacing.space8));
+      }
+      for (final register in classes) {
+        blocks
+          ..add(_RegisterTile(register: register, date: date))
+          ..add(const SizedBox(height: AppSpacing.space8));
+      }
+    }
+
+    return [
+      Wrap(
+        spacing: AppSpacing.space8,
+        runSpacing: AppSpacing.space8,
+        children: [
+          for (final state in RegisterState.values)
+            FilterChip(
+              label: Text(
+                'attendanceOffice.registers.count.${state.name}'.tr(
+                  namedArgs: {
+                    'count': '${states.where((s) => s == state).length}',
+                  },
+                ),
+              ),
+              selected: _stateFilter == state,
+              onSelected: (selected) =>
+                  setState(() => _stateFilter = selected ? state : null),
+            ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.space12),
+      TextField(
+        onChanged: (value) => setState(() => _query = value),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search),
+          hintText: 'attendanceOffice.registers.searchHintDaily'.tr(),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+      const SizedBox(height: AppSpacing.space12),
+      if (blocks.isEmpty)
+        _Message(
+          icon: Icons.search_off_outlined,
+          message: 'attendanceOffice.registers.noMatches'.tr(
+            namedArgs: {'query': _query.trim()},
+          ),
+        )
+      else
+        ...blocks,
     ];
   }
 
@@ -280,6 +391,105 @@ class _RegisterTile extends StatelessWidget {
     RegisterState.inProgress => StatusPillTone.warning,
     RegisterState.submitted => StatusPillTone.success,
   };
+}
+
+/// A grade's heading on the grouped day list, with how that grade takes attendance.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        top: AppSpacing.space8,
+        bottom: AppSpacing.space8,
+      ),
+      child: Semantics(
+        header: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One section's daily register on the grouped day list.
+class _SectionTile extends StatelessWidget {
+  const _SectionTile({required this.section, required this.date});
+
+  final DailySection section;
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final language = context.locale.languageCode;
+    final stateLabel = 'attendanceOffice.state.${section.state.name}'.tr();
+    final label = section.label(language);
+    final homeroom = section.homeroomTeacherName;
+    final count = section.studentCount;
+    final details = [
+      if (count != null) 'attendanceOffice.registers.students'.plural(count),
+      homeroom == null
+          ? 'attendanceOffice.registers.noHomeroom'.tr()
+          : 'attendanceOffice.registers.homeroom'.tr(
+              namedArgs: {'name': homeroom},
+            ),
+    ].join(' · ');
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Semantics(
+        button: true,
+        label: 'attendanceOffice.registers.rowLabel'.tr(
+          namedArgs: {'class': label, 'state': stateLabel},
+        ),
+        excludeSemantics: true,
+        child: ListTile(
+          title: Text(section.localizedName(language)),
+          subtitle: Text(details),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StatusPill(
+                label: stateLabel,
+                tone: _RegisterTile._toneFor(section.state),
+              ),
+              const SizedBox(width: AppSpacing.space4),
+              const Icon(Icons.chevron_right, size: 18),
+            ],
+          ),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SectionRegisterScreen(
+                sectionId: section.sectionId,
+                title: label,
+                date: date,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Message extends StatelessWidget {

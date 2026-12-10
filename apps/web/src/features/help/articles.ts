@@ -82,6 +82,10 @@ import workflows from "@docs/help/finance/workflows.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import addStudent from "@docs/help/getting-started/add-student.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import attendanceSettingsAr from "@docs/help/getting-started/attendance-settings.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import attendanceSettings from "@docs/help/getting-started/attendance-settings.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import giveFinanceRoleAr from "@docs/help/getting-started/give-finance-role.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import giveFinanceRole from "@docs/help/getting-started/give-finance-role.md?raw";
@@ -189,6 +193,11 @@ const ARTICLE_SOURCES = [
   },
   { path: "@docs/help/finance/workflows.md", raw: workflows },
   { path: "@docs/help/getting-started/add-student.md", raw: addStudent },
+  {
+    path: "@docs/help/getting-started/attendance-settings.md",
+    raw: attendanceSettings,
+    rawAr: attendanceSettingsAr,
+  },
   {
     path: "@docs/help/getting-started/give-finance-role.md",
     raw: giveFinanceRole,

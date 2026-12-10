@@ -198,6 +198,11 @@ export async function resolveReportFilter(
   };
 }
 
+/**
+ * Register-level rows: one per record in a submitted or locked SUBJECT-CLASS register on a school
+ * day. Used for whatever is about a subject class -- the per-class grouping, and any report
+ * filtered to one class -- because a class's own registers are the only attendance it has.
+ */
 function baseCte(tx: TransactionSql, schoolId: string, filter: ResolvedReportFilter) {
   const termFilter = filter.termId ? tx` AND cl.term_id = ${filter.termId}` : tx``;
   const classFilter = filter.classId ? tx` AND s.class_id = ${filter.classId}` : tx``;
@@ -224,10 +229,43 @@ function baseCte(tx: TransactionSql, schoolId: string, filter: ResolvedReportFil
     WHERE s.school_id = ${schoolId}
       AND s.session_date BETWEEN ${filter.startDate}::date AND ${filter.endDate}::date
       AND s.status IN ('submitted', 'locked')
+      -- School days only (000280): the calendar in force on each date.
+      AND s.session_date IN (
+        SELECT calendar.calendar_date
+        FROM app.school_calendar(${filter.startDate}::date, ${filter.endDate}::date) AS calendar
+        WHERE calendar.is_school_day
+      )
       ${termFilter}
       ${classFilter}
       ${studentFilter}
   `;
+}
+
+/**
+ * Day-level rows from the shared day view (app.student_attendance_days, 000280): one per student
+ * per school day, in either attendance mode -- the section's daily register when there is one,
+ * else the day folded from its subject registers. Used for everything about students and the
+ * school as a whole, so a daily-mode school and a per-subject school report the same unit.
+ */
+function dayBaseCte(tx: TransactionSql, schoolId: string, filter: ResolvedReportFilter) {
+  return tx`
+    SELECT
+      day.student_id,
+      st.admission_number,
+      concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS student_name,
+      day.attendance_date AS session_date,
+      day.status::text AS attendance_status
+    FROM app.student_attendance_days(
+      ${filter.startDate}::date, ${filter.endDate}::date, true, ${filter.studentId ?? null}::uuid
+    ) AS day
+    JOIN app.students AS st
+      ON st.school_id = ${schoolId}::uuid AND st.id = day.student_id
+  `;
+}
+
+/** A report filtered to one subject class counts that class's registers; anything else, days. */
+function reportBase(tx: TransactionSql, schoolId: string, filter: ResolvedReportFilter) {
+  return filter.classId ? baseCte(tx, schoolId, filter) : dayBaseCte(tx, schoolId, filter);
 }
 
 const METRICS_SQL = `
@@ -261,8 +299,8 @@ function summaryQueries(
   rows: PendingQuery<Record<string, unknown>[]>;
   count: PendingQuery<{ count: number }[]>;
 } {
-  const base = baseCte(tx, schoolId, filter);
   if (groupBy === "class") {
+    const base = baseCte(tx, schoolId, filter);
     return {
       rows: tx<Record<string, unknown>[]>`
         WITH report_base AS (${base})
@@ -279,6 +317,7 @@ function summaryQueries(
       `,
     };
   }
+  const base = reportBase(tx, schoolId, filter);
   return {
     rows: tx<Record<string, unknown>[]>`
       WITH report_base AS (${base})
@@ -303,7 +342,9 @@ export async function queryAttendanceSummary(
   groupBy: ReportGroupBy,
   pagination: { limit: number; offset: number },
 ): Promise<AttendanceSummaryResult> {
-  const base = baseCte(tx, schoolId, filter);
+  // Totals are school days per student (or one class's registers when filtered to a class),
+  // whatever the grouping: the headline figure means the same in both attendance modes.
+  const base = reportBase(tx, schoolId, filter);
   const grouped = summaryQueries(
     tx,
     schoolId,
@@ -356,7 +397,7 @@ export async function queryAttendanceTrends(
   filter: ResolvedReportFilter,
   interval: ReportTrendInterval,
 ): Promise<AttendanceTrendPoint[]> {
-  const base = baseCte(tx, schoolId, filter);
+  const base = reportBase(tx, schoolId, filter);
   const rows = await tx<Record<string, unknown>[]>`
     WITH report_base AS (${base})
     SELECT

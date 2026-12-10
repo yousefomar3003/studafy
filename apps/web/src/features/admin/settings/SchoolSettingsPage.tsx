@@ -7,6 +7,7 @@ import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 
 import { AttendanceAlertsSection } from "./AttendanceAlertsSection";
+import { AttendanceModeSection } from "./AttendanceModeSection";
 import { ExamStructureSection } from "./ExamStructureSection";
 import { LocaleTimezoneSection } from "./LocaleTimezoneSection";
 import { ParentAppSection } from "./ParentAppSection";
@@ -20,7 +21,7 @@ import "./settings.css";
  * `/portal/admin`. Each section owns its own form and save action against
  * `GET/PATCH /api/schools/current/settings` — one query shared here, since every school-settings
  * section reads and writes the same row — except Profile, which is the signed-in admin's own
- * `PATCH /api/users/{userId}`.
+ * `PATCH /api/users/{userId}`, and Attendance, which is `GET/PUT /api/attendance/settings`.
  */
 export default function SchoolSettingsPage() {
   const { t } = useTranslation();
@@ -60,6 +61,7 @@ export default function SchoolSettingsPage() {
           </Card.Body>
         </Card>
         <ExamStructureSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        <AttendanceModeSection />
         <AttendanceAlertsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <ParentAppSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         {permissions.has(PERMISSIONS.RECORD_TEMPLATE_MANAGE) ? (

@@ -492,6 +492,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
+  entry("setup-step-attendance-settings", "action", "/portal/admin/settings", ADMIN),
   entry("setup-step-grades-sections", "action", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
