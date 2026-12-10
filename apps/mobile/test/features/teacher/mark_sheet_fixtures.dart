@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:studafy_mobile/src/core/api/api_exception.dart';
 import 'package:studafy_mobile/src/features/teacher/data/mark_sheet_client.dart';
 import 'package:studafy_mobile/src/features/teacher/domain/mark_sheet.dart';
+import 'package:studafy_mobile/src/features/teacher/domain/marks_import.dart';
 
 // ---------------------------------------------------------------------------
 // MarkSheet JSON fixture — shaped exactly like `GET .../marks` (`markSheetSchema`)
@@ -264,6 +267,16 @@ class FakeMarkSheetClient implements MarkSheetClient {
   /// What `saveMarks` returns; defaults to [sheet] unchanged.
   MarkSheet? sheetAfterSave;
 
+  /// Marks import from Excel: what upload / get return, and what confirm returns or throws.
+  MarksImport? importPreview;
+  MarksImport? importAfterGet;
+  ConfirmMarksImportResult? confirmResult;
+  DioException? uploadError;
+  DioException? confirmError;
+  final List<({String? termId, String lang})> templateCalls = [];
+  final List<({String fileName, int size})> uploadCalls = [];
+  final List<String> confirmCalls = [];
+
   @override
   Future<List<GradingAssignment>> listMyAssignments({
     String? academicYearId,
@@ -318,4 +331,51 @@ class FakeMarkSheetClient implements MarkSheetClient {
     double weight = 1,
     bool isMandatory = true,
   }) async => 'proposed';
+
+  @override
+  Future<MarksImportTemplate> downloadMarksImportTemplate(
+    String sectionId,
+    String subjectId, {
+    required String? termId,
+    required String lang,
+  }) async {
+    templateCalls.add((termId: termId, lang: lang));
+    return (
+      bytes: Uint8List.fromList(const [0x50, 0x4b, 0x03, 0x04]),
+      fileName: 'marks-template.xlsx',
+    );
+  }
+
+  @override
+  Future<MarksImport> uploadMarksImport(
+    String sectionId,
+    String subjectId, {
+    required String fileName,
+    required Uint8List bytes,
+    ProgressCallback? onSendProgress,
+  }) async {
+    uploadCalls.add((fileName: fileName, size: bytes.length));
+    onSendProgress?.call(bytes.length, bytes.length);
+    if (uploadError != null) throw uploadError!;
+    return importPreview!;
+  }
+
+  @override
+  Future<MarksImport> getMarksImport(
+    String sectionId,
+    String subjectId,
+    String importId,
+  ) async => importAfterGet ?? importPreview!;
+
+  @override
+  Future<ConfirmMarksImportResult> confirmMarksImport(
+    String sectionId,
+    String subjectId,
+    String importId,
+  ) async {
+    confirmCalls.add(importId);
+    if (confirmError != null) throw confirmError!;
+    sheet = confirmResult!.sheet;
+    return confirmResult!;
+  }
 }

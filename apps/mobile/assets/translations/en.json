@@ -1496,6 +1496,64 @@
           "released": "Released",
           "returned": "Returned"
         }
+      },
+      "import": {
+        "action": "Import from Excel",
+        "title": "Import marks from Excel",
+        "intro": "Enter marks in Excel, then upload the file here. You'll see every change before anything is saved.",
+        "step1Title": "1. Get the template",
+        "step1Body": "The template lists the students and the assessments of {period}. Open it in Excel, or send it to yourself.",
+        "share": "Share template",
+        "save": "Save to device",
+        "templateSaved": "Template saved.",
+        "templateError": "Couldn't get the template. Check your connection and try again.",
+        "step2Title": "2. Enter the marks",
+        "step2Body": "Type a mark in each cell, or ABS, EXC or NA. Blank cells keep the mark already recorded.",
+        "step3Title": "3. Upload the file",
+        "step3Body": "Choose the filled-in .xlsx file (2 MB at most).",
+        "choose": "Choose .xlsx file",
+        "uploading": "Uploading {name}…",
+        "tooLargeLocal": "This file is larger than 2 MB. Remove extra sheets or pictures and try again.",
+        "notXlsx": "Choose an Excel file that ends in .xlsx.",
+        "readError": "Couldn't read this file. Try again.",
+        "saved": {
+          "zero": "No marks saved",
+          "one": "1 mark saved",
+          "other": "{} marks saved"
+        },
+        "preview": {
+          "title": "Check the changes",
+          "file": "File: {name}",
+          "rows": "Rows read",
+          "studentsWithChanges": "Students with changes",
+          "changes": "Marks to save",
+          "unchanged": "Unchanged",
+          "errors": "Problems",
+          "issuesTitle": "Problems to fix ({count})",
+          "issuesHint": "Fix these in the file and upload it again. Nothing can be saved while the file has problems.",
+          "issueRow": "Row {row}",
+          "issueCell": "Row {row} · Cell {cell}",
+          "changesTitle": "Changes ({count})",
+          "studentMeta": "No. {admission} · Row {row}",
+          "nothingToSave": "The file has no new or different marks, so there is nothing to save.",
+          "expired": "This preview has expired. Upload the file again.",
+          "confirmed": "These marks have already been saved.",
+          "confirm": "Save marks",
+          "uploadAgain": "Upload another file"
+        },
+        "errors": {
+          "invalidFile": "This isn't a readable Excel (.xlsx) file. Save it as .xlsx and try again.",
+          "wrongTemplate": "This isn't the template for this class and subject. Download the template here and use that one.",
+          "templateOutdated": "This template is out of date: the assessments changed after it was downloaded. Download a new template and copy your marks into it.",
+          "hasErrors": "The file still has problems. Fix them and upload it again.",
+          "stale": "The marks changed after you uploaded this file. Upload it again to see the latest changes.",
+          "expired": "This preview has expired. Upload the file again.",
+          "tooLarge": "This file is too large. The limit is about 2 MB.",
+          "notFound": "This import is no longer available. Upload the file again.",
+          "network": "No connection. Check your internet and try again.",
+          "uploadAgainTitle": "Upload the file again",
+          "uploadAgain": "Upload again"
+        }
       }
     },
     "home": {
