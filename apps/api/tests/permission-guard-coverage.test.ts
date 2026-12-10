@@ -339,6 +339,15 @@ const EXPECTED_MUTATING_ROUTES = [
   // ATTENDANCE_RECORD_CORRECT; ATTENDANCE_CORRECTION_OVERRIDE is then checked in the handler to
   // decide whether the caller may correct past the school's window.
   "PATCH /api/attendance/records/{recordId}",
+  // Daily attendance (000280). Settings: web channel + ORGANIZATION_MANAGE_SETTINGS. Daily
+  // registers: ATTENDANCE_RECORD_CREATE, then the section-register check (school admin,
+  // attendance officer or the section's homeroom teacher) in the service.
+  "PUT /api/attendance/settings",
+  "POST /api/attendance/daily-registers",
+  "PATCH /api/attendance/daily-registers/{registerId}",
+  "POST /api/attendance/daily-registers/{registerId}/records",
+  // Homeroom teacher of a section (000280). Guarded by requirePermission() on TIMETABLE_MANAGE.
+  "PUT /api/academics/sections/{sectionId}/homeroom-teacher",
   // Grade entry (ST-113). Guarded by requirePermission() on GRADE_UPDATE.
   "POST /api/grades/gradebooks/{gradebookId}/assessments",
   "PATCH /api/grades/gradebooks/{gradebookId}/grades",

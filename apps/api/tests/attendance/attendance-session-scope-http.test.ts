@@ -18,6 +18,7 @@ import {
   assignRole,
   authenticatedRequest,
   createFullTenant,
+  openEveryDay,
   createTeacher,
   createTestApp,
   createTestDatabase,
@@ -48,6 +49,8 @@ beforeAll(async () => {
   await migrateDatabase(database.url);
   const sql = database.sql;
   tenant = await createFullTenant(sql);
+  // Registers are refused on days that are not school days (000280); "today" must be one.
+  await openEveryDay(sql, tenant.schoolId);
   const schoolId = tenant.schoolId;
 
   const classTeacher = tenant.teachers[0]!;

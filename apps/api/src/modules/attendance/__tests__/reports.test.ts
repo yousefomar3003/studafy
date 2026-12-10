@@ -11,6 +11,8 @@ import {
   createTestDatabase,
   integrationEnabled,
   migrateDatabase,
+  openEveryDay,
+  setAttendanceCalendar,
 } from "../../../../tests/harness";
 import { withTenantTx } from "../../../db/tenant-tx";
 import {
@@ -77,6 +79,9 @@ beforeAll(async () => {
   database = await createTestDatabase();
   await migrateDatabase(database.url);
   fixture = await createFullTenant(database.sql);
+  // Every day is a school day, so the fixed January dates below count whatever weekday they fall
+  // on this year (reports count school days only, 000280). One test narrows the week itself.
+  await openEveryDay(database.sql, fixture.schoolId);
 
   await seedRecord(`${year}-01-06`, "submitted", "present", 1);
   await seedRecord(`${year}-01-07`, "locked", "remote", 1);
@@ -165,6 +170,33 @@ describeDb("attendance report aggregation", () => {
       `${year}-01-10`,
       `${year}-01-11`,
     ]);
+  });
+
+  test("counts school days only: a register on a closed day is left out", async () => {
+    const closedDay = `${year}-01-09`;
+    const weekday = ((new Date(`${closedDay}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    await setAttendanceCalendar(database.sql, fixture.schoolId, {
+      schoolDays: [1, 2, 3, 4, 5, 6, 7].filter((day) => day !== weekday),
+      saved: true,
+    });
+    try {
+      const result = await withTenantTx(
+        database.sql,
+        { schoolId: fixture.schoolId, userId: fixture.users.ORG_ADMIN.id },
+        async (tx) => {
+          const filter = await resolveReportFilter(tx, fixture.schoolId, {
+            startDate: `${year}-01-06`,
+            endDate: `${year}-01-11`,
+          });
+          return queryAttendanceTrends(tx, fixture.schoolId, filter, "day");
+        },
+      );
+      // Jan 9 (late) is on the closed weekday; every other day in the range is counted.
+      expect(result.map((point) => point.bucket_start)).not.toContain(closedDay);
+      expect(result.reduce((sum, point) => sum + point.late_count, 0)).toBe(0);
+    } finally {
+      await openEveryDay(database.sql, fixture.schoolId);
+    }
   });
 
   test("returns zero totals and pagination metadata for an empty range", async () => {

@@ -321,6 +321,17 @@ export const ERROR_CODES = {
   ATTENDANCE_SESSION_NOT_OPEN: "ATTENDANCE_SESSION_NOT_OPEN",
   ATTENDANCE_STUDENT_NOT_IN_CLASS: "ATTENDANCE_STUDENT_NOT_IN_CLASS",
   ATTENDANCE_BATCH_TOO_LARGE: "ATTENDANCE_BATCH_TOO_LARGE",
+  // Attendance modes and school days (000280): a register on a day that is not a school day, a
+  // register of the wrong kind for the mode in force that day, and a student outside the section of
+  // a daily register.
+  ATTENDANCE_NOT_SCHOOL_DAY: "ATTENDANCE_NOT_SCHOOL_DAY",
+  ATTENDANCE_MODE_MISMATCH: "ATTENDANCE_MODE_MISMATCH",
+  ATTENDANCE_STUDENT_NOT_IN_SECTION: "ATTENDANCE_STUDENT_NOT_IN_SECTION",
+  // A daily register can be taken or edited by its homeroom teacher only on its own school day, and
+  // a submitted one re-recorded only on that day; after it, changes go through a correction.
+  ATTENDANCE_EDIT_WINDOW_CLOSED: "ATTENDANCE_EDIT_WINDOW_CLOSED",
+  // A section's homeroom teacher must be an active teacher of the school (000280).
+  SECTION_HOMEROOM_TEACHER_INVALID: "SECTION_HOMEROOM_TEACHER_INVALID",
 
   // Attendance corrections — window, correctability, and no-op guards (ST-109).
   ATTENDANCE_RECORD_NOT_FOUND: "ATTENDANCE_RECORD_NOT_FOUND",

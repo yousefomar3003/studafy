@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/grading/grade_display.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/theme/app_semantic_colors.dart';
 import '../../../design/tokens/app_radius_tokens.dart';
@@ -869,10 +870,13 @@ class _RulesCard extends StatelessWidget {
 }
 
 class _RuleRow extends StatelessWidget {
-  const _RuleRow({required this.label, required this.value});
+  const _RuleRow({required this.label, required this.value, this.valueWidget});
 
   final String label;
   final String value;
+
+  /// Shown instead of [value] when set (a grade the server formatted).
+  final Widget? valueWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -892,11 +896,13 @@ class _RuleRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.space12),
           Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium,
-            ),
+            child:
+                valueWidget ??
+                Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyMedium,
+                ),
           ),
         ],
       ),
@@ -1115,9 +1121,12 @@ class _StudentTile extends StatelessWidget {
   }
 }
 
-/// A student's live result. Complete: the percentage, grade label and pass/fail. Incomplete: the
-/// provisional percentage, always worded as provisional, with an "Incomplete" pill — never a
-/// grade label. Exempt: an "Exempt" pill.
+/// A student's live result. With the server's ready-made `display` (plan item 12): its text as
+/// sent (the grade's format and rounding) in a pill toned by the server, the setup's letter, and
+/// pass/fail from its status; "so far" and an "Incomplete" pill while it is provisional.
+/// Without it (an older server): complete shows the percentage, grade label and pass/fail;
+/// incomplete shows the provisional percentage, always worded as provisional, with an
+/// "Incomplete" pill — never a grade label. Exempt: an "Exempt" pill.
 class MarkPreviewBadge extends StatelessWidget {
   const MarkPreviewBadge({required this.student, super.key});
 
@@ -1134,6 +1143,32 @@ class MarkPreviewBadge extends StatelessWidget {
     }
     final preview = student.preview;
     if (preview == null) return const SizedBox.shrink();
+
+    final display = preview.display;
+    if (display != null && display.shownText != null) {
+      return _DisplayBadge(display: display);
+    }
+    if (display != null && !preview.isComplete) {
+      // Nothing recorded yet: the server has no value to show.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            'teacher.marks.preview.noMarks'.tr(),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontStyle: FontStyle.italic,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space4),
+          StatusPill(
+            label: 'teacher.marks.preview.incomplete'.tr(),
+            tone: StatusPillTone.warning,
+          ),
+        ],
+      );
+    }
 
     // A descriptive subject: no percentage, only the subject's descriptor (when its scale has
     // points) and pass/fail.
@@ -1214,6 +1249,100 @@ class MarkPreviewBadge extends StatelessWidget {
   }
 }
 
+/// [display] as the server sent it: the value pill (with "so far" when provisional), then the
+/// setup's letter and a pass / fail / incomplete pill from its status.
+class _DisplayBadge extends StatelessWidget {
+  const _DisplayBadge({required this.display});
+
+  final GradeDisplay display;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = display.separateLabel;
+    final status = switch (display.status) {
+      GradeDisplayStatus.pass => (
+        'teacher.marks.preview.passed'.tr(),
+        StatusPillTone.success,
+      ),
+      GradeDisplayStatus.fail => (
+        'teacher.marks.preview.failed'.tr(),
+        StatusPillTone.danger,
+      ),
+      GradeDisplayStatus.incomplete => (
+        'teacher.marks.preview.incomplete'.tr(),
+        StatusPillTone.warning,
+      ),
+      _ => null,
+    };
+    return Column(
+      key: const ValueKey('mark-preview-display'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        GradeDisplayPill(display: display),
+        if (label != null || status != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (label != null)
+                Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              if (label != null && status != null)
+                const SizedBox(width: AppSpacing.space4),
+              if (status != null) StatusPill(label: status.$1, tone: status.$2),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One of a student's marks as the server sent it, with "Retake:" before a second attempt.
+class _DisplayMarkLine extends StatelessWidget {
+  const _DisplayMarkLine({required this.display, this.retake = false});
+
+  final GradeDisplay display;
+  final bool retake;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = display.separateLabel;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (retake) ...[
+            Text(
+              '${'teacher.marks.entry.retake'.tr()}:',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(width: AppSpacing.space4),
+          ],
+          if (label != null) ...[
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.space8),
+          ],
+          Flexible(child: GradeDisplayPill(display: display)),
+        ],
+      ),
+    );
+  }
+}
+
 class _StudentMarksSheet extends StatelessWidget {
   const _StudentMarksSheet({
     required this.sheet,
@@ -1279,6 +1408,7 @@ class _StudentMarksSheet extends StatelessWidget {
                 _RuleRow(
                   label: assessment.name,
                   value: _markText(assessment, missing.contains(assessment.id)),
+                  valueWidget: _markDisplays(assessment),
                 ),
               if (preview != null && preview.termPercentages.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.space16),
@@ -1290,6 +1420,9 @@ class _StudentMarksSheet extends StatelessWidget {
                 for (final term in preview.termPercentages)
                   _RuleRow(
                     label: markPeriodLabel(sheet, term.termId),
+                    valueWidget: term.display?.shownText == null
+                        ? null
+                        : GradeDisplayPill(display: term.display!),
                     value: term.percentage == null
                         ? 'teacher.marks.rules.noWeight'.tr()
                         : term.incomplete
@@ -1305,6 +1438,26 @@ class _StudentMarksSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// The student's marks for [assessment] as the server sent them; null (show [_markText]) when
+  /// any recorded attempt came without a display, from an older server.
+  Widget? _markDisplays(MarkSheetAssessment assessment) {
+    final first = student.markFor(assessment.id);
+    final retake = student.markFor(assessment.id, attempt: 2);
+    final marks = [?first, ?retake];
+    if (marks.isEmpty || marks.any((mark) => mark.display?.shownText == null)) {
+      return null;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (first != null) _DisplayMarkLine(display: first.display!),
+        if (retake != null)
+          _DisplayMarkLine(display: retake.display!, retake: true),
+      ],
     );
   }
 

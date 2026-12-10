@@ -177,6 +177,10 @@ approved_flexible_columns(table_name, column_name) AS (
     -- row and never joined or filtered on, so a child table would add a join and an ordinal column to
     -- store what the array already guarantees.
     ('school_settings', 'school_days'),
+    -- 000280: a dated copy of that same school week, written by the settings trigger when the week
+    -- changes, so attendance can tell which weekdays were school days on a past date. Same closed
+    -- set and CHECK as the column it copies, read whole per history row.
+    ('attendance_settings_history', 'school_days'),
     -- 000174: the admin's share of a term per exam part, keyed by category kind. A small closed map
     -- whose keys the API validates against exam_structure (a CHECK holds it to an object), read whole
     -- with the settings row to set up subjects and never joined or filtered on.

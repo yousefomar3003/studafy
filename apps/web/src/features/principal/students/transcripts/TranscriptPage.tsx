@@ -4,13 +4,16 @@ import { useParams } from "react-router-dom";
 import { usePortalBack } from "../../../../layouts/portal/PortalBackLink";
 import { useFormatters, useTranslation } from "../../../../lib/i18n";
 import {
+  AverageValue,
   CourseLevel,
   CreditsEarned,
   DocumentRankFact,
+  gradeLetter,
   Num,
-  Percent,
   QueryState,
   ResultValue,
+  SubjectMarks,
+  SubjectPercentage,
   WeightedGpa,
 } from "../../academic-setup/components";
 import {
@@ -195,19 +198,24 @@ function TranscriptBody({ content, voided }: { content: TranscriptContent; voide
                     ) : subject.descriptive ? (
                       "—"
                     ) : (
-                      <>
-                        <Num value={subject.marks_obtained} /> / <Num value={subject.max_marks} />
-                      </>
+                      <SubjectMarks
+                        display={subject.display}
+                        obtained={subject.marks_obtained}
+                        max={subject.max_marks}
+                      />
                     )}
                   </td>
                   <td>
                     {subject.exempt || subject.descriptive ? (
                       "—"
                     ) : (
-                      <Percent value={subject.percentage} />
+                      <SubjectPercentage
+                        display={subject.display}
+                        percentage={subject.percentage}
+                      />
                     )}
                   </td>
-                  <td>{subject.grade_label ?? "—"}</td>
+                  <td>{gradeLetter(subject.display, subject.grade_label)}</td>
                   <td>
                     {subject.descriptive ? (
                       "—"
@@ -238,6 +246,7 @@ function TranscriptBody({ content, voided }: { content: TranscriptContent; voide
                   display={year.overall.display}
                   percentage={year.overall.average_percentage}
                   weightedGpa={year.overall.weighted_gpa}
+                  grade={year.overall.display}
                 />
               </dd>
             </div>
@@ -255,7 +264,7 @@ function TranscriptBody({ content, voided }: { content: TranscriptContent; voide
             <DocumentRankFact rank={year.overall.class_rank} />
             <div>
               <dt>{t("academicGrading.certificate.overallGrade")}</dt>
-              <dd>{year.overall.grade_label ?? "—"}</dd>
+              <dd>{gradeLetter(year.overall.display, year.overall.grade_label)}</dd>
             </div>
             <div>
               <dt>{t("academicGrading.certificate.outcome")}</dt>
@@ -274,7 +283,10 @@ function TranscriptBody({ content, voided }: { content: TranscriptContent; voide
           <dt>{t("academicGrading.transcript.cumulativeAverage")}</dt>
           <dd>
             <strong>
-              <Percent value={cumulative.average_percentage} />
+              <AverageValue
+                display={cumulative.display}
+                percentage={cumulative.average_percentage}
+              />
             </strong>
           </dd>
         </div>

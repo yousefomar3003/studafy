@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/localization/app_locales.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/features/student/application/academic_equivalency_providers.dart';
 import 'package:studafy_mobile/src/features/student/application/academic_results_providers.dart';
@@ -32,6 +33,7 @@ import 'package:studafy_mobile/src/features/student/domain/transcript.dart';
 import 'package:studafy_mobile/src/features/student/presentation/academic_results_screen.dart';
 import 'package:studafy_mobile/src/features/student/presentation/certificate_detail_screen.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
 
@@ -920,7 +922,8 @@ void main() {
     expect(DiplomaOutcome.fromJson('awarded'), isNull);
     final odd = DiplomaOutcome.fromJson({'status': 'deferred'})!;
     expect(odd.status, DiplomaStatus.unknown);
-    expect(odd.max, 45);
+    // No assumed maximum: the server always sends it (display.max on the result too).
+    expect(odd.max, isNull);
     expect(odd.failingConditions, isEmpty);
     expect(ResultFormat.fromWire('points_total'), ResultFormat.pointsTotal);
     expect(ResultFormat.fromWire('points_total_v2'), isNull);
@@ -1386,5 +1389,262 @@ void main() {
     await _pump(tester, _FakeResultsClient());
     expect(find.text('Tawjihi equivalency (estimate)'), findsNothing);
     expect(find.text('Multi-year result'), findsNothing);
+  });
+
+  group('the setup conformance school (server display)', () {
+    /// Amal's term 1 result as the setup worked it out: out of 20, 3 decimals floored, the
+    /// setup's letters, with a failing subject (Badr's Mathematics numbers) and descriptive Art.
+    Map<String, Object?> conformanceResult() {
+      final row = _result(
+        id: 'fin-t1',
+        termId: 't1',
+        termName: 'Term 1',
+        display: {'format': 'out_of', 'value': 14.958, 'max': 20},
+      );
+      final result = row['result']! as Map<String, Object?>;
+      result['average_percentage'] = 74.791;
+      result['grade_label'] = 'Merit';
+      result['display'] = amalOverallT1Json;
+      result['subjects'] = [
+        {
+          ..._subject(
+            'Mathematics',
+            percentage: 77.5,
+            obtained: 46.5,
+            max: 60,
+            grade: 'Merit',
+            passed: true,
+          ),
+          'display': amalMathT1Json,
+        },
+        {
+          ..._subject(
+            'Physics',
+            percentage: 55.625,
+            obtained: 33.375,
+            max: 60,
+            grade: 'Below',
+            passed: false,
+          ),
+          'display': badrMathT1Json,
+        },
+        {
+          ..._subject('Art', grade: 'Excellent', passed: null),
+          'is_descriptive': true,
+          'display': amalArtJson,
+        },
+      ];
+      return row;
+    }
+
+    testWidgets('a result prints the text, letter and pass/fail as sent', (
+      tester,
+    ) async {
+      await _pump(tester, _FakeResultsClient(results: [conformanceResult()]));
+
+      // Overall: the server's text, not 74.79% or a client "14.96 / 20".
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('overall-result')),
+          matching: find.text('14.958 / 20'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('74.791%'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('overall-grade')),
+          matching: find.text('Merit'),
+        ),
+        findsOneWidget,
+      );
+      // Subjects: in the grade's format, not a percentage column.
+      expect(find.text('Result'), findsOneWidget);
+      expect(find.text('15.5 / 20'), findsOneWidget);
+      expect(find.text('77.5%'), findsOneWidget);
+      expect(find.text('11.125 / 20'), findsOneWidget);
+      expect(find.text('Below'), findsOneWidget);
+      // The descriptive subject shows its descriptor once, in the grade column.
+      expect(find.text('Excellent'), findsOneWidget);
+      // Nothing is marked provisional on a finalized result.
+      expect(find.byKey(const ValueKey('grade-provisional')), findsNothing);
+    });
+
+    testWidgets('a failing subject is red, a passing one green', (
+      tester,
+    ) async {
+      await _pump(tester, _FakeResultsClient(results: [conformanceResult()]));
+
+      final failing = tester.widget<AppStatusPill>(
+        find.byKey(const ValueKey('subject-outcome-sub-Physics')),
+      );
+      expect(failing.label, 'Fail');
+      expect(failing.tone, AppTone.danger);
+      final passing = tester.widget<AppStatusPill>(
+        find.byKey(const ValueKey('subject-outcome-sub-Mathematics')),
+      );
+      expect(passing.label, 'Pass');
+      expect(passing.tone, AppTone.success);
+      // Art (status none) has no pass/fail of its own.
+      expect(
+        find.byKey(const ValueKey('subject-outcome-sub-Art')),
+        findsNothing,
+      );
+      final failingText = tester.widget<Text>(find.text('11.125 / 20'));
+      expect(
+        failingText.style?.color,
+        AppTone.danger.accent.resolve(Brightness.light).solid,
+      );
+    });
+
+    testWidgets('a provisional result is marked "so far"', (tester) async {
+      final row = conformanceResult();
+      final result = row['result']! as Map<String, Object?>;
+      result['display'] = amalMathProvisionalJson;
+      (result['subjects']! as List<Object?>)[0] = {
+        ...(result['subjects']! as List<Object?>)[0]! as Map<String, Object?>,
+        'display': amalMathProvisionalJson,
+      };
+      await _pump(tester, _FakeResultsClient(results: [row]));
+
+      expect(find.text('16.625 / 20'), findsNWidgets(2));
+      expect(find.text('so far'), findsNWidgets(2));
+    });
+
+    testWidgets('a certificate prints its stored displays; a term "so far"', (
+      tester,
+    ) async {
+      final certificate = _certificate(
+        // A document's overall: the ResultDisplay fields plus the GradeDisplay ones.
+        display: {...amalOverallT1Json, 'format': 'out_of'},
+      );
+      final content = certificate['content']! as Map<String, Object?>;
+      content['subjects'] = [
+        {
+          ...(content['subjects']! as List<Object?>)[0]!
+              as Map<String, Object?>,
+          'display': badrMathT1Json,
+          'terms': [
+            {
+              'term_id': 't1',
+              'term_name': 'Term 1',
+              'percentage': 83.125,
+              'display': amalMathProvisionalJson,
+            },
+          ],
+        },
+      ];
+      await _pump(
+        tester,
+        _FakeResultsClient(certificates: [certificate]),
+        home: const CertificateDetailScreen(certificateId: 'cert-1'),
+      );
+
+      expect(find.text('14.958 / 20'), findsOneWidget);
+      expect(find.text('74.791%'), findsOneWidget);
+      expect(find.text('11.125 / 20'), findsOneWidget);
+      expect(
+        tester
+            .widget<AppStatusPill>(
+              find.byKey(const ValueKey('subject-outcome-MAT')),
+            )
+            .tone,
+        AppTone.danger,
+      );
+      expect(find.text('Term 1 \u206616.625 / 20\u2069 (so far)'), findsOneWidget);
+      // Not the client's percentage line.
+      expect(find.text('Term 1 83.13%'), findsNothing);
+    });
+
+    testWidgets('an older certificate with no display keeps the old output', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeResultsClient(
+          certificates: [
+            _certificate(
+              display: {'format': 'out_of', 'value': 16.5, 'max': 20},
+            ),
+          ],
+        ),
+        home: const CertificateDetailScreen(certificateId: 'cert-1'),
+      );
+
+      expect(find.text('16.5 / 20'), findsOneWidget);
+      expect(find.text('81.25%'), findsOneWidget);
+      expect(find.text('%'), findsOneWidget);
+      expect(find.text('Result'), findsNothing);
+      expect(find.text('Term 1 90%'), findsOneWidget);
+      expect(find.text('B+'), findsOneWidget);
+    });
+
+    testWidgets('a diploma total prints the server text, not an assumed 45', (
+      tester,
+    ) async {
+      final annual = _result(
+        id: 'fin-annual',
+        display: {'format': 'points_total', 'value': 38, 'max': 42},
+      );
+      final result = annual['result']! as Map<String, Object?>;
+      result['display'] = conformanceDisplayJson(
+        text: '38 / 42',
+        format: 'points_total',
+        value: 38,
+        max: 42,
+        percentage: 90.476,
+        label: null,
+      );
+      result['diploma'] = {
+        'status': 'awarded',
+        'total': 38,
+        'max': 42,
+        'subject_points': 36,
+        'core_points': 2,
+        'tok_grade': 'A',
+        'ee_grade': 'B',
+        'cas_complete': true,
+        'failing_conditions': <Object?>[],
+        'pending_reasons': <Object?>[],
+      };
+      await _pump(tester, _FakeResultsClient(results: [annual]));
+
+      expect(find.text('38 / 42'), findsOneWidget);
+      expect(find.text('\u206638 / 42\u2069 points · Core points: 2'), findsOneWidget);
+      expect(find.textContaining('/ 45'), findsNothing);
+    });
+
+    testWidgets('in Arabic the result stays left to right and fails in red', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeResultsClient(results: [conformanceResult()]),
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('النتيجة'), findsOneWidget);
+      final overall = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('overall-result')),
+          matching: find.text('14.958 / 20'),
+        ),
+      );
+      expect(overall.textDirection, TextDirection.ltr);
+      expect(
+        tester.widget<Text>(find.text('15.5 / 20')).textDirection,
+        TextDirection.ltr,
+      );
+      final failing = tester.widget<AppStatusPill>(
+        find.byKey(const ValueKey('subject-outcome-sub-Physics')),
+      );
+      expect(failing.label, 'راسب');
+      expect(failing.tone, AppTone.danger);
+      // The subject column is on the right in Arabic: the result column sits to its left.
+      expect(
+        tester.getRect(find.text('15.5 / 20')).right,
+        lessThan(tester.getRect(find.text('Mathematics')).left),
+      );
+    });
   });
 }

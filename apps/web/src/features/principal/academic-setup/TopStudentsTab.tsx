@@ -6,7 +6,7 @@ import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
-import { QueryState, useOrdinal } from "./components";
+import { GradeValue, QueryState, readyGrade, useOrdinal } from "./components";
 import { setupHref } from "./context";
 import { useGradePrograms, useTopStudents } from "./queries";
 
@@ -179,7 +179,11 @@ function TopStudentsGroup({
                   </Table.Cell>
                   {showSection ? <Table.Cell>{student.section_name}</Table.Cell> : null}
                   <Table.Cell>
-                    <bdi>{value(student.value)}</bdi>
+                    <RankedResult
+                      student={student}
+                      basis={basis}
+                      rankedValue={value(student.value)}
+                    />
                   </Table.Cell>
                   <Table.Cell>{ordinal(student.percentile)}</Table.Cell>
                 </Table.Row>
@@ -189,5 +193,40 @@ function TopStudentsGroup({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A ranked student's result as the API wrote it in the grade's format (`display`: "14.958 / 20
+ * (74.791%)"). A grade ranked by something other than the average also shows the value it ranked
+ * by (a GPA, a points total). Without a display (older responses) the ranked value alone is shown.
+ */
+function RankedResult({
+  student,
+  basis,
+  rankedValue,
+}: {
+  student: TopStudents["groups"][number]["students"][number];
+  basis: RankBasis;
+  /** The value ranked by, as the screen showed it before displays existed. */
+  rankedValue: string;
+}) {
+  const { t } = useTranslation();
+  const grade = readyGrade(student.display);
+  if (!grade) return <bdi>{rankedValue}</bdi>;
+  return (
+    <>
+      <GradeValue display={grade} withPercentage />
+      {basis === "average" ? null : (
+        <div className="ag-muted">
+          <bdi>
+            {t("academicGrading.topStudents.rankedValue", {
+              basis: t(`academicGrading.rank.basis.${basis}`),
+              value: rankedValue,
+            })}
+          </bdi>
+        </div>
+      )}
+    </>
   );
 }

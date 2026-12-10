@@ -22,6 +22,7 @@ import {
   sectionQuerySchema,
   sectionSchema,
   sectionStudentListSchema,
+  setSectionHomeroomTeacherBodySchema,
   studentIdParamSchema,
   updateGradeLevelBodySchema,
   updateSectionBodySchema,
@@ -37,6 +38,7 @@ import {
   listSections,
   placeStudentInSection,
   removeStudentFromSection,
+  setSectionHomeroomTeacher,
   updateGradeLevel,
   updateSection,
 } from "../section-service";
@@ -213,6 +215,31 @@ const deleteSectionRoute = createRoute({
   },
 });
 
+const setHomeroomTeacherRoute = createRoute({
+  method: "put",
+  path: "/api/academics/sections/{sectionId}/homeroom-teacher",
+  tags: ["Academics"],
+  operationId: "setSectionHomeroomTeacher",
+  summary: "Set or clear a section's homeroom teacher",
+  description:
+    "Makes a teacher the section's homeroom teacher, or clears it with teacher_id null. The " +
+    "homeroom teacher may open and take the section's daily attendance register when the school " +
+    "takes attendance once a day; nothing else changes for them. 400 " +
+    "SECTION_HOMEROOM_TEACHER_INVALID for a teacher who is not an active teacher of the school.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: sectionIdParamSchema,
+    body: {
+      required: true,
+      content: { "application/json": { schema: setSectionHomeroomTeacherBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    { 200: { description: "The updated section.", schema: sectionSchema } },
+    [400, 401, 403, 404, 500],
+  ),
+});
+
 // ---------------------------------------------------------------------------
 // Route definitions — Student placement
 // ---------------------------------------------------------------------------
@@ -300,6 +327,7 @@ export function sectionRoutes(database: Database): OpenAPIHono<AppEnv> {
   routes.use("/api/academics/grade-levels/:gradeLevelId", onlyMethods(["PATCH", "DELETE"], manage));
   routes.use("/api/academics/sections", onlyMethods(["POST"], manage));
   routes.use("/api/academics/sections/:sectionId", onlyMethods(["PATCH", "DELETE"], manage));
+  routes.use("/api/academics/sections/:sectionId/homeroom-teacher", manage);
   routes.use("/api/academics/sections/:sectionId/students", manage);
   routes.use("/api/academics/sections/:sectionId/students/:studentId", manage);
 
@@ -308,6 +336,10 @@ export function sectionRoutes(database: Database): OpenAPIHono<AppEnv> {
   routes.use("/api/academics/grade-levels/:gradeLevelId", auditAction("update", "grade_levels"));
   routes.use("/api/academics/sections", auditAction("insert", "sections"));
   routes.use("/api/academics/sections/:sectionId", auditAction("update", "sections"));
+  routes.use(
+    "/api/academics/sections/:sectionId/homeroom-teacher",
+    auditAction("update", "sections"),
+  );
   routes.use(
     "/api/academics/sections/:sectionId/students",
     auditAction("insert", "student_sections"),
@@ -393,6 +425,16 @@ export function sectionRoutes(database: Database): OpenAPIHono<AppEnv> {
     const body = c.req.valid("json");
     const row = await withTenantTx(database, tenantFrom(c), (tx) =>
       updateSection(tx, auth.schoolId, sectionId, body),
+    );
+    return c.json(row, 200);
+  });
+
+  routes.openapi(setHomeroomTeacherRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { sectionId } = c.req.valid("param");
+    const { teacher_id } = c.req.valid("json");
+    const row = await withTenantTx(database, tenantFrom(c), (tx) =>
+      setSectionHomeroomTeacher(tx, auth.schoolId, sectionId, teacher_id),
     );
     return c.json(row, 200);
   });

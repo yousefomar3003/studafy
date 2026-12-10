@@ -18,6 +18,14 @@ void main() {
     expect(subjects.firstWhere((s) => s.courseId == 'phys').entries, hasLength(2));
   });
 
+  test('under the academic setup no average is made on the device', () {
+    final subjects = groupChildSubjects([
+      _row(gradeRowJson(id: 'g1', courseId: 'phys', courseName: 'Physics', score: 90)),
+    ], usesSetup: true);
+
+    expect(subjects.single.weightedAverage, isNull);
+  });
+
   test('orders entries within a subject by published time then label', () {
     final subjects = groupChildSubjects([
       _row(gradeRowJson(

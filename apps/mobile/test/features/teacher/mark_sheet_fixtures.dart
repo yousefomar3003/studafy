@@ -6,6 +6,8 @@ import 'package:studafy_mobile/src/features/teacher/data/mark_sheet_client.dart'
 import 'package:studafy_mobile/src/features/teacher/domain/mark_sheet.dart';
 import 'package:studafy_mobile/src/features/teacher/domain/marks_import.dart';
 
+import '../../support/conformance_displays.dart';
+
 // ---------------------------------------------------------------------------
 // MarkSheet JSON fixture — shaped exactly like `GET .../marks` (`markSheetSchema`)
 // ---------------------------------------------------------------------------
@@ -228,6 +230,55 @@ MarkSheet markSheetFixture({
     releases: releases,
   ),
 );
+
+/// [markSheetJson] as a plan item 12 server sends it: every recorded mark, preview and term
+/// preview carries a `display` from the setup conformance school (out of 20, 3 decimals
+/// floored, Distinction / Merit / Pass / Below, 60% pass mark). Deliberately different from the
+/// raw fields beside them, so a test can tell the screen shows what the server sent.
+///
+/// * Lina: complete, [linaPreview] (default "14.958 / 20", Merit, pass); Term 1 "15.5 / 20",
+///   Term 2 "13.333 / 20"; Quiz 1 "17 / 20" (Distinction).
+/// * Omar: provisional "16.625 / 20" (incomplete, so far); Quiz 1 "23 / 40" (Below, fail).
+Map<String, Object?> markSheetWithDisplaysJson({
+  Map<String, Object?>? linaPreview,
+}) {
+  final json = markSheetJson();
+  final students = [
+    for (final student in json['students']! as List<Object?>)
+      Map<String, Object?>.from(student! as Map),
+  ];
+  Map<String, Object?> withDisplay(Object? row, Map<String, Object?> display) =>
+      {...Map<String, Object?>.from(row! as Map), 'display': display};
+
+  final lina = students[0];
+  final linaMarks = lina['marks']! as List<Object?>;
+  final linaPreviewJson = Map<String, Object?>.from(lina['preview']! as Map);
+  final linaTerms = linaPreviewJson['terms']! as List<Object?>;
+  students[0] = {
+    ...lina,
+    'marks': [
+      withDisplay(linaMarks[0], amalQuizMarkJson),
+      ...linaMarks.skip(1),
+    ],
+    'preview': {
+      ...linaPreviewJson,
+      'display': linaPreview ?? amalOverallT1Json,
+      'terms': [
+        withDisplay(linaTerms[0], amalMathT1Json),
+        withDisplay(linaTerms[1], amalScienceT1Json),
+      ],
+    },
+  };
+
+  final omar = students[1];
+  final omarMarks = omar['marks']! as List<Object?>;
+  students[1] = {
+    ...omar,
+    'marks': [withDisplay(omarMarks[0], badrExamMarkJson)],
+    'preview': withDisplay(omar['preview'], amalMathProvisionalJson),
+  };
+  return {...json, 'students': students};
+}
 
 /// A `DioException` carrying a problem+json [ApiException], as `ErrorMappingInterceptor` builds.
 DioException problem(int status, String code, {String? detail}) {

@@ -1,8 +1,9 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/core/localization/app_locales.dart';
+import 'package:studafy_mobile/src/design/kit/kit.dart';
 import 'package:studafy_mobile/src/design/theme/app_theme.dart';
 import 'package:studafy_mobile/src/design/widgets/protected_screen.dart';
 import 'package:studafy_mobile/src/features/student/application/transcript_providers.dart';
@@ -11,6 +12,7 @@ import 'package:studafy_mobile/src/features/student/domain/transcript.dart';
 import 'package:studafy_mobile/src/features/student/presentation/transcript_detail_screen.dart';
 import 'package:studafy_mobile/src/features/student/presentation/widgets/transcripts_section.dart';
 
+import '../../../support/conformance_displays.dart';
 import '../../../support/ensure_date_formatting.dart';
 import '../../../support/wrap_with_localization.dart';
 
@@ -390,5 +392,124 @@ void main() {
       Directionality.of(tester.element(find.text('المعدل التراكمي'))).name,
       'rtl',
     );
+  });
+
+  group('the setup conformance school (server display)', () {
+    /// A transcript issued after plan item 12: every year, subject and the cumulative carry the
+    /// setup's display (out of 20, 3 decimals floored, Distinction / Merit / Pass / Below).
+    Map<String, Object?> conformanceTranscript() {
+      final row = _transcript();
+      final content = row['content']! as Map<String, Object?>;
+      final years = content['years']! as List<Object?>;
+      final latest = years[1]! as Map<String, Object?>;
+      latest['overall'] = {
+        ...latest['overall']! as Map<String, Object?>,
+        'display': {...amalOverallT1Json, 'format': 'out_of'},
+      };
+      latest['subjects'] = [
+        {
+          ...(latest['subjects']! as List<Object?>)[0]! as Map<String, Object?>,
+          'grade_label': 'Below',
+          'passed': false,
+          'display': badrMathT1Json,
+        },
+      ];
+      content['cumulative'] = {
+        ...content['cumulative']! as Map<String, Object?>,
+        'display': conformanceDisplayJson(
+          text: '16.302 / 20',
+          value: 16.302,
+          percentage: 81.51,
+          label: 'Merit',
+          status: 'none',
+          tone: 'neutral',
+        ),
+      };
+      return row;
+    }
+
+    testWidgets('prints each year, subject and the cumulative as sent', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeTranscriptClient([conformanceTranscript()]),
+        const TranscriptDetailScreen(transcriptId: 'tr-1'),
+      );
+
+      expect(find.text('14.958 / 20'), findsOneWidget);
+      expect(find.text('74.791%'), findsOneWidget);
+      expect(find.text('11.125 / 20'), findsOneWidget);
+      expect(find.text('Below'), findsOneWidget);
+      final failing = tester.widget<AppStatusPill>(
+        find.byKey(const ValueKey('subject-outcome-MAT')).last,
+      );
+      expect(failing.tone, AppTone.danger);
+      // The cumulative result in the latest year's format, and its percentage as sent.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('transcript-cumulative')),
+          matching: find.text('16.302 / 20'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('81.51%'), findsOneWidget);
+      // The older year has no display: it keeps the client's own formatting.
+      expect(find.text('18 / 20'), findsOneWidget);
+    });
+
+    testWidgets('a provisional cumulative is marked "so far"', (tester) async {
+      final row = conformanceTranscript();
+      final content = row['content']! as Map<String, Object?>;
+      (content['cumulative']! as Map<String, Object?>)['display'] =
+          amalMathProvisionalJson;
+      await _pump(
+        tester,
+        _FakeTranscriptClient([row]),
+        const TranscriptDetailScreen(transcriptId: 'tr-1'),
+      );
+
+      expect(find.text('16.625 / 20'), findsOneWidget);
+      expect(find.text('so far'), findsOneWidget);
+    });
+
+    testWidgets('without a display the transcript shows the old figures', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeTranscriptClient([_transcript()]),
+        const TranscriptDetailScreen(transcriptId: 'tr-1'),
+      );
+
+      expect(find.byKey(const ValueKey('transcript-cumulative')), findsNothing);
+      expect(find.text('81.25%'), findsOneWidget);
+      expect(find.text('16 / 20'), findsOneWidget);
+      expect(find.text('%'), findsNWidgets(2));
+    });
+
+    testWidgets('in Arabic the cumulative stays left to right', (tester) async {
+      await _pump(
+        tester,
+        _FakeTranscriptClient([conformanceTranscript()]),
+        const TranscriptDetailScreen(transcriptId: 'tr-1'),
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('النتيجة'), findsWidgets);
+      final number = find.descendant(
+        of: find.byKey(const ValueKey('transcript-cumulative')),
+        matching: find.text('16.302 / 20'),
+      );
+      expect(Directionality.of(tester.element(number)), TextDirection.ltr);
+      expect(
+        tester
+            .widget<AppStatusPill>(
+              find.byKey(const ValueKey('subject-outcome-MAT')).last,
+            )
+            .label,
+        'راسب',
+      );
+    });
   });
 }

@@ -7,6 +7,7 @@ export const SETUP_STEP_ARTICLES: Readonly<Record<string, string>> = {
   // School admin
   school_profile: "school-profile",
   academic_year: "school-year-and-terms",
+  attendance_settings: "attendance-settings",
   grades_sections: "grades-and-sections",
   students_parents: "import-students",
   teachers_staff: "invite-staff",
