@@ -184,6 +184,7 @@ The `sqlite3` pod that `sqlite3_flutter_libs` adds is built from the same SQLite
 | `record_darwin` | Own | None |
 | `path_provider_foundation` | No native target. Dart FFI through `objective_c`, calling only `NSFileManager` directory lookups | None needed |
 | `sentry_flutter` | None. Wrapper only (checked) | Covered by the `Sentry` pod |
+| `share_plus` | Own, declaring none. Its native code reads only the size of the file it shares (`attributesOfItemAtPath`, for the share sheet's preview), no timestamp (checked 13.3.1) | None |
 | `shared_preferences_foundation` | Own | UserDefaults `CA92.1` |
 | `sqlite3_flutter_libs` | None | Covered by the app manifest |
 | `url_launcher_ios` | Own | None |

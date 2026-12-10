@@ -12,6 +12,7 @@ import '../../student/presentation/widgets/status_pill.dart';
 import '../application/mark_sheet_providers.dart';
 import '../domain/mark_sheet.dart';
 import 'assessment_marks_screen.dart';
+import 'marks_import_screen.dart';
 import 'report_comments_screen.dart';
 import 'widgets/add_mark_assessment_sheet.dart';
 import 'widgets/assessment_release.dart';
@@ -77,6 +78,24 @@ class _MarkSheetScreenState extends ConsumerState<MarkSheetScreen> {
               ),
           ],
         ),
+        actions: [
+          if (sheet != null && _canImport(sheet))
+            PopupMenuButton<_SheetAction>(
+              onSelected: (action) => switch (action) {
+                _SheetAction.importExcel => _openImport(sheet),
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _SheetAction.importExcel,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.upload_file_outlined),
+                    title: Text('teacher.marks.import.action'.tr()),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: sheetAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -206,6 +225,30 @@ class _MarkSheetScreenState extends ConsumerState<MarkSheetScreen> {
         ),
       ],
     );
+  }
+
+  /// Importing writes marks, so it is offered only when the selected period takes them: not to a
+  /// coordinator (read-only), outside an active year, or once the period is submitted or approved.
+  bool _canImport(MarkSheet sheet) {
+    if (sheet.access.isReadOnly || sheet.periods.isEmpty) return false;
+    final termId = _resolvePeriod(sheet);
+    return sheet.isPeriodEditable(termId) &&
+        sheet.assessmentsFor(termId).isNotEmpty;
+  }
+
+  Future<void> _openImport(MarkSheet sheet) async {
+    final termId = _resolvePeriod(sheet);
+    final saved = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => MarksImportScreen(
+          sheetKey: _key,
+          termId: termId,
+          periodLabel: markPeriodLabel(sheet, termId),
+        ),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    _snack('teacher.marks.import.saved'.plural(saved));
   }
 
   Future<void> _reload() async {
@@ -400,6 +443,8 @@ class _MarkSheetScreenState extends ConsumerState<MarkSheetScreen> {
     );
   }
 }
+
+enum _SheetAction { importExcel }
 
 // ---------------------------------------------------------------------------
 // Period selector + status

@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../domain/mark_sheet.dart';
+import '../domain/marks_import.dart';
 
 /// Hand-written client for the teacher side of the academic grading API (OpenAPI tag `Marks`).
 ///
@@ -11,7 +16,8 @@ import '../domain/mark_sheet.dart';
 ///
 /// Every method throws the shared `ApiException` (attached by `ErrorMappingInterceptor`) on a
 /// non-2xx; callers branch on `apiError.code`: `MARKS_LOCKED`, `MARK_SCORE_OUT_OF_RANGE`,
-/// `GRADE_CONCURRENT_EDIT`, `ACADEMIC_YEAR_NOT_ACTIVE`, `RESULTS_INCOMPLETE`, `AUTHZ_FORBIDDEN`.
+/// `GRADE_CONCURRENT_EDIT`, `ACADEMIC_YEAR_NOT_ACTIVE`, `RESULTS_INCOMPLETE`, `AUTHZ_FORBIDDEN`,
+/// and for the Excel import `MARKS_IMPORT_*` and `IMPORT_FILE_TOO_LARGE`.
 class MarkSheetClient {
   MarkSheetClient(this._dio);
 
@@ -117,6 +123,111 @@ class MarkSheetClient {
     return AssessmentReleaseStatus.fromWire(response.data?['status']);
   }
 
+  /// `GET .../mark-imports/template` — the Excel template for [termId]'s assessments (null: every
+  /// assessment of the subject), with headers in [lang] (`en` or `ar`; an Arabic one is
+  /// right-to-left). The file name comes from the response's `Content-Disposition`.
+  Future<MarksImportTemplate> downloadMarksImportTemplate(
+    String sectionId,
+    String subjectId, {
+    required String? termId,
+    required String lang,
+  }) async {
+    final Response<List<int>> response;
+    try {
+      response = await _dio.get<List<int>>(
+        '${_importsPath(sectionId, subjectId)}/template',
+        queryParameters: {'term_id': ?termId, 'lang': lang},
+        options: Options(responseType: ResponseType.bytes),
+      );
+    } on DioException catch (error) {
+      throw _withProblemFromBytes(error);
+    }
+    return (
+      bytes: Uint8List.fromList(response.data ?? const []),
+      fileName: templateFileName(response.headers.value('content-disposition')),
+    );
+  }
+
+  /// `POST .../mark-imports` — upload a filled-in template ([bytes] of an .xlsx, sent base64) and
+  /// get the preview back. Nothing is saved. [onSendProgress] reports the upload's progress.
+  Future<MarksImport> uploadMarksImport(
+    String sectionId,
+    String subjectId, {
+    required String fileName,
+    required Uint8List bytes,
+    ProgressCallback? onSendProgress,
+  }) async {
+    final response = await _dio.post<Map<String, Object?>>(
+      _importsPath(sectionId, subjectId),
+      data: {'file_name': fileName, 'content_base64': base64Encode(bytes)},
+      onSendProgress: onSendProgress,
+    );
+    return MarksImport.fromJson(response.data!);
+  }
+
+  /// `GET .../mark-imports/{importId}` — the preview again (only its uploader can read it).
+  Future<MarksImport> getMarksImport(
+    String sectionId,
+    String subjectId,
+    String importId,
+  ) async {
+    final response = await _dio.get<Map<String, Object?>>(
+      '${_importsPath(sectionId, subjectId)}/$importId',
+    );
+    return MarksImport.fromJson(response.data!);
+  }
+
+  /// `POST .../mark-imports/{importId}/confirm` — save the preview's changes, exactly as if they
+  /// had been typed. A retry returns the first confirm's result. Fails with
+  /// `MARKS_IMPORT_HAS_ERRORS`, `MARKS_IMPORT_STALE` (the sheet changed since the preview) or
+  /// `MARKS_IMPORT_EXPIRED`, besides the errors of saving marks.
+  Future<ConfirmMarksImportResult> confirmMarksImport(
+    String sectionId,
+    String subjectId,
+    String importId,
+  ) async {
+    final response = await _dio.post<Map<String, Object?>>(
+      '${_importsPath(sectionId, subjectId)}/$importId/confirm',
+    );
+    return ConfirmMarksImportResult.fromJson(response.data!);
+  }
+
+  /// A bytes request's error body is raw bytes, so `ErrorMappingInterceptor` could not read its
+  /// problem+json: decode it and attach the typed [ApiException] the other methods carry.
+  static DioException _withProblemFromBytes(DioException error) {
+    final response = error.response;
+    final data = response?.data;
+    if (response == null || data is! List<int>) return error;
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(data));
+    } on FormatException {
+      return error;
+    }
+    final decoded = Response<Object?>(
+      requestOptions: response.requestOptions,
+      data: body,
+      statusCode: response.statusCode,
+      statusMessage: response.statusMessage,
+      headers: response.headers,
+    );
+    return error.copyWith(
+      response: decoded,
+      error: ApiException.fromResponse(decoded),
+    );
+  }
+
+  /// The file name in a `Content-Disposition` header, or a plain one.
+  static String templateFileName(String? disposition) {
+    final match = disposition == null
+        ? null
+        : RegExp(r'filename="([^"]+)"').firstMatch(disposition);
+    return match?.group(1) ?? 'marks.xlsx';
+  }
+
   static String _sheetPath(String sectionId, String subjectId) =>
       '/api/grading/sections/$sectionId/subjects/$subjectId/marks';
+
+  static String _importsPath(String sectionId, String subjectId) =>
+      '/api/grading/sections/$sectionId/subjects/$subjectId/mark-imports';
 }
