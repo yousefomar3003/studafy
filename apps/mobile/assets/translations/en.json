@@ -1503,7 +1503,11 @@
         "take": "Take attendance",
         "pickClass": "Which class?",
         "noClasses": "You have no active classes this term.",
-        "error": "Couldn't load your classes. Try again."
+        "error": "Couldn't load your classes. Try again.",
+        "ok": "OK",
+        "dailyByOffice": "Your school takes attendance once a day. The attendance office takes it, so there is nothing for you to take.",
+        "homeroomRegister": "Daily register · your homeroom",
+        "someDaily": "Classes in grades that take attendance once a day aren't listed: the attendance office takes them."
       },
       "sessions": {
         "title": "Today's sessions",
@@ -1512,7 +1516,8 @@
         "period": "Period {period}",
         "attendanceNotTaken": "Not taken yet",
         "attendanceInProgress": "Attendance in progress",
-        "attendanceRecorded": "Attendance recorded"
+        "attendanceRecorded": "Attendance recorded",
+        "attendanceDaily": "Attendance taken once a day"
       },
       "grading": {
         "title": "Pending grading",
@@ -2484,7 +2489,19 @@
       "noMatches": "No classes match \"{query}\".",
       "error": "Couldn't load the registers.",
       "retry": "Try again",
-      "rowLabel": "{class}, register {state}"
+      "rowLabel": "{class}, register {state}",
+      "emptyDay": "No registers to take on this day.",
+      "otherClasses": "Other classes",
+      "groupDaily": "Attendance once a day",
+      "groupPerSubject": "Attendance per subject",
+      "searchHintDaily": "Search by section or class",
+      "students": {
+        "zero": "No students",
+        "one": "1 student",
+        "other": "{} students"
+      },
+      "noHomeroom": "No homeroom teacher",
+      "homeroom": "Homeroom: {name}"
     },
     "state": {
       "notStarted": "Not started",
@@ -2519,6 +2536,27 @@
       "empty": "No students are enrolled in this class.",
       "error": "Couldn't load this register.",
       "retry": "Try again"
+    },
+    "closed": "School is closed on this day.",
+    "errors": {
+      "notSchoolDay": "School is closed on this day, so no register can be taken.",
+      "modeMismatch": "This grade takes attendance a different way on this day. The list has been refreshed.",
+      "studentNotInSection": "A student on this register is no longer in the section. Refresh and try again.",
+      "editWindowClosed": "This register can only be changed on the day it was taken. Ask the attendance office for a correction."
+    },
+    "section": {
+      "empty": "No students are enrolled in this section.",
+      "edit": "Edit register",
+      "editableToday": "This register is submitted. You can still change it until the end of today.",
+      "editingDescription": "Change anyone whose attendance is wrong, then save. Only the students you change are sent.",
+      "cancelEdit": "Cancel",
+      "saveChanges": "Save changes ({count})",
+      "noChanges": "Nothing has changed yet.",
+      "editConfirmTitle": "Save changes?",
+      "editConfirmBody": "Update {count} students for {class} on {date}?",
+      "save": "Save",
+      "changesSaved": "Changes saved.",
+      "askOfficeHint": "This register is submitted. To change a record, ask the attendance office for a correction."
     }
   },
   "account": {
