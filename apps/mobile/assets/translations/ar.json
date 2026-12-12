@@ -191,6 +191,7 @@
       "testCrash": "إرسال عطل تجريبي (للتطوير فقط)",
       "privacyPolicy": "سياسة الخصوصية",
       "signedIn": "تم تسجيل الدخول إلى ستودافي",
+      "signedInSchool": "تم تسجيل الدخول إلى {school}",
       "switchAccount": {
         "title": "تبديل الحساب",
         "subtitle": "أضف حسابك في مدرسة أخرى",

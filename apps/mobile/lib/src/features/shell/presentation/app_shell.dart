@@ -125,10 +125,10 @@ class _AppShellScaffoldState extends ConsumerState<_AppShellScaffold> {
         // Keyed by tab so the scrolled-under state (which tints the bar) resets on a tab switch
         // instead of carrying over from the previous tab's scroll position.
         key: ValueKey(_selectedIndex),
-        // A subscribed student sees the subscriber mark in place of the wordmark.
+        // A student with Studafy AI on (bought, trialling, or provided by the school) sees the S+
+        // mark in place of the wordmark.
         title:
-            widget.shellRole == ShellRole.student &&
-                ref.watch(hasPersonalSubscriptionProvider)
+            widget.shellRole == ShellRole.student && ref.watch(hasAiProvider)
             ? const StudafyLogo.subscriber()
             : const StudafyLogo(),
         actions: const [NotificationBellButton(), LocaleToggleButton()],

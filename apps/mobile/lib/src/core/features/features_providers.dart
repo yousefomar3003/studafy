@@ -44,14 +44,12 @@ final featureGateProvider =
           .whenData((features) => featureGateStateOf(features, key));
     });
 
-/// The person pays for (or is trialling) at least one feature themselves -- a school seat alone
-/// does not count. False while the list loads or when it fails.
-final hasPersonalSubscriptionProvider = Provider<bool>((ref) {
+/// Studafy AI is on for the person right now, whoever pays: their own purchase or trial, or a
+/// school seat (including the Student AI programme). A month's limit used up still counts as on.
+/// False while the list loads or when it fails. Shows the S+ mark in a student's app bar.
+final hasAiProvider = Provider<bool>((ref) {
   final features = ref.watch(myFeaturesProvider).value;
-  if (features == null) return false;
-  return features.features.values.any(
-    (f) => f.active && f.sources.any((s) => s.source.isPersonal),
-  );
+  return features?[FeatureKeys.aiTutor]?.active ?? false;
 });
 
 /// The domain event the API emits whenever a person's grants change (a seat assigned or freed, a
