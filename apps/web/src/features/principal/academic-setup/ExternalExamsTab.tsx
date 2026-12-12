@@ -186,8 +186,9 @@ export function ExternalExamsTab({ ctx }: { ctx: SetupContext }) {
     );
   }
 
-  // Preset names and notes in the viewer's language (Tawjihi is "التوجيهي" in Arabic); the exam is
-  // added under that name, which the school can still change.
+  // Preset names and notes in the viewer's language (the high school exam is
+  // "امتحان المرحلة الثانوية" in Arabic); the exam is added under that name, which the school
+  // can still change.
   const presetName = (key: ExternalExamPresetKey, fallback: string) =>
     t(`academicGrading.externalExams.presets.${key}.name`, { defaultValue: fallback });
   const chosen = presets.data?.find((candidate) => candidate.key === preset);

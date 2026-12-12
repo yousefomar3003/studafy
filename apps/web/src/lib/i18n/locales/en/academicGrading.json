@@ -272,10 +272,10 @@
       "next": "Next",
       "progress": "{{done}} of {{total}} done",
       "quickSetup": {
-        "title": "Quick setup",
+        "title": "Quick school setup",
         "help": "Create your grades, sections, two semesters, subjects and weights in one step, then adjust them. Done once grades have sections and subjects.",
         "link": "Go to subjects",
-        "button": "Start quick setup"
+        "button": "Start quick school setup"
       },
       "start": {
         "title": "Start the year's configuration",
@@ -1136,7 +1136,7 @@
         "name": "IB Diploma subject"
       },
       "tawjihi": {
-        "name": "Tawjihi (General Secondary Education Certificate)",
+        "name": "High school exam (General Secondary Education Certificate)",
         "note": "Default subjects, each marked 0-100, averaged into a percentage. Edit the subjects and their maximums to match the student's stream and the ministry's current rules; the ministry's weighting of subjects is not applied."
       },
       "thanaweya_amma": {
@@ -1262,8 +1262,8 @@
     }
   },
   "quickSetup": {
-    "action": "Quick setup",
-    "title": "Quick setup for {{year}}",
+    "action": "Quick school setup",
+    "title": "Quick school setup for {{year}}",
     "grades": "Grades and sections",
     "gradesHelp": "Tick the grades your school has and how many sections each has. A grade you already have keeps its sections; missing ones are added.",
     "sectionsFor": "Sections in {{grade}}",

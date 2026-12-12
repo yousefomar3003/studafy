@@ -976,7 +976,7 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
   marks: {
     ...NATIONAL_PERCENTAGE,
     id: "jordan_private_marks",
-    name: text("Quick setup (marks)", "الإعداد السريع (علامات)"),
+    name: text("Quick school setup (marks)", "إعداد المدرسة السريع (علامات)"),
     description: text(
       "Out of 100, pass at 50. Each semester: first exam 20%, second exam 20%, participation, homework and projects 20%, final exam 40%. The year mark is the average of the two semesters.",
       "من 100 والنجاح من 50. في كل فصل: الامتحان الأول 20%، الامتحان الثاني 20%، المشاركة والواجبات والمشاريع 20%، الامتحان النهائي 40%. علامة السنة معدل الفصلين.",
@@ -986,7 +986,7 @@ export const JORDAN_PRIVATE_SCHOOL: SchoolQuickSetup = {
   descriptive: {
     id: "jordan_private_descriptive",
     family: "national",
-    name: text("Quick setup (descriptive)", "الإعداد السريع (وصفي)"),
+    name: text("Quick school setup (descriptive)", "إعداد المدرسة السريع (وصفي)"),
     description: text(
       "KG and Grades 1–3: Excellent, Very good, Good or Needs support instead of marks.",
       "الروضة والصفوف 1–3: ممتاز، جيد جدًا، جيد، يحتاج إلى دعم بدلًا من العلامات.",
