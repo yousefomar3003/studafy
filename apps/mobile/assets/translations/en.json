@@ -191,6 +191,7 @@
       "testCrash": "Send test crash (dev only)",
       "privacyPolicy": "Privacy policy",
       "signedIn": "Signed in to Studafy",
+      "signedInSchool": "Signed in to {school}",
       "switchAccount": {
         "title": "Switch account",
         "subtitle": "Add your account at another school",
