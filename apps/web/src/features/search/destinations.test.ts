@@ -422,7 +422,7 @@ describe("rankDestinations", () => {
     expect(top3("صف")).toContain("grades-sections");
     expect(top3("فصل أول")).toContain("school-years");
     expect(top3("فصل ثاني")).toContain("school-years");
-    expect(top3("توجيهي")).toContain("academic-multi-year");
+    expect(top3("ثانوية سنتين")).toContain("academic-multi-year");
     expect(top3("شهادة")).toContain("print-certificates");
   });
 

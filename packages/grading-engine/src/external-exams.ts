@@ -240,11 +240,12 @@ export const EXTERNAL_EXAM_PRESETS: readonly ExternalExamPreset[] = [
     components: [numeric("Grade", 1, 7, 1)],
   },
   {
-    // Jordan's General Secondary Education Certificate (التوجيهي): one result per student, a mark
-    // per subject and the average of them as a percentage.
+    // A general secondary (high school) exam, defaulting to Jordan's (التوجيهي): one result per
+    // student, a mark per subject and the average of them as a percentage. Named generically because
+    // Studafy is not only for Jordan; the `tawjihi` key stays, as schools' exams record it.
     key: "tawjihi",
-    code: "TAWJIHI",
-    name: "Tawjihi (General Secondary Education Certificate)",
+    code: "HS_EXAM",
+    name: "High school exam (General Secondary Education Certificate)",
     totalMode: "average",
     totalRoundingStep: null,
     totalMin: 0,

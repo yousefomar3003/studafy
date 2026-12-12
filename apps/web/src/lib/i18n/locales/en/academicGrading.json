@@ -19,7 +19,7 @@
     "topStudents": "Top students",
     "graduation": "Graduation requirements",
     "multiYear": "Multi-year results",
-    "equivalency": "Tawjihi equivalency",
+    "equivalency": "High school equivalency",
     "coordinators": "Subject coordinators",
     "ministryExport": "Ministry export",
     "examEntries": "Exam entries",
@@ -272,10 +272,10 @@
       "next": "Next",
       "progress": "{{done}} of {{total}} done",
       "quickSetup": {
-        "title": "Quick setup",
+        "title": "Quick school setup",
         "help": "Create your grades, sections, two semesters, subjects and weights in one step, then adjust them. Done once grades have sections and subjects.",
         "link": "Go to subjects",
-        "button": "Start quick setup"
+        "button": "Start quick school setup"
       },
       "start": {
         "title": "Start the year's configuration",
@@ -1136,7 +1136,7 @@
         "name": "IB Diploma subject"
       },
       "tawjihi": {
-        "name": "Tawjihi (General Secondary Education Certificate)",
+        "name": "High school exam (General Secondary Education Certificate)",
         "note": "Default subjects, each marked 0-100, averaged into a percentage. Edit the subjects and their maximums to match the student's stream and the ministry's current rules; the ministry's weighting of subjects is not applied."
       },
       "thanaweya_amma": {
@@ -1262,8 +1262,8 @@
     }
   },
   "quickSetup": {
-    "action": "Quick setup",
-    "title": "Quick setup for {{year}}",
+    "action": "Quick school setup",
+    "title": "Quick school setup for {{year}}",
     "grades": "Grades and sections",
     "gradesHelp": "Tick the grades your school has and how many sections each has. A grade you already have keeps its sections; missing ones are added.",
     "sectionsFor": "Sections in {{grade}}",
@@ -1485,11 +1485,11 @@
     }
   },
   "equivalency": {
-    "heading": "Tawjihi equivalency",
+    "heading": "High school equivalency",
     "add": "Add rule set",
-    "help": "Your school's own rules for estimating the Tawjihi-equivalent percentage of an IGCSE / A Level, IB or American record: which exams and subjects count, how grades, totals or a GPA turn into a percentage, and how much each part weighs. Not tied to the selected year.",
+    "help": "Your school's own rules for estimating the high school equivalent percentage of an IGCSE / A Level, IB or American record: which exams and subjects count, how grades, totals or a GPA turn into a percentage, and how much each part weighs. Not tied to the selected year.",
     "estimateNotice": "Every figure here is an estimate under the school's own rules, which the school confirms. It is not an official Ministry of Education conversion; check the rules against the Ministry's current regulations.",
-    "caption": "Tawjihi equivalency rule sets",
+    "caption": "High school equivalency rule sets",
     "empty": "No rule sets yet.",
     "inactive": "Inactive",
     "visible": "Shown to students and parents",
@@ -1638,7 +1638,7 @@
     "save": "Save rule set",
     "saved": "Rule set saved",
     "panel": {
-      "heading": "Tawjihi equivalency (estimate)",
+      "heading": "High school equivalency (estimate)",
       "empty": "No equivalency rule set applies to this student."
     }
   },
