@@ -440,7 +440,7 @@ describe("student page panels", () => {
       </>,
       "/",
     );
-    expect(await screen.findByText("Tawjihi equivalency (estimate)")).toBeTruthy();
+    expect(await screen.findByText("High school equivalency (estimate)")).toBeTruthy();
     expect(screen.getByText(/not an official Ministry of Education conversion/)).toBeTruthy();
     expect(screen.getByText("Missing data")).toBeTruthy();
     expect(

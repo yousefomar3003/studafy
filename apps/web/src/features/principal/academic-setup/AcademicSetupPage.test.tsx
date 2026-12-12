@@ -517,8 +517,8 @@ const SESSION_ENTRIES = {
 const EXTERNAL_EXAM_PRESETS = [
   {
     key: "tawjihi",
-    code: "TAWJIHI",
-    name: "Tawjihi (General Secondary Education Certificate)",
+    code: "HS_EXAM",
+    name: "High school exam (General Secondary Education Certificate)",
     total_mode: "average",
     total_rounding_step: null,
     total_min: 0,
@@ -1349,14 +1349,16 @@ describe("AcademicSetupPage", () => {
   test("the setup guide's link opens the quick setup when the year still needs it", async () => {
     await renderAt("", "&quickSetup=1");
 
-    expect(await screen.findByRole("dialog", { name: "Quick setup for 2026-2027" })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: "Quick school setup for 2026-2027" }),
+    ).toBeTruthy();
   });
 
   test("without the setup guide's link the quick setup stays closed", async () => {
     await renderAt("");
 
     await screen.findByRole("heading", { name: /Grading for 2026-2027/ });
-    expect(screen.queryByRole("dialog", { name: "Quick setup for 2026-2027" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Quick school setup for 2026-2027" })).toBeNull();
   });
 
   test("returns a submitted mark sheet to its teacher with a reason", async () => {
@@ -1572,7 +1574,7 @@ describe("AcademicSetupPage", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Built-in exam" }));
     fireEvent.click(
       await screen.findByRole("option", {
-        name: "Tawjihi (General Secondary Education Certificate)",
+        name: "High school exam (General Secondary Education Certificate)",
       }),
     );
     // The preset's note says which defaults to check.
@@ -1583,7 +1585,7 @@ describe("AcademicSetupPage", () => {
     expect(path).toBe("/api/grading/external-exams/from-preset");
     expect(init.body).toEqual({
       preset_key: "tawjihi",
-      name: "Tawjihi (General Secondary Education Certificate)",
+      name: "High school exam (General Secondary Education Certificate)",
     });
 
     // Results are recorded: how each part is scored is read-only.

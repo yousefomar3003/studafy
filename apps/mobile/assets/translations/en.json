@@ -191,6 +191,7 @@
       "testCrash": "Send test crash (dev only)",
       "privacyPolicy": "Privacy policy",
       "signedIn": "Signed in to Studafy",
+      "signedInSchool": "Signed in to {school}",
       "switchAccount": {
         "title": "Switch account",
         "subtitle": "Add your account at another school",
@@ -2988,7 +2989,7 @@
       "missing": "Still to pass: {subjects}"
     },
     "equivalency": {
-      "title": "Tawjihi equivalency (estimate)",
+      "title": "High school equivalency (estimate)",
       "notice": "An estimate under the school's own rules, which the school confirms. It is not an official Ministry of Education conversion.",
       "estimate": "Estimated {percentage}",
       "status": {

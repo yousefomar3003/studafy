@@ -342,17 +342,17 @@ describeDb("external exams and test scores", () => {
     ids.igcseResult = result.id;
   });
 
-  test("national exams and state tests: Tawjihi averages, a state test's scale score is optional", async () => {
+  test("national exams and state tests: the high school exam averages, a state test's scale score is optional", async () => {
     // Added under its Arabic name, as the web does in Arabic.
     const added = await call("POST", "/api/grading/external-exams/from-preset", adminAuth(), {
       preset_key: "tawjihi",
-      name: "التوجيهي",
+      name: "امتحان المرحلة الثانوية",
     });
     expect(added.status).toBe(201);
     const tawjihi = added.body as unknown as ExternalExamView;
     expect([tawjihi.code, tawjihi.name, tawjihi.preset_key]).toEqual([
-      "TAWJIHI",
-      "التوجيهي",
+      "HS_EXAM",
+      "امتحان المرحلة الثانوية",
       "tawjihi",
     ]);
     const tawjihiResult = await call("POST", resultsPath(ids.student!), adminAuth(), {
@@ -665,7 +665,7 @@ describeDb("external exams and test scores", () => {
     expect(issued.status).toBe(201);
     const transcript = issued.body as unknown as TranscriptView;
     const section = transcript.content.external_exams ?? [];
-    expect(section.map((exam) => exam.code)).toEqual(["IELTS", "IGCSE", "SAT", "TAWJIHI"]);
+    expect(section.map((exam) => exam.code)).toEqual(["IELTS", "IGCSE", "SAT", "HS_EXAM"]);
     const sat = section.find((exam) => exam.code === "SAT")!;
     expect(sat.name).toBe("SAT (digital)");
     expect(sat.total_max).toBe(1600);

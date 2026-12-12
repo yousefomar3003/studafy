@@ -61,9 +61,9 @@
       "keywords": "announcement, first announcement, message parents, notice, circular, news, send message, setup step"
     },
     "setup-step-grading-system": {
-      "title": "Set up grading, or use the Jordan quick setup",
+      "title": "Set up grading, or use the quick school setup",
       "where": "Setup guide › Principal",
-      "keywords": "grading scale, grade scale, grading system, letter grades, grade bands, pass mark, quick setup, Jordan quick setup, Jordanian school, setup step"
+      "keywords": "grading scale, grade scale, grading system, letter grades, grade bands, pass mark, quick setup, quick school setup, setup step"
     },
     "setup-step-subjects": {
       "title": "Add subjects to every grade",
@@ -103,7 +103,7 @@
     "setup-step-graduation-requirements": {
       "title": "Set graduation requirements",
       "where": "Setup guide › Principal",
-      "keywords": "graduation requirements, graduation, credits, required subjects, on track, tawjihi, setup step"
+      "keywords": "graduation requirements, graduation, credits, required subjects, on track, high school exam, setup step"
     },
     "setup-step-fee-structure": {
       "title": "Set this year's tuition fees",
@@ -478,7 +478,7 @@
     "academic-external-exams": {
       "title": "External exams",
       "where": "Principal › Academic setup › External exams",
-      "keywords": "external exams, test scores, sat, act, ap, ielts, toefl, igcse, a level, ib diploma, tawjihi, thanaweya amma, state test, national exams"
+      "keywords": "external exams, test scores, sat, act, ap, ielts, toefl, igcse, a level, ib diploma, high school exam, thanaweya amma, state test, national exams"
     },
     "academic-exam-entries": {
       "title": "Exam entries",
@@ -851,14 +851,14 @@
       "keywords": "lesson plans, term plans, unit plans, weekly plans, plan review, approve plans, return plans, plan coverage, submitted on time, outcomes covered"
     },
     "academic-equivalency": {
-      "title": "Tawjihi equivalency (estimate)",
-      "where": "Principal › Academic setup › Tawjihi equivalency",
-      "keywords": "tawjihi equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate"
+      "title": "High school equivalency (estimate)",
+      "where": "Principal › Academic setup › High school equivalency",
+      "keywords": "high school equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate"
     },
     "academic-multi-year": {
       "title": "Multi-year results",
       "where": "Principal › Academic setup › Multi-year results",
-      "keywords": "multi-year results, two-year tawjihi, grade 11 and grade 12, weighted result, cumulative result, years weighting, tawjihi average"
+      "keywords": "multi-year results, two-year high school exam, grade 11 and grade 12, weighted result, cumulative result, years weighting, high school exam average"
     }
   }
 }
