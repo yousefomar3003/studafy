@@ -98,6 +98,7 @@ class ProfileTabScreen extends ConsumerWidget {
                 roleLabel: profileRoleLabelKey(roles).tr(),
                 displayName: displayName,
                 memberIds: profile?.memberIds ?? const [],
+                schoolName: profile?.school.name,
               ),
               const SizedBox(height: AppSpacing.space24),
               _SectionLabel('shell.profile.sections.preferences'.tr()),
@@ -241,9 +242,14 @@ class _ProfileHeader extends StatelessWidget {
     required this.roleLabel,
     this.displayName,
     this.memberIds = const [],
+    this.schoolName,
   });
 
   final String roleLabel;
+
+  /// The school this session is signed in to, for "Signed in to {school}"; until the profile loads
+  /// (or if the name is blank) the line reads "Signed in to Studafy".
+  final String? schoolName;
 
   /// The person's name when known; otherwise the header leads with [roleLabel] alone.
   final String? displayName;
@@ -257,6 +263,7 @@ class _ProfileHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final name = displayName;
     final initial = _initials(name ?? roleLabel);
+    final school = schoolName?.trim();
 
     return Card(
       margin: EdgeInsets.zero,
@@ -355,10 +362,18 @@ class _ProfileHeader extends StatelessWidget {
                       color: colorScheme.tertiary,
                     ),
                     const SizedBox(width: AppSpacing.space4),
-                    Text(
-                      'shell.profile.signedIn'.tr(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        school == null || school.isEmpty
+                            ? 'shell.profile.signedIn'.tr()
+                            : 'shell.profile.signedInSchool'.tr(
+                                namedArgs: {'school': school},
+                              ),
+                        key: const Key('profileSignedIn'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
