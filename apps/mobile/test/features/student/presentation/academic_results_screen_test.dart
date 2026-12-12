@@ -1376,7 +1376,7 @@ void main() {
           },
         ),
       );
-      expect(find.text('Tawjihi equivalency (estimate)'), findsOneWidget);
+      expect(find.text('High school equivalency (estimate)'), findsOneWidget);
       expect(find.text('Estimated 92%'), findsOneWidget);
       expect(find.text('Multi-year result'), findsOneWidget);
       expect(find.text('Tawjihi two years'), findsOneWidget);
@@ -1387,7 +1387,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _FakeResultsClient());
-    expect(find.text('Tawjihi equivalency (estimate)'), findsNothing);
+    expect(find.text('High school equivalency (estimate)'), findsNothing);
     expect(find.text('Multi-year result'), findsNothing);
   });
 

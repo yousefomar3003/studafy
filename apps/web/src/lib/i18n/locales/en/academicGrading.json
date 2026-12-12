@@ -19,7 +19,7 @@
     "topStudents": "Top students",
     "graduation": "Graduation requirements",
     "multiYear": "Multi-year results",
-    "equivalency": "Tawjihi equivalency",
+    "equivalency": "High school equivalency",
     "coordinators": "Subject coordinators",
     "ministryExport": "Ministry export",
     "examEntries": "Exam entries",
@@ -1485,11 +1485,11 @@
     }
   },
   "equivalency": {
-    "heading": "Tawjihi equivalency",
+    "heading": "High school equivalency",
     "add": "Add rule set",
-    "help": "Your school's own rules for estimating the Tawjihi-equivalent percentage of an IGCSE / A Level, IB or American record: which exams and subjects count, how grades, totals or a GPA turn into a percentage, and how much each part weighs. Not tied to the selected year.",
+    "help": "Your school's own rules for estimating the high school equivalent percentage of an IGCSE / A Level, IB or American record: which exams and subjects count, how grades, totals or a GPA turn into a percentage, and how much each part weighs. Not tied to the selected year.",
     "estimateNotice": "Every figure here is an estimate under the school's own rules, which the school confirms. It is not an official Ministry of Education conversion; check the rules against the Ministry's current regulations.",
-    "caption": "Tawjihi equivalency rule sets",
+    "caption": "High school equivalency rule sets",
     "empty": "No rule sets yet.",
     "inactive": "Inactive",
     "visible": "Shown to students and parents",
@@ -1638,7 +1638,7 @@
     "save": "Save rule set",
     "saved": "Rule set saved",
     "panel": {
-      "heading": "Tawjihi equivalency (estimate)",
+      "heading": "High school equivalency (estimate)",
       "empty": "No equivalency rule set applies to this student."
     }
   },

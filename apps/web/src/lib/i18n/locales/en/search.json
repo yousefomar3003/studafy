@@ -851,9 +851,9 @@
       "keywords": "lesson plans, term plans, unit plans, weekly plans, plan review, approve plans, return plans, plan coverage, submitted on time, outcomes covered"
     },
     "academic-equivalency": {
-      "title": "Tawjihi equivalency (estimate)",
-      "where": "Principal › Academic setup › Tawjihi equivalency",
-      "keywords": "tawjihi equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate"
+      "title": "High school equivalency (estimate)",
+      "where": "Principal › Academic setup › High school equivalency",
+      "keywords": "high school equivalency, tawjihi equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate"
     },
     "academic-multi-year": {
       "title": "Multi-year results",

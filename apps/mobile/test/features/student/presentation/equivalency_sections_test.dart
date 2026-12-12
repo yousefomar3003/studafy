@@ -123,7 +123,7 @@ void main() {
     'an estimate shows the notice, the parts and the subjects counted',
     (tester) async {
       await _pump(tester, _FakeClient(equivalency: _estimated));
-      expect(find.text('Tawjihi equivalency (estimate)'), findsOneWidget);
+      expect(find.text('High school equivalency (estimate)'), findsOneWidget);
       expect(find.textContaining('not an official Ministry'), findsOneWidget);
       expect(find.text('IGCSE equivalency'), findsOneWidget);
       expect(find.text('Estimated'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
         multiYear: const {'results': <Object?>[]},
       ),
     );
-    expect(find.text('Tawjihi equivalency (estimate)'), findsNothing);
+    expect(find.text('High school equivalency (estimate)'), findsNothing);
     expect(find.text('Multi-year result'), findsNothing);
   });
 
@@ -273,7 +273,7 @@ void main() {
       _FakeClient(equivalency: _estimated),
       locale: const Locale('ar'),
     );
-    expect(find.text('معادلة التوجيهي (تقديرية)'), findsOneWidget);
+    expect(find.text('معادلة الثانوية العامة (تقديرية)'), findsOneWidget);
     expect(find.text('المعدل التقديري 92%'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
