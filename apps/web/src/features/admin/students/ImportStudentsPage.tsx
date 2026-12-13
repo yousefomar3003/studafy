@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { FileDropZone } from "../../../components/FileDropZone";
 import { LinkButton } from "../../../components/LinkButton";
 import { buildImportErrorReportCsv, downloadBlob, downloadTextFile } from "../../../lib/csv";
 import { useTranslation } from "../../../lib/i18n";
@@ -44,6 +45,9 @@ const PROCESSING_STATUSES = new Set<StudentImport["status"]>(["confirmed", "proc
 interface ErrorRow extends ImportRowError {
   key: string;
 }
+
+const STUDENT_FILE_ACCEPT =
+  ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function toErrorRows(errors: readonly ImportRowError[]): ErrorRow[] {
   return errors.map((error, index) => ({ ...error, key: `${index}-${error.line}-${error.field}` }));
@@ -170,11 +174,13 @@ export default function ImportStudentsPage() {
     }
   }
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const picked = event.target.files?.[0];
     event.target.value = "";
-    if (!picked) return;
+    if (picked) void handleFile(picked);
+  }
 
+  async function handleFile(picked: File) {
     setBanner(null);
     setUnrecognised(null);
     let file: File;
@@ -274,18 +280,24 @@ export default function ImportStudentsPage() {
               {t("adminPeople.students.import.page.templateHelp")}
             </p>
 
-            <div className="students-import__upload">
-              <label className="sf-field__label" htmlFor="student-csv-file">
-                {t("adminPeople.students.import.page.fileLabel")}
-              </label>
-              <input
-                id="student-csv-file"
-                type="file"
-                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={(event) => void handleFileChange(event)}
-                disabled={uploadImport.isPending}
-              />
-            </div>
+            <FileDropZone
+              accept={STUDENT_FILE_ACCEPT}
+              onFile={(file) => void handleFile(file)}
+              disabled={uploadImport.isPending}
+            >
+              <div className="students-import__upload">
+                <label className="sf-field__label" htmlFor="student-csv-file">
+                  {t("adminPeople.students.import.page.fileLabel")}
+                </label>
+                <input
+                  id="student-csv-file"
+                  type="file"
+                  accept={STUDENT_FILE_ACCEPT}
+                  onChange={handleFileChange}
+                  disabled={uploadImport.isPending}
+                />
+              </div>
+            </FileDropZone>
 
             {uploadImport.isPending ? (
               <div className="students-import__progress" aria-live="polite">

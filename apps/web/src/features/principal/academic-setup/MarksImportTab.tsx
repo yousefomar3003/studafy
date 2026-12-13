@@ -1,6 +1,7 @@
 import { Button, Select, Table, useToast } from "@studafy/ui";
 import { useId, useRef, useState } from "react";
 
+import { FileDropZone } from "../../../components/FileDropZone";
 import { downloadBlob } from "../../../lib/csv";
 import { useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
 import { sectionDisplayName, useSections } from "../sections/queries";
@@ -194,17 +195,23 @@ export function MarksImportTab({ ctx }: { ctx: SetupContext }) {
           </Button>
         </li>
         <li>
-          <label className="sf-field__label" htmlFor={fileId}>
-            {t("academicGrading.marksImport.step2")}
-          </label>
-          <input
-            id={fileId}
-            ref={fileInput}
-            type="file"
+          <FileDropZone
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onFile={uploadFile}
             disabled={!target || !yearOpen || upload.isPending || confirm.isPending}
-            onChange={(event) => uploadFile(event.target.files?.[0])}
-          />
+          >
+            <label className="sf-field__label" htmlFor={fileId}>
+              {t("academicGrading.marksImport.step2")}
+            </label>
+            <input
+              id={fileId}
+              ref={fileInput}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              disabled={!target || !yearOpen || upload.isPending || confirm.isPending}
+              onChange={(event) => uploadFile(event.target.files?.[0])}
+            />
+          </FileDropZone>
           {upload.isPending ? (
             <p className="ag-muted" role="status">
               {t("academicGrading.marksImport.reading")}
