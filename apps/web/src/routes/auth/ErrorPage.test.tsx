@@ -48,7 +48,7 @@ const RENDERED_STATES: readonly {
   { code: "OAUTH_CANCELLED", heading: /sign-in cancelled/i, actionLabel: /try again/i },
   // An invitation accepted with a provider account already used by another school's account: no
   // retry link (signing in would reach the other school), the copy says to reopen the invitation.
-  { code: "OAUTH_IDENTITY_EXISTS", heading: /already used for another school/i },
+  { code: "OAUTH_IDENTITY_EXISTS", heading: /can't join this school with this account/i },
 ];
 
 describe("ErrorPage", () => {
