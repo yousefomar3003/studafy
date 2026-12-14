@@ -13,23 +13,23 @@ The local PostgreSQL tables (`installment_cache`, `payment_cache`, `invoice_cach
 
 ### Pass-Through Principle
 
-The gateway authenticates callers, scopes requests to the tenant's ERPNext site (via Vault API keys/secrets from `EnvCredentialResolver`), applies locale/RTL + JOD presentation formatting, and forwards requests. ERPNext owns all fee schedule calculations, outstanding balances, and invoice generation.
+The gateway authenticates callers, scopes requests to the tenant's ERPNext site (via Vault API keys/secrets from `EnvCredentialResolver`), applies locale/RTL + JOD presentation formatting, and forwards requests. ERPNext owns all installment schedules, outstanding balances, and invoice generation.
 
 ### Single Source of Truth
 
-ERPNext/Frappe Education Fee Schedules drive installment statuses. `installment_cache` stores local read-model projections for quick UI rendering. The daily reconciliation job ensures these projections stay accurate.
+Each installment is a `payment_schedule` row of a student's submitted Sales Invoice, so the invoice drives installment statuses. `installment_cache` stores local read-model projections for quick UI rendering. The daily reconciliation job ensures these projections stay accurate.
 
 ---
 
 ## Table: `installment_cache`
 
-Per-installment read model of one ERPNext Fee Schedule entry.
+Per-installment read model of one row of a Sales Invoice's `payment_schedule`. A payment fills the rows oldest first. Rows from the removed Fee Schedule flow keep their Fee Schedule docname and are no longer reconciled.
 
 | Column                     | Type               | Description                                            |
 | -------------------------- | ------------------ | ------------------------------------------------------ |
 | `id`                       | `uuid` PK          | Local primary key                                      |
 | `school_id`                | `uuid` FK          | Tenant scope                                           |
-| `erpnext_fee_schedule_id`  | `text`             | ERPNext Fee Schedule docname (1:1 per tenant)          |
+| `erpnext_fee_schedule_id`  | `text`             | `<Sales Invoice>#<row idx>` (1:1 per tenant)           |
 | `student_id`               | `uuid` FK          | Local student reference                                |
 | `fee_structure_id`         | `uuid` FK nullable | Local fee structure reference                          |
 | `due_date`                 | `date`             | Installment due date                                   |
@@ -101,8 +101,8 @@ For each school in `app.schools`:
 
 2. **Phase 2 — Drift Detection**
    - Queries every active (non-`paid`) `installment_cache` row
-   - For each row, fetches the authoritative Fee Schedule document from ERPNext via `GET /api/resource/Fee Schedule/{name}`
-   - Compares `outstanding_amount_minor` with ERPNext's `outstanding_amount`
+   - Groups the rows by invoice and fetches each Sales Invoice via `GET /api/resource/Sales Invoice/{name}`
+   - Compares the cached invoice's `outstanding_amount_minor` with ERPNext's `outstanding_amount`
 
 3. **Phase 3 — Self-Healing**
    - If drift is detected: automatically re-pulls the DocType snapshot from ERPNext and updates the cache within the current reconciliation cycle
@@ -125,8 +125,8 @@ Any difference between local `outstanding_amount_minor` and ERPNext's `outstandi
 
 When drift is detected:
 
-1. Re-fetch the Fee Schedule document from ERPNext
-2. Update the cache row with ERPNext's authoritative amounts
+1. Re-fetch the Sales Invoice from ERPNext
+2. Re-project the invoice and its schedule rows with ERPNext's authoritative amounts
 3. Re-compute the status based on the new amounts and the row's `due_date`
 4. Verify the update took effect by re-reading the cache row
 5. If the cache still differs from ERPNext, classify as unresolved divergence
@@ -155,7 +155,7 @@ It does NOT update:
 
 A divergence is "unresolved" when:
 
-1. The ERPNext Fee Schedule document has an `outstanding_amount` that differs from the local cache
+1. The ERPNext Sales Invoice has an `outstanding_amount` that differs from the local cache
 2. After updating the cache from ERPNext's response, the local row still does not match (possible due to a currency resolution failure, a data type mismatch, or a concurrent write)
 
 ### Alert Contents
@@ -190,10 +190,10 @@ If the automated reconciliation cannot resolve a divergence:
 
 2. Extract the `unresolved_divergences` JSON to identify affected student schedules
 
-3. Verify the ERPNext Fee Schedule document directly:
+3. Verify the ERPNext Sales Invoice directly:
 
    ```bash
-   GET /api/resource/Fee Schedule/{erpnext_fee_schedule_id}
+   GET /api/resource/Sales Invoice/{invoice part of erpnext_fee_schedule_id}
    ```
 
 4. Manually update the cache via the webhook refresh or a direct SQL update (admin only):
@@ -214,7 +214,7 @@ If the automated reconciliation cannot resolve a divergence:
 | Method | Path                                             | Description                                |
 | ------ | ------------------------------------------------ | ------------------------------------------ |
 | `GET`  | `/api/finance/students/{studentId}/installments` | List student installments (from cache)     |
-| `POST` | `/api/finance/fee-schedules/generate`            | Generate fee schedules in ERPNext          |
+| `POST` | `/api/finance/invoices/batches`                  | Bill students, optionally in installments  |
 | `POST` | `/api/finance/reconciliation/run`                | Trigger daily reconciliation (service key) |
 
 ---

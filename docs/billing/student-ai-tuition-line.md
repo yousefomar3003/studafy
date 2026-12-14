@@ -33,8 +33,10 @@ reconciliation and reads in `.../student-ai/service.ts`; the billing worker's pa
   portions always add up to the total exactly, in any currency's minor units.
 - No instalment in range (none created yet, or a late opt-in after the last one): one portion per
   month, due on its first day.
-- The spread follows the instalments: generating a payment plan (`POST /api/finance/fee-schedules/generate`)
-  re-spreads what is not yet invoiced over the new due dates.
+- The spread follows the instalments. Billing a student in installments (an invoice batch with
+  `installment_due_dates`) puts every portion due on or before the plan's last date on that one
+  invoice, and the invoice's payment schedule splits it with the fees. Nothing is re-spread when
+  the plan is made: the old `fee-schedules/generate` route and its re-spread are gone.
 
 ## Billing (ERPNext)
 
