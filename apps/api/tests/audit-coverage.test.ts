@@ -472,9 +472,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "DELETE /api/messaging/conversations/{conversationId}/block",
   "POST /api/messaging/conversations/{conversationId}/reports",
   "PATCH /api/messaging/reports/{reportId}",
-  // Fee schedule generation (ST-122). Per-student installments derived from a fee structure.
-  // Audit row written by auditAction middleware in installments/routes.ts.
-  "POST /api/finance/fee-schedules/generate",
+  // Publishing a fee structure: auditAction declares the update in fee-structures/routes.ts and
+  // publishFeeStructure writes the status change.
+  "POST /api/finance/fee-structures/{feeStructureId}/publish",
   // Daily finance reconciliation (ST-122). Internal API-key-authenticated job that logs each run
   // to finance_reconciliation_logs. Audit row written by auditAction middleware in
   // finance/jobs/reconciliation.routes.ts.

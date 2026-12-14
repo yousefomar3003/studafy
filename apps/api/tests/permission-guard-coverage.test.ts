@@ -389,8 +389,8 @@ const EXPECTED_MUTATING_ROUTES = [
   "DELETE /api/messaging/conversations/{conversationId}/block",
   "POST /api/messaging/conversations/{conversationId}/reports",
   "PATCH /api/messaging/reports/{reportId}",
-  // ST-122. Fee schedule generation gated on BILLING_UPDATE via requirePermission middleware.
-  "POST /api/finance/fee-schedules/generate",
+  // Publishing a fee structure (submitting it in ERPNext): BILLING_UPDATE via requirePermission.
+  "POST /api/finance/fee-structures/{feeStructureId}/publish",
   // ST-122. Internal API-key-authenticated reconciliation job; listed here for inventory accuracy
   // but added to GUARD_EXEMPT_ROUTES below because there is no bearer token to check.
   "POST /api/finance/reconciliation/run",

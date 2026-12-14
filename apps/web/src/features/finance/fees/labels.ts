@@ -7,7 +7,8 @@ import type { TFunction } from "i18next";
  * page. */
 const KNOWN_STATUS_LABEL_KEYS: Record<string, string> = {
   draft: "finance.docStatus.draft",
-  submitted: "finance.docStatus.submitted",
+  // A submitted structure is what finance published: billable, no longer editable.
+  submitted: "finance.fees.status.published",
   cancelled: "finance.docStatus.cancelled",
 };
 

@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Input, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,12 +13,19 @@ import { InvoicePreviewPanel } from "./InvoicePreviewPanel";
 import { feeStructureStatusLabel, feeStructureStatusTone } from "./labels";
 import {
   useCreateFeeStructure,
+  usePublishFeeStructure,
   useSaveFeeStructureStudents,
   useUpdateFeeStructure,
 } from "./mutations";
+import {
+  FEE_CATEGORIES_KEY,
+  GRADE_LEVELS_KEY,
+  fetchFeeCategories,
+  fetchGradeLevels,
+} from "./queries";
 
 import type { FeeComponentDraft } from "./preview";
-import type { AcademicYear, FeeStructure } from "./queries";
+import type { AcademicYear, FeeStructure, GradeLevel } from "./queries";
 import type { StudentIdentity } from "../students/FinanceStudentPicker";
 import type { SelectOption } from "@studafy/ui";
 import type { FormEvent } from "react";
@@ -88,21 +95,41 @@ export interface FeeStructureFormProps {
  * `components` from the PATCH keeps the existing components untouched; adding rows here replaces the
  * full set, same as ERPNext's own PUT semantics.
  *
+ * **Grade** is a Studafy grade (or every grade); the gateway names ERPNext's Program after it and
+ * creates whatever else ERPNext needs (year, categories, accounts), so nothing here is an ERPNext
+ * name. A structure is saved as a draft and stays editable until finance **publishes** it, after a
+ * confirmation: only a published structure can be billed, and it can no longer be edited.
+ *
  * **Student** is who the structure is for, picked from the school's list — Studafy's own record
- * (000150), not ERPNext's, so it stays editable after the structure is submitted. Picking one names
+ * (000150), not ERPNext's, so it stays editable after the structure is published. Picking one names
  * the structure after them, the preview shows their invoice, and generating invoices for the
  * structure preselects them. It is saved right after the structure itself.
  */
+
+/** ERPNext's Program for a structure that is not for one grade (the gateway's ALL_GRADES_PROGRAM). */
+const ALL_GRADES_PROGRAM = "All Grades";
+
+/** The grade a structure's program names, or "" for every grade (or a program no grade matches). */
+function gradeIdForProgram(program: string | null, grades: readonly GradeLevel[]): string {
+  if (!program || program === ALL_GRADES_PROGRAM) return "";
+  return grades.find((grade) => grade.name === program)?.id ?? "";
+}
 export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructureFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const createFeeStructure = useCreateFeeStructure();
   const updateFeeStructure = useUpdateFeeStructure();
+  const publishFeeStructure = usePublishFeeStructure();
   const saveStudents = useSaveFeeStructureStudents();
+
+  const gradesQuery = useQuery({ queryKey: GRADE_LEVELS_KEY, queryFn: fetchGradeLevels });
+  const categoriesQuery = useQuery({ queryKey: FEE_CATEGORIES_KEY, queryFn: fetchFeeCategories });
+  const grades = gradesQuery.data ?? [];
 
   const [title, setTitle] = useState("");
   const [academicYearId, setAcademicYearId] = useState("");
-  const [program, setProgram] = useState("");
+  const [gradeLevelId, setGradeLevelId] = useState("");
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [currency, setCurrency] = useState("JOD");
   const [components, setComponents] = useState<FeeComponentDraft[]>([emptyComponent()]);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -126,20 +153,26 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
   useEffect(() => {
     setErrors({});
     setServerError(undefined);
+    setConfirmingPublish(false);
     if (editing) {
       setTitle(editing.title);
       setAcademicYearId(editing.academic_year_id ?? "");
-      setProgram(editing.program ?? "");
       setCurrency(editing.currency);
       setComponents([]);
     } else {
       setTitle("");
       setAcademicYearId("");
-      setProgram("");
+      setGradeLevelId("");
       setCurrency("JOD");
       setComponents([emptyComponent()]);
     }
   }, [editing]);
+
+  // The editing structure's grade, once the grades have loaded.
+  const savedGradeId = editing ? gradeIdForProgram(editing.program, grades) : "";
+  useEffect(() => {
+    if (editing) setGradeLevelId(savedGradeId);
+  }, [editing, savedGradeId]);
 
   useEffect(() => {
     setStudents(editing ? (savedStudents.data ?? []) : []);
@@ -191,6 +224,15 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
   ];
   const selectedYear = academicYears.find((year) => year.id === academicYearId);
 
+  const arabic = i18n.language.startsWith("ar");
+  const gradeOptions: SelectOption<string>[] = [
+    { value: "", label: t("finance.fees.form.allGrades") },
+    ...grades.map((grade) => ({
+      value: grade.id,
+      label: arabic && grade.name_ar ? grade.name_ar : grade.name,
+    })),
+  ];
+
   const isPending =
     createFeeStructure.isPending || updateFeeStructure.isPending || saveStudents.isPending;
 
@@ -240,7 +282,8 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
           body: {
             title: title.trim(),
             academic_year_id: academicYearId || undefined,
-            program: program.trim() || undefined,
+            // Only when changed: a structure whose program matches no grade keeps it.
+            ...(gradeLevelId !== savedGradeId ? { grade_level_id: gradeLevelId || null } : {}),
             currency,
             ...(trimmedComponents.length > 0 ? { components: trimmedComponents } : {}),
           },
@@ -261,7 +304,7 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
       {
         title: title.trim(),
         academic_year_id: academicYearId || undefined,
-        program: program.trim() || undefined,
+        grade_level_id: gradeLevelId || null,
         currency,
         components: trimmedComponents,
       },
@@ -298,7 +341,60 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
         </p>
       ) : null}
 
-      {/* Only a submitted structure can be invoiced (see InvoiceBatchPage's structure filter). */}
+      {editing?.erpnext_status === "draft" ? (
+        <div className="fee-builder__form-actions">
+          <p className="fee-builder__readonly-note">{t("finance.fees.form.draftNote")}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setConfirmingPublish(true)}
+            loading={publishFeeStructure.isPending}
+          >
+            {t("finance.fees.form.publish")}
+          </Button>
+        </div>
+      ) : null}
+
+      {editing ? (
+        <Modal
+          open={confirmingPublish}
+          onClose={() => setConfirmingPublish(false)}
+          title={t("finance.fees.form.publishConfirmTitle", { title: editing.title })}
+          description={t("finance.fees.form.publishConfirmBody")}
+        >
+          <Modal.Footer>
+            <Button type="button" variant="tertiary" onClick={() => setConfirmingPublish(false)}>
+              {t("finance.fees.form.publishCancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={publishFeeStructure.isPending}
+              onClick={() =>
+                publishFeeStructure.mutate(editing.erpnext_name, {
+                  onSuccess: (published) => {
+                    setConfirmingPublish(false);
+                    show({
+                      variant: "success",
+                      title: t("finance.fees.form.published", { title: published.title }),
+                    });
+                  },
+                  onError: (err) =>
+                    show({
+                      variant: "error",
+                      title: t("finance.fees.form.publishError"),
+                      description: err instanceof ApiError ? (err.detail ?? err.title) : undefined,
+                    }),
+                })
+              }
+            >
+              {t("finance.fees.form.publishConfirm")}
+            </Button>
+          </Modal.Footer>
+        </Modal>
+      ) : null}
+
+      {/* Only a published structure can be invoiced (see InvoiceBatchPage's structure filter). */}
       {editing?.erpnext_status === "submitted" ? (
         <Link
           to={`/portal/finance/invoices/batches/new?feeStructure=${encodeURIComponent(editing.erpnext_name)}`}
@@ -342,13 +438,13 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
           }
         />
 
-        <Input
-          label={t("finance.fees.form.program")}
-          value={program}
-          onChange={(event) => setProgram(event.target.value)}
+        <Select
+          label={t("finance.fees.form.grade")}
+          options={gradeOptions}
+          value={gradeLevelId}
+          onChange={setGradeLevelId}
           disabled={isReadOnly}
-          placeholder={t("finance.fees.form.programPlaceholder")}
-          helperText={t("finance.fees.form.programHelper")}
+          helperText={t("finance.fees.form.gradeHelper")}
         />
 
         <FinanceStudentPicker
@@ -407,6 +503,7 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
               errors={translateRowErrors(errors.components)}
               disabled={isReadOnly}
               currency={currency}
+              categories={categoriesQuery.data ?? []}
             />
           </>
         )}

@@ -50,6 +50,28 @@ function getMockImplementation(
       data: { fee_structures: state.feeStructures, total: state.feeStructures.length },
     });
   }
+  if (path === "/api/academics/grade-levels") {
+    return Promise.resolve<unknown>({
+      data: {
+        grade_levels: [
+          {
+            id: "grade-5",
+            school_id: "school-1",
+            name: "Grade 5",
+            sort_order: 5,
+            archived_at: null,
+          },
+        ],
+        total: 1,
+      },
+    });
+  }
+  if (path === "/api/finance/fee-categories") {
+    return Promise.resolve<unknown>({ data: { fee_categories: [{ name: "Tuition" }] } });
+  }
+  if (path === "/api/finance/fee-structures/{feeStructureId}/students") {
+    return Promise.resolve<unknown>({ data: { students: [] } });
+  }
   if (path === "/api/finance/students") {
     return Promise.resolve<unknown>({
       data: { students: [{ id: "student-1", name: "Lina Haddad", admission_number: "A-100" }] },
@@ -97,6 +119,11 @@ function postMockImplementation(path: string, init?: { body?: Record<string, unk
     };
     state.feeStructures = [structure];
     return Promise.resolve<unknown>({ data: structure });
+  }
+  if (path === "/api/finance/fee-structures/{feeStructureId}/publish") {
+    const published = { ...state.feeStructures[0]!, erpnext_status: "submitted" };
+    state.feeStructures = [published];
+    return Promise.resolve<unknown>({ data: published });
   }
   throw new Error(`Unhandled POST ${path}`);
 }
@@ -177,6 +204,10 @@ describe("FeeStructureBuilderPage", () => {
 
     await screen.findByText("Subtotal: 1000.000 JOD");
 
+    // --- For a grade, picked from the school's grades rather than typed ---
+    fireEvent.click(screen.getByRole("combobox", { name: "Grade" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Grade 5" }));
+
     // No scholarships or discounts: the previewed invoice is the components at full price.
     await waitFor(() => {
       const totalRow = screen.getByText("Total").closest("tr");
@@ -196,6 +227,7 @@ describe("FeeStructureBuilderPage", () => {
     )!;
     expect((createInit as { body: Record<string, unknown> }).body).toMatchObject({
       title: "Grade 5 Fees",
+      grade_level_id: "grade-5",
       currency: "JOD",
       components: [{ fee_category: "Tuition", amount: 1000 }],
     });
@@ -250,5 +282,41 @@ describe("FeeStructureBuilderPage", () => {
       params: { path: { feeStructureId: "FS-2026-0001" } },
       body: { student_ids: ["student-1"] },
     });
+  });
+
+  test("a draft is published only after confirming", async () => {
+    state.feeStructures = [
+      {
+        erpnext_name: "FS-2026-0001",
+        school_id: "school-1",
+        academic_year_id: "year-1",
+        program: "Grade 5",
+        title: "Grade 5 Fees",
+        total_amount: "1000.000",
+        total_amount_minor: 1000000,
+        currency: "JOD",
+        currency_minor_unit: 3,
+        erpnext_status: "draft",
+        is_active: true,
+        last_synced_at: "2026-08-16T00:00:00.000Z",
+      },
+    ];
+    await renderAsFinance(await loadPage());
+    fireEvent.click(await screen.findByText("Grade 5 Fees", { selector: "button" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(screen.getByText(/can no longer be changed/)).toBeTruthy();
+    expect(postMock.mock.calls.some(([path]) => path.endsWith("/publish"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish structure" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/finance/fee-structures/{feeStructureId}/publish",
+        {
+          params: { path: { feeStructureId: "FS-2026-0001" } },
+        },
+      ),
+    );
+    await screen.findByText("Published “Grade 5 Fees”");
   });
 });
