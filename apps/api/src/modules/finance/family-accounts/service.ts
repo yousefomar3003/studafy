@@ -41,7 +41,13 @@ import type { TransactionSql } from "postgres";
 export interface FinanceFamily {
   id: string;
   display_name: string;
-  guardians: { user_id: string; name: string; email: string; is_primary: boolean }[];
+  guardians: {
+    user_id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    is_primary: boolean;
+  }[];
   children: {
     student_id: string;
     name: string;
@@ -70,6 +76,17 @@ const LIVE_INVOICE = "lower(ic.erpnext_status) NOT IN ('draft', 'cancelled')";
 
 function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+}
+
+/**
+ * A LIKE pattern over a phone's digits when the search looks like a phone number (at least 4
+ * digits, nothing but digits, spaces, dashes, dots, brackets and a leading +), else null. A leading
+ * 0 is dropped, so "0791 234 567" finds "+962 79 123 4567" as well as "0791234567".
+ */
+export function phoneSearchPattern(term: string): string | null {
+  if (!/^\+?[\d\s\-().]+$/.test(term)) return null;
+  const digits = term.replace(/\D/g, "").replace(/^0+/, "");
+  return digits.length >= 4 ? `%${digits}%` : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +126,7 @@ function familyPage(
 ): Promise<{ id: string; total: number }[]> {
   const term = query.search?.trim() ?? "";
   const pattern = likePattern(term);
+  const phonePattern = phoneSearchPattern(term);
   const searchFilter = term
     ? tx`AND (
         family.display_name ILIKE ${pattern}
@@ -128,7 +146,9 @@ function familyPage(
           JOIN app.users AS guardian
             ON guardian.id = link.parent_user_id AND guardian.school_id = link.school_id
           WHERE link.school_id = family.school_id AND link.family_id = family.id
-            AND (coalesce(guardian.display_name, '') ILIKE ${pattern} OR guardian.email ILIKE ${pattern})
+            AND (coalesce(guardian.display_name, '') ILIKE ${pattern}
+              OR guardian.email ILIKE ${pattern}
+              ${phonePattern ? tx`OR regexp_replace(coalesce(guardian.phone, ''), '[^0-9]', '', 'g') LIKE ${phonePattern}` : tx``})
         )
       )`
     : tx``;
@@ -225,7 +245,16 @@ async function hydrateFamilies(
       FROM app.families
       WHERE school_id = ${schoolId}::uuid AND id = ANY(${familyIds}::uuid[])
     `,
-    tx<{ family_id: string; user_id: string; name: string; email: string; is_primary: boolean }[]>`
+    tx<
+      {
+        family_id: string;
+        user_id: string;
+        name: string;
+        email: string | null;
+        phone: string | null;
+        is_primary: boolean;
+      }[]
+    >`
       WITH members AS (
         SELECT id AS family_id, primary_parent_user_id AS user_id
         FROM app.families
@@ -236,7 +265,8 @@ async function hydrateFamilies(
         WHERE school_id = ${schoolId}::uuid AND family_id = ANY(${familyIds}::uuid[])
       )
       SELECT members.family_id, guardian.id AS user_id,
-             coalesce(guardian.display_name, guardian.email) AS name, guardian.email,
+             coalesce(guardian.display_name, guardian.email, '') AS name, guardian.email,
+             guardian.phone,
              guardian.id = family.primary_parent_user_id AS is_primary
       FROM members
       JOIN app.families AS family

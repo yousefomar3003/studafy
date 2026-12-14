@@ -26,7 +26,12 @@ export const familyGuardianSchema = z
   .object({
     user_id: uuidSchema,
     name: z.string(),
-    email: z.string(),
+    email: z.string().nullable().openapi({
+      description: "Null for a parent who signs in with a Studafy ID and has no email.",
+    }),
+    phone: z.string().nullable().openapi({
+      description: "The contact phone the school recorded (app.users.phone), as typed.",
+    }),
     is_primary: z.boolean().openapi({
       description: "The family's primary contact (app.families.primary_parent_user_id).",
     }),
@@ -97,9 +102,16 @@ export const financeFamilySchema = z
 
 export const familyListQuerySchema = z
   .object({
-    search: z.string().trim().max(120).optional().openapi({
-      description: "Matches the family name, a child's name or a guardian's name or email.",
-    }),
+    search: z
+      .string()
+      .trim()
+      .max(120)
+      .optional()
+      .openapi({
+        description:
+          "Matches the family name, a child's name or admission number, or a guardian's name, email " +
+          "or phone (digits only are compared, so spaces, dashes and a leading + do not matter).",
+      }),
     min_children: z.coerce.number().int().min(1).max(20).optional().openapi({
       description: "Only families with at least this many children (2 lists sibling families).",
     }),
