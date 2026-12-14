@@ -2,6 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Select } from "@studafy/ui";
 import { NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 
+import { ShortcutGroupList } from "../../../components/home/SummaryStrip";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
@@ -41,40 +42,59 @@ interface TabDef {
   show: (ctx: SetupContext) => boolean;
 }
 
-const TABS: readonly TabDef[] = [
-  { path: "", key: "overview", show: () => true },
-  { path: "subjects", key: "subjects", show: () => true },
-  { path: "sections", key: "sections", show: () => true },
-  { path: "scales", key: "scales", show: () => true },
-  { path: "external-exams", key: "externalExams", show: () => true },
-  { path: "exam-entries", key: "examEntries", show: (ctx) => ctx.can.manage },
-  { path: "graduation-requirements", key: "graduation", show: () => true },
-  { path: "multi-year-results", key: "multiYear", show: () => true },
-  { path: "tawjihi-equivalency", key: "equivalency", show: () => true },
-  { path: "coordinators", key: "coordinators", show: () => true },
+/**
+ * The sections after Overview, sorted into three menus so the row fits on one line (the same
+ * grouped buttons as the principal home). A group whose sections are all hidden is not shown.
+ */
+const TAB_GROUPS: readonly { key: string; tabs: readonly TabDef[] }[] = [
   {
-    path: "remedial-plans",
-    key: "remedialPlans",
-    show: (ctx) => ctx.can.manage || ctx.can.finalize,
+    key: "setup",
+    tabs: [
+      { path: "subjects", key: "subjects", show: () => true },
+      { path: "sections", key: "sections", show: () => true },
+      { path: "scales", key: "scales", show: () => true },
+      { path: "coordinators", key: "coordinators", show: () => true },
+      { path: "learning-outcomes", key: "outcomes", show: () => true },
+      { path: "plans", key: "plans", show: () => true },
+    ],
   },
-  { path: "learning-outcomes", key: "outcomes", show: () => true },
-  { path: "plans", key: "plans", show: () => true },
-  { path: "approvals", key: "approvals", show: (ctx) => ctx.can.review },
-  { path: "import-marks", key: "importMarks", show: (ctx) => ctx.can.enterMarks },
-  { path: "results", key: "results", show: (ctx) => ctx.can.finalize || ctx.can.certify },
-  { path: "top-students", key: "topStudents", show: (ctx) => ctx.can.finalize },
-  { path: "ministry-export", key: "ministryExport", show: (ctx) => ctx.can.finalize },
   {
-    path: "report-cards",
-    key: "reportCards",
-    show: (ctx) => ctx.can.manage || ctx.can.reportNotes,
+    key: "marks",
+    tabs: [
+      { path: "approvals", key: "approvals", show: (ctx) => ctx.can.review },
+      { path: "import-marks", key: "importMarks", show: (ctx) => ctx.can.enterMarks },
+      { path: "results", key: "results", show: (ctx) => ctx.can.finalize || ctx.can.certify },
+      {
+        path: "report-cards",
+        key: "reportCards",
+        show: (ctx) => ctx.can.manage || ctx.can.reportNotes,
+      },
+      { path: "top-students", key: "topStudents", show: (ctx) => ctx.can.finalize },
+      {
+        path: "remedial-plans",
+        key: "remedialPlans",
+        show: (ctx) => ctx.can.manage || ctx.can.finalize,
+      },
+      { path: "ministry-export", key: "ministryExport", show: (ctx) => ctx.can.finalize },
+    ],
+  },
+  {
+    key: "exams",
+    tabs: [
+      { path: "external-exams", key: "externalExams", show: () => true },
+      { path: "exam-entries", key: "examEntries", show: (ctx) => ctx.can.manage },
+      { path: "graduation-requirements", key: "graduation", show: () => true },
+      { path: "multi-year-results", key: "multiYear", show: () => true },
+      { path: "tawjihi-equivalency", key: "equivalency", show: () => true },
+    ],
   },
 ];
 
 /**
  * Academic setup (`/portal/principal/academic-setup/*`), gated on `academicConfig:read`: one
  * academic year's grading configuration from first set-up to certificates. The year is picked once
- * here (and kept in `?year=` across the tabs); each tab is its own screen:
+ * here (and kept in `?year=` across the tabs); each tab is its own screen, reached from Overview
+ * or one of three menus (set-up, marks & results, exams & graduation):
  *
  * - overview — readiness counts, publish/finalize/archive, issues, the guided checklist, copy a year;
  * - subjects — per grade: grade policies and the default subjects every section inherits;
@@ -161,17 +181,29 @@ export default function AcademicSetupPage() {
             />
           </div>
           {ctx ? (
-            <nav className="ag-tabs" aria-label={t("academicGrading.tabs.label")}>
-              {TABS.filter((tab) => tab.show(ctx)).map((tab) => (
-                <NavLink
-                  key={tab.key}
-                  to={`${SETUP_BASE}${tab.path ? `/${tab.path}` : ""}${ctx.search}`}
-                  end={tab.path === ""}
-                  className={({ isActive }) => `ag-tab${isActive ? " ag-tab--active" : ""}`}
-                >
-                  {t(`academicGrading.tabs.${tab.key}`)}
-                </NavLink>
-              ))}
+            <nav className="ag-nav" aria-label={t("academicGrading.tabs.label")}>
+              <ShortcutGroupList
+                groups={TAB_GROUPS.map((group) => ({
+                  key: `academic-setup-${group.key}`,
+                  label: t(`academicGrading.tabs.groups.${group.key}`),
+                  links: group.tabs
+                    .filter((tab) => tab.show(ctx))
+                    .map((tab) => ({
+                      key: tab.key,
+                      to: `${SETUP_BASE}/${tab.path}${ctx.search}`,
+                      label: t(`academicGrading.tabs.${tab.key}`),
+                    })),
+                }))}
+                leading={
+                  <NavLink
+                    to={`${SETUP_BASE}${ctx.search}`}
+                    end
+                    className="home-shortcut-group__trigger"
+                  >
+                    {t("academicGrading.tabs.overview")}
+                  </NavLink>
+                }
+              />
             </nav>
           ) : null}
         </>

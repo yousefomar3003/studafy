@@ -260,11 +260,14 @@ afterEach(() => {
 
 describe("MarksImportTab", () => {
   test("only holders of grade:update see the tab", async () => {
+    // The tab sits in the "Marks & results" menu of the section nav.
     await renderPage(["PRINCIPAL"], "");
+    fireEvent.click(await screen.findByRole("button", { name: /Marks & results/ }));
     await screen.findByRole("link", { name: "Approvals" });
     expect(screen.queryByRole("link", { name: "Import marks" })).toBeNull();
     cleanup();
     await renderPage(["ORG_ADMIN"], "");
+    fireEvent.click(await screen.findByRole("button", { name: /Marks & results/ }));
     expect(await screen.findByRole("link", { name: "Import marks" })).toBeTruthy();
   });
 
