@@ -163,16 +163,23 @@ const studentAccountListSchema = z
 
 const studentAccountOptionsSchema = z
   .object({
+    // Named, so generated clients (apps/mobile's Dart client) get their own classes rather than
+    // inline ones that collide with the existing AcademicYear, GradeLevel and Section models.
     academic_year: z
       .object({ id: uuidSchema, name: z.string() })
+      .openapi("FinanceStudentAccountYear")
       .nullable()
       .openapi({ description: "The year class placements are read for; null when none exists." }),
     grade_levels: z.array(
-      z.object({
-        id: uuidSchema,
-        name: z.string(),
-        sections: z.array(z.object({ id: uuidSchema, name: z.string() })),
-      }),
+      z
+        .object({
+          id: uuidSchema,
+          name: z.string(),
+          sections: z.array(
+            z.object({ id: uuidSchema, name: z.string() }).openapi("FinanceStudentAccountSection"),
+          ),
+        })
+        .openapi("FinanceStudentAccountGrade"),
     ),
   })
   .openapi("FinanceStudentAccountOptions");

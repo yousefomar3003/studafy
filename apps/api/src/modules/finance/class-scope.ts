@@ -58,14 +58,18 @@ export const classFilterQueryShape = {
 export const financeClassOptionsSchema = z
   .object({
     grades: z.array(
-      z.object({
-        id: uuidSchema,
-        name: z.string(),
-        name_ar: z.string().nullable(),
-        sections: z.array(
-          z.object({ id: uuidSchema, name: z.string(), name_ar: z.string().nullable() }),
-        ),
-      }),
+      z
+        .object({
+          id: uuidSchema,
+          name: z.string(),
+          name_ar: z.string().nullable(),
+          sections: z.array(
+            z
+              .object({ id: uuidSchema, name: z.string(), name_ar: z.string().nullable() })
+              .openapi("FinanceClassOptionSection"),
+          ),
+        })
+        .openapi("FinanceClassOptionGrade"),
     ),
   })
   .openapi("FinanceClassOptions");
