@@ -3,6 +3,8 @@ import { api } from "../../../lib/api";
 import type { components } from "@studafy/api-client";
 
 export type Refund = components["schemas"]["Refund"];
+/** A refund as the list shows it: with its student, family, requester and approver by name. */
+export type RefundListItem = components["schemas"]["RefundListItem"];
 export type RefundStatus = Refund["status"];
 export type ReasonCode = Refund["reason_code"];
 export type RefundKind = Refund["kind"];
@@ -27,10 +29,12 @@ export interface RefundFilters {
   /** `""` means every kind. */
   kind?: RefundKind | "";
   studentId?: string;
+  /** Invoice or credit note number, student, family or guardian phone; `""` for none. */
+  search?: string;
 }
 
 export interface RefundsPage {
-  items: Refund[];
+  items: RefundListItem[];
   total: number;
 }
 
@@ -46,10 +50,11 @@ export async function fetchRefundsPage(
         status: (filters.status || undefined) as RefundStatus | undefined,
         kind: (filters.kind || undefined) as RefundKind | undefined,
         student_id: filters.studentId,
+        search: filters.search?.trim() || undefined,
       },
     },
   });
-  return { items: (data?.refunds ?? []) as Refund[], total: data?.total ?? 0 };
+  return { items: (data?.refunds ?? []) as unknown as RefundListItem[], total: data?.total ?? 0 };
 }
 
 export const REFUNDS_PAGE_SIZE = PAGE_SIZE;
@@ -67,11 +72,11 @@ export async function fetchRefund(refundId: string): Promise<Refund> {
 }
 
 /** Every request for one student, newest first (one page of 100: a student's history is short). */
-export async function fetchStudentRefunds(studentId: string): Promise<Refund[]> {
+export async function fetchStudentRefunds(studentId: string): Promise<RefundListItem[]> {
   const { data } = await api.GET("/api/finance/refunds", {
     params: { query: { student_id: studentId, limit: 100, offset: 0 } },
   });
-  return (data?.refunds ?? []) as Refund[];
+  return (data?.refunds ?? []) as unknown as RefundListItem[];
 }
 
 /** The invoice's net paid amount, in minor units: what a refund's amount is capped against. There

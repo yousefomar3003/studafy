@@ -8,6 +8,7 @@ export const PAYMENT_MODE_LABEL_KEYS: Record<PaymentMode, string> = {
   cash: "finance.paymentMode.cash",
   bank_transfer: "finance.paymentMode.bank_transfer",
   card_external: "finance.paymentMode.card_external",
+  cheque: "finance.paymentMode.cheque",
 };
 
 /** Translation keys (resolved with `t` at render time) for each payment status. */

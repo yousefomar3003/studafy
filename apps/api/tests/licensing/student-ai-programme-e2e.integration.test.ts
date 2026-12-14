@@ -315,6 +315,10 @@ describe("the Student AI programme, end to end", () => {
         },
       );
       expect(recorded.status).toBe(200);
+      // The school is told the fee reached tuition (finance's Student AI lines), not only the opt-in.
+      expect(
+        ((await recorded.json()) as { tuitionLinesSynced: boolean | null }).tuitionLinesSynced,
+      ).toBe(true);
 
       // Seats: both hold one of the licence's seats.
       const optIns = await asAdmin(

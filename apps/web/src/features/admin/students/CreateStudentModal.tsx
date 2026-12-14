@@ -28,7 +28,7 @@ const EMPTY_VALUES = {
   admission_number: "",
   admission_date: "",
   date_of_birth: "",
-  status: "applicant" as CreateStudentValues["status"],
+  status: "enrolled" as CreateStudentValues["status"],
 };
 
 export interface CreateStudentModalProps {

@@ -26,7 +26,12 @@ export const familyGuardianSchema = z
   .object({
     user_id: uuidSchema,
     name: z.string(),
-    email: z.string(),
+    email: z.string().nullable().openapi({
+      description: "Null for a parent who signs in with a Studafy ID and has no email.",
+    }),
+    phone: z.string().nullable().openapi({
+      description: "The contact phone the school recorded (app.users.phone), as typed.",
+    }),
     is_primary: z.boolean().openapi({
       description: "The family's primary contact (app.families.primary_parent_user_id).",
     }),
@@ -86,6 +91,19 @@ export const financeFamilySchema = z
     children: z.array(familyChildSchema),
     balances: z.array(familyBalanceSchema),
     overdue_invoice_count: z.number().int(),
+    oldest_overdue_due_date: dateSchema.nullable().openapi({
+      description:
+        "The earliest due date among the family's unpaid invoices past due; null when none.",
+    }),
+    days_overdue: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({
+        description:
+          "Days since `oldest_overdue_due_date`, counted to the school's today; null when nothing is " +
+          "overdue.",
+      }),
     last_payment_date: dateSchema.nullable(),
     last_reminder_at: dateTimeSchema.nullable(),
   })
@@ -97,18 +115,38 @@ export const financeFamilySchema = z
 
 export const familyListQuerySchema = z
   .object({
-    search: z.string().trim().max(120).optional().openapi({
-      description: "Matches the family name, a child's name or a guardian's name or email.",
-    }),
+    search: z
+      .string()
+      .trim()
+      .max(120)
+      .optional()
+      .openapi({
+        description:
+          "Matches the family name, a child's name or admission number, or a guardian's name, email " +
+          "or phone (digits only are compared, so spaces, dashes and a leading + do not matter).",
+      }),
     min_children: z.coerce.number().int().min(1).max(20).optional().openapi({
       description: "Only families with at least this many children (2 lists sibling families).",
     }),
     balance: z.enum(["outstanding", "overdue"]).optional().openapi({
       description: "Only families that owe money (`outstanding`) or owe it past due (`overdue`).",
     }),
-    sort: z.enum(["name", "outstanding"]).default("name").openapi({
-      description: "`outstanding` puts the largest balance first.",
-    }),
+    overdue_bucket: z
+      .enum(["range1", "range2", "range3", "range4"])
+      .optional()
+      .openapi({
+        description:
+          "Only families with an unpaid invoice this far past due: `range1` 1–30 days, `range2` " +
+          "31–60, `range3` 61–90, `range4` more than 90 (the aging report's buckets).",
+      }),
+    sort: z
+      .enum(["name", "outstanding", "overdue", "oldest_due"])
+      .default("name")
+      .openapi({
+        description:
+          "`outstanding` puts the largest balance first, `overdue` the largest overdue amount, " +
+          "`oldest_due` the family whose overdue invoice has waited longest.",
+      }),
     limit: z.coerce.number().int().min(1).max(100).default(25),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -177,8 +215,15 @@ export const createFamilyPaymentBodySchema = z
     currency: currencyCodeSchema,
     payment_mode: paymentModeSchema,
     posting_date: dateSchema.optional(),
-    reference_no: z.string().trim().min(1).max(140).optional(),
-    reference_date: dateSchema.optional(),
+    reference_no: z.string().trim().min(1).max(140).optional().openapi({
+      description: "Cheque number, or the bank or terminal reference. Shared by every share.",
+    }),
+    reference_date: dateSchema.optional().openapi({
+      description: "Date on the cheque or reference; a cheque's may be post-dated.",
+    }),
+    drawee_bank: z.string().trim().min(1).max(140).optional().openapi({
+      description: "The bank a cheque is drawn on.",
+    }),
     remarks: z.string().trim().max(500).optional(),
     allocations: z
       .array(familyPaymentAllocationSchema)

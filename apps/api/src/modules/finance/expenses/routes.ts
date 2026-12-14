@@ -16,6 +16,7 @@ import { standardResponses } from "../../../openapi/responses";
 import {
   confirmAttachmentBodySchema,
   createExpenseBodySchema,
+  expenseAccountOptionsSchema,
   expenseIdParamSchema,
   expenseListSchema,
   expenseQuerySchema,
@@ -31,7 +32,9 @@ import {
   createExpense,
   getExpense,
   getMonthlySummary,
+  listExpenseAccountOptions,
   listExpenses,
+  submitExpense,
   updateExpense,
   type ExpenseRow,
 } from "./service";
@@ -101,9 +104,12 @@ const createRouteDef = createRoute({
   operationId: "createExpense",
   summary: "Create an expense",
   description:
-    "Forwards the expense to ERPNext as a Purchase Invoice or Journal Entry " +
-    "depending on document_type. ERPNext owns validation, category existence, and currency rules. " +
-    "Send an Idempotency-Key to make retries safe.",
+    "Forwards the expense to ERPNext as a Purchase Invoice (a supplier's bill, booked to the " +
+    "company's payable account) or a Journal Entry (paid at once from a cash or bank account) " +
+    "depending on document_type. Accounts are ERPNext's own (see " +
+    "`GET /api/finance/expenses/accounts`). With `submit: true` it is posted to the ledger at " +
+    "once; otherwise it is a draft. ERPNext owns validation, category existence, and currency " +
+    "rules. Send an Idempotency-Key to make retries safe.",
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -185,6 +191,40 @@ const confirmAttachmentRoute = createRoute({
   ),
 });
 
+const accountsRoute = createRoute({
+  method: "get",
+  path: "/api/finance/expenses/accounts",
+  tags: ["Finance"],
+  operationId: "listExpenseAccountOptions",
+  summary: "Accounts and suppliers an expense can use",
+  description:
+    "Read from ERPNext for the school's company: the expense accounts an expense can be booked " +
+    "to, the cash and bank accounts a paid-at-once expense can be paid from (with the company's " +
+    "default cash account), and the suppliers a supplier bill can be from.",
+  security: [{ bearerAuth: [] }],
+  responses: standardResponses(
+    { 200: { description: "Expense form options.", schema: expenseAccountOptionsSchema } },
+    [401, 403, 500, 503],
+  ),
+});
+
+const submitRoute = createRoute({
+  method: "post",
+  path: "/api/finance/expenses/{expenseId}/submit",
+  tags: ["Finance"],
+  operationId: "submitExpense",
+  summary: "Post a draft expense to the ledger",
+  description:
+    "Submits the draft in ERPNext, which writes its journal lines. A posted expense can no longer " +
+    "be edited here. A non-draft answers 409; ERPNext's own refusal is returned as a 400.",
+  security: [{ bearerAuth: [] }],
+  request: { params: expenseIdParamSchema },
+  responses: standardResponses(
+    { 200: { description: "The posted expense.", schema: expenseSchema } },
+    [400, 401, 403, 404, 409, 500],
+  ),
+});
+
 const summaryRoute = createRoute({
   method: "get",
   path: "/api/finance/expenses/summary",
@@ -226,6 +266,11 @@ export function expenseRoutes(
     "/api/finance/expenses/:expenseId/attachments",
     requirePermission(PERMISSIONS.BILLING_UPDATE),
   );
+  routes.use("/api/finance/expenses/:expenseId/submit", auditAction("update", "expense_cache"));
+  routes.use(
+    "/api/finance/expenses/:expenseId/submit",
+    requirePermission(PERMISSIONS.BILLING_UPDATE),
+  );
 
   routes.openapi(listRoute, async (c) => {
     const auth = requireAuth(c);
@@ -252,6 +297,28 @@ export function expenseRoutes(
     );
 
     return c.json({ year: query.year, month: query.month, ...summary }, 200);
+  });
+
+  // Ahead of getRoute for the same reason as summaryRoute above.
+  routes.openapi(accountsRoute, async (c) => {
+    const auth = requireAuth(c);
+    const acceptLanguage = c.req.header("Accept-Language");
+    const options = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
+      return listExpenseAccountOptions(tx, erpnext, auth.schoolId, acceptLanguage);
+    });
+    return c.json(options, 200);
+  });
+
+  routes.openapi(submitRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { expenseId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+    const row = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
+      return submitExpense(tx, erpnext, auth.schoolId, expenseId, acceptLanguage, storage);
+    });
+    return c.json(toResponse(row), 200);
   });
 
   routes.openapi(getRoute, async (c) => {

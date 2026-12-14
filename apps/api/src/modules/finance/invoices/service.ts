@@ -16,10 +16,18 @@ import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 import { decodeKeysetCursor, encodeKeysetCursor } from "../../../lib/keyset-cursor";
+import { schoolToday } from "../../../lib/school-today";
 import { likeContains } from "../../../lib/sql/like";
+import { classFilterSql } from "../class-scope";
 import { formatMinorUnits } from "../currency";
+import { phoneSearchPattern } from "../family-accounts/service";
 
-import type { InvoiceBatchItemStatus, InvoiceBatchStatus, InvoiceStatus } from "./schemas";
+import type {
+  InvoiceBatchItemStatus,
+  InvoiceBatchStatus,
+  InvoicePaymentState,
+  InvoiceStatus,
+} from "./schemas";
 import type { TransactionSql } from "postgres";
 
 // ---------------------------------------------------------------------------
@@ -69,7 +77,10 @@ export interface ListInvoicesParams {
   limit: number;
   cursor?: string;
   status?: InvoiceStatus;
+  payment_state?: InvoicePaymentState;
   student_id?: string;
+  grade_level_id?: string;
+  section_id?: string;
   search?: string;
   issued_from?: string;
   issued_to?: string;
@@ -83,6 +94,7 @@ export interface InvoiceBatchRow {
   created_by: string;
   status: InvoiceBatchStatus;
   fee_structure_erpnext_name: string;
+  fee_structure_title: string | null;
   period_title: string;
   due_date: string | null;
   target_class_ids: string[] | null;
@@ -112,6 +124,8 @@ export interface CreateInvoiceBatchParams {
   fee_structure_erpnext_name: string;
   period_title: string;
   due_date?: string;
+  /** A payment plan's due dates; the batch's own due date is then the last of them. */
+  installment_due_dates?: string[];
   target_class_ids?: string[];
   /** Already resolved by the caller with `resolveBillableStudentIds` (finance/students/service.ts). */
   student_ids: string[];
@@ -253,13 +267,32 @@ export function parseInvoiceTaxes(payload: unknown): {
 // Invoice list / detail
 // ---------------------------------------------------------------------------
 
+/** `AND`-clause for one payment state; drafts and cancelled invoices are in none. */
+function paymentStateSql(tx: TransactionSql, state: InvoicePaymentState | undefined) {
+  if (!state) return tx``;
+  const live = tx`AND lower(ic.erpnext_status) NOT IN ('draft', 'cancelled')`;
+  switch (state) {
+    case "unpaid":
+      return tx`${live} AND ic.outstanding_amount_minor > 0
+        AND ic.outstanding_amount_minor >= ic.total_amount_minor`;
+    case "partly_paid":
+      return tx`${live} AND ic.outstanding_amount_minor > 0
+        AND ic.outstanding_amount_minor < ic.total_amount_minor`;
+    case "paid":
+      return tx`${live} AND ic.outstanding_amount_minor <= 0`;
+    case "overdue":
+      return tx`${live} AND ic.outstanding_amount_minor > 0 AND ic.due_date < app.school_today()`;
+  }
+}
+
 /**
  * Paginated invoices for a school. **Exact-match fast path**: when `search` is given, this first
  * runs a single point lookup on `erpnext_docname` — the invoice number — which hits
  * `uq_invoice_cache_school_erpnext_docname` (migration 000015) as an index equality scan, no join,
  * no `ILIKE`. Only when that finds nothing does it fall back to a joined, paginated `ILIKE` search
  * over the student's name/admission number. The two are genuinely separate queries (not one `OR`
- * clause left to the planner), so "search by number" stays fast regardless of table size.
+ * clause left to the planner), so "search by number" stays fast regardless of table size. The
+ * fallback also matches the family's name and, for a phone-shaped term, a guardian's phone digits.
  */
 export async function listInvoices(
   tx: TransactionSql,
@@ -277,6 +310,8 @@ export async function listInvoices(
       WHERE ic.school_id = ${schoolId}::uuid
         AND ic.erpnext_docname = ${params.search}
         ${statusFilter}
+        ${paymentStateSql(tx, params.payment_state)}
+        ${classFilterSql(tx, schoolId, tx`ic.student_id`, params)}
     `;
     if (exact) {
       return { rows: [parseInvoiceRow(exact)], next_cursor: null };
@@ -287,13 +322,38 @@ export async function listInvoices(
   const studentFilter = params.student_id
     ? tx` AND ic.student_id = ${params.student_id}::uuid`
     : tx``;
+  const phonePattern = params.search ? phoneSearchPattern(params.search) : null;
   const searchFilter = params.search
     ? tx` AND (
         s.first_name ILIKE ${likeContains(params.search)}
         OR s.last_name ILIKE ${likeContains(params.search)}
+        OR s.first_name || ' ' || s.last_name ILIKE ${likeContains(params.search)}
         OR s.admission_number ILIKE ${likeContains(params.search)}
+        OR EXISTS (
+          SELECT 1
+          FROM app.parent_child_links AS link
+          JOIN app.families AS family
+            ON family.id = link.family_id AND family.school_id = link.school_id
+          WHERE link.school_id = ic.school_id AND link.student_id = ic.student_id
+            AND family.display_name ILIKE ${likeContains(params.search)}
+        )
+        ${
+          phonePattern
+            ? tx`OR EXISTS (
+                SELECT 1
+                FROM app.parent_child_links AS link
+                JOIN app.users AS guardian
+                  ON guardian.id = link.parent_user_id AND guardian.school_id = link.school_id
+                WHERE link.school_id = ic.school_id AND link.student_id = ic.student_id
+                  AND regexp_replace(coalesce(guardian.phone, ''), '[^0-9]', '', 'g')
+                    LIKE ${phonePattern}
+              )`
+            : tx``
+        }
       )`
     : tx``;
+  const paymentStateFilter = paymentStateSql(tx, params.payment_state);
+  const classFilter = classFilterSql(tx, schoolId, tx`ic.student_id`, params);
   // Inclusive on both ends. An invoice with no due date never matches a due-date bound.
   const issuedFrom = params.issued_from
     ? tx` AND ic.issued_date >= ${params.issued_from}::date`
@@ -320,6 +380,8 @@ export async function listInvoices(
       ${statusFilter}
       ${studentFilter}
       ${searchFilter}
+      ${paymentStateFilter}
+      ${classFilter}
       ${dateFilter}
       ${cursorFilter}
     ORDER BY ic.last_synced_at DESC, ic.id DESC
@@ -377,6 +439,7 @@ function parseBatchRow(row: Record<string, unknown>): InvoiceBatchRow {
     created_by: row.created_by as string,
     status: row.status as InvoiceBatchStatus,
     fee_structure_erpnext_name: row.fee_structure_erpnext_name as string,
+    fee_structure_title: (row.fee_structure_title as string | null | undefined) ?? null,
     period_title: row.period_title as string,
     due_date: row.due_date as string | null,
     target_class_ids: row.target_class_ids as string[] | null,
@@ -396,6 +459,9 @@ function parseBatchRow(row: Record<string, unknown>): InvoiceBatchRow {
 // the read queries below, never by the INSERT...RETURNING in createInvoiceBatch.
 const BATCH_COLUMNS = `
   ib.id, ib.school_id, ib.created_by, ib.status, ib.fee_structure_erpnext_name, ib.period_title,
+  (SELECT fsc.title FROM app.fee_structure_cache fsc
+     WHERE fsc.school_id = ib.school_id AND fsc.erpnext_docname = ib.fee_structure_erpnext_name)
+    AS fee_structure_title,
   ib.due_date::text AS due_date,
   (SELECT array_agg(itc.class_id ORDER BY itc.class_id)
      FROM app.invoice_batch_target_classes itc
@@ -434,6 +500,16 @@ export async function createInvoiceBatch(
     );
   }
 
+  const plan = [...(params.installment_due_dates ?? [])].sort();
+  if (plan.length > 0 && plan[0]! < (await schoolToday(tx))) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "Instalment due dates cannot be before today",
+    );
+  }
+  const dueDate = plan.at(-1) ?? params.due_date ?? null;
+
   const [batch] = await tx<Record<string, unknown>[]>`
     INSERT INTO app.invoice_batches (
       school_id, created_by, fee_structure_erpnext_name, period_title, due_date, total_count
@@ -442,7 +518,7 @@ export async function createInvoiceBatch(
       ${userId}::uuid,
       ${params.fee_structure_erpnext_name},
       ${params.period_title},
-      ${params.due_date ?? null},
+      ${dueDate},
       ${studentIds.length}
     )
     RETURNING id, school_id, created_by, status, fee_structure_erpnext_name, period_title,

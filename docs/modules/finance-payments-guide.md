@@ -140,9 +140,20 @@ A rejection comes back as `application/problem+json` carrying **ERPNext's own me
 | `cash`          | `Cash`                  |
 | `bank_transfer` | `Wire Transfer`         |
 | `card_external` | `Credit Card`           |
+| `cheque`        | `Cheque`                |
 
 These are the names ERPNext's setup wizard creates. A school that renames them in ERPNext breaks the
 mapping, and the resulting "Mode of Payment not found" is forwarded rather than guessed around.
+
+A **cheque** sends its number as `reference_no` and the date written on it as `reference_date`
+(a post-dated cheque's date is after the posting date). The bank it is drawn on (`drawee_bank`) is
+kept by Studafy and printed on the receipt; ERPNext's Payment Entry has no field for it. A cheque
+the bank returns unpaid is reversed like any other payment, with the reason `bounced_cheque`.
+
+Every payment records the staff user who took it (`recorded_by`), shown as "Recorded by" on the
+payments list, on the receipt, and in the cash-up per cashier (`by_cashier` on
+`GET /api/finance/reports/collections-by-method`). A receipt can be printed as soon as the payment
+is recorded; until ERPNext's webhook confirms it, the receipt is titled provisional.
 
 `card_external` means a card payment captured **outside** Studafy. The gateway records card payments;
 it does not process cards.

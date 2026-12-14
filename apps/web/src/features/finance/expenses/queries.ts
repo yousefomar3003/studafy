@@ -10,6 +10,7 @@ export type ExpenseCategorySummary = components["schemas"]["ExpenseCategorySumma
 export type UploadUrlBody = components["schemas"]["UploadUrlBody"];
 export type UploadUrlResponse = components["schemas"]["UploadUrlResponse"];
 export type UpdateExpenseBody = components["schemas"]["UpdateExpenseBody"];
+export type ExpenseAccountOptions = components["schemas"]["ExpenseAccountOptions"];
 
 const PAGE_SIZE = 20;
 
@@ -95,4 +96,13 @@ export async function fetchExpenseSummary(month: string): Promise<ExpenseSummary
     params: { query: { year: Number(year), month: Number(monthNum) } },
   });
   return (data ?? null) as ExpenseSummary | null;
+}
+
+export const EXPENSE_ACCOUNTS_QUERY_KEY = ["finance", "expenses", "accounts"] as const;
+
+/** The company's expense, cash and bank accounts and its suppliers, read from ERPNext. */
+export async function fetchExpenseAccountOptions(): Promise<ExpenseAccountOptions> {
+  const { data } = await api.GET("/api/finance/expenses/accounts");
+  if (!data) throw new Error("Expense accounts unavailable.");
+  return data as ExpenseAccountOptions;
 }

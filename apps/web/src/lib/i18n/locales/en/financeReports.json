@@ -17,7 +17,8 @@
       "previous": "Previous",
       "next": "Next",
       "kind": "Type",
-      "allKinds": "All types"
+      "allKinds": "All types",
+      "family": "Family"
     },
     "refundStatus": {
       "pending_approval": "Pending approval",
@@ -32,7 +33,8 @@
       "withdrawal": "Withdrawal",
       "discount_adjustment": "Discount adjustment",
       "error_correction": "Error correction",
-      "write_off": "Write-off"
+      "write_off": "Write-off",
+      "bounced_cheque": "Bounced cheque"
     },
     "auditTrailModal": {
       "title": "Audit trail",
@@ -65,7 +67,14 @@
       "approveTitle": "Approve refund?",
       "approveDescription": "This records the refund in ERPNext. What the invoice still owes is credited first; any rest is handed back as the request says, or kept as credit. It cannot be undone from here.",
       "approveLabel": "Approve refund",
-      "approveError": "The refund could not be approved."
+      "approveError": "The refund could not be approved.",
+      "requestedBy": "Requested by",
+      "decidedBy": "Approved or rejected by",
+      "approvedBy": "Approved by {{name}}",
+      "rejectedBy": "Rejected by {{name}}",
+      "search": "Search",
+      "searchPlaceholder": "Invoice, student, family or phone",
+      "noMatches": "No refunds match this search."
     },
     "newRefund": {
       "back": "← Back to refunds",
@@ -285,7 +294,10 @@
         "submit": "Ask to reverse",
         "requestedToast": "Reversal sent for approval",
         "error": "The reversal could not be requested."
-      }
+      },
+      "reversalReason": "What happened",
+      "reversalMistake": "Recorded by mistake",
+      "reversalBounced": "The cheque bounced (returned unpaid by the bank)"
     },
     "detail": {
       "label": "Request details",
@@ -301,7 +313,8 @@
       "cash": "Cash",
       "bank_transfer": "Bank transfer",
       "card_external": "Card",
-      "credit": "Keep as credit for a later invoice"
+      "credit": "Keep as credit for a later invoice",
+      "cheque": "Cheque"
     },
     "settlement": {
       "invoice": "Taken off what the invoice owed; no money handed back",
@@ -318,7 +331,8 @@
         "collections": "Collections",
         "generalLedger": "General ledger",
         "familyStatement": "Family statement",
-        "collectionsByMethod": "Collections by method"
+        "collectionsByMethod": "Collections by method",
+        "outstandingByClass": "Outstanding by class"
       }
     },
     "types": {
@@ -349,13 +363,17 @@
       "failedTitle": "Export failed",
       "failedDescription": "{{report}} couldn't be generated. Please try again.",
       "queueErrorTitle": "Couldn't queue the export",
-      "tryAgain": "Please try again."
+      "tryAgain": "Please try again.",
+      "runFirst": "Run the report first to download it as Excel."
     },
     "table": {
       "running": "Running report…",
       "error": "Unable to run this report. Please check your filters and try again.",
       "columnFallback": "Column {{number}}",
-      "empty": "No records match these filters."
+      "empty": "No records match these filters.",
+      "student": "Student",
+      "family": "Family",
+      "class": "Class"
     },
     "filters": {
       "asOfDateOptional": "As of date (optional)",
@@ -401,7 +419,7 @@
       "disabledReason": "Pick a family to enable export."
     },
     "collectionsByMethod": {
-      "description": "Money received per day and payment method, from confirmed payments. Runs even while ERPNext is unavailable.",
+      "description": "Money received per day and payment method, and per cashier for the cash-up, from confirmed payments. Runs even while ERPNext is unavailable.",
       "idle": "Pick a date range and run the report. It starts on today: the daily cash-up.",
       "error": "The report could not be run.",
       "empty": "No confirmed payments in this range.",
@@ -409,7 +427,27 @@
       "day": "Day",
       "total": "Total",
       "other": "Other",
-      "download": "Download CSV"
+      "download": "Download CSV",
+      "view": "Show",
+      "viewByDay": "By day",
+      "viewByCashier": "By cashier (cash-up)",
+      "cashier": "Cashier",
+      "noCashier": "Not taken at the counter",
+      "cashierCaption": "Collections by cashier and payment method"
+    },
+    "outstandingByClass": {
+      "description": "What issued invoices still owe, per grade and section this school year, with the part past due. From Studafy's own invoice records, so it runs even while ERPNext is unavailable.",
+      "caption": "Outstanding by grade and section",
+      "grade": "Grade",
+      "section": "Section",
+      "students": "Students owing",
+      "invoices": "Unpaid invoices",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "unplaced": "Not in a section",
+      "total": "Total",
+      "error": "The report could not be loaded.",
+      "empty": "Nothing is outstanding."
     }
   }
 }

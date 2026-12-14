@@ -149,7 +149,15 @@ function overview() {
     programme: { currencyCode: "USD", minorUnit: 2, monthlyPriceMinor: 600, minSeats: 30 },
     window: openWindow(),
     pricingToday: { startMonth: "2026-11-01", endMonth: "2027-06-01", months: 8, totalMinor: 4800 },
-    counts: { eligible: 100, optedIn: 12, waitingForSeat: 0, released: 1, transferred: 1 },
+    counts: {
+      eligible: 100,
+      optedIn: 12,
+      waitingForSeat: 0,
+      released: 1,
+      transferred: 1,
+      notEnrolled: 0,
+      unplaced: 0,
+    },
     seatsNeeded: 30,
     openSeatRequest: null,
     blocker: null,
@@ -427,6 +435,98 @@ describe("StudentAiPage", () => {
         within(report).getByRole("list", { name: "1 student isn't in this window:" }),
       ).getByText("Zaid Kamal"),
     ).toBeTruthy();
+  });
+
+  test("nobody added: each student left out is named with what to fix", async () => {
+    recordResult = {
+      recorded: [],
+      notRecorded: [
+        {
+          studentId: students.zaid,
+          reference: students.zaid,
+          reason: "not_eligible",
+          detail: "not_enrolled",
+          studentName: "Zaid Kamal",
+          studentStatus: "applicant",
+        },
+        {
+          studentId: students.noor,
+          reference: students.noor,
+          reason: "not_eligible",
+          detail: "no_section",
+          studentName: "Noor Aziz",
+          studentStatus: "enrolled",
+        },
+      ],
+      tuitionLinesSynced: null,
+    };
+    await renderPage();
+    const list = await table();
+    await list.findByText("Noor Aziz");
+    fireEvent.click(list.getByRole("checkbox", { name: "Select Noor Aziz" }));
+    fireEvent.click(list.getByRole("checkbox", { name: "Select Zaid Kamal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record on parents' behalf (2 selected)" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/How did the parent tell the school/), {
+      target: { value: "Paper forms" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+
+    const report = await screen.findByRole("status", { name: "Nobody was added to Student AI." });
+    expect(
+      within(
+        within(report).getByRole("list", {
+          name: "1 student isn't marked enrolled. Mark them enrolled in Students, then record again:",
+        }),
+      ).getByText("Zaid Kamal (Applicant)"),
+    ).toBeTruthy();
+    expect(
+      within(report).getByRole("list", { name: /1 student has no section this school year/ })
+        .textContent,
+    ).toContain("Noor Aziz");
+  });
+
+  test("says the fee did not reach tuition when that step failed", async () => {
+    recordResult = {
+      recorded: [optIn(students.noor, "Noor Aziz", { source: "school_on_behalf" })],
+      notRecorded: [],
+      tuitionLinesSynced: false,
+    };
+    await renderPage();
+    const list = await table();
+    await list.findByText("Noor Aziz");
+    fireEvent.click(list.getByRole("checkbox", { name: "Select Noor Aziz" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record on parent's behalf (1 selected)" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/How did the parent tell the school/), {
+      target: { value: "Phone call" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+    expect((await screen.findByTestId("student-ai-not-synced")).textContent).toContain(
+      "Recalculate lines",
+    );
+  });
+
+  test("warns before anyone tries when nobody can opt in, and says why", async () => {
+    overviewExtra = {
+      counts: {
+        eligible: 0,
+        optedIn: 0,
+        waitingForSeat: 0,
+        released: 0,
+        transferred: 0,
+        notEnrolled: 5,
+        unplaced: 3,
+      },
+    };
+    await renderPage("ORG_ADMIN");
+    const banner = await screen.findByTestId("student-ai-readiness");
+    expect(banner.textContent).toContain("Nobody can opt in yet");
+    expect(banner.textContent).toContain("5 students are still marked applicant or suspended");
+    expect(banner.textContent).toContain("3 enrolled students have no section for 2026–2027");
+    expect(within(banner).getByRole("link", { name: "Open Students" }).getAttribute("href")).toBe(
+      "/portal/admin/students",
+    );
   });
 
   test("imports a CSV column of admission numbers and reports who wasn't found", async () => {

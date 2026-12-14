@@ -84,6 +84,17 @@
   margin: 0 0 var(--space-4);
 }
 
+/* The student's guardians and their phones, under the invoice's student and family line. */
+.invoices-detail__guardians {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
 .invoices-detail__header p {
   margin: 0;
   color: var(--color-muted-foreground);
@@ -305,4 +316,11 @@
   .invoices-batch__meter-fill {
     transition: none;
   }
+}
+
+/* "3 children" under a family's name in the invoice list. */
+.invoices-family-children {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
 }

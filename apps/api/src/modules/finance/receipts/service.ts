@@ -1,7 +1,7 @@
 import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
-import { getPayment } from "../payments/service";
+import { getPayment, staffNames } from "../payments/service";
 import { getRefund } from "../refunds/service";
 
 import type { ReceiptInput, RefundReceiptInput } from "./render";
@@ -39,6 +39,9 @@ export async function loadReceipt(
   }
 
   const details = await receiptParties(tx, schoolId, payment.student_id);
+  const cashier = payment.recorded_by
+    ? (await staffNames(tx, schoolId, [payment.recorded_by])).get(payment.recorded_by)
+    : undefined;
 
   return {
     locale,
@@ -54,6 +57,10 @@ export async function loadReceipt(
     amount: payment.amount,
     currency: payment.currency,
     paymentMode: payment.payment_mode,
+    referenceNo: payment.reference_no,
+    referenceDate: payment.reference_date,
+    draweeBank: payment.drawee_bank,
+    recordedBy: cashier ?? null,
     generatedAt: new Date(),
   };
 }

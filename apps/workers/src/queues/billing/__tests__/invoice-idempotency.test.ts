@@ -29,13 +29,42 @@ const dbTest = test.skipIf(!databaseUrl);
 
 type PostBehaviour = "ok" | "create-then-502" | "reject-400";
 
-/** A Sales Invoice store that speaks the slice of Frappe's REST API the worker uses. */
+/**
+ * A Sales Invoice and Customer store that speaks the slice of Frappe's REST API the worker uses.
+ * Customers are named after `customer_name`, like a site under the default "Customer Name" naming.
+ */
 function fakeErpNext() {
   const invoices = new Map<string, Record<string, unknown>>();
+  const customers = new Map<string, Record<string, unknown>>();
   const requests: { method: string; path: string }[] = [];
   let script: PostBehaviour[] = [];
   let getStatus: number | null = null;
   let sequence = 0;
+
+  function matches(doc: Record<string, unknown>, url: URL): boolean {
+    const filters = JSON.parse(url.searchParams.get("filters") ?? "[]") as [
+      string,
+      string,
+      string,
+    ][];
+    return filters.every(([field, op, value]) => op === "=" && doc[field] === value);
+  }
+
+  /** ERPNext's totals for a document: 1000 per item line unless a rate says otherwise. */
+  function withTotals(doc: Record<string, unknown>): Record<string, unknown> {
+    const items = (doc.items ?? []) as { rate?: number; qty?: number }[];
+    const total = items.reduce((sum, item) => sum + (item.rate ?? 0) * (item.qty ?? 1), 0) || 1000;
+    const schedule = (doc.payment_schedule as Record<string, unknown>[] | undefined) ?? [
+      { due_date: doc.due_date ?? doc.posting_date, payment_amount: total },
+    ];
+    return {
+      ...doc,
+      grand_total: total,
+      rounded_total: 0,
+      outstanding_amount: total,
+      payment_schedule: schedule.map((row, index) => ({ ...row, idx: index + 1 })),
+    };
+  }
 
   const server = Bun.serve({
     port: 0,
@@ -43,18 +72,38 @@ function fakeErpNext() {
       const url = new URL(request.url);
       requests.push({ method: request.method, path: url.pathname });
       const base = "/api/resource/Sales%20Invoice";
+      const customerBase = "/api/resource/Customer";
       if (request.method === "GET" && getStatus !== null) {
         return Response.json({ message: "upstream down" }, { status: getStatus });
       }
+      if (request.method === "GET" && url.pathname === "/api/resource/Customer%20Group") {
+        return Response.json({ data: [{ name: "Student" }] });
+      }
+      if (request.method === "GET" && url.pathname === customerBase) {
+        const rows = [...customers.values()].filter((doc) => matches(doc, url));
+        return Response.json({
+          data: rows.map((doc) => ({ name: doc.name, customer_name: doc.customer_name })),
+        });
+      }
+      if (request.method === "POST" && url.pathname === customerBase) {
+        const body = (await request.json()) as Record<string, unknown>;
+        const name = String(body.customer_name);
+        if (customers.has(name)) {
+          return Response.json({ exc_type: "DuplicateEntryError" }, { status: 409 });
+        }
+        const doc = { ...body, name };
+        customers.set(name, doc);
+        return Response.json({ data: doc });
+      }
+      if (request.method === "PUT" && url.pathname.startsWith(`${customerBase}/`)) {
+        const name = decodeURIComponent(url.pathname.slice(customerBase.length + 1));
+        const doc = customers.get(name);
+        if (!doc) return Response.json({ message: "not found" }, { status: 404 });
+        Object.assign(doc, (await request.json()) as Record<string, unknown>);
+        return Response.json({ data: doc });
+      }
       if (request.method === "GET" && url.pathname === base) {
-        const filters = JSON.parse(url.searchParams.get("filters") ?? "[]") as [
-          string,
-          string,
-          string,
-        ][];
-        const rows = [...invoices.values()].filter((doc) =>
-          filters.every(([field, op, value]) => op === "=" && doc[field] === value),
-        );
+        const rows = [...invoices.values()].filter((doc) => matches(doc, url));
         return Response.json({ data: rows.map((doc) => ({ name: doc.name })) });
       }
       if (request.method === "GET" && url.pathname.startsWith(`${base}/`)) {
@@ -77,13 +126,27 @@ function fakeErpNext() {
           // The field is unique on the site: a duplicate key is refused like Frappe's DuplicateEntryError.
           return Response.json({ exc_type: "DuplicateEntryError" }, { status: 409 });
         }
+        if (!customers.has(String(body.customer))) {
+          return Response.json({ message: "Could not find Customer" }, { status: 417 });
+        }
         sequence += 1;
         const name = `ACC-SINV-2026-${String(sequence).padStart(5, "0")}`;
-        const doc = { ...body, name, docstatus: 0, grand_total: 1000, outstanding_amount: 1000 };
+        const doc = withTotals({ ...body, name, docstatus: body.docstatus ?? 0 });
         invoices.set(name, doc);
         return behaviour === "create-then-502"
           ? new Response("Bad Gateway", { status: 502 })
           : Response.json({ data: doc });
+      }
+      if (request.method === "PUT" && url.pathname.startsWith(`${base}/`)) {
+        const name = decodeURIComponent(url.pathname.slice(base.length + 1));
+        const doc = invoices.get(name);
+        if (!doc) return Response.json({ message: "not found" }, { status: 404 });
+        if (doc.docstatus !== 0) {
+          return Response.json({ message: "Cannot edit a submitted invoice" }, { status: 417 });
+        }
+        const updated = withTotals({ ...doc, ...((await request.json()) as object) });
+        invoices.set(name, updated);
+        return Response.json({ data: updated });
       }
       return Response.json({ message: "unexpected" }, { status: 500 });
     },
@@ -92,8 +155,11 @@ function fakeErpNext() {
   return {
     url: `http://127.0.0.1:${server.port}`,
     invoices,
+    customers,
     requests,
-    posts: () => requests.filter((r) => r.method === "POST").length,
+    posts: () =>
+      requests.filter((r) => r.method === "POST" && r.path === "/api/resource/Sales%20Invoice")
+        .length,
     script(...behaviours: PostBehaviour[]) {
       script = behaviours;
     },
@@ -268,5 +334,98 @@ describe("generateInvoice creates each invoice once (QA-022)", () => {
     expect(invoicesFor(key)).toHaveLength(1);
     expect((await generate(key)).status).toBe("already_exists");
     expect(invoicesFor(key)).toHaveLength(1);
+  });
+});
+
+describe("generateInvoice bills a real school's student (billing core)", () => {
+  dbTest("the student's Customer is created once, named after the admission number", async () => {
+    erp.script("ok", "ok");
+    await generate(crypto.randomUUID());
+    await generate(crypto.randomUUID());
+    const customer = erp.customers.get("QA-022-1");
+    expect(customer?.customer_name).toBe("A B");
+    expect(customer?.customer_group).toBe("Student");
+    expect(customer?.customer_details).toBe(`studafy-student:${studentId}`);
+    expect([...erp.customers.keys()].filter((name) => name === "QA-022-1")).toHaveLength(1);
+  });
+
+  dbTest("an invoice without a plan is inserted submitted", async () => {
+    const key = crypto.randomUUID();
+    erp.script("ok");
+    await generate(key);
+    const [invoice] = invoicesFor(key);
+    expect(invoice?.docstatus).toBe(1);
+    expect(invoice?.customer).toBe("QA-022-1");
+    expect(invoice?.disable_rounded_total).toBe(1);
+  });
+
+  dbTest(
+    "a three-date plan submits the invoice with three schedule rows and instalments",
+    async () => {
+      const key = crypto.randomUUID();
+      erp.script("ok");
+      const dates = ["2099-03-01", "2099-01-01", "2099-02-01"];
+      const result = await withSystemTenantTx(db!, { schoolId }, (tx) =>
+        generateInvoice(tx, schoolId, { ...job(key), dueDates: dates }, erp.url, "k:s"),
+      );
+      const [invoice] = invoicesFor(key);
+      expect(invoice?.docstatus).toBe(1);
+      const schedule = invoice?.payment_schedule as { due_date: string; payment_amount: number }[];
+      expect(schedule.map((row) => row.due_date)).toEqual([
+        "2099-01-01",
+        "2099-02-01",
+        "2099-03-01",
+      ]);
+      expect(schedule.reduce((sum, row) => sum + row.payment_amount, 0)).toBeCloseTo(1000, 6);
+      expect(invoice?.due_date).toBe("2099-03-01");
+
+      const instalments = await withSystemTenantTx(
+        db!,
+        { schoolId },
+        (tx) => tx<
+          {
+            erpnext_fee_schedule_id: string;
+            due_date: string;
+            total_amount_minor: string;
+            status: string;
+          }[]
+        >`
+        SELECT erpnext_fee_schedule_id, due_date::text AS due_date, total_amount_minor::text, status
+        FROM app.installment_cache
+        WHERE school_id = ${schoolId}::uuid AND student_id = ${studentId}::uuid
+          AND left(erpnext_fee_schedule_id, ${result.erpnextDocname!.length + 1}) = ${`${result.erpnextDocname}#`}
+        ORDER BY due_date
+      `,
+      );
+      expect(instalments.map((row) => row.due_date)).toEqual([
+        "2099-01-01",
+        "2099-02-01",
+        "2099-03-01",
+      ]);
+      expect(instalments.map((row) => row.status)).toEqual(["pending", "pending", "pending"]);
+      expect(instalments.reduce((sum, row) => sum + Number(row.total_amount_minor), 0)).toBe(
+        100000,
+      );
+    },
+  );
+
+  dbTest("a draft left by an earlier attempt is submitted when adopted", async () => {
+    const key = crypto.randomUUID();
+    erp.script("create-then-502");
+    const dates = ["2099-05-01", "2099-06-01"];
+    await expect(
+      withSystemTenantTx(db!, { schoolId }, (tx) =>
+        generateInvoice(tx, schoolId, { ...job(key), dueDates: dates }, erp.url, "k:s"),
+      ),
+    ).rejects.toThrow();
+    expect(invoicesFor(key)[0]?.docstatus).toBe(0);
+
+    const retried = await withSystemTenantTx(db!, { schoolId }, (tx) =>
+      generateInvoice(tx, schoolId, { ...job(key), dueDates: dates }, erp.url, "k:s"),
+    );
+    expect(retried.status).toBe("already_exists");
+    expect(invoicesFor(key)).toHaveLength(1);
+    expect(invoicesFor(key)[0]?.docstatus).toBe(1);
+    expect((invoicesFor(key)[0]?.payment_schedule as unknown[]).length).toBe(2);
   });
 });

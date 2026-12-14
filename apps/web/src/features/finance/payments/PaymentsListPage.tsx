@@ -17,6 +17,7 @@ import "./payments.css";
 import type { PaymentFilters, PaymentMode, PaymentStatus } from "./queries";
 import type { PaymentListItem } from "../queries";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
+import type { TFunction } from "i18next";
 
 const STATUS_OPTION_KEYS: { value: PaymentStatus | ""; labelKey: string }[] = [
   { value: "", labelKey: "finance.common.allStatuses" },
@@ -31,18 +32,40 @@ const MODE_OPTION_KEYS: { value: PaymentMode | ""; labelKey: string }[] = [
   { value: "cash", labelKey: PAYMENT_MODE_LABEL_KEYS.cash },
   { value: "bank_transfer", labelKey: PAYMENT_MODE_LABEL_KEYS.bank_transfer },
   { value: "card_external", labelKey: PAYMENT_MODE_LABEL_KEYS.card_external },
+  { value: "cheque", labelKey: PAYMENT_MODE_LABEL_KEYS.cheque },
 ];
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** Whose payment is being reversed, in words finance recognises: the student, not a docname. */
+function reversalSummary(row: PaymentListItem, t: TFunction): string {
+  const method = row.payment_mode
+    ? t(PAYMENT_MODE_LABEL_KEYS[row.payment_mode]) +
+      (row.payment_mode === "cheque" && row.reference_no
+        ? ` ${t("finance.payments.list.chequeNumber", { number: row.reference_no })}`
+        : "")
+    : "—";
+  const values = {
+    student: row.student_name || "—",
+    family: row.family_name ?? "",
+    amount: row.amount,
+    currency: row.currency,
+    method,
+    date: row.payment_date,
+  };
+  return row.family_name
+    ? t("finance.payments.list.reverseSummary", values)
+    : t("finance.payments.list.reverseSummaryNoFamily", values);
+}
+
 /**
  * Payment history (`/portal/finance/payments`), gated by `billing:read`. Filter by status, method,
- * payment date and a search (payment or invoice number, student name or admission number); the
- * confirmed total of everything matching sits above the list, which is the cash-up and bank-match
- * figure. A confirmed row can be asked to be reversed (`billing:update`, approved by a school admin
- * in the refunds queue). A confirmed row's receipt opens straight from here, which is what makes a reprint just a
- * click rather than a new lookup — issuance already happened once, from `RecordPaymentPage`'s own
- * success state.
+ * payment date and a search (payment, invoice or cheque number, student name or admission number);
+ * the confirmed total of everything matching sits above the list, which is the cash-up and
+ * bank-match figure. Each row names the cashier who recorded it. A confirmed row can be asked to be
+ * reversed (`billing:update`, approved by a school admin in the refunds queue), and a cheque payment
+ * as a bounced cheque. Every recorded payment's receipt opens straight from here (provisional until
+ * ERPNext confirms it), which is what makes a reprint just a click rather than a new lookup.
  *
  * Each row names the student and links to their family's page, where finance sees the whole
  * household and can take one payment across all its children's invoices.
@@ -139,7 +162,24 @@ export default function PaymentsListPage() {
     {
       id: "mode",
       header: t("finance.common.method"),
-      renderCell: (row) => (row.payment_mode ? t(PAYMENT_MODE_LABEL_KEYS[row.payment_mode]) : "—"),
+      renderCell: (row) =>
+        row.payment_mode ? (
+          <>
+            {t(PAYMENT_MODE_LABEL_KEYS[row.payment_mode])}
+            {row.payment_mode === "cheque" && row.reference_no ? (
+              <span className="payments-list__reference">
+                {t("finance.payments.list.chequeNumber", { number: row.reference_no })}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      id: "recorded_by",
+      header: t("finance.payments.list.recordedBy"),
+      renderCell: (row) => row.recorded_by_name ?? "—",
     },
     {
       id: "status",
@@ -267,11 +307,8 @@ export default function PaymentsListPage() {
         key={reverseTarget?.id ?? "closed"}
         kind="payment_reversal"
         targetId={reverseTarget?.id ?? null}
-        summary={
-          reverseTarget
-            ? `${reverseTarget.erpnext_payment_entry_id ?? ""} · ${reverseTarget.amount} ${reverseTarget.currency}`
-            : ""
-        }
+        allowBouncedCheque={reverseTarget?.payment_mode === "cheque"}
+        summary={reverseTarget ? reversalSummary(reverseTarget, t) : ""}
         onClose={() => setReverseTarget(null)}
         onRequested={() => {
           setReverseTarget(null);

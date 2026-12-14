@@ -133,6 +133,8 @@ export interface StudentFamily {
   student_name: string;
   family_id: string | null;
   family_name: string | null;
+  /** How many children the family has at the school; null when the student has no family. */
+  family_child_count: number | null;
 }
 
 /**
@@ -151,7 +153,12 @@ export async function studentFamilies(
     SELECT student.id AS student_id,
            coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name
              AS student_name,
-           family.id AS family_id, family.display_name AS family_name
+           family.id AS family_id, family.display_name AS family_name,
+           CASE WHEN family.id IS NOT NULL THEN (
+             SELECT count(DISTINCT sibling.student_id)::int
+             FROM app.parent_child_links AS sibling
+             WHERE sibling.school_id = student.school_id AND sibling.family_id = family.id
+           ) END AS family_child_count
     FROM app.students AS student
     LEFT JOIN LATERAL (
       SELECT family.id, family.display_name
@@ -174,6 +181,8 @@ export interface FinanceStudentIdentity {
   status: string;
   family_id: string | null;
   family_name: string | null;
+  /** The student's guardians, the family's primary contact first, with their phones. */
+  guardians: StudentGuardian[];
 }
 
 /**
@@ -193,6 +202,7 @@ export async function getStudentIdentity(
   `;
   if (!row) return null;
   const family = (await studentFamilies(tx, schoolId, [studentId])).get(studentId);
+  const guardians = (await studentGuardians(tx, schoolId, [studentId])).get(studentId) ?? [];
   return {
     id: studentId,
     name: family?.student_name ?? "",
@@ -200,5 +210,52 @@ export async function getStudentIdentity(
     status: row.status,
     family_id: family?.family_id ?? null,
     family_name: family?.family_name ?? null,
+    guardians,
   };
+}
+
+export interface StudentGuardian {
+  user_id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  is_primary: boolean;
+}
+
+/**
+ * Each student's guardians (the parents linked to them), the family's primary contact first, with
+ * the phone and email the school recorded. Identity and contact columns only; run it through
+ * `withStudentIdentityTx`.
+ */
+export async function studentGuardians(
+  tx: TransactionSql,
+  schoolId: string,
+  studentIds: readonly string[],
+): Promise<Map<string, StudentGuardian[]>> {
+  const ids = [...new Set(studentIds)];
+  if (ids.length === 0) return new Map();
+  const rows = await tx<({ student_id: string } & StudentGuardian)[]>`
+    SELECT DISTINCT ON (link.student_id, guardian.id)
+           link.student_id, guardian.id AS user_id,
+           coalesce(guardian.display_name, guardian.email, '') AS name,
+           guardian.email, guardian.phone,
+           coalesce(family.primary_parent_user_id = guardian.id, false) AS is_primary
+    FROM app.parent_child_links AS link
+    JOIN app.users AS guardian
+      ON guardian.id = link.parent_user_id AND guardian.school_id = link.school_id
+    LEFT JOIN app.families AS family
+      ON family.id = link.family_id AND family.school_id = link.school_id
+    WHERE link.school_id = ${schoolId}::uuid AND link.student_id = ANY(${ids}::uuid[])
+    ORDER BY link.student_id, guardian.id, is_primary DESC
+  `;
+  const byStudent = new Map<string, StudentGuardian[]>();
+  for (const { student_id, ...guardian } of rows) {
+    byStudent.set(student_id, [...(byStudent.get(student_id) ?? []), guardian]);
+  }
+  for (const list of byStudent.values()) {
+    list.sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.name.localeCompare(b.name),
+    );
+  }
+  return byStudent;
 }

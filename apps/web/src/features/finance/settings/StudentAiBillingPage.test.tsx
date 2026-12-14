@@ -38,9 +38,12 @@ const LINE = {
   planned_minor: 3000,
 };
 
+let lines: (typeof LINE)[] = [LINE];
+let summary = SUMMARY;
+
 const getMock = mock((path: string, _init?: unknown) =>
   Promise.resolve({
-    data: path === "/api/finance/student-ai/lines" ? { lines: [LINE] } : SETTINGS,
+    data: path === "/api/finance/student-ai/lines" ? { lines } : SETTINGS,
   }),
 );
 const putMock = mock((_path: string, init?: { body: { auto_billing: boolean } }) =>
@@ -51,7 +54,7 @@ const putMock = mock((_path: string, init?: { body: { auto_billing: boolean } })
     },
   }),
 );
-const postMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: SUMMARY }));
+const postMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: summary }));
 
 mock.module("../../../lib/api", () => ({
   api: { GET: getMock, PUT: putMock, POST: postMock },
@@ -62,6 +65,8 @@ afterEach(() => {
   getMock.mockClear();
   putMock.mockClear();
   postMock.mockClear();
+  lines = [LINE];
+  summary = SUMMARY;
 });
 
 const load = async () => (await import("./StudentAiBillingPage")).default;
@@ -97,5 +102,32 @@ describe("StudentAiBillingPage", () => {
     const toggle = await screen.findByLabelText("Add Student AI to the fee schedule");
     expect(toggle.matches(":disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Recalculate lines" })).toBeNull();
+  });
+
+  test("with no line yet, says where opt-ins are recorded and that Recalculate picks them up", async () => {
+    lines = [];
+    summary = { ...SUMMARY, students: 0, updated: 0 };
+    const Page = await load();
+    await renderFinance(<Page />, { roles: ["ORG_ADMIN"] });
+
+    const empty = await screen.findByTestId("student-ai-lines-empty");
+    expect(empty.textContent).toContain("No student has Student AI paid by parents yet.");
+    expect(empty.textContent).toContain("License → Student AI");
+    expect(screen.getByRole("link", { name: "Open Student AI opt-ins" }).getAttribute("href")).toBe(
+      "/portal/license/student-ai",
+    );
+    expect(empty.textContent).toContain("Recalculate lines");
+
+    fireEvent.click(screen.getByRole("button", { name: "Recalculate lines" }));
+    expect(await screen.findByText(/No student has opted in to Student AI yet/)).toBeTruthy();
+  });
+
+  test("finance staff are told where opt-ins are recorded, without a link they cannot open", async () => {
+    lines = [];
+    const Page = await load();
+    await renderFinance(<Page />, { roles: ["FINANCE"] });
+    const empty = await screen.findByTestId("student-ai-lines-empty");
+    expect(empty.textContent).toContain("License → Student AI");
+    expect(screen.queryByRole("link", { name: "Open Student AI opt-ins" })).toBeNull();
   });
 });

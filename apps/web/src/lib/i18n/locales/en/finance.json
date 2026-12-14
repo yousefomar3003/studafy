@@ -40,7 +40,8 @@
     "cash": "Cash",
     "bank_transfer": "Bank transfer",
     "card_external": "Card (external)",
-    "unknown": "Unknown mode"
+    "unknown": "Unknown mode",
+    "cheque": "Cheque"
   },
   "paymentStatus": {
     "pending": "Pending",
@@ -68,36 +69,66 @@
       "families": "Families →",
       "tax": "Sales tax (VAT)",
       "studentAi": "Student AI on tuition",
-      "studentAiEarnings": "Student AI earnings →"
+      "studentAiEarnings": "Student AI earnings →",
+      "students": "Students →"
     }
   },
   "overdue": {
-    "title": "Overdue installments",
-    "intro": "Installments past due with a balance still owed, from the collections vs due report.",
-    "filteredTo": "Filtered to {{bucket}}.",
-    "clearFilter": "Clear filter",
+    "title": "Overdue fees",
+    "intro": "Families that owe money past its due date, from the invoices the school issued. Call the guardian or send a reminder; a family reminded in the last 24 hours is skipped.",
+    "caption": "Families with overdue fees",
+    "search": "Search",
+    "searchPlaceholder": "Family, child, guardian or phone",
+    "sort": {
+      "label": "Sort by",
+      "amount": "Largest overdue amount",
+      "age": "Longest overdue"
+    },
     "buckets": {
-      "range1": "0–30 days overdue",
+      "label": "Days overdue",
+      "all": "Any age",
+      "range1": "1–30 days overdue",
       "range2": "31–60 days overdue",
       "range3": "61–90 days overdue",
-      "range4": "90+ days overdue"
+      "range4": "More than 90 days overdue"
     },
     "columns": {
-      "party": "Party",
-      "reference": "Reference",
-      "dueDate": "Due date",
-      "outstanding": "Outstanding"
+      "family": "Family",
+      "children": "Children",
+      "admissionNumbers": "Student IDs",
+      "guardian": "Guardian",
+      "phone": "Phone",
+      "email": "Email",
+      "overdue": "Overdue",
+      "outstanding": "Outstanding",
+      "oldestDue": "Oldest due",
+      "daysOverdue": "Days overdue",
+      "lastReminder": "Last reminder",
+      "actions": "Actions"
     },
-    "loadError": "Unable to load the collections report.",
-    "missingColumns": "The collections report didn't include the columns this needs.",
-    "empty": "Nothing is overdue."
+    "dueAge_one": "{{date}} · {{count}} day",
+    "dueAge_other": "{{date}} · {{count}} days",
+    "remind": "Remind",
+    "remindFamily": "Send {{family}} an overdue reminder",
+    "remindedFamily": "{{family}} reminded",
+    "remindedRecently": "Reminded in the last 24 hours",
+    "remindSelected": "Remind selected ({{selected}})",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "loadError": "Overdue families could not be loaded.",
+    "empty": "Nothing is overdue.",
+    "noMatches": "No overdue family matches these filters."
+  },
+  "excelExport": {
+    "button": "Download Excel",
+    "error": "The Excel file could not be prepared. Try again.",
+    "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest."
   },
   "tiles": {
     "aging": {
       "title": "Aging buckets",
       "error": "Unable to load the accounts receivable aging report.",
       "empty": "No outstanding receivables to age.",
-      "viewOverdue": "View overdue installments →"
+      "viewOverdue": "View overdue families →"
     },
     "collections": {
       "title": "Collections vs due this term",
@@ -108,13 +139,12 @@
       "outstanding": "Outstanding receivables"
     },
     "overdue": {
-      "title": "Overdue installments",
-      "error": "Unable to load overdue installments.",
-      "missingColumns": "The collections report didn’t include the columns this needs.",
+      "title": "Overdue families",
+      "error": "Unable to load overdue families.",
       "empty": "Nothing is overdue.",
-      "dueLine_one": "Due {{date}} · {{count}}d overdue",
-      "dueLine_other": "Due {{date}} · {{count}}d overdue",
-      "viewAll": "View all overdue installments →"
+      "dueLine_one": "Oldest due {{date}} · {{count}}d overdue",
+      "dueLine_other": "Oldest due {{date}} · {{count}}d overdue",
+      "viewAll": "View all overdue families →"
     },
     "payments": {
       "title": "Recent payments",
@@ -139,9 +169,9 @@
     },
     "list": {
       "title": "Invoices",
-      "intro": "Search by student or invoice number, and filter by status.",
+      "intro": "Search by invoice number, student, family or guardian phone, and filter by status, payment, grade or section.",
       "generate": "Generate invoices",
-      "searchPlaceholder": "Search by student or invoice number…",
+      "searchPlaceholder": "Invoice number, student, family or phone…",
       "invoiceNumber": "Invoice #",
       "caption": "Invoices",
       "loadError": "Unable to load invoices.",
@@ -150,7 +180,15 @@
       "issuedFrom": "Issued from",
       "issuedTo": "Issued to",
       "dueFrom": "Due from",
-      "dueTo": "Due to"
+      "dueTo": "Due to",
+      "searchLabel": "Search invoices",
+      "payment": "Payment",
+      "paymentState": "Payment status",
+      "allPaymentStates": "Any payment status",
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "section": "Section",
+      "allSections": "All sections"
     },
     "detail": {
       "loadError": "Couldn't load this invoice. Please try again.",
@@ -168,7 +206,10 @@
       "writeOff": "Write off balance",
       "taxRegistration": "Tax registration number",
       "netTotal": "Net total",
-      "corrections": "Refunds and corrections"
+      "corrections": "Refunds and corrections",
+      "familyChildren_one": "{{count}} child",
+      "familyChildren_other": "{{count}} children",
+      "guardians": "Guardians"
     },
     "batch": {
       "title": "Generate invoices",
@@ -188,7 +229,7 @@
       "noClasses": "No active classes.",
       "start": "Start batch",
       "loadingStructures": "Loading fee structures…",
-      "noStructures": "No submitted fee structures",
+      "noStructures": "No published fee structures",
       "selectStructure": "Select a fee structure",
       "result": "Result",
       "progress": "Batch progress",
@@ -230,7 +271,7 @@
   "payments": {
     "list": {
       "title": "Payments",
-      "intro": "Every payment recorded for this school, with receipts for confirmed ones.",
+      "intro": "Every payment recorded for this school, with a receipt for each one. A receipt printed before ERPNext confirms the payment says it is provisional.",
       "receipt": "Receipt",
       "caption": "Payments",
       "loadError": "Unable to load payments.",
@@ -239,12 +280,16 @@
       "actions": "Actions",
       "reverse": "Reverse",
       "search": "Search",
-      "searchPlaceholder": "Payment or invoice number, student name or ID",
+      "searchPlaceholder": "Payment, invoice or cheque number, student name or ID",
       "dateFrom": "Paid from",
       "dateTo": "Paid to",
       "noConfirmedTotal": "No confirmed payments match these filters.",
       "confirmedTotal_one": "Confirmed: {{amount}} {{currency}} from {{count}} payment",
-      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments"
+      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments",
+      "recordedBy": "Recorded by",
+      "chequeNumber": "No. {{number}}",
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
     },
     "record": {
       "back": "← Back to payments",
@@ -264,10 +309,16 @@
       "remarks": "Remarks (optional)",
       "recordedLabel": "Payment recorded",
       "recordedHeadline": "Payment recorded — {{amount}} {{currency}}",
-      "awaiting": "Awaiting confirmation from ERPNext. The receipt will appear here once confirmed.",
+      "awaiting": "Awaiting confirmation from ERPNext. You can already print a provisional receipt for the family.",
       "rejected": "ERPNext ultimately rejected this payment. Check the payment history for details.",
       "recordAnother": "Record another payment",
-      "viewHistory": "View payment history"
+      "viewHistory": "View payment history",
+      "chequeNumber": "Cheque number",
+      "chequeDate": "Cheque date",
+      "chequeDateHelper": "The date written on the cheque. It may be later than today for a post-dated cheque.",
+      "draweeBank": "Drawn on (bank)",
+      "draweeBankHelper": "The bank the cheque is drawn on, as printed on it.",
+      "printReceipt": "Print receipt"
     },
     "picker": {
       "outstanding": "Outstanding: {{amount}} {{currency}}",
@@ -296,7 +347,7 @@
       "componentsRequired": "Add at least one fee component",
       "required": "Required",
       "amountInvalid": "Enter a non-negative amount",
-      "noYear": "No academic year",
+      "noYear": "The school's active year",
       "yearOption": "{{name}} ({{start}} – {{end}})",
       "genericError": "Something went wrong. Try again.",
       "saveError": "Couldn't save fee structure",
@@ -304,14 +355,14 @@
       "created": "Created \"{{title}}\"",
       "editHeading": "Edit fee structure",
       "newHeading": "New fee structure",
-      "readOnlyNote": "This structure is {{status}} and immutable in ERPNext — create a new fee structure instead of editing this one.",
+      "readOnlyNote": "This structure is {{status}} and can no longer be edited. To change its fees, create a new fee structure.",
       "title": "Title",
       "titlePlaceholder": "Grade 5 — 2025/2026",
       "effective": "Effective {{start}} through {{end}}.",
       "noEffectiveDates": "Fee structures don't carry their own effective dates — the academic year they belong to is what dates them.",
-      "program": "Program (ERPNext, grade/year grouping)",
-      "programPlaceholder": "Grade 5",
-      "programHelper": "The ERPNext Program document name this structure applies to.",
+      "grade": "Grade",
+      "gradeHelper": "Who this structure is for. Choose “All grades” for fees every student pays.",
+      "allGrades": "All grades",
       "students": "Student (optional)",
       "studentsHelper": "Who this fee structure is for. Pick from the list or type a name; the title becomes the student's name. Leave empty for a whole grade or program.",
       "saveStudents": "Save students",
@@ -321,7 +372,15 @@
       "changeComponents": "Change components",
       "saveChanges": "Save changes",
       "create": "Create fee structure",
-      "billStudents": "Bill students with this structure"
+      "billStudents": "Bill students with this structure",
+      "draftNote": "Draft: you can still change it. Publish it to bill students.",
+      "publish": "Publish",
+      "publishConfirmTitle": "Publish “{{title}}”?",
+      "publishConfirmBody": "Once published, this structure can be billed, but its fees can no longer be changed.",
+      "publishConfirm": "Publish structure",
+      "publishCancel": "Cancel",
+      "published": "Published “{{title}}”",
+      "publishError": "Couldn't publish the fee structure"
     },
     "components": {
       "legend": "Fee components",
@@ -329,6 +388,7 @@
       "rowLegend": "Component {{number}}",
       "feeCategory": "Fee category",
       "feeCategoryPlaceholder": "Tuition",
+      "feeCategoryHelper": "Pick an existing category or type a new one; a new one is added when you save.",
       "remove": "Remove",
       "removeLabel": "Remove component {{number}}",
       "add": "Add component",
@@ -347,47 +407,44 @@
     },
     "plan": {
       "title": "Payment plan",
-      "intro": "Split this structure into installments for the students it is for. ERPNext divides the total over the due dates.",
-      "notSubmitted": "Submit this structure in ERPNext before scheduling installments.",
+      "intro": "Bill the students this structure is for in installments. Each student gets one invoice, split evenly over the due dates.",
+      "notSubmitted": "Publish this structure before billing it in installments.",
       "noStudents": "Save the students this structure is for first.",
       "forStudents_one": "For {{count}} student.",
       "forStudents_other": "For {{count}} students.",
-      "scheduleTypeLabel": "Schedule",
-      "scheduleType": {
-        "term_wise": "By term",
-        "monthly": "Monthly",
-        "quarterly": "Quarterly",
-        "yearly": "Yearly"
-      },
+      "periodTitle": "Billing period",
+      "periodHelper": "Shown on the invoices. A student already billed for this structure and period keeps their invoice.",
       "dueDates": "Due dates",
       "dueDate": "Due date {{number}}",
       "addDate": "Add a due date",
       "removeDate": "Remove",
       "duplicateDate": "Each due date can be used once.",
-      "generate": "Create installments",
-      "error": "The installments could not be created.",
-      "createdToast_one": "{{count}} installment created",
-      "createdToast_other": "{{count}} installments created",
-      "created_one": "{{count}} installment created.",
-      "created_other": "{{count}} installments created.",
-      "viewOverdue": "View overdue installments"
+      "pastDate": "Due dates cannot be before today.",
+      "generate": "Bill in installments",
+      "error": "The installment invoices could not be started.",
+      "started_one": "Billing {{count}} student in {{installments}} installments.",
+      "started_other": "Billing {{count}} students in {{installments}} installments.",
+      "viewBatch": "View progress"
+    },
+    "status": {
+      "published": "Published"
     }
   },
   "expenses": {
     "back": "← Back to expenses",
     "documentType": {
-      "purchase_invoice": "Purchase invoice",
-      "journal_entry": "Journal entry"
+      "purchase_invoice": "Supplier bill (pay later)",
+      "journal_entry": "Paid now (cash or bank)"
     },
     "categoryField": {
-      "default": "Category",
+      "default": "Expense account",
       "purchase_invoice": "Expense account",
-      "journal_entry": "Account"
+      "journal_entry": "Expense account"
     },
     "vendorField": {
       "default": "Vendor",
       "purchase_invoice": "Supplier",
-      "journal_entry": "Reference"
+      "journal_entry": "Paid to"
     },
     "list": {
       "title": "Expenses",
@@ -414,7 +471,11 @@
       "attachReceipt": "Attach a receipt",
       "uploading": "Uploading…",
       "attachedToast": "Receipt attached",
-      "attachError": "The receipt could not be attached."
+      "attachError": "The receipt could not be attached.",
+      "post": "Post to the ledger",
+      "postedToast": "Expense posted to the ledger",
+      "postError": "The expense could not be posted.",
+      "postHint": "A draft is not in the accounts yet. Once posted it can no longer be edited here."
     },
     "new": {
       "title": "Record an expense",
@@ -422,7 +483,7 @@
       "selectType": "Select a document type",
       "formLabel": "Expense form",
       "documentType": "Document type",
-      "categoryHelper": "Must match an existing ERPNext document — ERPNext validates it on submit.",
+      "categoryHelper": "The ERPNext account the expense is booked to.",
       "currencyInvalid": "Use a 3-letter currency code.",
       "expenseDate": "Expense date (optional)",
       "receipt": "Receipt (optional)",
@@ -430,7 +491,15 @@
       "recordedHeadline": "Expense recorded — {{amount}} {{currency}}",
       "viewThisPrompt": "<expenseLink>View this expense</expenseLink> to open its receipt, if one was attached.",
       "recordAnother": "Record another expense",
-      "viewAll": "View expenses"
+      "viewAll": "View expenses",
+      "selectAccount": "Select an account",
+      "selectSupplier": "Select a supplier",
+      "noSuppliers": "There are no suppliers in ERPNext yet. Add the supplier in ERPNext first, or record the expense as paid now.",
+      "paidFrom": "Paid from",
+      "paidFromHelper": "The cash box or bank account the money left from.",
+      "accountsError": "The accounts could not be loaded from ERPNext. Type the account exactly as ERPNext names it, for example \"Rent - ABC\".",
+      "postNow": "Post to the ledger now",
+      "postNowHelper": "A posted expense can no longer be edited. Untick to save a draft and post it after review."
     },
     "import": {
       "title": "Import expenses",
@@ -457,11 +526,11 @@
     "stats": {
       "collections": "Collections",
       "thisTerm": "This term",
-      "overdueHint": "Past due with a balance owed"
+      "overdueHint": "Families owing money past its due date"
     },
     "summary": {
-      "overdue_one": "{{count}} installment is overdue",
-      "overdue_other": "{{count}} installments are overdue"
+      "overdue_one": "{{count}} family has overdue fees",
+      "overdue_other": "{{count}} families have overdue fees"
     }
   },
   "studentPicker": {
@@ -501,7 +570,7 @@
     },
     "filters": {
       "search": "Search",
-      "searchPlaceholder": "Family, child or guardian",
+      "searchPlaceholder": "Family, child, guardian or phone",
       "balance": "Balance",
       "allBalances": "All families",
       "outstanding": "Owes money",
@@ -554,7 +623,11 @@
         "nothing_overdue": "Nothing is overdue, so no reminder was sent.",
         "recently_reminded": "This family was already reminded in the last 24 hours.",
         "no_guardians": "This family has no active guardian to notify."
-      }
+      },
+      "noPhone": "No phone recorded",
+      "guardians": "Guardians",
+      "childrenCount_one": "{{count}} child",
+      "childrenCount_other": "{{count}} children"
     },
     "messages": {
       "kind": "Message",
@@ -593,7 +666,7 @@
       "submit": "Record payment",
       "resultLabel": "Payment result",
       "detail": "Detail",
-      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds; receipts open from here once it is.",
+      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds. A receipt printed before that says it is provisional.",
       "retry": "Retry the invoices that failed",
       "outcome": {
         "completed": "Payment recorded against every invoice.",
@@ -633,7 +706,8 @@
       "moveError": "The link could not be moved.",
       "removedToast": "Link removed",
       "removeError": "The link could not be removed."
-    }
+    },
+    "noGuardian": "No guardian linked"
   },
   "unlinked": {
     "title": "Unlinked students and parents",
@@ -701,7 +775,8 @@
       "graduated": "Graduated",
       "withdrawn": "Withdrawn",
       "archived": "Archived"
-    }
+    },
+    "guardians": "Guardians"
   },
   "taxSettings": {
     "title": "Sales tax (VAT)",
@@ -743,7 +818,7 @@
     "loadError": "Unable to load the Student AI settings.",
     "linesTitle": "Student AI lines",
     "linesError": "Unable to load the Student AI lines.",
-    "empty": "No student has Student AI on their fees yet.",
+    "empty": "No student has Student AI paid by parents yet.",
     "columns": {
       "student": "Student",
       "line": "Fee",
@@ -755,7 +830,11 @@
     "line_other": "{{price}}/month × {{count}} months = {{total}}",
     "period": "{{start}} to {{end}}",
     "stoppedFrom": "From {{start}}, stopped from {{stop}}",
-    "billedBySchool": "Billed by the school"
+    "billedBySchool": "Billed by the school",
+    "emptyHow": "Opt-ins are recorded in License → Student AI, by parents in the app or by the school on their behalf; each opted-in student then gets a line here.",
+    "openOptIns": "Open Student AI opt-ins",
+    "emptyRecalculate": "If students were opted in and are missing here, press Recalculate lines.",
+    "syncNoOptIns": "No student has opted in to Student AI yet, so there is nothing to bill. Record opt-ins in License → Student AI."
   },
   "studentAiEarnings": {
     "title": "Student AI earnings",
@@ -808,6 +887,50 @@
       "held": "On hold",
       "approved": "Approved",
       "rejected": "Rejected"
+    }
+  },
+  "studentsList": {
+    "title": "Students",
+    "intro": "Every student with their class, family and the guardian to call, and what they owe. Open a student for their invoices, payments and instalments.",
+    "caption": "Students",
+    "empty": "No students match these filters.",
+    "loadError": "Students could not be loaded.",
+    "notPlaced": "No section this year",
+    "gradeSection": "{{grade}} – {{section}}",
+    "count_one": "{{total}} student",
+    "count_other": "{{total}} students",
+    "columns": {
+      "student": "Student",
+      "class": "Class",
+      "family": "Family",
+      "guardian": "Guardian",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "lastPayment": "Last payment"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Name, admission number or guardian phone",
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "section": "Section",
+      "allSections": "All sections",
+      "balance": "Balance",
+      "allBalances": "All students",
+      "outstanding": "Owes money",
+      "overdue": "Has overdue fees",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "sort": "Sort by",
+      "sortName": "Name",
+      "sortOutstanding": "Largest balance first"
+    },
+    "export": {
+      "button": "Download Excel",
+      "admissionNumber": "Admission number",
+      "status": "Status",
+      "phones": "Guardian phones",
+      "error": "The students list could not be downloaded."
     }
   }
 }

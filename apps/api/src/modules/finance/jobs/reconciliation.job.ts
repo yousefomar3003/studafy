@@ -1,17 +1,21 @@
+import { invoiceOfInstalmentKey, isInvoiceInstalmentKey } from "@studafy/billing";
 import { DOMAIN_EVENTS } from "@studafy/constants";
 
 import { withAppTx } from "../../../db/tenant-tx";
 import { ErpNextError } from "../../../erpnext/client";
 import { emit } from "../../../lib/events/emitter";
 import { getCurrencyByCode, toMinorUnits } from "../currency";
+import { projectInvoiceEntry } from "../invoices/projection";
 import { reconcileStaleRefundClaims } from "../refunds/service";
 
 import type { Database } from "../../../db/client";
 import type { Logger } from "../../../logger";
 import type { TenantErpNextFactory } from "../client/tenant-client";
+import type { ErpNextSalesInvoice } from "../invoices/projection";
 import type { TransactionSql } from "postgres";
 
 const FEE_SCHEDULE_RESOURCE = "/api/resource/Fee%20Schedule";
+const SALES_INVOICE_RESOURCE = "/api/resource/Sales%20Invoice";
 
 export interface ReconciliationResult {
   schoolId: string;
@@ -142,7 +146,46 @@ async function detectAndHealDrift(
   let autoHealed = 0;
   const unresolved: UnresolvedDivergence[] = [];
 
+  // A plan's instalments live on their invoice's payment schedule: re-read each invoice once and
+  // re-project it, which rewrites its instalments from what ERPNext says it still owes.
+  const byInvoice = new Map<string, CacheRowForReconciliation[]>();
   for (const row of records) {
+    if (!isInvoiceInstalmentKey(row.erpnext_fee_schedule_id)) continue;
+    const invoice = invoiceOfInstalmentKey(row.erpnext_fee_schedule_id);
+    byInvoice.set(invoice, [...(byInvoice.get(invoice) ?? []), row]);
+  }
+  for (const [invoice, rows] of byInvoice) {
+    try {
+      const response = await erpnext.get<ErpNextSalesInvoice>(
+        `${SALES_INVOICE_RESOURCE}/${encodeURIComponent(invoice)}`,
+      );
+      await projectInvoiceEntry(tx, schoolId, response.data.data, logger);
+    } catch (err) {
+      logger?.error?.(
+        { schoolId, erpnextInvoice: invoice, err },
+        "failed to re-read an instalment plan's invoice during reconciliation",
+      );
+      continue;
+    }
+    const after = await tx<{ erpnext_fee_schedule_id: string; outstanding_amount_minor: string }[]>`
+      SELECT erpnext_fee_schedule_id, outstanding_amount_minor::text
+      FROM app.installment_cache
+      WHERE school_id = ${schoolId}::uuid
+        AND erpnext_fee_schedule_id = ANY(${rows.map((row) => row.erpnext_fee_schedule_id)}::text[])
+    `;
+    const now = new Map(
+      after.map((row) => [row.erpnext_fee_schedule_id, row.outstanding_amount_minor]),
+    );
+    for (const row of rows) {
+      if (now.get(row.erpnext_fee_schedule_id) !== String(row.outstanding_amount_minor)) {
+        driftDetected++;
+        autoHealed++;
+      }
+    }
+  }
+
+  for (const row of records) {
+    if (isInvoiceInstalmentKey(row.erpnext_fee_schedule_id)) continue;
     let remote: FeeScheduleDoc;
     try {
       const response = await erpnext.get<FeeScheduleDoc>(

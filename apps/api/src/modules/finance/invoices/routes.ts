@@ -8,6 +8,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission, requirePermissionIn } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
+import { financeClassOptionsSchema, listClassOptions } from "../class-scope";
 import {
   resolveBillableStudentIds,
   studentFamilies,
@@ -74,7 +75,11 @@ function familiesOf(
 
 function familyFields(studentId: string, families: Map<string, StudentFamily>) {
   const family = families.get(studentId);
-  return { family_id: family?.family_id ?? null, family_name: family?.family_name ?? null };
+  return {
+    family_id: family?.family_id ?? null,
+    family_name: family?.family_name ?? null,
+    family_child_count: family?.family_child_count ?? null,
+  };
 }
 
 function toInvoiceResponse(row: InvoiceRow, families: Map<string, StudentFamily>) {
@@ -190,6 +195,22 @@ const preflightInvoiceBatchRoute = createRoute({
   ),
 });
 
+const classOptionsRoute = createRoute({
+  method: "get",
+  path: "/api/finance/class-options",
+  tags: ["Finance"],
+  operationId: "listFinanceClassOptions",
+  summary: "Grades and sections to filter finance lists by",
+  description:
+    "This school year's grades in the school's order, each with its sections — the values the " +
+    "`grade_level_id` and `section_id` filters of the finance lists take.",
+  security: [{ bearerAuth: [] }],
+  responses: standardResponses(
+    { 200: { description: "Grades and sections.", schema: financeClassOptionsSchema } },
+    [401, 403, 500],
+  ),
+});
+
 const listInvoiceBatchesRoute = createRoute({
   method: "get",
   path: "/api/finance/invoices/batches",
@@ -267,6 +288,7 @@ export function financeInvoiceRoutes(
   // that path, so it cannot express "READ for GET, UPDATE for POST" — each handler below asserts
   // its own permission via `requirePermissionIn` instead.
   routes.use("/api/finance/invoices", requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use("/api/finance/class-options", requirePermission(PERMISSIONS.BILLING_READ));
   routes.use("/api/finance/invoices/batches/*", requirePermission(PERMISSIONS.BILLING_READ));
   routes.use("/api/finance/invoices/:invoiceId", requirePermission(PERMISSIONS.BILLING_READ));
 
@@ -297,6 +319,15 @@ export function financeInvoiceRoutes(
       { invoices: rows.map((row) => toInvoiceResponse(row, families)), next_cursor },
       200,
     );
+  });
+
+  routes.openapi(classOptionsRoute, async (c) => {
+    const auth = requireAuth(c);
+    // Grades and sections are academics data finance's role cannot read; only names leave here.
+    const options = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      listClassOptions(tx, auth.schoolId),
+    );
+    return c.json(options, 200);
   });
 
   // ST-249: registered ahead of getInvoiceRoute below, not after — Hono resolves an ambiguous path
@@ -350,6 +381,7 @@ export function financeInvoiceRoutes(
         fee_structure_erpnext_name: body.fee_structure_erpnext_name,
         period_title: body.period_title,
         due_date: body.due_date,
+        installment_due_dates: body.installment_due_dates,
         target_class_ids: body.target_class_ids,
         student_ids: studentIds,
       });
@@ -378,6 +410,7 @@ export function financeInvoiceRoutes(
           feeStructureErpnextName: batch.fee_structure_erpnext_name,
           periodTitle: batch.period_title,
           dueDate: batch.due_date ?? undefined,
+          dueDates: body.installment_due_dates ? [...body.installment_due_dates].sort() : undefined,
         },
         BATCH_JOB_OPTIONS,
       );

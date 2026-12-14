@@ -62,7 +62,7 @@ interface InstallmentCacheRow {
 }
 
 type PaymentCacheStatus = "pending" | "confirmed" | "failed";
-type PaymentMode = "cash" | "bank_transfer" | "card_external";
+type PaymentMode = "cash" | "bank_transfer" | "card_external" | "cheque";
 
 interface PaymentCacheRow {
   student_id: string;

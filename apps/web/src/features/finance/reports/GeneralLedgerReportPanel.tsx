@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { reportSheet } from "./excel";
 import { ExportPanel } from "./ExportPanel";
 import { REPORT_TYPE_DESCRIPTION_KEYS, REPORT_TYPE_LABEL_KEYS } from "./labels";
 import { fetchGeneralLedgerReport } from "./queries";
@@ -127,6 +128,10 @@ export default function GeneralLedgerReportPanel() {
 
         <ExportPanel
           reportLabel={reportLabel}
+          excel={{
+            filenameBase: "general-ledger",
+            sheets: () => (query.data ? [reportSheet(query.data, reportLabel, t)] : null),
+          }}
           buildRequest={(fileFormat) =>
             canRun
               ? {

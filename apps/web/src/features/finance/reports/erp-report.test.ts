@@ -1,7 +1,13 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
-import { cellDisplay, columnAlign, reportColumns } from "./erp-report";
+import {
+  cellDisplay,
+  columnAlign,
+  reportColumns,
+  reportDisplayColumns,
+  reportExcelRows,
+} from "./erp-report";
 
 import type { FinanceReportResponse } from "../queries";
 
@@ -98,5 +104,58 @@ describe("columnAlign", () => {
   test("left-aligns everything else", () => {
     expect(columnAlign({ fieldtype: "Data" })).toBe("start");
     expect(columnAlign({})).toBe("start");
+  });
+});
+
+describe("reportDisplayColumns", () => {
+  const headers = {
+    columnFallback: (number: number) => `Column ${number}`,
+    student: "Student",
+    family: "Family",
+    className: "Class",
+  };
+
+  test("names each Customer's student, family and class after the Customer column", () => {
+    const r = report({
+      columns: [
+        { fieldname: "party", fieldtype: "Link", label: "Customer" },
+        { fieldname: "range1", fieldtype: "Currency", label: "0-30" },
+      ],
+      rows: [
+        { party: "A-001", range1: 120.5 },
+        { party: "UNKNOWN", range1: 10 },
+      ],
+      party_labels: {
+        "A-001": {
+          student_id: "student-1",
+          student_name: "Omar Saleh",
+          family_id: "family-1",
+          family_name: "Saleh Family",
+          class_label: "Grade 1 · A",
+        },
+      },
+    });
+    const columns = reportDisplayColumns(r, headers);
+    expect(columns.map((column) => column.header)).toEqual([
+      "Customer",
+      "Student",
+      "Family",
+      "Class",
+      "0-30",
+    ]);
+    expect(reportExcelRows(columns, 2)).toEqual([
+      ["Customer", "Student", "Family", "Class", "0-30"],
+      ["A-001", "Omar Saleh", "Saleh Family", "Grade 1 · A", 120.5],
+      ["UNKNOWN", "", "", "", 10],
+    ]);
+    expect(columns[1]!.display(1)).toBe("—");
+  });
+
+  test("adds nothing to a report without party labels", () => {
+    const r = report({
+      columns: [{ fieldname: "party", fieldtype: "Link", label: "Customer" }],
+      rows: [{ party: "A-001" }],
+    });
+    expect(reportDisplayColumns(r, headers).map((column) => column.header)).toEqual(["Customer"]);
   });
 });

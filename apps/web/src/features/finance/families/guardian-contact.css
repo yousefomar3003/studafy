@@ -1,0 +1,18 @@
+/**
+ * A guardian's name, phone and email in a row (`GuardianContact` in `family-format.tsx`), shared by
+ * the families, students and invoice pages, so it ships with the component rather than with one
+ * page's stylesheet.
+ */
+
+.guardian-contact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-8);
+  row-gap: var(--space-4);
+}
+
+.guardian-contact a {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}

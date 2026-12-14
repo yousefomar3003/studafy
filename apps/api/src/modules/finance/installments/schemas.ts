@@ -38,7 +38,10 @@ export const installmentSchema = z
     id: uuidSchema,
     school_id: uuidSchema,
     erpnext_fee_schedule_id: z.string().openapi({
-      description: "ERPNext Fee Schedule document name — the stable external identity.",
+      description:
+        "The instalment's stable identity: `<Sales Invoice name>#<payment schedule row>`, e.g. " +
+        "'ACC-SINV-2026-00007#2'. (Rows from the retired Fee Schedule design carry a Fee " +
+        "Schedule name.)",
     }),
     student_id: uuidSchema,
     fee_structure_id: uuidSchema.nullable().openapi({
@@ -72,37 +75,3 @@ export const installmentListSchema = z
     total: z.number().int().openapi({ description: "Total matching rows." }),
   })
   .openapi("InstallmentList");
-
-export const generateFeeScheduleBodySchema = z
-  .object({
-    fee_structure: z.string().min(1).openapi({
-      description: "ERPNext Fee Structure document name to schedule (e.g. 'FS-2026-0001').",
-    }),
-    student_ids: z.array(z.string().uuid()).min(1).max(500).openapi({
-      description: "Local student UUIDs to generate schedules for.",
-    }),
-    due_dates: z
-      .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-      .min(1)
-      .max(12)
-      .openapi({
-        description:
-          "Installment due dates. One per installment; schedule type determines how " +
-          "these map to ERPNext Fee Schedule rows.",
-      }),
-    academic_year_id: uuidSchema.optional().openapi({
-      description: "Local academic year this schedule belongs to.",
-    }),
-    program: z.string().min(1).optional().openapi({
-      description: "ERPNext Program document name.",
-    }),
-    schedule_type: z
-      .enum(["monthly", "quarterly", "term_wise", "yearly"])
-      .default("term_wise")
-      .openapi({
-        description:
-          "How the fee structure total is divided across due_dates. ERPNext computes the " +
-          "per-installment amounts from this type.",
-      }),
-  })
-  .openapi("GenerateFeeScheduleBody");

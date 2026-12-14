@@ -3,8 +3,9 @@
  * such as login slips, whose setup codes the server never keeps (it stores just a hash), so a
  * server-side export is impossible.
  *
- * Deliberately small, the counterpart of ./xlsx.ts's reader: every cell is text (an inline string,
- * so a member ID or code is never read as a number or a date), the first row is bold and frozen,
+ * Deliberately small, the counterpart of ./xlsx.ts's reader: a string cell is text (an inline
+ * string, so a member ID or code is never read as a number or a date) and a number cell a number
+ * (so an exported amount can be summed), the first row is bold and frozen,
  * columns are sized to their content, and a right-to-left sheet is supported. fflate zips it.
  */
 
@@ -12,11 +13,14 @@ import { strToU8, zipSync } from "fflate";
 
 export const XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+/** Text, or a number written as a number cell (a non-finite number is left blank). */
+export type XlsxCell = string | number;
+
 export interface XlsxSheet {
   /** The sheet's tab name; trimmed to Excel's 31 characters, without the characters it refuses. */
   name: string;
-  /** The header row, then the data rows. Every cell is written as text. */
-  rows: readonly (readonly string[])[];
+  /** The header row, then the data rows. Strings are written as text, numbers as numbers. */
+  rows: readonly (readonly XlsxCell[])[];
   /** Lay the sheet out right to left (Arabic). */
   rightToLeft?: boolean;
   /**
@@ -72,7 +76,7 @@ function sheetName(name: string): string {
 function sheetXml(sheet: XlsxSheet): string {
   const width = Math.max(0, ...sheet.rows.map((row) => row.length));
   const cols = Array.from({ length: width }, (_, c) => {
-    const longest = Math.max(4, ...sheet.rows.map((row) => (row.at(c) ?? "").length));
+    const longest = Math.max(4, ...sheet.rows.map((row) => String(row.at(c) ?? "").length));
     const style = sheet.textColumns ? ' style="2"' : "";
     return `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, longest + 2)}"${style} customWidth="1"/>`;
   }).join("");
@@ -81,7 +85,11 @@ function sheetXml(sheet: XlsxSheet): string {
       const cells = row
         .map((value, c) => {
           const style = r === 0 ? ' s="1"' : "";
-          return `<c r="${columnName(c)}${r + 1}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+          const ref = `${columnName(c)}${r + 1}`;
+          if (typeof value === "number") {
+            return Number.isFinite(value) ? `<c r="${ref}"${style}><v>${value}</v></c>` : "";
+          }
+          return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
         })
         .join("");
       return `<row r="${r + 1}">${cells}</row>`;

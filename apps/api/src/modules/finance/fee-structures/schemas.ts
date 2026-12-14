@@ -41,8 +41,15 @@ const feeComponentSchema = z
   .object({
     fee_category: z
       .string()
+      .trim()
       .min(1)
-      .openapi({ description: "ERPNext Fee Category document name (tuition, transport, …)." }),
+      .max(140)
+      .refine((name) => !name.includes("/"), { message: "A fee category cannot contain '/'" })
+      .openapi({
+        description:
+          "Fee category name (Tuition, Transport, …). An existing one is used; a new name is " +
+          "created in ERPNext with the school's income account.",
+      }),
     amount: z
       .number()
       .nonnegative()
@@ -58,21 +65,31 @@ const feeComponentSchema = z
 /**
  * Deliberately thin.
  *
- * The gateway does not validate amounts, totals, currency compatibility, or whether a category
- * exists — ERPNext owns all of that, and duplicating it here would create a second opinion that
- * drifts. What is validated is only what the gateway itself needs to route and store the request.
+ * The gateway does not validate amounts, totals or currency compatibility — ERPNext owns all of
+ * that, and duplicating it here would create a second opinion that drifts. What is validated is
+ * only what the gateway itself needs to route and store the request. What ERPNext needs to exist
+ * first (the year, the grade's program, the fee categories, the accounts) the gateway creates.
  */
 export const createFeeStructureBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200).openapi({ description: "Fee structure name." }),
-    academic_year_id: uuidSchema
+    academic_year_id: uuidSchema.optional().openapi({
+      description:
+        "Local academic year this structure belongs to. Defaults to the school's active year on " +
+        "create; refused when the school has none.",
+    }),
+    grade_level_id: uuidSchema
+      .nullable()
       .optional()
-      .openapi({ description: "Local academic year this structure belongs to." }),
-    program: z
-      .string()
-      .min(1)
-      .optional()
-      .openapi({ description: "ERPNext Program document name." }),
+      .openapi({
+        description:
+          "The Studafy grade the structure is for; ERPNext's Program is named after it. Null or " +
+          "absent: a structure for every grade (Program 'All Grades').",
+      }),
+    program: z.string().min(1).optional().openapi({
+      description: "ERPNext Program name; for older callers. `grade_level_id` takes precedence.",
+      deprecated: true,
+    }),
     currency: z
       .string()
       .length(3)
@@ -122,6 +139,14 @@ export const feeStructureSchema = z
     last_synced_at: dateTimeSchema,
   })
   .openapi("FeeStructure");
+
+export const feeCategoryListSchema = z
+  .object({
+    fee_categories: z.array(z.object({ name: z.string() })).openapi({
+      description: "The school's fee categories by name, alphabetically.",
+    }),
+  })
+  .openapi("FeeCategoryList");
 
 export const feeStructureListSchema = z
   .object({

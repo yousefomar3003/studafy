@@ -615,7 +615,10 @@ export const createStudentBodySchema = z
       .date()
       .optional()
       .openapi({ description: "Date of admission (YYYY-MM-DD)." }),
-    status: studentStatusSchema.default("applicant"),
+    status: studentStatusSchema.default("enrolled").openapi({
+      description:
+        "Defaults to enrolled: a school adds or imports the students it already teaches. Use applicant for an admission still in progress.",
+    }),
     guardians: z
       .array(
         z.object({

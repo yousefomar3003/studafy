@@ -136,7 +136,12 @@ describeDb("creating a parent with children", () => {
     >`
       SELECT primary_parent_user_id, display_name FROM app.families WHERE id = ${links[0]!.family_id}::uuid
     `;
-    expect(family).toEqual({ primary_parent_user_id: created.id, display_name: "Rana Haddad" });
+    // Named as a household, not as the parent it starts from (000283): "Family of <parent>" in a
+    // school whose language is not Arabic.
+    expect(family).toEqual({
+      primary_parent_user_id: created.id,
+      display_name: "Family of Rana Haddad",
+    });
     expect(await linkAudits(fixture.schoolId)).toBe(2);
   });
 

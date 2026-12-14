@@ -4,12 +4,14 @@ export function receiptPath(paymentId: string): string {
 }
 
 /**
- * The receipt link a payment response carries: confirmed payments only, so a client offers a
- * receipt once the money is settled. It points at Studafy's own receipt (receipts/routes.ts), not
- * ERPNext's print view, which neither the web app nor the parent app can authenticate to.
+ * The receipt link a payment response carries. A payment has one from the moment it is recorded:
+ * the cashier hands the family a receipt at the counter, before ERPNext's confirmation webhook
+ * arrives, and that receipt says it is provisional (render.ts). A failed payment moved no money and
+ * has none. It points at Studafy's own receipt (receipts/routes.ts), not ERPNext's print view,
+ * which neither the web app nor the parent app can authenticate to.
  */
 export function receiptUrlFor(payment: { id: string; status: string }): string | null {
-  return payment.status === "confirmed" ? receiptPath(payment.id) : null;
+  return payment.status === "failed" ? null : receiptPath(payment.id);
 }
 
 /** Where a refund's receipt is served: a refund handed back to the family has one. */

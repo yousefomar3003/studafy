@@ -10,6 +10,7 @@ const BATCH = {
   created_by: "user-1",
   status: "completed",
   fee_structure_erpnext_name: "FS-2026-0001",
+  fee_structure_title: "Grade 5 tuition",
   period_title: "Term 1",
   due_date: null,
   target_class_ids: null,
@@ -26,7 +27,19 @@ const getMock = mock((path: string, _init?: unknown) =>
   Promise.resolve({
     data:
       path === "/api/finance/invoices/batches"
-        ? { invoice_batches: [BATCH], next_cursor: null }
+        ? {
+            invoice_batches: [
+              BATCH,
+              {
+                ...BATCH,
+                id: "batch-2",
+                period_title: "Term 2",
+                fee_structure_erpnext_name: "FS-UNCACHED",
+                fee_structure_title: null,
+              },
+            ],
+            next_cursor: null,
+          }
         : undefined,
   }),
 );
@@ -44,7 +57,11 @@ describe("InvoiceBatchHistoryPage", () => {
     await renderFinance(<Page />);
 
     expect(await screen.findByText("Term 1")).toBeTruthy();
-    expect(screen.getByText("28 of 30 billed · 2 failed")).toBeTruthy();
+    expect(screen.getAllByText("28 of 30 billed · 2 failed")).toHaveLength(2);
+    // The structure's own name, and ERPNext's document name only when the title is not known.
+    expect(screen.getByText("Grade 5 tuition")).toBeTruthy();
+    expect(screen.queryByText("FS-2026-0001")).toBeNull();
+    expect(screen.getByText("FS-UNCACHED")).toBeTruthy();
     const link = screen
       .getAllByRole("link")
       .find((a) => a.getAttribute("href")?.endsWith("/batch-1"));

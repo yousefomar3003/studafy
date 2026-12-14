@@ -26,3 +26,13 @@
   color: var(--color-muted-foreground);
   font-size: var(--font-size-sm);
 }
+
+/* Finance's Student AI lines before any student has one: where opt-ins come from. */
+.student-ai-billing__empty {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.student-ai-billing__empty p {
+  margin: 0;
+}

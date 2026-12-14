@@ -11,10 +11,11 @@ import { createTestSessionStore } from "../../../lib/test/session";
 import type { ComponentType } from "react";
 
 let summary = { students: 3, parents: 1 };
+let families: unknown[] = [];
 
-const getMock = mock((path: string) => {
+const getMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/families") {
-    return Promise.resolve<unknown>({ data: { families: [], total: 0 } });
+    return Promise.resolve<unknown>({ data: { families, total: families.length } });
   }
   if (path === "/api/finance/unlinked/summary") {
     return Promise.resolve<unknown>({ data: summary });
@@ -46,6 +47,7 @@ async function renderPage() {
 afterEach(() => {
   cleanup();
   summary = { students: 3, parents: 1 };
+  families = [];
   getMock.mockClear();
 });
 
@@ -71,5 +73,39 @@ describe("FamiliesListPage", () => {
     // Let the summary's response render before asserting it shows nothing.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByText(/Not in any family/)).toBeNull();
+  });
+
+  test("shows the primary guardian's phone as a call link, and no email link without an email", async () => {
+    families = [
+      {
+        id: "family-1",
+        display_name: "Family of Bassel Fares",
+        guardians: [
+          // Signs in with a Studafy ID: no email.
+          {
+            user_id: "p1",
+            name: "Bassel Fares",
+            email: null,
+            phone: "0791 234 567",
+            is_primary: true,
+          },
+        ],
+        children: [],
+        balances: [],
+        overdue_invoice_count: 0,
+        last_payment_date: null,
+        last_reminder_at: null,
+      },
+    ];
+    await renderPage();
+
+    const call = await screen.findByRole("link", { name: "0791 234 567" });
+    expect(call.getAttribute("href")).toBe("tel:0791234567");
+    const cell = call.closest("td") as HTMLElement;
+    expect(within(cell).getByText("Bassel Fares")).toBeTruthy();
+    expect(cell.innerHTML).not.toContain("mailto:");
+    expect(screen.getByLabelText("Search").getAttribute("placeholder")).toBe(
+      "Family, child, guardian or phone",
+    );
   });
 });

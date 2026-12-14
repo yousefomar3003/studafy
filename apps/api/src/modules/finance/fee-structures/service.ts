@@ -17,6 +17,19 @@
  * that was just written, so the caller sees their own change immediately rather than waiting for
  * the webhook. The webhook remains the authority for changes made *in* ERPNext.
  *
+ * ## Prerequisites
+ *
+ * ERPNext refuses a structure whose Program, Academic Year or accounts are missing, and a school
+ * cannot create them: it has no way into its ERPNext site. So every write first makes sure they
+ * exist (prerequisites.ts): the Academic Year from the Studafy year, the Program from the Studafy
+ * grade, each component's Fee Category with the company's income account, and the company's
+ * receivable account and cost center on the structure itself.
+ *
+ * ## Draft, then published
+ *
+ * A structure is created as an ERPNext draft and stays editable until finance publishes it
+ * (`publishFeeStructure`, which submits it: docstatus 1). Only a published structure is billed.
+ *
  * ## Version immutability
  *
  * The ticket asks that updates not disturb previously issued invoices. That is ERPNext's own
@@ -33,6 +46,15 @@ import { ErpNextError } from "../../../erpnext/client";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 import { formatMinorUnits, getCurrencyByCode, toMinorUnits } from "../currency";
 import { upsertMapping } from "../id-mappings/service";
+
+import {
+  ensureAcademicYear,
+  ensureFeeCategories,
+  ensureProgram,
+  loadAcademicYear,
+  loadGradeProgram,
+  resolveCompanyAccounts,
+} from "./prerequisites";
 
 import type { TenantErpNext } from "../client/tenant-client";
 import type { JSONValue, TransactionSql } from "postgres";
@@ -71,6 +93,9 @@ export interface FeeComponentInput {
 export interface UpsertFeeStructureParams {
   title?: string;
   academic_year_id?: string;
+  /** The Studafy grade the structure is for; its name is the ERPNext Program. */
+  grade_level_id?: string | null;
+  /** An ERPNext Program name, for callers that predate grades; a grade wins over it. */
   program?: string;
   currency?: string;
   components?: FeeComponentInput[];
@@ -194,7 +219,7 @@ async function projectToCache(
   tx: TransactionSql,
   schoolId: string,
   doc: ErpNextFeeStructureDoc,
-  params: { title: string; academicYearId: string | null },
+  params: { title: string; academicYearId: string | null; currency?: string },
 ): Promise<FeeStructureRow> {
   const erpnextName = doc.name;
   if (!erpnextName) {
@@ -205,7 +230,9 @@ async function projectToCache(
     );
   }
 
-  const currencyCode = (doc.currency ?? "JOD").toUpperCase();
+  // ERPNext's Fee Structure has no currency of its own (it bills in the company's): the one the
+  // school priced it in is kept here, and invoices are raised in it.
+  const currencyCode = (doc.currency ?? params.currency ?? "JOD").toUpperCase();
   const currency = await getCurrencyByCode(tx, currencyCode);
   if (!currency) {
     throw new CodedHttpException(
@@ -306,10 +333,83 @@ export async function listFeeStructures(
 
 function toErpNextComponents(components: FeeComponentInput[]): Record<string, unknown>[] {
   return components.map((component) => ({
-    fees_category: component.fee_category,
+    fees_category: component.fee_category.trim(),
     amount: component.amount,
     description: component.description ?? undefined,
   }));
+}
+
+/** The cached row of a structure, or undefined when this school never synced it. */
+async function readCachedRow(
+  tx: TransactionSql,
+  schoolId: string,
+  erpnextName: string,
+): Promise<FeeStructureRow | undefined> {
+  const [row] = await tx<Record<string, unknown>[]>`
+    SELECT ${tx.unsafe(CACHE_COLUMNS)}
+    FROM app.fee_structure_cache AS fsc
+    JOIN app.currencies AS c ON c.id = fsc.currency_id
+    WHERE fsc.school_id = ${schoolId}::uuid AND fsc.erpnext_docname = ${erpnextName}
+  `;
+  return row ? parseCacheRow(row) : undefined;
+}
+
+/**
+ * The ERPNext fields a structure write carries for what the caller asked to set, after making sure
+ * the records they name exist (see prerequisites.ts). On create every field is set; on update only
+ * those the caller sent.
+ */
+async function prepareStructureFields(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  params: UpsertFeeStructureParams,
+  mode: "create" | "update",
+  acceptLanguage?: string,
+): Promise<{ payload: Record<string, unknown>; academicYearId: string | null }> {
+  const options = { acceptLanguage };
+  const payload: Record<string, unknown> = {};
+  let academicYearId: string | null = null;
+
+  // Read before any ERPNext write, so a refusal here (no such year or grade) writes nothing.
+  const year =
+    mode === "create" || params.academic_year_id !== undefined
+      ? await loadAcademicYear(tx, schoolId, params.academic_year_id)
+      : null;
+  const program =
+    params.grade_level_id !== undefined
+      ? await loadGradeProgram(tx, schoolId, params.grade_level_id)
+      : params.program?.trim() ||
+        (mode === "create" ? await loadGradeProgram(tx, schoolId, null) : null);
+
+  try {
+    const accounts = await resolveCompanyAccounts(erpnext, options);
+    if (mode === "create") {
+      payload.company = accounts.company;
+      if (accounts.receivableAccount) payload.receivable_account = accounts.receivableAccount;
+      if (accounts.costCenter) payload.cost_center = accounts.costCenter;
+    }
+    if (year) {
+      payload.academic_year = await ensureAcademicYear(erpnext, year, options);
+      academicYearId = year.id;
+    }
+    if (program) {
+      payload.program = await ensureProgram(erpnext, program, options);
+    }
+    if (params.components !== undefined) {
+      await ensureFeeCategories(
+        erpnext,
+        params.components.map((component) => component.fee_category),
+        accounts,
+        options,
+      );
+      payload.components = toErpNextComponents(params.components);
+    }
+  } catch (error) {
+    translateErpNextError(error);
+  }
+
+  return { payload, academicYearId };
 }
 
 export async function createFeeStructure(
@@ -319,15 +419,17 @@ export async function createFeeStructure(
   params: UpsertFeeStructureParams & { title: string; components: FeeComponentInput[] },
   acceptLanguage?: string,
 ): Promise<FeeStructureRow> {
+  const { payload, academicYearId } = await prepareStructureFields(
+    tx,
+    erpnext,
+    schoolId,
+    params,
+    "create",
+    acceptLanguage,
+  );
   // custom_school_id is what the webhook path reads back to attribute an event to a tenant; a
   // document created without it would round-trip as orphaned.
-  const payload: Record<string, unknown> = {
-    fee_structure_name: params.title,
-    currency: params.currency ?? "JOD",
-    custom_school_id: schoolId,
-    components: toErpNextComponents(params.components),
-  };
-  if (params.program) payload.program = params.program;
+  payload.custom_school_id = schoolId;
 
   let doc: ErpNextFeeStructureDoc;
   try {
@@ -341,7 +443,8 @@ export async function createFeeStructure(
 
   const row = await projectToCache(tx, schoolId, doc, {
     title: params.title,
-    academicYearId: params.academic_year_id ?? null,
+    academicYearId,
+    currency: params.currency,
   });
 
   await emitAuditLog(tx, {
@@ -368,20 +471,16 @@ export async function updateFeeStructure(
   params: UpsertFeeStructureParams,
   acceptLanguage?: string,
 ): Promise<FeeStructureRow> {
-  const [before] = await tx<Record<string, unknown>[]>`
-    SELECT ${tx.unsafe(CACHE_COLUMNS)}
-    FROM app.fee_structure_cache AS fsc
-    JOIN app.currencies AS c ON c.id = fsc.currency_id
-    WHERE fsc.school_id = ${schoolId}::uuid AND fsc.erpnext_docname = ${erpnextName}
-  `;
+  const previous = await readCachedRow(tx, schoolId, erpnextName);
 
-  const payload: Record<string, unknown> = {};
-  if (params.title !== undefined) payload.fee_structure_name = params.title;
-  if (params.currency !== undefined) payload.currency = params.currency;
-  if (params.program !== undefined) payload.program = params.program;
-  if (params.components !== undefined) {
-    payload.components = toErpNextComponents(params.components);
-  }
+  const { payload, academicYearId } = await prepareStructureFields(
+    tx,
+    erpnext,
+    schoolId,
+    params,
+    "update",
+    acceptLanguage,
+  );
 
   let doc: ErpNextFeeStructureDoc;
   try {
@@ -397,11 +496,10 @@ export async function updateFeeStructure(
     translateErpNextError(error);
   }
 
-  const previous = before ? parseCacheRow(before) : undefined;
-
   const row = await projectToCache(tx, schoolId, doc, {
     title: params.title ?? previous?.title ?? doc.name ?? erpnextName,
-    academicYearId: params.academic_year_id ?? previous?.academic_year_id ?? null,
+    academicYearId: academicYearId ?? previous?.academic_year_id ?? null,
+    currency: params.currency ?? previous?.currency,
   });
 
   await emitAuditLog(tx, {
@@ -427,6 +525,62 @@ export async function updateFeeStructure(
       currency: row.currency,
       erpnext_status: row.erpnext_status,
     },
+  });
+
+  return row;
+}
+
+/**
+ * Publish a draft structure: submit it in ERPNext (docstatus 1), after which it can be billed and
+ * no longer edited. Publishing one that is already published is a no-op that answers the row as it
+ * is, so a double click or a retry is harmless.
+ */
+export async function publishFeeStructure(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  erpnextName: string,
+  acceptLanguage?: string,
+): Promise<FeeStructureRow> {
+  const previous = await readCachedRow(tx, schoolId, erpnextName);
+  if (!previous) {
+    throw new CodedHttpException(
+      404,
+      ERROR_CODES.FEE_STRUCTURE_NOT_FOUND,
+      "Fee structure not found",
+    );
+  }
+  if (previous.erpnext_status === "submitted") return previous;
+
+  let doc: ErpNextFeeStructureDoc;
+  try {
+    const path = `${RESOURCE_PATH}/${encodeURIComponent(erpnextName)}`;
+    const current = await erpnext.get<{ data: ErpNextFeeStructureDoc }>(path, { acceptLanguage });
+    doc = current.data.data;
+    if (doc.docstatus === 0) {
+      const response = await erpnext.put<{ data: ErpNextFeeStructureDoc }>(
+        path,
+        { docstatus: 1 },
+        { acceptLanguage },
+      );
+      doc = response.data.data;
+    }
+  } catch (error) {
+    translateErpNextError(error);
+  }
+
+  const row = await projectToCache(tx, schoolId, doc, {
+    title: previous.title,
+    academicYearId: previous.academic_year_id,
+    currency: previous.currency,
+  });
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "fee_structure_cache",
+    targetId: schoolId,
+    oldValues: { erpnext_name: previous.erpnext_name, erpnext_status: previous.erpnext_status },
+    newValues: { erpnext_name: row.erpnext_name, erpnext_status: row.erpnext_status },
   });
 
   return row;

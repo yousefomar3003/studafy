@@ -40,7 +40,8 @@
     "cash": "نقدًا",
     "bank_transfer": "تحويل بنكي",
     "card_external": "بطاقة (خارجية)",
-    "unknown": "طريقة غير معروفة"
+    "unknown": "طريقة غير معروفة",
+    "cheque": "شيك"
   },
   "paymentStatus": {
     "pending": "قيد الانتظار",
@@ -68,36 +69,70 @@
       "families": "العائلات ←",
       "tax": "ضريبة القيمة المضافة",
       "studentAi": "الذكاء الاصطناعي للطالب ضمن الرسوم",
-      "studentAiEarnings": "أرباح الذكاء الاصطناعي للطلاب ←"
+      "studentAiEarnings": "أرباح الذكاء الاصطناعي للطلاب ←",
+      "students": "الطلاب ←"
     }
   },
   "overdue": {
-    "title": "الأقساط المتأخرة",
-    "intro": "الأقساط التي تجاوزت تاريخ استحقاقها ولا يزال عليها رصيد مستحق، من تقرير المحصَّل مقابل المستحق.",
-    "filteredTo": "تمت التصفية حسب: {{bucket}}.",
-    "clearFilter": "مسح عامل التصفية",
+    "title": "الرسوم المتأخرة",
+    "intro": "العائلات التي عليها مبالغ تجاوزت تاريخ استحقاقها، من الفواتير التي أصدرتها المدرسة. اتصل بولي الأمر أو أرسل تذكيرًا؛ تُستثنى العائلة التي ذُكّرت خلال آخر 24 ساعة.",
+    "caption": "العائلات التي عليها رسوم متأخرة",
+    "search": "بحث",
+    "searchPlaceholder": "العائلة أو الطالب أو ولي الأمر أو الهاتف",
+    "sort": {
+      "label": "الترتيب حسب",
+      "amount": "المبلغ المتأخر الأكبر",
+      "age": "الأطول تأخرًا"
+    },
     "buckets": {
-      "range1": "متأخر 0–30 يومًا",
+      "label": "أيام التأخير",
+      "all": "أي مدة",
+      "range1": "متأخر 1–30 يومًا",
       "range2": "متأخر 31–60 يومًا",
       "range3": "متأخر 61–90 يومًا",
       "range4": "متأخر أكثر من 90 يومًا"
     },
     "columns": {
-      "party": "الطرف",
-      "reference": "المرجع",
-      "dueDate": "تاريخ الاستحقاق",
-      "outstanding": "المستحق"
+      "family": "العائلة",
+      "children": "الأبناء",
+      "admissionNumbers": "أرقام الطلاب",
+      "guardian": "ولي الأمر",
+      "phone": "الهاتف",
+      "email": "البريد الإلكتروني",
+      "overdue": "المتأخر",
+      "outstanding": "المستحق",
+      "oldestDue": "أقدم استحقاق",
+      "daysOverdue": "أيام التأخير",
+      "lastReminder": "آخر تذكير",
+      "actions": "الإجراءات"
     },
-    "loadError": "تعذّر تحميل تقرير التحصيل.",
-    "missingColumns": "لم يتضمن تقرير التحصيل الأعمدة المطلوبة لهذا العرض.",
-    "empty": "لا يوجد شيء متأخر."
+    "dueAge_zero": "{{date}} · اليوم",
+    "dueAge_one": "{{date}} · يوم واحد",
+    "dueAge_two": "{{date}} · يومان",
+    "dueAge_few": "{{date}} · {{count}} أيام",
+    "dueAge_many": "{{date}} · {{count}} يومًا",
+    "dueAge_other": "{{date}} · {{count}} يوم",
+    "remind": "تذكير",
+    "remindFamily": "إرسال تذكير بالرسوم المتأخرة إلى {{family}}",
+    "remindedFamily": "تم تذكير {{family}}",
+    "remindedRecently": "تم التذكير خلال آخر 24 ساعة",
+    "remindSelected": "تذكير المحدد ({{selected}})",
+    "range": "{{from}}–{{to}} من {{total}}",
+    "loadError": "تعذّر تحميل العائلات المتأخرة.",
+    "empty": "لا يوجد شيء متأخر.",
+    "noMatches": "لا توجد عائلة متأخرة تطابق عوامل التصفية هذه."
+  },
+  "excelExport": {
+    "button": "تنزيل ملف Excel",
+    "error": "تعذّر تجهيز ملف Excel. حاول مرة أخرى.",
+    "truncated": "تم تنزيل أول {{rows}} صف فقط. ضيّق عوامل التصفية للحصول على الباقي."
   },
   "tiles": {
     "aging": {
       "title": "فئات أعمار الذمم",
       "error": "تعذّر تحميل تقرير أعمار الذمم المدينة.",
       "empty": "لا توجد ذمم مدينة مستحقة لتصنيفها حسب العمر.",
-      "viewOverdue": "عرض الأقساط المتأخرة ←"
+      "viewOverdue": "عرض الأسر المتأخرة في السداد ←"
     },
     "collections": {
       "title": "المحصَّل مقابل المستحق لهذا الفصل",
@@ -108,17 +143,16 @@
       "outstanding": "الذمم المستحقة"
     },
     "overdue": {
-      "title": "الأقساط المتأخرة",
-      "error": "تعذّر تحميل الأقساط المتأخرة.",
-      "missingColumns": "لم يتضمن تقرير التحصيل الأعمدة المطلوبة لهذا العرض.",
+      "title": "العائلات المتأخرة",
+      "error": "تعذّر تحميل العائلات المتأخرة.",
       "empty": "لا يوجد شيء متأخر.",
-      "dueLine_zero": "تاريخ الاستحقاق {{date}} · غير متأخر",
-      "dueLine_one": "تاريخ الاستحقاق {{date}} · متأخر يومًا واحدًا",
-      "dueLine_two": "تاريخ الاستحقاق {{date}} · متأخر يومين",
-      "dueLine_few": "تاريخ الاستحقاق {{date}} · متأخر {{count}} أيام",
-      "dueLine_many": "تاريخ الاستحقاق {{date}} · متأخر {{count}} يومًا",
-      "dueLine_other": "تاريخ الاستحقاق {{date}} · متأخر {{count}} يوم",
-      "viewAll": "عرض جميع الأقساط المتأخرة ←"
+      "dueLine_zero": "أقدم استحقاق {{date}} · غير متأخر",
+      "dueLine_one": "أقدم استحقاق {{date}} · متأخر يومًا واحدًا",
+      "dueLine_two": "أقدم استحقاق {{date}} · متأخر يومين",
+      "dueLine_few": "أقدم استحقاق {{date}} · متأخر {{count}} أيام",
+      "dueLine_many": "أقدم استحقاق {{date}} · متأخر {{count}} يومًا",
+      "dueLine_other": "أقدم استحقاق {{date}} · متأخر {{count}} يوم",
+      "viewAll": "عرض جميع العائلات المتأخرة ←"
     },
     "payments": {
       "title": "أحدث الدفعات",
@@ -143,9 +177,9 @@
     },
     "list": {
       "title": "الفواتير",
-      "intro": "ابحث باسم الطالب أو رقم الفاتورة، وصفِّ حسب الحالة.",
+      "intro": "ابحث برقم الفاتورة أو الطالب أو العائلة أو هاتف ولي الأمر، وصفِّ حسب الحالة أو الدفع أو الصف أو الشعبة.",
       "generate": "إنشاء الفواتير",
-      "searchPlaceholder": "ابحث باسم الطالب أو رقم الفاتورة…",
+      "searchPlaceholder": "رقم الفاتورة أو الطالب أو العائلة أو الهاتف…",
       "invoiceNumber": "رقم الفاتورة",
       "caption": "الفواتير",
       "loadError": "تعذّر تحميل الفواتير.",
@@ -154,7 +188,15 @@
       "issuedFrom": "صدرت من",
       "issuedTo": "صدرت إلى",
       "dueFrom": "تستحق من",
-      "dueTo": "تستحق إلى"
+      "dueTo": "تستحق إلى",
+      "searchLabel": "البحث في الفواتير",
+      "payment": "الدفع",
+      "paymentState": "حالة الدفع",
+      "allPaymentStates": "أي حالة دفع",
+      "grade": "الصف",
+      "allGrades": "جميع الصفوف",
+      "section": "الشعبة",
+      "allSections": "جميع الشعب"
     },
     "detail": {
       "loadError": "تعذّر تحميل هذه الفاتورة. يرجى المحاولة مرة أخرى.",
@@ -172,7 +214,14 @@
       "writeOff": "شطب الرصيد",
       "taxRegistration": "الرقم الضريبي",
       "netTotal": "الإجمالي قبل الضريبة",
-      "corrections": "الاستردادات والتصحيحات"
+      "corrections": "الاستردادات والتصحيحات",
+      "familyChildren_zero": "لا أبناء",
+      "familyChildren_one": "ابن واحد",
+      "familyChildren_two": "ابنان",
+      "familyChildren_few": "{{count}} أبناء",
+      "familyChildren_many": "{{count}} ابنًا",
+      "familyChildren_other": "{{count}} ابن",
+      "guardians": "أولياء الأمور"
     },
     "batch": {
       "title": "إنشاء الفواتير",
@@ -192,7 +241,7 @@
       "noClasses": "لا توجد صفوف نشطة.",
       "start": "بدء الدفعة",
       "loadingStructures": "جارٍ تحميل هياكل الرسوم…",
-      "noStructures": "لا توجد هياكل رسوم معتمدة",
+      "noStructures": "لا توجد هياكل رسوم منشورة",
       "selectStructure": "اختر هيكل الرسوم",
       "result": "النتيجة",
       "progress": "تقدّم الدفعة",
@@ -241,7 +290,7 @@
   "payments": {
     "list": {
       "title": "الدفعات",
-      "intro": "جميع الدفعات المسجلة لهذه المدرسة، مع إيصالات الدفعات المؤكَّدة.",
+      "intro": "جميع الدفعات المسجّلة لهذه المدرسة، مع إيصال لكل دفعة. الإيصال الذي يُطبع قبل أن يؤكد ERPNext الدفعة يُذكر فيه أنه مؤقت.",
       "receipt": "الإيصال",
       "caption": "الدفعات",
       "loadError": "تعذّر تحميل الدفعات.",
@@ -250,7 +299,7 @@
       "actions": "إجراءات",
       "reverse": "إلغاء الدفعة",
       "search": "بحث",
-      "searchPlaceholder": "رقم الدفعة أو الفاتورة، أو اسم الطالب أو رقمه",
+      "searchPlaceholder": "رقم الدفعة أو الفاتورة أو الشيك، أو اسم الطالب أو رقمه",
       "dateFrom": "مدفوعة من",
       "dateTo": "مدفوعة إلى",
       "noConfirmedTotal": "لا توجد دفعات مؤكدة تطابق هذه الفلاتر.",
@@ -259,7 +308,11 @@
       "confirmedTotal_two": "المؤكد: {{amount}} {{currency}} من دفعتين",
       "confirmedTotal_few": "المؤكد: {{amount}} {{currency}} من {{count}} دفعات",
       "confirmedTotal_many": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة",
-      "confirmedTotal_other": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة"
+      "confirmedTotal_other": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة",
+      "recordedBy": "سجّلها",
+      "chequeNumber": "رقم {{number}}",
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
     },
     "record": {
       "back": "→ العودة إلى الدفعات",
@@ -279,10 +332,16 @@
       "remarks": "ملاحظات (اختياري)",
       "recordedLabel": "تم تسجيل الدفعة",
       "recordedHeadline": "تم تسجيل الدفعة — {{amount}} {{currency}}",
-      "awaiting": "بانتظار التأكيد من ERPNext. سيظهر الإيصال هنا بعد التأكيد.",
+      "awaiting": "بانتظار تأكيد ERPNext. يمكنك الآن طباعة إيصال مؤقت للعائلة.",
       "rejected": "رفض ERPNext هذه الدفعة في النهاية. راجع سجل الدفعات لمعرفة التفاصيل.",
       "recordAnother": "تسجيل دفعة أخرى",
-      "viewHistory": "عرض سجل الدفعات"
+      "viewHistory": "عرض سجل الدفعات",
+      "chequeNumber": "رقم الشيك",
+      "chequeDate": "تاريخ الشيك",
+      "chequeDateHelper": "التاريخ المكتوب على الشيك، وقد يكون بعد اليوم إذا كان الشيك مؤجلًا.",
+      "draweeBank": "البنك المسحوب عليه",
+      "draweeBankHelper": "البنك المسحوب عليه الشيك كما هو مطبوع عليه.",
+      "printReceipt": "طباعة الإيصال"
     },
     "picker": {
       "outstanding": "المستحق: {{amount}} {{currency}}",
@@ -311,7 +370,7 @@
       "componentsRequired": "أضف مكوّن رسوم واحدًا على الأقل",
       "required": "مطلوب",
       "amountInvalid": "أدخل مبلغًا غير سالب",
-      "noYear": "بدون عام دراسي",
+      "noYear": "العام الدراسي النشط للمدرسة",
       "yearOption": "{{name}} ({{start}} – {{end}})",
       "genericError": "حدث خطأ ما. حاول مرة أخرى.",
       "saveError": "تعذّر حفظ هيكل الرسوم",
@@ -319,14 +378,14 @@
       "created": "تم إنشاء \"{{title}}\"",
       "editHeading": "تعديل هيكل الرسوم",
       "newHeading": "هيكل رسوم جديد",
-      "readOnlyNote": "حالة هذا الهيكل: {{status}}، وهو غير قابل للتعديل في ERPNext — أنشئ هيكل رسوم جديدًا بدلًا من تعديل هذا الهيكل.",
+      "readOnlyNote": "حالة هذا الهيكل: {{status}}، ولم يعد قابلًا للتعديل. لتغيير رسومه، أنشئ هيكل رسوم جديدًا.",
       "title": "العنوان",
       "titlePlaceholder": "الصف الخامس — 2025/2026",
       "effective": "ساري من {{start}} حتى {{end}}.",
       "noEffectiveDates": "لا تحمل هياكل الرسوم تواريخ سريان خاصة بها — العام الدراسي الذي تنتمي إليه هو ما يحدد تواريخها.",
-      "program": "البرنامج (تجميع الصف/السنة في ERPNext)",
-      "programPlaceholder": "الصف الخامس",
-      "programHelper": "اسم مستند البرنامج في ERPNext الذي ينطبق عليه هذا الهيكل.",
+      "grade": "الصف",
+      "gradeHelper": "الصف الذي يخصّه هذا الهيكل. اختر «جميع الصفوف» للرسوم التي يدفعها كل الطلاب.",
+      "allGrades": "جميع الصفوف",
       "students": "الطالب (اختياري)",
       "studentsHelper": "الطالب الذي يخصه هيكل الرسوم هذا. اختر من القائمة أو اكتب اسمًا؛ يصبح العنوان اسم الطالب. اتركه فارغًا لصف أو برنامج كامل.",
       "saveStudents": "حفظ الطلاب",
@@ -336,7 +395,15 @@
       "changeComponents": "تغيير المكوّنات",
       "saveChanges": "حفظ التغييرات",
       "create": "إنشاء هيكل الرسوم",
-      "billStudents": "إصدار فواتير للطلاب بهذا الهيكل"
+      "billStudents": "إصدار فواتير للطلاب بهذا الهيكل",
+      "draftNote": "مسودة: لا يزال بإمكانك تعديلها. انشرها لإصدار الفواتير للطلاب.",
+      "publish": "نشر",
+      "publishConfirmTitle": "نشر «{{title}}»؟",
+      "publishConfirmBody": "بعد النشر يمكن إصدار الفواتير بهذا الهيكل، لكن لن يعود بالإمكان تغيير رسومه.",
+      "publishConfirm": "نشر الهيكل",
+      "publishCancel": "إلغاء",
+      "published": "تم نشر «{{title}}»",
+      "publishError": "تعذّر نشر هيكل الرسوم"
     },
     "components": {
       "legend": "مكوّنات الرسوم",
@@ -344,6 +411,7 @@
       "rowLegend": "المكوّن {{number}}",
       "feeCategory": "فئة الرسوم",
       "feeCategoryPlaceholder": "الرسوم الدراسية",
+      "feeCategoryHelper": "اختر فئة موجودة أو اكتب فئة جديدة؛ تُضاف الجديدة عند الحفظ.",
       "remove": "إزالة",
       "removeLabel": "إزالة المكوّن {{number}}",
       "add": "إضافة مكوّن",
@@ -362,8 +430,8 @@
     },
     "plan": {
       "title": "خطة الدفع",
-      "intro": "قسّم هذا الهيكل إلى أقساط للطلاب المخصص لهم. يوزّع ERPNext الإجمالي على تواريخ الاستحقاق.",
-      "notSubmitted": "اعتمد هذا الهيكل في ERPNext قبل جدولة الأقساط.",
+      "intro": "أصدر فواتير الطلاب المخصص لهم هذا الهيكل على أقساط. يحصل كل طالب على فاتورة واحدة مقسّمة بالتساوي على تواريخ الاستحقاق.",
+      "notSubmitted": "انشر هذا الهيكل قبل إصدار فواتيره على أقساط.",
       "noStudents": "احفظ الطلاب المخصص لهم هذا الهيكل أولًا.",
       "forStudents_zero": "لا يوجد طلاب.",
       "forStudents_one": "لطالب واحد.",
@@ -371,50 +439,43 @@
       "forStudents_few": "لـ {{count}} طلاب.",
       "forStudents_many": "لـ {{count}} طالبًا.",
       "forStudents_other": "لـ {{count}} طالب.",
-      "scheduleTypeLabel": "الجدولة",
-      "scheduleType": {
-        "term_wise": "حسب الفصل",
-        "monthly": "شهري",
-        "quarterly": "ربع سنوي",
-        "yearly": "سنوي"
-      },
+      "periodTitle": "فترة الفوترة",
+      "periodHelper": "تظهر على الفواتير. الطالب الذي صدرت له فاتورة لهذا الهيكل وهذه الفترة يحتفظ بفاتورته.",
       "dueDates": "تواريخ الاستحقاق",
       "dueDate": "تاريخ الاستحقاق {{number}}",
       "addDate": "إضافة تاريخ استحقاق",
       "removeDate": "إزالة",
       "duplicateDate": "يُستخدم كل تاريخ استحقاق مرة واحدة.",
-      "generate": "إنشاء الأقساط",
-      "error": "تعذّر إنشاء الأقساط.",
-      "createdToast_zero": "لم يُنشأ أي قسط",
-      "createdToast_one": "تم إنشاء قسط واحد",
-      "createdToast_two": "تم إنشاء قسطين",
-      "createdToast_few": "تم إنشاء {{count}} أقساط",
-      "createdToast_many": "تم إنشاء {{count}} قسطًا",
-      "createdToast_other": "تم إنشاء {{count}} قسط",
-      "created_zero": "لم يُنشأ أي قسط.",
-      "created_one": "تم إنشاء قسط واحد.",
-      "created_two": "تم إنشاء قسطين.",
-      "created_few": "تم إنشاء {{count}} أقساط.",
-      "created_many": "تم إنشاء {{count}} قسطًا.",
-      "created_other": "تم إنشاء {{count}} قسط.",
-      "viewOverdue": "عرض الأقساط المتأخرة"
+      "pastDate": "لا يمكن أن تكون تواريخ الاستحقاق قبل اليوم.",
+      "generate": "إصدار الفواتير على أقساط",
+      "error": "تعذّر بدء إصدار فواتير الأقساط.",
+      "started_zero": "لا يوجد طلاب لإصدار فواتير لهم.",
+      "started_one": "يجري إصدار فاتورة طالب واحد على أقساط عددها {{installments}}.",
+      "started_two": "يجري إصدار فواتير طالبين على أقساط عددها {{installments}}.",
+      "started_few": "يجري إصدار فواتير {{count}} طلاب على أقساط عددها {{installments}}.",
+      "started_many": "يجري إصدار فواتير {{count}} طالبًا على أقساط عددها {{installments}}.",
+      "started_other": "يجري إصدار فواتير {{count}} طالب على أقساط عددها {{installments}}.",
+      "viewBatch": "عرض التقدّم"
+    },
+    "status": {
+      "published": "منشور"
     }
   },
   "expenses": {
     "back": "→ العودة إلى المصروفات",
     "documentType": {
-      "purchase_invoice": "فاتورة شراء",
-      "journal_entry": "قيد يومية"
+      "purchase_invoice": "فاتورة مورّد (تُدفع لاحقًا)",
+      "journal_entry": "مدفوع الآن (نقدًا أو من البنك)"
     },
     "categoryField": {
-      "default": "الفئة",
+      "default": "حساب المصروف",
       "purchase_invoice": "حساب المصروف",
-      "journal_entry": "الحساب"
+      "journal_entry": "حساب المصروف"
     },
     "vendorField": {
       "default": "المورّد",
       "purchase_invoice": "المورّد",
-      "journal_entry": "المرجع"
+      "journal_entry": "المدفوع له"
     },
     "list": {
       "title": "المصروفات",
@@ -441,7 +502,11 @@
       "attachReceipt": "إرفاق إيصال",
       "uploading": "جارٍ الرفع…",
       "attachedToast": "تم إرفاق الإيصال",
-      "attachError": "تعذّر إرفاق الإيصال."
+      "attachError": "تعذّر إرفاق الإيصال.",
+      "post": "ترحيل إلى الدفاتر",
+      "postedToast": "رُحّل المصروف إلى الدفاتر",
+      "postError": "تعذّر ترحيل المصروف.",
+      "postHint": "المسودة لم تدخل الحسابات بعد. بعد ترحيلها لا يمكن تعديلها من هنا."
     },
     "new": {
       "title": "تسجيل مصروف",
@@ -449,7 +514,7 @@
       "selectType": "اختر نوع المستند",
       "formLabel": "نموذج المصروف",
       "documentType": "نوع المستند",
-      "categoryHelper": "يجب أن يطابق مستندًا موجودًا في ERPNext — يتحقق منه ERPNext عند الإرسال.",
+      "categoryHelper": "حساب ERPNext الذي يُقيَّد عليه المصروف.",
       "currencyInvalid": "استخدم رمز عملة من 3 أحرف.",
       "expenseDate": "تاريخ المصروف (اختياري)",
       "receipt": "الإيصال (اختياري)",
@@ -457,7 +522,15 @@
       "recordedHeadline": "تم تسجيل المصروف — {{amount}} {{currency}}",
       "viewThisPrompt": "<expenseLink>اعرض هذا المصروف</expenseLink> لفتح إيصاله، إن كان مرفقًا.",
       "recordAnother": "تسجيل مصروف آخر",
-      "viewAll": "عرض المصروفات"
+      "viewAll": "عرض المصروفات",
+      "selectAccount": "اختر حسابًا",
+      "selectSupplier": "اختر مورّدًا",
+      "noSuppliers": "لا يوجد مورّدون في ERPNext بعد. أضف المورّد في ERPNext أولًا، أو سجّل المصروف كمدفوع الآن.",
+      "paidFrom": "دُفع من",
+      "paidFromHelper": "الصندوق أو الحساب البنكي الذي خرج منه المبلغ.",
+      "accountsError": "تعذّر تحميل الحسابات من ERPNext. اكتب اسم الحساب كما يظهر في ERPNext، مثل \"Rent - ABC\".",
+      "postNow": "ترحيل إلى الدفاتر الآن",
+      "postNowHelper": "لا يمكن تعديل المصروف بعد ترحيله. ألغِ التحديد لحفظه مسودة وترحيله بعد المراجعة."
     },
     "import": {
       "title": "استيراد المصروفات",
@@ -484,15 +557,15 @@
     "stats": {
       "collections": "التحصيلات",
       "thisTerm": "هذا الفصل",
-      "overdueHint": "تجاوزت موعد الاستحقاق وعليها رصيد مستحق"
+      "overdueHint": "عائلات عليها مبالغ تجاوزت تاريخ استحقاقها"
     },
     "summary": {
-      "overdue_zero": "لا توجد أقساط متأخرة",
-      "overdue_one": "قسط واحد متأخر",
-      "overdue_two": "قسطان متأخران",
-      "overdue_few": "{{count}} أقساط متأخرة",
-      "overdue_many": "{{count}} قسطًا متأخرًا",
-      "overdue_other": "{{count}} قسط متأخر"
+      "overdue_zero": "لا توجد عائلات عليها رسوم متأخرة",
+      "overdue_one": "عائلة واحدة عليها رسوم متأخرة",
+      "overdue_two": "عائلتان عليهما رسوم متأخرة",
+      "overdue_few": "{{count}} عائلات عليها رسوم متأخرة",
+      "overdue_many": "{{count}} عائلة عليها رسوم متأخرة",
+      "overdue_other": "{{count}} عائلة عليها رسوم متأخرة"
     }
   },
   "studentPicker": {
@@ -532,7 +605,7 @@
     },
     "filters": {
       "search": "بحث",
-      "searchPlaceholder": "العائلة أو الابن أو ولي الأمر",
+      "searchPlaceholder": "العائلة أو الابن أو ولي الأمر أو الهاتف",
       "balance": "الرصيد",
       "allBalances": "كل العائلات",
       "outstanding": "عليها مستحقات",
@@ -609,7 +682,15 @@
         "nothing_overdue": "لا توجد متأخرات، لذلك لم يُرسل أي تذكير.",
         "recently_reminded": "ذُكّرت هذه العائلة خلال آخر 24 ساعة.",
         "no_guardians": "لا يوجد ولي أمر نشط مرتبط بهذه العائلة."
-      }
+      },
+      "noPhone": "لا يوجد رقم هاتف مسجّل",
+      "guardians": "أولياء الأمور",
+      "childrenCount_zero": "لا أبناء",
+      "childrenCount_one": "ابن واحد",
+      "childrenCount_two": "ابنان",
+      "childrenCount_few": "{{count}} أبناء",
+      "childrenCount_many": "{{count}} ابنًا",
+      "childrenCount_other": "{{count}} ابن"
     },
     "messages": {
       "kind": "الرسالة",
@@ -648,7 +729,7 @@
       "submit": "تسجيل الدفعة",
       "resultLabel": "نتيجة الدفعة",
       "detail": "التفاصيل",
-      "receiptsLater": "يؤكد ERPNext كل دفعة خلال ثوانٍ، وتُفتح الإيصالات من هنا بعد التأكيد.",
+      "receiptsLater": "يؤكد ERPNext كل دفعة خلال ثوانٍ. الإيصال الذي يُطبع قبل ذلك يُذكر فيه أنه مؤقت.",
       "retry": "إعادة المحاولة للفواتير التي فشلت",
       "outcome": {
         "completed": "سُجّلت الدفعة على جميع الفواتير.",
@@ -688,7 +769,8 @@
       "moveError": "تعذّر نقل الارتباط.",
       "removedToast": "تمت إزالة الارتباط",
       "removeError": "تعذّرت إزالة الارتباط."
-    }
+    },
+    "noGuardian": "لا يوجد ولي أمر مرتبط"
   },
   "unlinked": {
     "title": "طلاب وأولياء أمور غير مرتبطين",
@@ -764,7 +846,8 @@
       "graduated": "متخرّج",
       "withdrawn": "منسحب",
       "archived": "مؤرشف"
-    }
+    },
+    "guardians": "أولياء الأمور"
   },
   "taxSettings": {
     "title": "ضريبة المبيعات (القيمة المضافة)",
@@ -806,7 +889,7 @@
     "loadError": "تعذّر تحميل إعدادات الذكاء الاصطناعي للطالب.",
     "linesTitle": "بنود الذكاء الاصطناعي للطالب",
     "linesError": "تعذّر تحميل بنود الذكاء الاصطناعي للطالب.",
-    "empty": "لا يوجد بعد أي طالب لديه الذكاء الاصطناعي للطالب ضمن رسومه.",
+    "empty": "لا يوجد بعد طالب يدفع وليّ أمره رسوم الذكاء الاصطناعي للطالب.",
     "columns": {
       "student": "الطالب",
       "line": "الرسم",
@@ -822,7 +905,11 @@
     "line_other": "{{price}} شهريًا × {{count}} شهر = {{total}}",
     "period": "من {{start}} إلى {{end}}",
     "stoppedFrom": "من {{start}}، وتوقف ابتداءً من {{stop}}",
-    "billedBySchool": "تفوترها المدرسة"
+    "billedBySchool": "تفوترها المدرسة",
+    "emptyHow": "تُسجَّل الاشتراكات في الترخيص ← الذكاء الاصطناعي للطالب، من أولياء الأمور في التطبيق أو من المدرسة نيابةً عنهم، ثم يظهر هنا بند لكل طالب مشترك.",
+    "openOptIns": "افتح اشتراكات الذكاء الاصطناعي للطالب",
+    "emptyRecalculate": "إذا اشترك طلاب ولم يظهروا هنا، فاضغط «إعادة حساب البنود».",
+    "syncNoOptIns": "لم يشترك أي طالب في الذكاء الاصطناعي للطالب بعد، فلا يوجد ما يُفوتَر. سجّل الاشتراكات في الترخيص ← الذكاء الاصطناعي للطالب."
   },
   "studentAiEarnings": {
     "title": "أرباح الذكاء الاصطناعي للطلاب",
@@ -875,6 +962,54 @@
       "held": "معلّق",
       "approved": "معتمد",
       "rejected": "مرفوض"
+    }
+  },
+  "studentsList": {
+    "title": "الطلاب",
+    "intro": "كل طالب مع صفه وعائلته وولي الأمر الذي يُتصل به، وما عليه من مستحقات. افتح حساب الطالب لعرض فواتيره ودفعاته وأقساطه.",
+    "caption": "الطلاب",
+    "empty": "لا يوجد طلاب يطابقون عوامل التصفية هذه.",
+    "loadError": "تعذّر تحميل الطلاب.",
+    "notPlaced": "بلا شعبة هذا العام",
+    "gradeSection": "{{grade}} – {{section}}",
+    "count_zero": "لا طلاب",
+    "count_one": "طالب واحد",
+    "count_two": "طالبان",
+    "count_few": "{{total}} طلاب",
+    "count_many": "{{total}} طالبًا",
+    "count_other": "{{total}} طالب",
+    "columns": {
+      "student": "الطالب",
+      "class": "الصف",
+      "family": "العائلة",
+      "guardian": "ولي الأمر",
+      "outstanding": "المستحق",
+      "overdue": "المتأخر",
+      "lastPayment": "آخر دفعة"
+    },
+    "filters": {
+      "search": "بحث",
+      "searchPlaceholder": "الاسم أو رقم القيد أو هاتف ولي الأمر",
+      "grade": "الصف",
+      "allGrades": "كل الصفوف",
+      "section": "الشعبة",
+      "allSections": "كل الشعب",
+      "balance": "الرصيد",
+      "allBalances": "كل الطلاب",
+      "outstanding": "عليه مستحقات",
+      "overdue": "عليه رسوم متأخرة",
+      "status": "الحالة",
+      "allStatuses": "كل الحالات",
+      "sort": "الترتيب حسب",
+      "sortName": "الاسم",
+      "sortOutstanding": "الأعلى رصيدًا أولًا"
+    },
+    "export": {
+      "button": "تنزيل Excel",
+      "admissionNumber": "رقم القيد",
+      "status": "الحالة",
+      "phones": "هواتف أولياء الأمور",
+      "error": "تعذّر تنزيل قائمة الطلاب."
     }
   }
 }

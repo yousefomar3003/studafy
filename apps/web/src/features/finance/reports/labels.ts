@@ -18,7 +18,8 @@ export const REPORT_TYPE_DESCRIPTION_KEYS: Record<ReportType, string> = {
 };
 
 /** File-format names are format codes, identical in every locale — deliberately not translated. */
-export function exportFileFormatLabel(format: ExportFileFormat): string {
+export function exportFileFormatLabel(format: ExportFileFormat | "xlsx"): string {
+  if (format === "xlsx") return "Excel";
   return format === "csv" ? "CSV" : "PDF";
 }
 
