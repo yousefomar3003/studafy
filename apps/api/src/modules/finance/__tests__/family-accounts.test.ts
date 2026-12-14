@@ -272,6 +272,34 @@ describeDb("family finance over HTTP", () => {
     ]);
   });
 
+  test("the overdue list sorts by age or amount and narrows to an aging bucket", async () => {
+    interface List {
+      total: number;
+      families: { id: string; oldest_overdue_due_date: string | null; days_overdue: number }[];
+    }
+    const list = async (query: string) => {
+      const response = await authenticatedRequest(
+        harness!,
+        "GET",
+        `/api/finance/families?balance=overdue&${query}`,
+        asFinance(),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as List;
+    };
+
+    // The elder's invoice fell due on 2026-01-31: well past 90 days by the school's today.
+    const oldest = await list("sort=oldest_due&overdue_bucket=range4");
+    expect(oldest.total).toBe(1);
+    expect(oldest.families[0]).toEqual(
+      expect.objectContaining({ id: familyId!, oldest_overdue_due_date: "2026-01-31" }),
+    );
+    expect(oldest.families[0]!.days_overdue).toBeGreaterThan(90);
+
+    expect((await list("overdue_bucket=range1")).total).toBe(0);
+    expect((await list("sort=overdue")).families.map((family) => family.id)).toEqual([familyId!]);
+  });
+
   test("finance staff can open any family's household view", async () => {
     // Staff hold no student:read, so this read must not depend on seeing app.students as FINANCE.
     const response = await authenticatedRequest(

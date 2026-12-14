@@ -16,6 +16,12 @@ import { withStudentIdentityTx } from "../students/service";
 
 import { collectionsByMethod, collectionsByMethodRoute } from "./collections-by-method";
 import {
+  outstandingByClass,
+  outstandingByClassRoute,
+  partyLabels,
+  reportParties,
+} from "./outstanding-by-class";
+import {
   arAgingQuerySchema,
   collectionsQuerySchema,
   familyStatementParamSchema,
@@ -209,6 +215,7 @@ export function financeReportRoutes(
     "/api/finance/reports/general-ledger",
     "/api/finance/reports/collections-vs-due",
     "/api/finance/reports/collections-by-method",
+    "/api/finance/reports/outstanding-by-class",
   ]) {
     routes.use(path, requirePermission(PERMISSIONS.REPORT_VIEW_FINANCIAL));
   }
@@ -230,6 +237,15 @@ export function financeReportRoutes(
     const query = c.req.valid("query");
     const report = await withTenantTx(database, tenantFrom(c), (tx) =>
       collectionsByMethod(tx, auth.schoolId, query),
+    );
+    return c.json(report, 200);
+  });
+
+  routes.openapi(outstandingByClassRoute, async (c) => {
+    const auth = requireAuth(c);
+    // Placements are academics data finance's role cannot read; only names and sums leave here.
+    const report = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      outstandingByClass(tx, auth.schoolId),
     );
     return c.json(report, 200);
   });
@@ -262,7 +278,11 @@ export function financeReportRoutes(
         c.req.header("Accept-Language"),
       );
     });
-    return c.json(report, 200);
+    // ERPNext names each student by admission number only; say who that is.
+    const labels = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      partyLabels(tx, auth.schoolId, reportParties(report.columns, report.rows)),
+    );
+    return c.json({ ...report, party_labels: labels }, 200);
   });
 
   routes.openapi(generalLedgerRoute, async (c) => {

@@ -67,12 +67,25 @@ export interface FinanceFamily {
     overdue_minor: number;
   }[];
   overdue_invoice_count: number;
+  oldest_overdue_due_date: string | null;
+  days_overdue: number | null;
   last_payment_date: string | null;
   last_reminder_at: string | null;
 }
 
 /** An invoice counts toward a family's debt unless it never became one. */
 const LIVE_INVOICE = "lower(ic.erpnext_status) NOT IN ('draft', 'cancelled')";
+
+/**
+ * Days past due each `overdue_bucket` covers, inclusive: the aging report's 30/60/90 boundaries
+ * (`reports/routes.ts` fixes them), so a bar clicked on the aging chart lists the same families.
+ */
+export const OVERDUE_BUCKET_DAYS = {
+  range1: [1, 30],
+  range2: [31, 60],
+  range3: [61, 90],
+  range4: [91, null],
+} as const satisfies Record<string, readonly [number, number | null]>;
 
 function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
@@ -162,12 +175,29 @@ function familyPage(
       : query.balance === "outstanding"
         ? tx`AND coalesce(money.outstanding_major, 0) > 0`
         : tx``;
+  const bucket = query.overdue_bucket ? OVERDUE_BUCKET_DAYS[query.overdue_bucket] : null;
+  const bucketFilter = bucket
+    ? tx`AND EXISTS (
+        SELECT 1
+        FROM members AS m
+        JOIN app.invoice_cache AS ic
+          ON ic.student_id = m.student_id AND ic.school_id = ${schoolId}::uuid
+        WHERE m.family_id = family.id
+          AND ${tx.unsafe(LIVE_INVOICE)} AND ic.outstanding_amount_minor > 0
+          AND app.school_today() - ic.due_date >= ${bucket[0]}
+          ${bucket[1] === null ? tx`` : tx`AND app.school_today() - ic.due_date <= ${bucket[1]}`}
+      )`
+    : tx``;
   // Sorting by "largest balance" compares major units across currencies. It orders the list; it
   // never adds two currencies into a figure anyone sees.
   const order =
     query.sort === "outstanding"
       ? tx`ORDER BY coalesce(money.outstanding_major, 0) DESC, family.display_name, family.id`
-      : tx`ORDER BY family.display_name, family.id`;
+      : query.sort === "overdue"
+        ? tx`ORDER BY coalesce(money.overdue_major, 0) DESC, family.display_name, family.id`
+        : query.sort === "oldest_due"
+          ? tx`ORDER BY money.oldest_overdue ASC NULLS LAST, family.display_name, family.id`
+          : tx`ORDER BY family.display_name, family.id`;
 
   return tx<{ id: string; total: number }[]>`
     WITH members AS (
@@ -182,7 +212,8 @@ function familyPage(
       SELECT members.family_id,
              sum(ic.outstanding_amount_minor::numeric / power(10, c.minor_unit)) AS outstanding_major,
              sum(ic.outstanding_amount_minor::numeric / power(10, c.minor_unit))
-               FILTER (WHERE ic.due_date < app.school_today()) AS overdue_major
+               FILTER (WHERE ic.due_date < app.school_today()) AS overdue_major,
+             min(ic.due_date) FILTER (WHERE ic.due_date < app.school_today()) AS oldest_overdue
       FROM members
       JOIN app.invoice_cache AS ic
         ON ic.student_id = members.student_id AND ic.school_id = ${schoolId}::uuid
@@ -198,6 +229,7 @@ function familyPage(
       ${searchFilter}
       ${childFilter}
       ${balanceFilter}
+      ${bucketFilter}
     ${order}
     LIMIT ${limit} OFFSET ${offset}
   `;
@@ -304,6 +336,8 @@ async function hydrateFamilies(
         outstanding: string;
         overdue: string;
         overdue_count: number;
+        oldest_overdue: string | null;
+        days_overdue: number | null;
       }[]
     >`
       WITH members AS (
@@ -318,7 +352,13 @@ async function hydrateFamilies(
                FILTER (WHERE ic.due_date < app.school_today()), 0)::text AS overdue,
              (count(*) FILTER (
                WHERE ic.due_date < app.school_today() AND ic.outstanding_amount_minor > 0))::int
-               AS overdue_count
+               AS overdue_count,
+             (min(ic.due_date) FILTER (
+               WHERE ic.due_date < app.school_today() AND ic.outstanding_amount_minor > 0))::text
+               AS oldest_overdue,
+             app.school_today() - min(ic.due_date) FILTER (
+               WHERE ic.due_date < app.school_today() AND ic.outstanding_amount_minor > 0)
+               AS days_overdue
       FROM members
       JOIN app.invoice_cache AS ic
         ON ic.student_id = members.student_id AND ic.school_id = ${schoolId}::uuid
@@ -385,6 +425,10 @@ async function hydrateFamilies(
       );
 
     const familyBalances = balances.filter((row) => row.family_id === familyId);
+    const oldestOverdue = familyBalances
+      .map((row) => row.oldest_overdue)
+      .filter((date): date is string => date !== null)
+      .sort()[0];
     const lastReminder = reminderByFamily.get(familyId)?.last_reminder_at ?? null;
 
     return [
@@ -414,6 +458,10 @@ async function hydrateFamilies(
           };
         }),
         overdue_invoice_count: familyBalances.reduce((sum, row) => sum + row.overdue_count, 0),
+        oldest_overdue_due_date: oldestOverdue ?? null,
+        days_overdue: oldestOverdue
+          ? Math.max(...familyBalances.map((row) => row.days_overdue ?? 0))
+          : null,
         last_payment_date: paymentByFamily.get(familyId)?.last_payment_date ?? null,
         last_reminder_at: lastReminder ? lastReminder.toISOString() : null,
       },

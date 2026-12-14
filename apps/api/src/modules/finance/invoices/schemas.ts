@@ -6,6 +6,8 @@ import {
   uuidSchema,
 } from "@studafy/shared-schemas";
 
+import { classFilterQueryShape } from "../class-scope";
+
 // ---------------------------------------------------------------------------
 // Shared enums
 // ---------------------------------------------------------------------------
@@ -15,6 +17,16 @@ import {
 export const invoiceStatusValues = ["draft", "submitted", "cancelled"] as const;
 export const invoiceStatusSchema = z.enum(invoiceStatusValues);
 export type InvoiceStatus = z.infer<typeof invoiceStatusSchema>;
+
+/** Where an issued invoice stands with the family; drafts and cancelled invoices are in none. */
+export const invoicePaymentStateValues = ["unpaid", "partly_paid", "paid", "overdue"] as const;
+export const invoicePaymentStateSchema = z.enum(invoicePaymentStateValues).openapi({
+  description:
+    "`unpaid` — nothing paid yet. `partly_paid` — some paid, some still owed. `paid` — nothing " +
+    "owed. `overdue` — something still owed past the due date. Drafts and cancelled invoices match " +
+    "none of them.",
+});
+export type InvoicePaymentState = z.infer<typeof invoicePaymentStateSchema>;
 
 export const invoiceBatchStatusValues = ["pending", "processing", "completed", "failed"] as const;
 export const invoiceBatchStatusSchema = z.enum(invoiceBatchStatusValues);
@@ -58,10 +70,20 @@ export const invoiceBatchIdParamSchema = z
 export const invoiceQuerySchema = paginationQuerySchema
   .extend({
     status: invoiceStatusSchema.optional(),
+    payment_state: invoicePaymentStateSchema.optional(),
     student_id: uuidSchema.optional().openapi({ description: "Filter to one student." }),
-    search: z.string().trim().min(1).max(200).optional().openapi({
-      description: "Exact invoice-number match first; falls back to student name/admission #.",
-    }),
+    ...classFilterQueryShape,
+    search: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .openapi({
+        description:
+          "Exact invoice-number match first; falls back to the student's name or admission number, " +
+          "the family's name, or a guardian's phone (digits only are compared).",
+      }),
     issued_from: dateSchema.optional().openapi({ description: "Issued on or after (YYYY-MM-DD)." }),
     issued_to: dateSchema.optional().openapi({ description: "Issued on or before (YYYY-MM-DD)." }),
     due_from: dateSchema.optional().openapi({ description: "Due on or after (YYYY-MM-DD)." }),
@@ -230,6 +252,10 @@ export const invoiceBatchSchema = z
     created_by: uuidSchema,
     status: invoiceBatchStatusSchema,
     fee_structure_erpnext_name: z.string(),
+    fee_structure_title: z.string().nullable().openapi({
+      description:
+        "The fee structure's name as the school wrote it; null when it is not in the local cache.",
+    }),
     period_title: z.string(),
     due_date: dateSchema.nullable(),
     target_class_ids: z.array(uuidSchema).nullable(),

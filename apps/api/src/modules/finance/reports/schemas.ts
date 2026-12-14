@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { financeFileFormatSchema, financeReportTypeSchema } from "@studafy/finance-reporting";
 
+import { partyLabelSchema } from "./outstanding-by-class";
+
 const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -61,6 +63,14 @@ export const financeReportResponseSchema = z
       currency_precision: z.literal(3),
       currency_display: z.array(z.record(z.string(), z.string())),
     }),
+    party_labels: z
+      .record(z.string(), partyLabelSchema)
+      .optional()
+      .openapi({
+        description:
+          "The student, family and class behind each ERPNext Customer in the `party` column, keyed " +
+          "by that Customer name (the student's admission number). Present on the aging report.",
+      }),
   })
   .openapi("FinanceReportResponse");
 

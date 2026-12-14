@@ -351,6 +351,8 @@ describe("structure", () => {
         "/api/finance/reports/family-statement/{familyId}",
         "/api/finance/reports/general-ledger",
         "/api/finance/reports/joinvoice/{invoiceId}",
+        "/api/finance/reports/outstanding-by-class",
+        "/api/finance/class-options",
         // ST-121. Public by design: authenticated by HMAC over the raw body, so it is absent from the
         // authentication-boundary list below.
         "/api/finance/webhooks/erpnext/payment-confirmed",
@@ -1267,6 +1269,8 @@ describe("security", () => {
         "GET /api/finance/reports/family-statement/{familyId}",
         "GET /api/finance/reports/general-ledger",
         "GET /api/finance/reports/joinvoice/{invoiceId}",
+        "GET /api/finance/reports/outstanding-by-class",
+        "GET /api/finance/class-options",
         "GET /api/finance/families/{familyId}",
         "GET /api/finance/students/{studentId}/installments",
         "GET /api/academics/assignments",
