@@ -88,6 +88,9 @@ export const invoiceSchema = z
       description: "The student's family, for finance's family view; null when none is linked.",
     }),
     family_name: z.string().nullable(),
+    family_child_count: z.number().int().nullable().openapi({
+      description: "How many children the family has at the school; null when no family is linked.",
+    }),
     erpnext_docname: z.string().openapi({ description: "The invoice number." }),
     erpnext_status: z.string(),
     // Strings, not numbers: minor units at the currency's own precision — see

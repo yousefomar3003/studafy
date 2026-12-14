@@ -557,6 +557,10 @@ const StudentFinancePage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/students/StudentFinancePage"),
 );
+const FinanceStudentsListPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/students/StudentsListPage"),
+);
 const TaxSettingsPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/settings/TaxSettingsPage"),
@@ -1638,6 +1642,16 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <RefundDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Every student with class, family, guardian phones and balance. Gated on
+            // `billing:read`, as `GET /api/finance/student-accounts` behind it.
+            path: "finance/students",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <FinanceStudentsListPage />
               </RequirePermission>
             ),
           },

@@ -74,7 +74,11 @@ function familiesOf(
 
 function familyFields(studentId: string, families: Map<string, StudentFamily>) {
   const family = families.get(studentId);
-  return { family_id: family?.family_id ?? null, family_name: family?.family_name ?? null };
+  return {
+    family_id: family?.family_id ?? null,
+    family_name: family?.family_name ?? null,
+    family_child_count: family?.family_child_count ?? null,
+  };
 }
 
 function toInvoiceResponse(row: InvoiceRow, families: Map<string, StudentFamily>) {

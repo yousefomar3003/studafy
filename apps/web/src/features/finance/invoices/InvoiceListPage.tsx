@@ -93,7 +93,14 @@ export default function InvoiceListPage() {
       header: t("finance.common.family"),
       renderCell: (row) =>
         row.family_id ? (
-          <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
+          <>
+            <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
+            {row.family_child_count ? (
+              <span className="invoices-family-children">
+                {t("finance.invoices.detail.familyChildren", { count: row.family_child_count })}
+              </span>
+            ) : null}
+          </>
         ) : (
           "—"
         ),

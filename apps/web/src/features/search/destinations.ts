@@ -456,6 +456,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("invoice-batches", "page", "/portal/finance/invoices/batches", BILLING_READ),
   entry("create-invoice-batch", "action", "/portal/finance/invoices/batches/new", BILLING_UPDATE),
   entry("families", "page", "/portal/finance/families", BILLING_READ),
+  entry("finance-students", "page", "/portal/finance/students", BILLING_READ),
   entry("unlinked", "page", "/portal/finance/unlinked", BILLING_READ),
   entry("payments", "page", "/portal/finance/payments", BILLING_READ),
   entry("record-payment", "action", "/portal/finance/payments/new", BILLING_UPDATE),

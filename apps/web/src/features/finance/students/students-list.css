@@ -1,0 +1,50 @@
+/**
+ * Finance's students list. Own stylesheet, loaded with the page, as every finance feature (see
+ * `admin/students/students.css`'s doc comment): the layout mirrors `families/families.css`.
+ */
+
+.students-list__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.students-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.students-list__pagination {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.students-list__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.students-list__muted {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.students-list__money {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.students-list__overdue {
+  color: var(--color-danger-subtle-foreground);
+  font-weight: var(--font-weight-medium);
+}

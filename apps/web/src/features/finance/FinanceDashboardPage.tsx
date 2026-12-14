@@ -47,6 +47,7 @@ const FINANCE_LINK_GROUPS = [
       { key: "invoices", to: "/portal/finance/invoices", managementOnly: true },
       { key: "payments", to: "/portal/finance/payments", managementOnly: true },
       { key: "families", to: "/portal/finance/families", managementOnly: false },
+      { key: "students", to: "/portal/finance/students", managementOnly: false },
       { key: "refunds", to: "/portal/finance/adjustments/refunds", managementOnly: false },
       { key: "scholarships", to: "/portal/finance/scholarships", managementOnly: false },
     ],

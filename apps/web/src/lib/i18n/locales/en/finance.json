@@ -68,7 +68,8 @@
       "families": "Families →",
       "tax": "Sales tax (VAT)",
       "studentAi": "Student AI on tuition",
-      "studentAiEarnings": "Student AI earnings →"
+      "studentAiEarnings": "Student AI earnings →",
+      "students": "Students →"
     }
   },
   "overdue": {
@@ -168,7 +169,10 @@
       "writeOff": "Write off balance",
       "taxRegistration": "Tax registration number",
       "netTotal": "Net total",
-      "corrections": "Refunds and corrections"
+      "corrections": "Refunds and corrections",
+      "familyChildren_one": "{{count}} child",
+      "familyChildren_other": "{{count}} children",
+      "guardians": "Guardians"
     },
     "batch": {
       "title": "Generate invoices",
@@ -501,7 +505,7 @@
     },
     "filters": {
       "search": "Search",
-      "searchPlaceholder": "Family, child or guardian",
+      "searchPlaceholder": "Family, child, guardian or phone",
       "balance": "Balance",
       "allBalances": "All families",
       "outstanding": "Owes money",
@@ -554,7 +558,11 @@
         "nothing_overdue": "Nothing is overdue, so no reminder was sent.",
         "recently_reminded": "This family was already reminded in the last 24 hours.",
         "no_guardians": "This family has no active guardian to notify."
-      }
+      },
+      "noPhone": "No phone recorded",
+      "guardians": "Guardians",
+      "childrenCount_one": "{{count}} child",
+      "childrenCount_other": "{{count}} children"
     },
     "messages": {
       "kind": "Message",
@@ -633,7 +641,8 @@
       "moveError": "The link could not be moved.",
       "removedToast": "Link removed",
       "removeError": "The link could not be removed."
-    }
+    },
+    "noGuardian": "No guardian linked"
   },
   "unlinked": {
     "title": "Unlinked students and parents",
@@ -701,7 +710,8 @@
       "graduated": "Graduated",
       "withdrawn": "Withdrawn",
       "archived": "Archived"
-    }
+    },
+    "guardians": "Guardians"
   },
   "taxSettings": {
     "title": "Sales tax (VAT)",
@@ -743,7 +753,7 @@
     "loadError": "Unable to load the Student AI settings.",
     "linesTitle": "Student AI lines",
     "linesError": "Unable to load the Student AI lines.",
-    "empty": "No student has Student AI on their fees yet.",
+    "empty": "No student has Student AI paid by parents yet.",
     "columns": {
       "student": "Student",
       "line": "Fee",
@@ -755,7 +765,11 @@
     "line_other": "{{price}}/month × {{count}} months = {{total}}",
     "period": "{{start}} to {{end}}",
     "stoppedFrom": "From {{start}}, stopped from {{stop}}",
-    "billedBySchool": "Billed by the school"
+    "billedBySchool": "Billed by the school",
+    "emptyHow": "Opt-ins are recorded in License → Student AI, by parents in the app or by the school on their behalf; each opted-in student then gets a line here.",
+    "openOptIns": "Open Student AI opt-ins",
+    "emptyRecalculate": "If students were opted in and are missing here, press Recalculate lines.",
+    "syncNoOptIns": "No student has opted in to Student AI yet, so there is nothing to bill. Record opt-ins in License → Student AI."
   },
   "studentAiEarnings": {
     "title": "Student AI earnings",
@@ -808,6 +822,50 @@
       "held": "On hold",
       "approved": "Approved",
       "rejected": "Rejected"
+    }
+  },
+  "studentsList": {
+    "title": "Students",
+    "intro": "Every student with their class, family and the guardian to call, and what they owe. Open a student for their invoices, payments and instalments.",
+    "caption": "Students",
+    "empty": "No students match these filters.",
+    "loadError": "Students could not be loaded.",
+    "notPlaced": "No section this year",
+    "gradeSection": "{{grade}} – {{section}}",
+    "count_one": "{{total}} student",
+    "count_other": "{{total}} students",
+    "columns": {
+      "student": "Student",
+      "class": "Class",
+      "family": "Family",
+      "guardian": "Guardian",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "lastPayment": "Last payment"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Name, admission number or guardian phone",
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "section": "Section",
+      "allSections": "All sections",
+      "balance": "Balance",
+      "allBalances": "All students",
+      "outstanding": "Owes money",
+      "overdue": "Has overdue fees",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "sort": "Sort by",
+      "sortName": "Name",
+      "sortOutstanding": "Largest balance first"
+    },
+    "export": {
+      "button": "Download Excel",
+      "admissionNumber": "Admission number",
+      "status": "Status",
+      "phones": "Guardian phones",
+      "error": "The students list could not be downloaded."
     }
   }
 }

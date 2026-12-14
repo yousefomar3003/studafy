@@ -32,6 +32,17 @@ const getMock = mock((path: string, _init?: unknown) => {
       status: "withdrawn",
       family_id: "family-1",
       family_name: "Saleh family",
+      guardians: [
+        {
+          user_id: "parent-1",
+          name: "Maha Saleh",
+          email: "maha@example.com",
+          phone: "+962 79 123 4567",
+          is_primary: true,
+        },
+        // Signs in with a Studafy ID: no email, and no phone recorded yet.
+        { user_id: "parent-2", name: "Bassel Saleh", email: null, phone: null, is_primary: false },
+      ],
     },
     // A cancelled invoice is not owed; the two submitted ones are.
     "/api/finance/invoices": {
@@ -70,6 +81,15 @@ describe("StudentFinancePage", () => {
       "/portal/finance/families/family-1",
     );
     expect(await screen.findByText("250.000 JOD")).toBeTruthy();
+
+    // The guardians, phone first as a call link; no email link for a parent without one.
+    const guardians = screen.getByRole("list", { name: "Guardians" });
+    expect(
+      within(guardians).getByRole("link", { name: "+962 79 123 4567" }).getAttribute("href"),
+    ).toBe("tel:+962791234567");
+    expect(within(guardians).getByText("Bassel Saleh")).toBeTruthy();
+    expect(within(guardians).getByText("No phone recorded")).toBeTruthy();
+    expect(guardians.innerHTML).not.toContain("mailto:null");
 
     const [invoices] = screen.getAllByRole("region", { name: "Invoices" });
     expect(within(invoices!).getByRole("link", { name: "ACC-SINV-1" })).toBeTruthy();

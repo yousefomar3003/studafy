@@ -68,7 +68,8 @@
       "families": "العائلات ←",
       "tax": "ضريبة القيمة المضافة",
       "studentAi": "الذكاء الاصطناعي للطالب ضمن الرسوم",
-      "studentAiEarnings": "أرباح الذكاء الاصطناعي للطلاب ←"
+      "studentAiEarnings": "أرباح الذكاء الاصطناعي للطلاب ←",
+      "students": "الطلاب ←"
     }
   },
   "overdue": {
@@ -172,7 +173,14 @@
       "writeOff": "شطب الرصيد",
       "taxRegistration": "الرقم الضريبي",
       "netTotal": "الإجمالي قبل الضريبة",
-      "corrections": "الاستردادات والتصحيحات"
+      "corrections": "الاستردادات والتصحيحات",
+      "familyChildren_zero": "لا أبناء",
+      "familyChildren_one": "ابن واحد",
+      "familyChildren_two": "ابنان",
+      "familyChildren_few": "{{count}} أبناء",
+      "familyChildren_many": "{{count}} ابنًا",
+      "familyChildren_other": "{{count}} ابن",
+      "guardians": "أولياء الأمور"
     },
     "batch": {
       "title": "إنشاء الفواتير",
@@ -532,7 +540,7 @@
     },
     "filters": {
       "search": "بحث",
-      "searchPlaceholder": "العائلة أو الابن أو ولي الأمر",
+      "searchPlaceholder": "العائلة أو الابن أو ولي الأمر أو الهاتف",
       "balance": "الرصيد",
       "allBalances": "كل العائلات",
       "outstanding": "عليها مستحقات",
@@ -609,7 +617,15 @@
         "nothing_overdue": "لا توجد متأخرات، لذلك لم يُرسل أي تذكير.",
         "recently_reminded": "ذُكّرت هذه العائلة خلال آخر 24 ساعة.",
         "no_guardians": "لا يوجد ولي أمر نشط مرتبط بهذه العائلة."
-      }
+      },
+      "noPhone": "لا يوجد رقم هاتف مسجّل",
+      "guardians": "أولياء الأمور",
+      "childrenCount_zero": "لا أبناء",
+      "childrenCount_one": "ابن واحد",
+      "childrenCount_two": "ابنان",
+      "childrenCount_few": "{{count}} أبناء",
+      "childrenCount_many": "{{count}} ابنًا",
+      "childrenCount_other": "{{count}} ابن"
     },
     "messages": {
       "kind": "الرسالة",
@@ -688,7 +704,8 @@
       "moveError": "تعذّر نقل الارتباط.",
       "removedToast": "تمت إزالة الارتباط",
       "removeError": "تعذّرت إزالة الارتباط."
-    }
+    },
+    "noGuardian": "لا يوجد ولي أمر مرتبط"
   },
   "unlinked": {
     "title": "طلاب وأولياء أمور غير مرتبطين",
@@ -764,7 +781,8 @@
       "graduated": "متخرّج",
       "withdrawn": "منسحب",
       "archived": "مؤرشف"
-    }
+    },
+    "guardians": "أولياء الأمور"
   },
   "taxSettings": {
     "title": "ضريبة المبيعات (القيمة المضافة)",
@@ -806,7 +824,7 @@
     "loadError": "تعذّر تحميل إعدادات الذكاء الاصطناعي للطالب.",
     "linesTitle": "بنود الذكاء الاصطناعي للطالب",
     "linesError": "تعذّر تحميل بنود الذكاء الاصطناعي للطالب.",
-    "empty": "لا يوجد بعد أي طالب لديه الذكاء الاصطناعي للطالب ضمن رسومه.",
+    "empty": "لا يوجد بعد طالب يدفع وليّ أمره رسوم الذكاء الاصطناعي للطالب.",
     "columns": {
       "student": "الطالب",
       "line": "الرسم",
@@ -822,7 +840,11 @@
     "line_other": "{{price}} شهريًا × {{count}} شهر = {{total}}",
     "period": "من {{start}} إلى {{end}}",
     "stoppedFrom": "من {{start}}، وتوقف ابتداءً من {{stop}}",
-    "billedBySchool": "تفوترها المدرسة"
+    "billedBySchool": "تفوترها المدرسة",
+    "emptyHow": "تُسجَّل الاشتراكات في الترخيص ← الذكاء الاصطناعي للطالب، من أولياء الأمور في التطبيق أو من المدرسة نيابةً عنهم، ثم يظهر هنا بند لكل طالب مشترك.",
+    "openOptIns": "افتح اشتراكات الذكاء الاصطناعي للطالب",
+    "emptyRecalculate": "إذا اشترك طلاب ولم يظهروا هنا، فاضغط «إعادة حساب البنود».",
+    "syncNoOptIns": "لم يشترك أي طالب في الذكاء الاصطناعي للطالب بعد، فلا يوجد ما يُفوتَر. سجّل الاشتراكات في الترخيص ← الذكاء الاصطناعي للطالب."
   },
   "studentAiEarnings": {
     "title": "أرباح الذكاء الاصطناعي للطلاب",
@@ -875,6 +897,54 @@
       "held": "معلّق",
       "approved": "معتمد",
       "rejected": "مرفوض"
+    }
+  },
+  "studentsList": {
+    "title": "الطلاب",
+    "intro": "كل طالب مع صفه وعائلته وولي الأمر الذي يُتصل به، وما عليه من مستحقات. افتح حساب الطالب لعرض فواتيره ودفعاته وأقساطه.",
+    "caption": "الطلاب",
+    "empty": "لا يوجد طلاب يطابقون عوامل التصفية هذه.",
+    "loadError": "تعذّر تحميل الطلاب.",
+    "notPlaced": "بلا شعبة هذا العام",
+    "gradeSection": "{{grade}} – {{section}}",
+    "count_zero": "لا طلاب",
+    "count_one": "طالب واحد",
+    "count_two": "طالبان",
+    "count_few": "{{total}} طلاب",
+    "count_many": "{{total}} طالبًا",
+    "count_other": "{{total}} طالب",
+    "columns": {
+      "student": "الطالب",
+      "class": "الصف",
+      "family": "العائلة",
+      "guardian": "ولي الأمر",
+      "outstanding": "المستحق",
+      "overdue": "المتأخر",
+      "lastPayment": "آخر دفعة"
+    },
+    "filters": {
+      "search": "بحث",
+      "searchPlaceholder": "الاسم أو رقم القيد أو هاتف ولي الأمر",
+      "grade": "الصف",
+      "allGrades": "كل الصفوف",
+      "section": "الشعبة",
+      "allSections": "كل الشعب",
+      "balance": "الرصيد",
+      "allBalances": "كل الطلاب",
+      "outstanding": "عليه مستحقات",
+      "overdue": "عليه رسوم متأخرة",
+      "status": "الحالة",
+      "allStatuses": "كل الحالات",
+      "sort": "الترتيب حسب",
+      "sortName": "الاسم",
+      "sortOutstanding": "الأعلى رصيدًا أولًا"
+    },
+    "export": {
+      "button": "تنزيل Excel",
+      "admissionNumber": "رقم القيد",
+      "status": "الحالة",
+      "phones": "هواتف أولياء الأمور",
+      "error": "تعذّر تنزيل قائمة الطلاب."
     }
   }
 }

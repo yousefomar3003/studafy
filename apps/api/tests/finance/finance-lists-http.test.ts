@@ -416,6 +416,7 @@ describeDb("one student's finance identity", () => {
       status: "withdrawn",
       family_id: null,
       family_name: null,
+      guardians: [],
     });
 
     expect((await get(finance, `/api/finance/students/${other.students[0]!.id}`)).status).toBe(404);
