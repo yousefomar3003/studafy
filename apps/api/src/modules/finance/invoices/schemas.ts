@@ -213,10 +213,30 @@ export const createInvoiceBatchBodySchema = z
       .max(200)
       .openapi({ description: "Human-readable billing period, e.g. 'Spring 2026 Term 1'." }),
     due_date: dateSchema.optional(),
+    installment_due_dates: z
+      .array(dateSchema)
+      .min(1)
+      .max(12)
+      .refine((dates) => new Set(dates).size === dates.length, {
+        message: "Each instalment due date can be used once",
+      })
+      .optional()
+      .openapi({
+        description:
+          "A payment plan: each student's invoice carries one ERPNext payment schedule row per " +
+          "date (up to 12), the total split evenly, and shows as that many instalments. The plan " +
+          "applies when the invoice is raised: a student already billed for this structure and " +
+          "period keeps their invoice as it is. Dates must not be before today. Not with `due_date`; " +
+          "the invoice is due on the last instalment.",
+      }),
     target_class_ids: targetClassIdsSchema,
     target_student_ids: targetStudentIdsSchema,
   })
   .refine(oneTargetKind.check, oneTargetKind.params)
+  .refine((body) => !(body.due_date && body.installment_due_dates), {
+    message: "Give a due date or instalment due dates, not both",
+    path: ["installment_due_dates"],
+  })
   .openapi("CreateInvoiceBatchBody");
 
 export const invoiceBatchPreflightBodySchema = z

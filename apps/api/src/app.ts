@@ -786,7 +786,7 @@ export function createApp({
     // provider webhook below and recorded in ERPNext through the payment forwarder above.
     app.route("/", onlineFeePaymentRoutes(database, paymentProviders));
     app.route("/", refundRoutes(database, erpnextFactory));
-    app.route("/", installmentRoutes(database, erpnextFactory));
+    app.route("/", installmentRoutes(database));
     app.route("/", reconciliationRoutes(database, erpnextFactory, logger));
   }
 

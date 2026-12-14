@@ -567,10 +567,11 @@ The table below is generated from a live probe on 2026-11-15: 690 operations fro
 | GET    | `/api/finance/families/{familyId}/profile`              | Bearer JWT                  | SA, OA, FI, SU                        |
 | POST   | `/api/finance/families/{familyId}/reminders`            | Bearer JWT                  | SA, OA, FI                            |
 | POST   | `/api/finance/families/{familyId}/statements`           | Bearer JWT                  | SA, OA, FI                            |
-| POST   | `/api/finance/fee-schedules/generate`                   | Bearer JWT                  | SA, OA, FI                            |
+| GET    | `/api/finance/fee-categories`                           | Bearer JWT                  | SA, OA, FI                            |
 | GET    | `/api/finance/fee-structures`                           | Bearer JWT                  | SA, OA, FI                            |
 | POST   | `/api/finance/fee-structures`                           | Bearer JWT                  | SA, OA, FI                            |
 | PATCH  | `/api/finance/fee-structures/{feeStructureId}`          | Bearer JWT                  | SA, OA, FI                            |
+| POST   | `/api/finance/fee-structures/{feeStructureId}/publish`  | Bearer JWT                  | SA, OA, FI                            |
 | GET    | `/api/finance/fee-structures/{feeStructureId}/students` | Bearer JWT                  | SA, OA, FI, SU                        |
 | PUT    | `/api/finance/fee-structures/{feeStructureId}/students` | Bearer JWT                  | SA, OA, FI                            |
 | GET    | `/api/finance/invoices`                                 | Bearer JWT                  | SA, OA, FI, SU                        |

@@ -23,6 +23,8 @@
  * could survive a rolled-back ingestion.
  */
 
+import { projectInvoiceInstalments } from "@studafy/billing";
+
 import { schoolToday } from "../../../lib/school-today";
 import { getCurrencyByCode, toMinorUnits } from "../currency";
 import { upsertMapping } from "../id-mappings/service";
@@ -54,6 +56,10 @@ export interface ErpNextSalesInvoice {
   /** Accepted for callers that already pass the local student uuid under the ERPNext field name. */
   student_id?: string | null;
   custom_school_id?: string | null;
+  /** A plan's instalments (one row per due date); see `@studafy/billing`'s invoice-instalments. */
+  payment_schedule?:
+    | { idx?: number | null; due_date?: string | null; payment_amount?: number | string | null }[]
+    | null;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -215,6 +221,15 @@ export async function projectInvoiceEntry(
   `;
 
   await upsertMapping(tx, schoolId, "invoice", inserted!.id, docname);
+
+  // A plan's instalments follow their invoice: paid down by its payments and credit notes, dropped
+  // when it is cancelled. An invoice that is not on a plan writes nothing here.
+  await projectInvoiceInstalments(tx, schoolId, {
+    invoice: { ...doc, name: docname },
+    studentId,
+    currencyId: currency.id,
+    minorUnit: currency.minorUnit,
+  });
 
   return {
     id: inserted!.id,

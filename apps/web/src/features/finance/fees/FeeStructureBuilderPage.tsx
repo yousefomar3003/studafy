@@ -25,8 +25,8 @@ import type { SelectOption } from "@studafy/ui";
  * held by FINANCE and ORG_ADMIN. A year → structure drill-down: pick an academic year to scope the
  * list, select an existing structure to view/edit it, or start a new one. `FeeStructureForm` owns the
  * item composition, validation, and the invoice preview; this page owns which structure is loaded
- * into it. A selected structure also gets its payment plan (`PaymentPlanPanel`): installments for
- * the students it is for.
+ * into it. A selected structure also gets its payment plan (`PaymentPlanPanel`): invoices in
+ * installments for the students it is for.
  */
 export default function FeeStructureBuilderPage() {
   const { t } = useTranslation();
@@ -106,7 +106,11 @@ export default function FeeStructureBuilderPage() {
                         {structure.title}
                       </button>
                     </td>
-                    <td>{structure.program ?? "—"}</td>
+                    <td>
+                      {!structure.program || structure.program === "All Grades"
+                        ? t("finance.fees.form.allGrades")
+                        : structure.program}
+                    </td>
                     <td>
                       {structure.total_amount} {structure.currency}
                     </td>

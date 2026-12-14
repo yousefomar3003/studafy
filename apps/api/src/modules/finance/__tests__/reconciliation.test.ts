@@ -347,6 +347,82 @@ describe("reconciliation integration", () => {
 // Seed helpers
 // ---------------------------------------------------------------------------
 
+describe("reconciliation of payment plan instalments", () => {
+  integrationTest(
+    "re-reads the plan's invoice and settles its instalments earliest first",
+    async () => {
+      const database = await createTestDatabase();
+      try {
+        await migrateDatabase(database.url);
+
+        const schoolId = await seedSchool(database.sql);
+        const studentId = await seedStudent(database.sql, schoolId);
+        const currencyId = await getCurrencyId(database.sql, "JOD");
+        for (const [idx, due] of [
+          [1, "2099-01-15"],
+          [2, "2099-02-15"],
+          [3, "2099-03-15"],
+        ] as const) {
+          await database.sql.begin(async (tx) => {
+            await tx`SELECT set_config('app.school_id', ${schoolId}, true)`.execute();
+            await seedInstallmentCache(tx, schoolId, studentId, currencyId, {
+              erpnext_fee_schedule_id: `ACC-SINV-2099-00001#${idx}`,
+              due_date: due,
+              total_amount_minor: 400_000,
+              paid_amount_minor: 0,
+              outstanding_amount_minor: 400_000,
+              status: "pending",
+            });
+          });
+        }
+
+        await database.sql.begin(async (tx) => {
+          await tx`SELECT set_config('app.school_id', ${schoolId}, true)`.execute();
+          await tx.unsafe("SET LOCAL ROLE studafy_app");
+
+          // 500 JOD of the 1200 paid since the rows were cached.
+          const erpnext = makeErpNextStub({
+            name: "ACC-SINV-2099-00001",
+            doctype: "Sales Invoice",
+            custom_student_id: studentId,
+            currency: "JOD",
+            grand_total: 1200,
+            rounded_total: 0,
+            outstanding_amount: 700,
+            posting_date: "2098-12-01",
+            due_date: "2099-03-15",
+            docstatus: 1,
+            payment_schedule: [
+              { idx: 1, due_date: "2099-01-15", payment_amount: 400 },
+              { idx: 2, due_date: "2099-02-15", payment_amount: 400 },
+              { idx: 3, due_date: "2099-03-15", payment_amount: 400 },
+            ],
+          });
+
+          const result = await reconcileSchool(tx, schoolId, erpnext);
+          expect(result.driftDetectedCount).toBe(2);
+          expect(result.autoHealedCount).toBe(2);
+
+          const rows = await tx<{ status: string; outstanding_amount_minor: string }[]>`
+            SELECT status, outstanding_amount_minor::text
+            FROM app.installment_cache
+            WHERE school_id = ${schoolId}::uuid
+            ORDER BY due_date
+          `;
+          expect([...rows]).toEqual([
+            { status: "paid", outstanding_amount_minor: "0" },
+            { status: "partially_paid", outstanding_amount_minor: "300000" },
+            { status: "pending", outstanding_amount_minor: "400000" },
+          ]);
+        });
+      } finally {
+        await database.cleanup();
+      }
+    },
+    60_000,
+  );
+});
+
 async function seedSchool(sql: Sql | TransactionSql, slug?: string) {
   const [refs] = await sql<{ country: string; currency: string }[]>`
     SELECT

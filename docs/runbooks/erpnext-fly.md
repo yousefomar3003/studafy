@@ -175,11 +175,58 @@ ERPNext.
 
    On the machine, `ls /data/sites` lists the sites on disk.
 
+### After every deploy: re-run setup on every site
+
+The agent runs `provision.py setup` only when it **creates** a site. A deploy that changes
+`infra/erpnext/seed/provision.py` (the integration user's roles, the webhooks, custom fields)
+reaches new sites only, so after it, re-run setup on every existing site. `setup` is idempotent:
+it keeps the company and data, re-adds missing roles, and rewrites the Studafy webhooks.
+
+You need this for the billing-core release. Fee structures now create their Fee Categories,
+Academic Year and Program in ERPNext, and a Fee Category needs the integration user's
+`Item Manager` role. Until a site is re-provisioned, creating a fee structure with a new
+category fails there with "No permission for Item".
+
+1. List the sites with their setup values in the Supabase SQL editor:
+
+   ```sql
+   SELECT c.site_name, c.company_name, c.company_abbr, c.school_id,
+          upper(coalesce(cu.code, 'JOD')) AS currency, upper(coalesce(co.alpha2_code, 'JO')) AS country
+   FROM app.erpnext_site_configs c
+   JOIN app.schools s ON s.id = c.school_id
+   LEFT JOIN app.currencies cu ON cu.id = s.default_currency_id
+   LEFT JOIN app.countries co ON co.id = s.country_id
+   WHERE c.site_created_at IS NOT NULL
+   ORDER BY c.site_name;
+   ```
+
+2. For each row, **(machine)** as `frappe` in `/home/frappe/frappe-bench/sites` (the machine
+   already has `STUDAFY_ERPNEXT_API_KEY` and `STUDAFY_ERPNEXT_WEBHOOK_SECRET`, as the agent uses
+   them), run the same command the agent runs:
+
+   ```sh
+   /home/frappe/frappe-bench/env/bin/python -m erpnext_seed.provision "<site_name>" setup \
+     --company="<company_name>" --abbr="<company_abbr>" --currency=<currency> \
+     --country-code=<country> --school-id=<school_id> --api-url="$STUDAFY_API_URL"
+   ```
+
+   It does not change the site's scheduler; a sleeping site stays asleep.
+
+3. Check one site: as the school's admin, create a fee structure with a new fee category and
+   publish it.
+
+This is the same step as [erpnext-webhooks.md](erpnext-webhooks.md), step 5 (after rotating the
+webhook secret). The agent does not do it on boot yet. It only learns a site's company, abbreviation
+and school from `/sites/pending`, which never offers a created site again. Automating it needs an
+API route that lists created sites with those values, and an agent job that re-runs setup once per
+image version. That job would hold up site creation and backups on the 2 GB machine while it runs.
+
 ## 3. Production check (one test school)
 
 Before telling schools that finance is available, on a test school whose site is created:
 
-1. As the school's admin, create a fee structure and issue an invoice to a test student.
+1. As the school's admin, create a fee structure, publish it, and bill a test student in three
+   installments. The student's invoice in ERPNext is submitted and has three payment-schedule rows.
 2. Record a cash payment against it, then refund part of it **in cash** (the default way the money
    goes back), and approve it as a different user. The refund's result should read "… handed back
    by Cash", and ERPNext's `Cash - <abbr>` account should drop by the amount.
@@ -232,7 +279,7 @@ After a restore, check two things:
 - **Studafy's copies.** Studafy keeps its own copies of invoices and payments (`app.invoice_cache`,
   `app.payment_cache`). Anything recorded after the backup's time is still in those copies but no
   longer in ERPNext, and **nothing corrects that automatically** (the finance reconciliation job
-  only checks fee schedules). List them for the school with
+  only re-reads invoices billed in installments). List them for the school with
   `select erpnext_docname, amount_minor, last_synced_at from app.payment_cache where school_id = '<id>' and last_synced_at > '<backup time>'`
   (and the same on `app.invoice_cache`), go through them with the school, and record the real ones
   again in Studafy so they reach ERPNext.

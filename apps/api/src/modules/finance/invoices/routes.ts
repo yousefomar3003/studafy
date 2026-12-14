@@ -381,6 +381,7 @@ export function financeInvoiceRoutes(
         fee_structure_erpnext_name: body.fee_structure_erpnext_name,
         period_title: body.period_title,
         due_date: body.due_date,
+        installment_due_dates: body.installment_due_dates,
         target_class_ids: body.target_class_ids,
         student_ids: studentIds,
       });
@@ -409,6 +410,7 @@ export function financeInvoiceRoutes(
           feeStructureErpnextName: batch.fee_structure_erpnext_name,
           periodTitle: batch.period_title,
           dueDate: batch.due_date ?? undefined,
+          dueDates: body.installment_due_dates ? [...body.installment_due_dates].sort() : undefined,
         },
         BATCH_JOB_OPTIONS,
       );

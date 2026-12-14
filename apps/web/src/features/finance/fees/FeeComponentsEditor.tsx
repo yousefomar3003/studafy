@@ -1,4 +1,5 @@
 import { Button, Input } from "@studafy/ui";
+import { useId } from "react";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 
@@ -17,6 +18,8 @@ export interface FeeComponentsEditorProps {
   errors?: Record<number, FeeComponentRowErrors>;
   disabled?: boolean;
   currency: string;
+  /** The school's existing fee categories, offered as suggestions; any other name is new. */
+  categories?: readonly string[];
 }
 
 /** Three fixed decimals, ungrouped — the same `toFixed(3)` shape ERPNext amounts use. */
@@ -29,11 +32,10 @@ const AMOUNT_FORMAT: Intl.NumberFormatOptions = {
 const EMPTY_ROW: FeeComponentDraft = { fee_category: "", amount: 0, description: "" };
 
 /**
- * The fee structure's item composition: one row per ERPNext Fee Category, matching
- * `feeComponentSchema` on the wire (`fee_category`, `amount`, optional `description`). There is no
- * endpoint that lists valid Fee Category names — the gateway is a thin pass-through and doesn't
- * validate them either (see `createFeeStructureBodySchema`'s doc comment) — so this is free text,
- * not a picker backed by data Studafy doesn't have.
+ * The fee structure's item composition: one row per fee category, matching `feeComponentSchema` on
+ * the wire (`fee_category`, `amount`, optional `description`). The category is a combobox: it
+ * suggests the school's existing categories (`GET /api/finance/fee-categories`) and accepts a new
+ * name, which the gateway creates in ERPNext when the structure is saved.
  */
 export function FeeComponentsEditor({
   components,
@@ -41,8 +43,11 @@ export function FeeComponentsEditor({
   errors,
   disabled = false,
   currency,
+  categories = [],
 }: FeeComponentsEditorProps) {
   const { t } = useTranslation();
+  // React's ids contain ':', which is not valid in an id selector (`list` is resolved by one).
+  const categoryListId = `fee-categories-${useId().replace(/:/g, "")}`;
   const { formatNumber } = useFormatters();
   function updateRow(index: number, patch: Partial<FeeComponentDraft>) {
     onChange(components.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -86,7 +91,12 @@ export function FeeComponentsEditor({
                     error={rowErrors?.fee_category}
                     disabled={disabled}
                     required
+                    list={categoryListId}
+                    autoComplete="off"
                     placeholder={t("finance.fees.components.feeCategoryPlaceholder")}
+                    helperText={
+                      index === 0 ? t("finance.fees.components.feeCategoryHelper") : undefined
+                    }
                   />
                   <Input
                     label={t("finance.common.amount")}
@@ -122,6 +132,12 @@ export function FeeComponentsEditor({
           })}
         </ol>
       )}
+
+      <datalist id={categoryListId}>
+        {categories.map((category) => (
+          <option key={category} value={category} />
+        ))}
+      </datalist>
 
       <div className="fee-builder__components-footer">
         <Button type="button" variant="secondary" disabled={disabled} onClick={addRow}>

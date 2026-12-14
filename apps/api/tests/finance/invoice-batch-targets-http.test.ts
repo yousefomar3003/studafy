@@ -116,6 +116,37 @@ describeDb("invoice batch targets", () => {
     expect(mixed.status).toBe(400);
   });
 
+  test("a payment plan bills on the plan's dates and is due on the last one", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const finance = await financeOf(fixture);
+    const plan = ["2099-03-01", "2099-01-01", "2099-02-01"];
+
+    const response = await createBatch(finance, { installment_due_dates: plan });
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { due_date: string }).due_date).toBe("2099-03-01");
+
+    const past = await createBatch(finance, {
+      installment_due_dates: ["2000-01-01", "2099-01-01"],
+    });
+    expect(past.status).toBe(400);
+    const repeated = await createBatch(finance, {
+      installment_due_dates: ["2099-01-01", "2099-01-01"],
+    });
+    expect(repeated.status).toBe(400);
+    const both = await createBatch(finance, {
+      due_date: "2099-01-01",
+      installment_due_dates: ["2099-02-01"],
+    });
+    expect(both.status).toBe(400);
+    const tooMany = await createBatch(finance, {
+      installment_due_dates: Array.from(
+        { length: 13 },
+        (_, i) => `2099-${String(i + 1).padStart(2, "0")}-01`,
+      ),
+    });
+    expect(tooMany.status).toBe(400);
+  });
+
   test("finance lists its school's students and filters them by name", async () => {
     const fixture = await createFullTenant(database!.sql);
     const other = await createFullTenant(database!.sql);

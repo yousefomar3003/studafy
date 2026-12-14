@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 
+import { FEE_CATEGORIES_KEY } from "./queries";
+
 import type { CreateFeeStructureBody, FeeStructure, UpdateFeeStructureBody } from "./queries";
 
 /** Invalidates every cached academic-year filter of the list, not just one — a structure without an
@@ -9,6 +11,8 @@ import type { CreateFeeStructureBody, FeeStructure, UpdateFeeStructureBody } fro
  * key and its own, so a single-key invalidation would leave a stale list somewhere. */
 function invalidateFeeStructureLists(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ["finance", "fee-structures"] });
+  // Saving a structure creates the fee categories it names that did not exist yet.
+  void queryClient.invalidateQueries({ queryKey: FEE_CATEGORIES_KEY });
 }
 
 export function useCreateFeeStructure() {
@@ -68,5 +72,21 @@ export function useSaveFeeStructureStudents() {
       queryClient.invalidateQueries({
         queryKey: ["finance", "fee-structures", feeStructureId, "students"],
       }),
+  });
+}
+
+/** Publishes a draft structure (submits it in ERPNext): billable from then on, no longer editable. */
+export function usePublishFeeStructure() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (feeStructureId: string) => {
+      const { data } = await api.POST("/api/finance/fee-structures/{feeStructureId}/publish", {
+        params: { path: { feeStructureId } },
+      });
+      if (!data) throw new Error("Publishing the fee structure returned no data.");
+      return data as FeeStructure;
+    },
+    onSuccess: () => invalidateFeeStructureLists(queryClient),
   });
 }
