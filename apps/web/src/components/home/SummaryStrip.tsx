@@ -173,8 +173,9 @@ function ShortcutGroupMenu({ group }: { group: ShortcutGroup }) {
   const { open, toggle, close, triggerRef, panelRef } = useDisclosure();
   const { pathname } = useLocation();
   const panelId = `home-shortcut-group-${group.key}`;
+  // Matched on the path alone: a link may carry a query (`?year=`) that the route ignores.
   const current = group.links.some((link) =>
-    matchPath({ path: link.to, end: link.end ?? false }, pathname),
+    matchPath({ path: link.to.split("?")[0] ?? link.to, end: link.end ?? false }, pathname),
   );
   // The group shows what its links are waiting on, so the count is seen without opening it.
   const waiting = group.links.reduce((sum, link) => sum + Math.max(0, link.badge?.count ?? 0), 0);

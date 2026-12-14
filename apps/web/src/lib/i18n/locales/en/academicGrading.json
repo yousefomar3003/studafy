@@ -8,6 +8,11 @@
   "overviewError": "Unable to load this year's grading setup.",
   "tabs": {
     "label": "Academic setup sections",
+    "groups": {
+      "setup": "Setup",
+      "marks": "Marks & results",
+      "exams": "Exams & graduation"
+    },
     "overview": "Overview",
     "subjects": "Grades & subjects",
     "sections": "Sections",
