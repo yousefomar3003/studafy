@@ -31,9 +31,13 @@ import {
 import {
   buildPaymentEntryPayload,
   hashPaymentRequest,
+  listPayments,
   PAYMENT_MODE_MAP,
+  staffNames,
   type CreatePaymentParams,
 } from "../payments/service";
+import { receiptUrlFor as receiptPathFor } from "../receipts/url";
+import { collectionsByMethod } from "../reports/collections-by-method";
 
 import type { ErpNextPaymentEntry } from "../payments/projection";
 
@@ -157,6 +161,7 @@ describe("Payment Entry payload", () => {
     ["cash", "Cash"],
     ["bank_transfer", "Wire Transfer"],
     ["card_external", "Credit Card"],
+    ["cheque", "Cheque"],
   ] as const)("maps %s to the ERPNext Mode of Payment %s", (mode, erpnextMode) => {
     const payload = buildPaymentEntryPayload(
       makeParams({ payment_mode: mode }),
@@ -173,7 +178,27 @@ describe("Payment Entry payload", () => {
       "bank_transfer",
       "card_external",
       "cash",
+      "cheque",
     ]);
+  });
+
+  test("a cheque carries its number and (post-dated) date, and the drawee bank stays local", () => {
+    const payload = buildPaymentEntryPayload(
+      makeParams({
+        payment_mode: "cheque",
+        posting_date: "2026-03-15",
+        reference_no: "004512",
+        reference_date: "2026-04-30",
+        drawee_bank: "Arab Bank",
+      }),
+      SCHOOL_ID,
+      "CUST-001",
+    );
+    expect(payload.mode_of_payment).toBe("Cheque");
+    expect(payload.reference_no).toBe("004512");
+    expect(payload.reference_date).toBe("2026-04-30");
+    // ERPNext's Payment Entry has no field for it; sending one would be refused or dropped.
+    expect(JSON.stringify(payload)).not.toContain("Arab Bank");
   });
 
   test("a partial payment is just a smaller amount, with no special flag", () => {
@@ -190,6 +215,24 @@ describe("Payment Entry payload", () => {
       buildPaymentEntryPayload(makeParams({ posting_date: "2026-03-01" }), SCHOOL_ID, "C")
         .posting_date,
     ).toBe("2026-03-01");
+  });
+});
+
+describe("payment receipt link", () => {
+  test("is there from the moment a payment is recorded, so the counter can print one", () => {
+    expect(receiptPathFor({ id: "p-1", status: "pending" })).toBe(
+      "/api/finance/payments/p-1/receipt",
+    );
+    expect(receiptPathFor({ id: "p-1", status: "confirmed" })).toBe(
+      "/api/finance/payments/p-1/receipt",
+    );
+    expect(receiptPathFor({ id: "p-1", status: "reversed" })).toBe(
+      "/api/finance/payments/p-1/receipt",
+    );
+  });
+
+  test("is absent for a failed payment, which moved no money", () => {
+    expect(receiptPathFor({ id: "p-1", status: "failed" })).toBeNull();
   });
 });
 
@@ -596,6 +639,124 @@ describe("payment idempotency guard (requires a database)", () => {
             await tx`
               UPDATE app.payment_cache SET payment_mode = 'crypto'
               WHERE school_id = ${schoolId} AND erpnext_docname = 'ACC-PAY-OK'
+            `;
+          }),
+        ).rejects.toThrow();
+      } finally {
+        await database.cleanup();
+      }
+    },
+    60_000,
+  );
+  integrationTest(
+    "a cheque payment keeps its cheque details and cashier, and the cash-up groups by cashier",
+    async () => {
+      const database = await createTestDatabase();
+      try {
+        await migrateDatabase(database.url);
+
+        const [refs] = await database.sql<{ country: string; currency: string }[]>`
+          SELECT
+            (SELECT id FROM app.countries WHERE alpha2_code = 'US') AS country,
+            (SELECT id FROM app.currencies WHERE code = 'USD') AS currency
+        `;
+        const [school] = await database.sql<{ id: string }[]>`
+          INSERT INTO app.schools (slug, name, email, normalized_email, country_id, default_currency_id)
+          VALUES ('pay-e', 'Pay E', 'pay-e@admin.local', 'pay-e@admin.local', ${refs!.country}, ${refs!.currency})
+          RETURNING id
+        `;
+        const schoolId = school!.id;
+        const currencyId = refs!.currency;
+
+        const result = await database.sql.begin(async (tx) => {
+          await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+          const [cashier] = await tx<{ id: string }[]>`
+            INSERT INTO app.users (school_id, email, normalized_email, display_name)
+            VALUES (${schoolId}, 'cashier@example.test', 'cashier@example.test', 'Sara Mahmoud')
+            RETURNING id
+          `;
+          const [studentUser] = await tx<{ id: string }[]>`
+            INSERT INTO app.users (school_id, email, normalized_email)
+            VALUES (${schoolId}, 'cheque-student@example.test', 'cheque-student@example.test')
+            RETURNING id
+          `;
+          const [student] = await tx<{ id: string }[]>`
+            INSERT INTO app.students (school_id, user_id, admission_number, first_name, last_name)
+            VALUES (${schoolId}, ${studentUser!.id}, 'ADM-CHQ', 'Adam', 'Fares') RETURNING id
+          `;
+          // Two confirmed payments: a post-dated cheque taken by the cashier, and cash nobody
+          // recorded in Studafy (entered in ERPNext).
+          await tx`
+            INSERT INTO app.payment_cache
+              (school_id, student_id, currency_id, erpnext_docname, erpnext_status, amount_minor,
+               payment_date, payment_mode, status, confirmed_at, last_synced_at,
+               recorded_by, reference_no, reference_date, drawee_bank)
+            VALUES
+              (${schoolId}, ${student!.id}, ${currencyId}, 'ACC-PAY-CHQ', 'submitted', 25000,
+               '2026-03-15', 'cheque', 'confirmed', now(), now(),
+               ${cashier!.id}, '004512', '2026-04-30', 'Arab Bank'),
+              (${schoolId}, ${student!.id}, ${currencyId}, 'ACC-PAY-CASH', 'submitted', 1000,
+               '2026-03-15', 'cash', 'confirmed', now(), now(),
+               NULL, NULL, NULL, NULL)
+          `;
+          const byCheque = await listPayments(tx, schoolId, {
+            search: "0045",
+            limit: 20,
+            offset: 0,
+          });
+          const byCashier = await listPayments(tx, schoolId, {
+            recorded_by: cashier!.id,
+            limit: 20,
+            offset: 0,
+          });
+          const report = await collectionsByMethod(tx, schoolId, {
+            from_date: "2026-03-15",
+            to_date: "2026-03-15",
+          });
+          const names = await staffNames(tx, schoolId, [cashier!.id, null]);
+          return { cashierId: cashier!.id, byCheque, byCashier, report, names };
+        });
+
+        // Found by its cheque number, with everything the receipt and a bounce need.
+        expect(result.byCheque.rows).toHaveLength(1);
+        expect(result.byCheque.rows[0]).toMatchObject({
+          payment_mode: "cheque",
+          reference_no: "004512",
+          reference_date: "2026-04-30",
+          drawee_bank: "Arab Bank",
+          recorded_by: result.cashierId,
+        });
+        expect(result.byCashier.rows.map((row) => row.erpnext_payment_entry_id)).toEqual([
+          "ACC-PAY-CHQ",
+        ]);
+        expect(result.report.by_cashier).toEqual([
+          {
+            recorded_by: result.cashierId,
+            currency: "USD",
+            payment_mode: "cheque",
+            amount: "250.00",
+            amount_minor: 25000,
+            count: 1,
+          },
+          {
+            recorded_by: null,
+            currency: "USD",
+            payment_mode: "cash",
+            amount: "10.00",
+            amount_minor: 1000,
+            count: 1,
+          },
+        ]);
+        expect(result.names.get(result.cashierId)).toBe("Sara Mahmoud");
+        expect(result.names.size).toBe(1);
+
+        // A drawee bank or reference that is blank is refused, like every other text column here.
+        await expect(
+          database.sql.begin(async (tx) => {
+            await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+            await tx`
+              UPDATE app.payment_cache SET drawee_bank = ' '
+              WHERE school_id = ${schoolId} AND erpnext_docname = 'ACC-PAY-CHQ'
             `;
           }),
         ).rejects.toThrow();

@@ -12,6 +12,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { hasPermission, requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { staffNames } from "../payments/service";
 import { withStudentIdentityTx } from "../students/service";
 
 import { collectionsByMethod, collectionsByMethodRoute } from "./collections-by-method";
@@ -231,7 +232,24 @@ export function financeReportRoutes(
     const report = await withTenantTx(database, tenantFrom(c), (tx) =>
       collectionsByMethod(tx, auth.schoolId, query),
     );
-    return c.json(report, 200);
+    // Cashier names live in app.users, read in the finance identity transaction.
+    const names = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      staffNames(
+        tx,
+        auth.schoolId,
+        report.by_cashier.map((row) => row.recorded_by),
+      ),
+    );
+    return c.json(
+      {
+        ...report,
+        by_cashier: report.by_cashier.map((row) => ({
+          ...row,
+          recorded_by_name: row.recorded_by ? (names.get(row.recorded_by) ?? null) : null,
+        })),
+      },
+      200,
+    );
   });
 
   routes.openapi(arAgingRoute, async (c) => {

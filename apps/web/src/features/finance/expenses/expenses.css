@@ -156,6 +156,12 @@
   color: var(--color-muted-foreground);
 }
 
+.expenses-form__hint {
+  margin: calc(-1 * var(--space-8)) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
 .expenses-form__actions {
   display: flex;
   justify-content: flex-end;

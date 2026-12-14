@@ -2,11 +2,12 @@ import { z } from "@hono/zod-openapi";
 import { dateSchema, dateTimeSchema, uuidSchema } from "@studafy/shared-schemas";
 
 export const paymentModeSchema = z
-  .enum(["cash", "bank_transfer", "card_external"])
+  .enum(["cash", "bank_transfer", "card_external", "cheque"])
   .openapi("PaymentMode", {
     description:
       "How the money was collected. `card_external` means a card payment captured outside " +
-      "Studafy — the gateway records it, it does not process cards.",
+      "Studafy — the gateway records it, it does not process cards. `cheque` is ERPNext's " +
+      '"Cheque" mode: the cheque number goes in `reference_no` and its date in `reference_date`.',
   });
 
 export const paymentStatusSchema = z
@@ -87,14 +88,29 @@ export const createPaymentBodySchema = z
       .optional()
       .openapi({
         description:
-          "Bank or terminal reference. ERPNext requires one for non-cash modes; its refusal when " +
-          "absent is forwarded rather than pre-empted here.",
+          "Cheque number, or the bank or terminal reference. ERPNext requires one for non-cash " +
+          "modes; its refusal when absent is forwarded rather than pre-empted here.",
       }),
     reference_date: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
-      .openapi({ description: "Date on the bank/terminal reference (YYYY-MM-DD)." }),
+      .openapi({
+        description:
+          "Date on the cheque or bank/terminal reference (YYYY-MM-DD). A cheque's date may be " +
+          "later than the posting date (a post-dated cheque).",
+      }),
+    drawee_bank: z
+      .string()
+      .trim()
+      .min(1)
+      .max(140)
+      .optional()
+      .openapi({
+        description:
+          "The bank a cheque is drawn on. Kept by Studafy and printed on the receipt; ERPNext's " +
+          "Payment Entry has no field for it.",
+      }),
     posting_date: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -144,14 +160,32 @@ export const paymentSchema = z
     }),
     status: paymentStatusSchema,
     erpnext_status: z.string().openapi({ description: "ERPNext's own docstatus, as a word." }),
+    reference_no: z
+      .string()
+      .nullable()
+      .openapi({ description: "Cheque number or bank/terminal reference, as recorded." }),
+    reference_date: z
+      .string()
+      .nullable()
+      .openapi({ description: "Date on the cheque or reference (YYYY-MM-DD), as recorded." }),
+    drawee_bank: z
+      .string()
+      .nullable()
+      .openapi({ description: "The bank a cheque is drawn on, as recorded." }),
+    recorded_by: uuidSchema.nullable().openapi({
+      description:
+        "The staff user who recorded the payment (the cashier). Null for a payment recorded " +
+        "before Studafy kept this, paid online by a guardian, or entered directly in ERPNext.",
+    }),
     receipt_url: z
       .string()
       .nullable()
       .openapi({
         description:
           "Path of the payment's PDF receipt on this API (`GET " +
-          "/api/finance/payments/{paymentId}/receipt`), present once the payment is confirmed. " +
-          "Relative to the API origin and fetched with the caller's own bearer token.",
+          "/api/finance/payments/{paymentId}/receipt`). Present as soon as the payment is " +
+          "recorded: while it is `pending` the receipt is marked provisional. Null for a `failed` " +
+          "payment. Relative to the API origin and fetched with the caller's own bearer token.",
       }),
     payment_date: z.string().openapi({ description: "ERPNext posting date (YYYY-MM-DD)." }),
     confirmed_at: dateTimeSchema
@@ -168,6 +202,9 @@ export const paymentListItemSchema = paymentSchema
       description: "The student's family, for finance's family view; null when none is linked.",
     }),
     family_name: z.string().nullable(),
+    recorded_by_name: z.string().nullable().openapi({
+      description: "The cashier's name, or null when `recorded_by` is.",
+    }),
   })
   .openapi("PaymentListItem");
 
@@ -202,16 +239,26 @@ export const paymentQuerySchema = z
       .openapi({ description: "Filter by target ERPNext Sales Invoice docname." }),
     status: paymentStatusSchema.optional(),
     payment_mode: paymentModeSchema.optional(),
+    recorded_by: uuidSchema
+      .optional()
+      .openapi({ description: "Filter by the staff user who recorded the payment." }),
     date_from: dateSchema
       .optional()
       .openapi({ description: "Payment date on or after (YYYY-MM-DD)." }),
     date_to: dateSchema
       .optional()
       .openapi({ description: "Payment date on or before (YYYY-MM-DD)." }),
-    search: z.string().trim().min(1).max(200).optional().openapi({
-      description:
-        "Payment or invoice number (contains), or the student's name or admission number.",
-    }),
+    search: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .openapi({
+        description:
+          "Payment, invoice or cheque/reference number (contains), or the student's name or " +
+          "admission number.",
+      }),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })

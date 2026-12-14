@@ -95,13 +95,22 @@ export default function RecordFamilyPaymentPage() {
       {open.length === 0 ? (
         <p role="status">{t("finance.families.payment.nothingOwed")}</p>
       ) : (
-        <FamilyPaymentForm familyId={familyId} open={open} />
+        <FamilyPaymentForm familyId={familyId} open={open} names={names} />
       )}
     </>
   );
 }
 
-function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow[] }) {
+function FamilyPaymentForm({
+  familyId,
+  open,
+  names,
+}: {
+  familyId: string;
+  open: OpenRow[];
+  /** Each child's name by student id, so the outcome names whose invoice each share paid. */
+  names: Map<string, string>;
+}) {
   const { t } = useTranslation();
   const record = useRecordFamilyPayment();
   const currencies = [...new Set(open.map((row) => row.currency))];
@@ -111,6 +120,7 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
   const [mode, setMode] = useState<PaymentMode | "">("");
   const [referenceNo, setReferenceNo] = useState("");
   const [referenceDate, setReferenceDate] = useState("");
+  const [draweeBank, setDraweeBank] = useState("");
   const [postingDate, setPostingDate] = useState("");
   const [remarks, setRemarks] = useState("");
   const [manual, setManual] = useState(false);
@@ -160,7 +170,15 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
       );
     }
   }
-  const canSubmit = amountMinor !== null && amountMinor > 0 && mode !== "" && problems.length === 0;
+  const isCheque = mode === "cheque";
+  // A cheque without its number and date cannot be deposited, matched or reported as bounced.
+  const chequeComplete = !isCheque || (referenceNo.trim() !== "" && referenceDate !== "");
+  const canSubmit =
+    amountMinor !== null &&
+    amountMinor > 0 &&
+    mode !== "" &&
+    chequeComplete &&
+    problems.length === 0;
 
   function switchToManual(next: boolean) {
     if (next) {
@@ -184,6 +202,7 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
       payment_mode: mode as PaymentMode,
       reference_no: referenceNo.trim() || undefined,
       reference_date: referenceDate || undefined,
+      drawee_bank: (isCheque && draweeBank.trim()) || undefined,
       posting_date: postingDate || undefined,
       remarks: remarks.trim() || undefined,
       allocations: shares
@@ -211,6 +230,7 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
     return (
       <PaymentOutcome
         familyId={familyId}
+        names={names}
         result={result}
         retrying={record.isPending}
         onRetry={() => submit()}
@@ -339,18 +359,39 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
           </RadioGroup>
 
           <Input
-            label={t("finance.payments.record.referenceNumber")}
+            label={t(
+              isCheque
+                ? "finance.payments.record.chequeNumber"
+                : "finance.payments.record.referenceNumber",
+            )}
             type="text"
             value={referenceNo}
             onChange={(event) => setReferenceNo(event.target.value)}
             maxLength={140}
+            required={isCheque}
           />
           <Input
-            label={t("finance.payments.record.referenceDate")}
+            label={t(
+              isCheque
+                ? "finance.payments.record.chequeDate"
+                : "finance.payments.record.referenceDate",
+            )}
             type="date"
             value={referenceDate}
             onChange={(event) => setReferenceDate(event.target.value)}
+            helperText={isCheque ? t("finance.payments.record.chequeDateHelper") : undefined}
+            required={isCheque}
           />
+          {isCheque ? (
+            <Input
+              label={t("finance.payments.record.draweeBank")}
+              type="text"
+              value={draweeBank}
+              onChange={(event) => setDraweeBank(event.target.value)}
+              maxLength={140}
+              helperText={t("finance.payments.record.draweeBankHelper")}
+            />
+          ) : null}
           <Input
             label={t("finance.payments.record.postingDate")}
             type="date"
@@ -385,11 +426,13 @@ function FamilyPaymentForm({ familyId, open }: { familyId: string; open: OpenRow
 
 function PaymentOutcome({
   familyId,
+  names,
   result,
   retrying,
   onRetry,
 }: {
   familyId: string;
+  names: Map<string, string>;
   result: FamilyPaymentResponse;
   retrying: boolean;
   onRetry: () => void;
@@ -424,6 +467,11 @@ function PaymentOutcome({
   }, [allConfirmed, queryClient]);
 
   const columns: DataGridColumn<FamilyPaymentResponse["results"][number]>[] = [
+    {
+      id: "child",
+      header: t("finance.common.student"),
+      renderCell: (row) => names.get(row.student_id) || "—",
+    },
     { id: "invoice", header: t("finance.common.invoice"), renderCell: (row) => row.invoice_id },
     {
       id: "amount",
@@ -457,12 +505,9 @@ function PaymentOutcome({
     {
       id: "receipt",
       header: t("finance.payments.list.receipt"),
+      // Printable as soon as the share is recorded; provisional until ERPNext confirms it.
       renderCell: (row) =>
-        row.payment && confirmed.has(row.payment.id) ? (
-          <ReceiptButton paymentId={row.payment.id} />
-        ) : (
-          "—"
-        ),
+        row.payment?.receipt_url ? <ReceiptButton paymentId={row.payment.id} /> : "—",
     },
     {
       id: "detail",

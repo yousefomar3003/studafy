@@ -367,6 +367,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/finance/expenses/{expenseId}",
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
+  "POST /api/finance/expenses/{expenseId}/submit",
   "POST /api/finance/reports/export",
   // ST-046x. Audit explorer export queue, gated on AUDIT_LOG_EXPORT via requirePermission.
   "POST /api/audit/logs/export",

@@ -22,16 +22,38 @@ const PAYMENT = {
   payment_date: "2026-10-01",
   confirmed_at: "2026-10-01T09:00:00.000Z",
   last_synced_at: "2026-10-01T09:00:00.000Z",
+  reference_no: null,
+  reference_date: null,
+  drawee_bank: null,
+  recorded_by: "user-cashier",
+  recorded_by_name: "Sara Mahmoud",
   student_name: "Omar Saleh",
   family_id: null,
   family_name: null,
 };
 
+const CHEQUE_PAYMENT = {
+  ...PAYMENT,
+  id: "payment-2",
+  erpnext_payment_entry_id: "ACC-PAY-0002",
+  payment_mode: "cheque",
+  reference_no: "004512",
+  reference_date: "2026-11-30",
+  drawee_bank: "Arab Bank",
+  receipt_url: "/api/finance/payments/payment-2/receipt",
+  student_name: "Layla Haddad",
+  family_id: "family-1",
+  family_name: "Haddad family",
+};
+
+/** The rows the list endpoint answers with; a test may swap in others. */
+let listRows: unknown[] = [PAYMENT];
+
 const getMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/payments") {
     return Promise.resolve({
       data: {
-        payments: [PAYMENT],
+        payments: listRows,
         total: 1,
         totals: [{ currency: "JOD", amount: "250.000", amount_minor: 250_000, count: 1 }],
       },
@@ -57,6 +79,7 @@ afterEach(() => {
   cleanup();
   getMock.mockClear();
   postMock.mockClear();
+  listRows = [PAYMENT];
 });
 
 function lastQuery(): Record<string, unknown> {
@@ -119,7 +142,11 @@ describe("PaymentsListPage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Reverse" }));
     const dialog = await screen.findByRole("dialog", { name: "Ask to reverse this payment?" });
-    expect(dialog.textContent).toContain("ACC-PAY-0001 · 250.000 JOD");
+    // Named by whose payment it is, not by ERPNext's document number.
+    expect(dialog.textContent).toContain("Omar Saleh · 250.000 JOD · Cash · 2026-10-01");
+    expect(dialog.textContent).not.toContain("ACC-PAY-0001");
+    // Only a cheque can be reversed as bounced.
+    expect(within(dialog).queryByRole("radio", { name: /cheque bounced/ })).toBeNull();
 
     // A reason is required.
     fireEvent.click(within(dialog).getByRole("button", { name: "Ask to reverse" }));
@@ -137,6 +164,42 @@ describe("PaymentsListPage", () => {
       body: { reason_code: "error_correction", reason_notes: "Recorded against the wrong family" },
     });
     expect(await screen.findByText("Reversal sent for approval")).toBeTruthy();
+  });
+
+  test("each row names its cashier, and a cheque shows its number and a receipt at once", async () => {
+    listRows = [CHEQUE_PAYMENT, { ...PAYMENT, recorded_by: null, recorded_by_name: null }];
+    const Page = await loadPage();
+    await renderFinance(<Page />);
+
+    expect(await screen.findByRole("columnheader", { name: "Recorded by" })).toBeTruthy();
+    expect(screen.getByText("Sara Mahmoud")).toBeTruthy();
+    expect(screen.getByText("No. 004512")).toBeTruthy();
+    // The cheque's receipt link is there while ERPNext's confirmation is pending; the other row has none.
+    expect(screen.getAllByRole("button", { name: "Open receipt" })).toHaveLength(1);
+  });
+
+  test("a bounced cheque is reversed with its own reason", async () => {
+    listRows = [CHEQUE_PAYMENT];
+    const Page = await loadPage();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reverse" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ask to reverse this payment?" });
+    expect(dialog.textContent).toContain(
+      "Layla Haddad (Haddad family) · 250.000 JOD · Cheque No. 004512",
+    );
+
+    fireEvent.click(within(dialog).getByRole("radio", { name: /cheque bounced/ }));
+    fireEvent.change(within(dialog).getByLabelText(/Why/), {
+      target: { value: "Returned unpaid: insufficient funds" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ask to reverse" }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    expect(callTo(postMock.mock.calls, "/api/finance/payments/{paymentId}/reversal")).toEqual({
+      params: { path: { paymentId: "payment-2" } },
+      body: { reason_code: "bounced_cheque", reason_notes: "Returned unpaid: insufficient funds" },
+    });
   });
 
   test("a read-only role sees no reverse action", async () => {

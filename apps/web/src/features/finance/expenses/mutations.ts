@@ -67,3 +67,16 @@ export function useConfirmExpenseAttachment(expenseId: string) {
     },
   });
 }
+
+/** `POST /api/finance/expenses/{expenseId}/submit` — posts a draft to the ledger in ERPNext. */
+export function useSubmitExpense(expenseId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.POST("/api/finance/expenses/{expenseId}/submit", {
+        params: { path: { expenseId } },
+      });
+      if (!data) throw new Error("Expense submission returned no data.");
+      return data as Expense;
+    },
+  });
+}

@@ -462,6 +462,9 @@ export async function settleOnlineFeePayment(
       remarks: `Online payment via ${provider} (${payment.id})`,
     },
     `online-fee-${payment.id}`,
+    undefined,
+    // Paid online by the guardian: no cashier took this money.
+    { recordedBy: null },
   );
 
   // Phase 3: mark it paid, conditionally, so a concurrent delivery that got here first wins.

@@ -442,6 +442,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/finance/expenses/{expenseId}",
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
+  "POST /api/finance/expenses/{expenseId}/submit",
   "POST /api/finance/reports/export",
   // Audit explorer (ST-046x). Queues the async CSV export; auditAction("insert",
   // "audit_export_jobs") declares the intent, and like the finance/attendance export routes the

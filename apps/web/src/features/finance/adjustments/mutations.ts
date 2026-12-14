@@ -71,6 +71,8 @@ export function useRejectRefund() {
 export interface CorrectionRequestInput {
   id: string;
   reasonNotes: string;
+  /** A payment reversal's reason; a bounced cheque is told apart from a mistake. */
+  reasonCode?: "error_correction" | "bounced_cheque";
 }
 
 export function useRequestInvoiceCancellation() {
@@ -88,10 +90,10 @@ export function useRequestInvoiceCancellation() {
 
 export function useRequestPaymentReversal() {
   return useMutation({
-    mutationFn: async ({ id, reasonNotes }: CorrectionRequestInput) => {
+    mutationFn: async ({ id, reasonNotes, reasonCode }: CorrectionRequestInput) => {
       const { data } = await api.POST("/api/finance/payments/{paymentId}/reversal", {
         params: { path: { paymentId: id } },
-        body: { reason_code: "error_correction", reason_notes: reasonNotes },
+        body: { reason_code: reasonCode ?? "error_correction", reason_notes: reasonNotes },
       });
       if (!data) throw new Error("Reversal request returned no data.");
       return data as Refund;
