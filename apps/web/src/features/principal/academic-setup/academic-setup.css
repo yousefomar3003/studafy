@@ -89,35 +89,10 @@
   color: var(--color-muted-foreground);
 }
 
-/* Tabs ---------------------------------------------------------------------------------------- */
+/* Section nav (ShortcutGroupList's grouped buttons, styled in components/home/home.css) ------ */
 
-.ag-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  gap: var(--space-4);
-  border-block-end: 1px solid var(--color-border);
-  margin-block-end: var(--space-16);
-}
-
-.ag-tab {
-  padding: var(--space-8) var(--space-12);
-  border-block-end: 2px solid transparent;
-  color: var(--color-muted-foreground);
-  text-decoration: none;
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.ag-tab:hover {
-  color: var(--color-foreground);
-}
-
-.ag-tab--active {
-  border-block-end-color: var(--color-accent);
-  color: var(--color-foreground);
+.ag-nav {
+  margin-block: var(--space-16);
 }
 
 /* Badges -------------------------------------------------------------------------------------- */
