@@ -17,7 +17,7 @@ export function placementYearSql(tx: TransactionSql, schoolId: string): PendingQ
     SELECT id FROM app.academic_years
     WHERE school_id = ${schoolId}::uuid AND status IN ('active', 'planned')
     ORDER BY (status = 'active') DESC,
-             (CURRENT_DATE BETWEEN starts_on AND ends_on) DESC,
+             (app.school_today() BETWEEN starts_on AND ends_on) DESC,
              starts_on ASC
     LIMIT 1
   )`;
