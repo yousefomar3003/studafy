@@ -1,16 +1,33 @@
 import { Button, DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { collectCursorPages, decimalCell, excelRows } from "../export/excel";
+import { ExcelExportButton } from "../export/ExcelExportButton";
+import { todayIsoDate } from "../queries";
 
-import { invoiceStatusLabel, invoiceStatusTone } from "./labels";
-import { fetchInvoicesPage } from "./queries";
+import {
+  invoicePaymentState,
+  invoiceStatusLabel,
+  invoiceStatusTone,
+  PAYMENT_STATE_LABEL_KEYS,
+  paymentStateTone,
+} from "./labels";
+import {
+  CLASS_OPTIONS_KEY,
+  fetchClassOptions,
+  fetchInvoicesPage,
+  INVOICE_EXPORT_PAGE_SIZE,
+} from "./queries";
 
 import "./invoices.css";
 
-import type { Invoice, InvoiceFilters } from "./queries";
+import type { Invoice, InvoiceFilters, InvoicePaymentState } from "./queries";
+import type { ExcelColumn } from "../export/excel";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
+import type { TFunction } from "i18next";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -21,21 +38,54 @@ const STATUS_OPTION_KEYS: { value: string; labelKey: string }[] = [
   { value: "cancelled", labelKey: "finance.docStatus.cancelled" },
 ];
 
+const PAYMENT_STATES: readonly InvoicePaymentState[] = ["unpaid", "partly_paid", "paid", "overdue"];
+
+function invoiceExcelColumns(t: TFunction, today: string): ExcelColumn<Invoice>[] {
+  return [
+    { header: t("finance.invoices.list.invoiceNumber"), cell: (row) => row.erpnext_docname },
+    { header: t("finance.common.student"), cell: (row) => row.student_name },
+    { header: t("finance.common.admissionNumber"), cell: (row) => row.admission_number },
+    { header: t("finance.common.family"), cell: (row) => row.family_name },
+    {
+      header: t("finance.common.status"),
+      cell: (row) => invoiceStatusLabel(row.erpnext_status, t),
+    },
+    {
+      header: t("finance.invoices.list.payment"),
+      cell: (row) => {
+        const state = invoicePaymentState(row, today);
+        // eslint-disable-next-line security/detect-object-injection -- a closed union key
+        return state ? t(PAYMENT_STATE_LABEL_KEYS[state]) : null;
+      },
+    },
+    { header: t("finance.common.currency"), cell: (row) => row.currency },
+    { header: t("finance.common.total"), cell: (row) => decimalCell(row.total_amount) },
+    { header: t("finance.common.outstanding"), cell: (row) => decimalCell(row.outstanding_amount) },
+    { header: t("finance.common.issued"), cell: (row) => row.issued_date },
+    { header: t("finance.common.due"), cell: (row) => row.due_date },
+  ];
+}
+
 /**
- * Invoice list (`/portal/finance/invoices`), gated by `billing:read`. Status and issue/due date
- * filters, and a single search field for "student or invoice number" — the number half of that search is server-side
- * exact-match-first (see `listInvoices`'s doc comment in the API's `service.ts`), so this page does
- * not need to guess which kind of value the caller typed.
+ * Invoice list (`/portal/finance/invoices`), gated by `billing:read`. Status, payment state
+ * (unpaid, partly paid, paid, overdue), grade and section, and issue/due date filters, and one
+ * search field for an invoice number, a student, a family or a guardian's phone — the number half
+ * of that search is server-side exact-match-first (see `listInvoices`'s doc comment in the API's
+ * `service.ts`), so this page does not need to guess which kind of value the caller typed. The
+ * filtered list downloads as an Excel file.
  *
  * Paginated with `@studafy/ui`'s `useCursorPagination` rather than TanStack Query: unlike
  * `StudentsListPage`, nothing on this page mutates the list, so there is no cache to patch
  * optimistically and the purpose-built hook is the simpler fit.
  */
 export default function InvoiceListPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [paymentState, setPaymentState] = useState<InvoicePaymentState | "">("");
+  const [gradeLevelId, setGradeLevelId] = useState("");
+  const [sectionId, setSectionId] = useState("");
   const [issuedFrom, setIssuedFrom] = useState("");
   const [issuedTo, setIssuedTo] = useState("");
   const [dueFrom, setDueFrom] = useState("");
@@ -53,13 +103,31 @@ export default function InvoiceListPage() {
     issuedTo,
     dueFrom,
     dueTo,
+    paymentState,
+    gradeLevelId,
+    sectionId,
   };
+  const today = todayIsoDate();
+
+  const classOptions = useQuery({ queryKey: CLASS_OPTIONS_KEY, queryFn: fetchClassOptions });
+  const grades = classOptions.data ?? [];
+  const sectionsOfGrade = grades.find((grade) => grade.id === gradeLevelId)?.sections ?? [];
 
   // `filters` is a fresh object every render; its primitive fields are the real dependency,
   // matching useCursorPagination's own "memoize over whatever filters it captures" contract.
   const fetchPage = useCallback(
     (cursor: string | undefined) => fetchInvoicesPage(filters, cursor),
-    [filters.status, filters.search, issuedFrom, issuedTo, dueFrom, dueTo],
+    [
+      filters.status,
+      filters.search,
+      issuedFrom,
+      issuedTo,
+      dueFrom,
+      dueTo,
+      paymentState,
+      gradeLevelId,
+      sectionId,
+    ],
   );
 
   const { items, loading, error, hasNextPage, hasPreviousPage, goToNextPage, goToPreviousPage } =
@@ -69,6 +137,33 @@ export default function InvoiceListPage() {
     value,
     label: t(labelKey),
   }));
+  const paymentStateOptions: SelectOption<InvoicePaymentState | "">[] = [
+    { value: "", label: t("finance.invoices.list.allPaymentStates") },
+    // eslint-disable-next-line security/detect-object-injection -- a closed union key
+    ...PAYMENT_STATES.map((value) => ({ value, label: t(PAYMENT_STATE_LABEL_KEYS[value]) })),
+  ];
+  const arabic = i18n.language.startsWith("ar");
+  const gradeOptions: SelectOption<string>[] = [
+    { value: "", label: t("finance.invoices.list.allGrades") },
+    ...grades.map((grade) => ({
+      value: grade.id,
+      label: (arabic && grade.name_ar) || grade.name,
+    })),
+  ];
+  const sectionOptions: SelectOption<string>[] = [
+    { value: "", label: t("finance.invoices.list.allSections") },
+    ...sectionsOfGrade.map((section) => ({
+      value: section.id,
+      label: (arabic && section.name_ar) || section.name,
+    })),
+  ];
+
+  async function buildExcel() {
+    const { items: invoices, truncated } = await collectCursorPages((cursor) =>
+      fetchInvoicesPage(filters, cursor, INVOICE_EXPORT_PAGE_SIZE),
+    );
+    return { rows: excelRows(invoiceExcelColumns(t, today), invoices), truncated };
+  }
 
   const columns: DataGridColumn<Invoice>[] = [
     {
@@ -115,6 +210,21 @@ export default function InvoiceListPage() {
       ),
     },
     {
+      id: "payment",
+      header: t("finance.invoices.list.payment"),
+      renderCell: (row) => {
+        const state = invoicePaymentState(row, today);
+        return state ? (
+          <span className="invoices-status-pill" data-tone={paymentStateTone(state)}>
+            {/* eslint-disable-next-line security/detect-object-injection -- a closed union key */}
+            {t(PAYMENT_STATE_LABEL_KEYS[state])}
+          </span>
+        ) : (
+          "—"
+        );
+      },
+    },
+    {
       id: "total",
       header: t("finance.common.total"),
       align: "end",
@@ -138,6 +248,12 @@ export default function InvoiceListPage() {
           <p>{t("finance.invoices.list.intro")}</p>
         </div>
         <div className="invoices-list__actions">
+          <ExcelExportButton
+            filenameBase="invoices"
+            sheetName={t("finance.invoices.list.title")}
+            build={buildExcel}
+            disabled={loading || items.length === 0}
+          />
           <Link to="/portal/finance/invoices/batches">
             <Button variant="secondary">{t("finance.invoices.list.batchHistory")}</Button>
           </Link>
@@ -151,7 +267,7 @@ export default function InvoiceListPage() {
         <Input
           id="invoices-search"
           type="search"
-          label={t("finance.common.searchByStudentOrInvoice")}
+          label={t("finance.invoices.list.searchLabel")}
           placeholder={t("finance.invoices.list.searchPlaceholder")}
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
@@ -161,6 +277,29 @@ export default function InvoiceListPage() {
           options={statusOptions}
           value={status}
           onChange={setStatus}
+        />
+        <Select
+          label={t("finance.invoices.list.paymentState")}
+          options={paymentStateOptions}
+          value={paymentState}
+          onChange={setPaymentState}
+        />
+        <Select
+          label={t("finance.invoices.list.grade")}
+          options={gradeOptions}
+          value={gradeLevelId}
+          onChange={(next) => {
+            setGradeLevelId(next);
+            setSectionId("");
+          }}
+          disabled={grades.length === 0}
+        />
+        <Select
+          label={t("finance.invoices.list.section")}
+          options={sectionOptions}
+          value={sectionId}
+          onChange={setSectionId}
+          disabled={sectionsOfGrade.length === 0}
         />
       </div>
       <div className="invoices-list__toolbar invoices-list__dates">

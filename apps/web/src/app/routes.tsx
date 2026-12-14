@@ -525,9 +525,9 @@ const FinanceDashboardPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/FinanceDashboardPage"),
 );
-const FinanceOverdueInstallmentsPage = lazyWithCatalogs(
+const OverdueFamiliesPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
-  () => import("../features/finance/FinanceOverdueInstallmentsPage"),
+  () => import("../features/finance/overdue/OverdueFamiliesPage"),
 );
 const FeeStructureBuilderPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
@@ -1489,7 +1489,7 @@ export const routes: RouteObject[] = [
             path: "finance/overdue",
             element: (
               <RequirePermission permission={PERMISSIONS.REPORT_VIEW_FINANCIAL}>
-                <FinanceOverdueInstallmentsPage />
+                <OverdueFamiliesPage />
               </RequirePermission>
             ),
           },

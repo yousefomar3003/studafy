@@ -1,9 +1,11 @@
-import type { FinanceReportResponse, ReportColumn } from "../queries";
+import type { XlsxCell } from "../../../lib/xlsx-write";
+import type { FinancePartyLabel, FinanceReportResponse, ReportColumn } from "../queries";
+import type { ReactNode } from "react";
 
 /**
  * Generic "render every column ERPNext sent back" support for the report center's preview grid.
  * `finance/queries.ts` only exports narrow, report-specific extractors (`agingBuckets`,
- * `overdueInstallments`, …) for the dashboard tiles — this is the report center's own generic
+ * `reportSummaryCards`, …) for the dashboard tiles — this is the report center's own generic
  * counterpart, kept feature-local rather than added to that shared file for the same "each feature
  * folder owns its own data-fetching file" reason `StudentPickerField`'s doc comment gives.
  */
@@ -70,4 +72,112 @@ export function columnAlign(column: ReportColumn): "end" | "start" {
     column.fieldtype === "Float"
     ? "end"
     : "start";
+}
+
+// ---------------------------------------------------------------------------
+// Display columns: ERPNext's own, plus the student, family and class behind each Customer
+// ---------------------------------------------------------------------------
+
+/** One column as the preview grid and the Excel download both show it. */
+export interface ReportDisplayColumn {
+  id: string;
+  header: string;
+  align: "start" | "end";
+  /** The grid's text for a row (an em dash when empty). */
+  display: (rowIndex: number) => ReactNode;
+  /** The spreadsheet's cell for a row: a number for an amount, else text. */
+  excel: (rowIndex: number) => XlsxCell;
+}
+
+const NUMERIC_FIELDTYPES = new Set(["Currency", "Int", "Float", "Percent"]);
+
+/**
+ * Every column ERPNext sent, in its order; on a report that names its Customers (`party_labels`,
+ * the aging report), the student, family and class follow the Customer column, since ERPNext knows
+ * a student only by admission number. `headers` gives those three columns' translated headers.
+ */
+export function reportDisplayColumns(
+  report: FinanceReportResponse,
+  headers: {
+    columnFallback: (number: number) => string;
+    student: string;
+    family: string;
+    className: string;
+  },
+  renderLink?: (label: FinancePartyLabel, kind: "student" | "family") => ReactNode,
+): ReportDisplayColumn[] {
+  const columns = reportColumns(report);
+  const result: ReportDisplayColumn[] = [];
+  columns.forEach((column, columnIndex) => {
+    result.push({
+      id: column.fieldname ?? `col-${columnIndex}`,
+      header: column.label ?? column.fieldname ?? headers.columnFallback(columnIndex + 1),
+      align: columnAlign(column),
+      display: (rowIndex) => cellDisplay(report, rowIndex, column, columnIndex),
+      excel: (rowIndex) => {
+        // eslint-disable-next-line security/detect-object-injection -- `rowIndex` iterates this report's own `rows`
+        const raw = rawCellValue(report.rows[rowIndex], column, columnIndex);
+        if (raw === null || raw === undefined) return "";
+        if (column.fieldtype && NUMERIC_FIELDTYPES.has(column.fieldtype)) {
+          const number = typeof raw === "number" ? raw : Number(raw);
+          if (Number.isFinite(number)) return number;
+        }
+        return typeof raw === "object" ? JSON.stringify(raw) : String(raw);
+      },
+    });
+
+    if (column.fieldname !== "party" || !report.party_labels) return;
+    const labels = report.party_labels;
+    const labelFor = (rowIndex: number): FinancePartyLabel | undefined => {
+      // eslint-disable-next-line security/detect-object-injection -- `rowIndex` iterates this report's own `rows`
+      const party = rawCellValue(report.rows[rowIndex], column, columnIndex);
+      // eslint-disable-next-line security/detect-object-injection -- keyed by this report's own Customer names
+      return typeof party === "string" ? labels[party] : undefined;
+    };
+    result.push(
+      {
+        id: "studafy-student",
+        header: headers.student,
+        align: "start",
+        display: (rowIndex) => {
+          const label = labelFor(rowIndex);
+          if (!label) return "—";
+          return renderLink ? renderLink(label, "student") : label.student_name;
+        },
+        excel: (rowIndex) => labelFor(rowIndex)?.student_name ?? "",
+      },
+      {
+        id: "studafy-family",
+        header: headers.family,
+        align: "start",
+        display: (rowIndex) => {
+          const label = labelFor(rowIndex);
+          if (!label?.family_id) return "—";
+          return renderLink ? renderLink(label, "family") : (label.family_name ?? "—");
+        },
+        excel: (rowIndex) => labelFor(rowIndex)?.family_name ?? "",
+      },
+      {
+        id: "studafy-class",
+        header: headers.className,
+        align: "start",
+        display: (rowIndex) => labelFor(rowIndex)?.class_label ?? "—",
+        excel: (rowIndex) => labelFor(rowIndex)?.class_label ?? "",
+      },
+    );
+  });
+  return result;
+}
+
+/** The report as spreadsheet rows: the header, then one row per report row. */
+export function reportExcelRows(
+  columns: readonly ReportDisplayColumn[],
+  rowCount: number,
+): XlsxCell[][] {
+  return [
+    columns.map((column) => column.header),
+    ...Array.from({ length: rowCount }, (_, rowIndex) =>
+      columns.map((column) => column.excel(rowIndex)),
+    ),
+  ];
 }

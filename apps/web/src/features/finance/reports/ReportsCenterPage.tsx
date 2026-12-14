@@ -7,6 +7,7 @@ import CollectionsByMethodReportPanel from "./CollectionsByMethodReportPanel";
 import CollectionsVsDueReportPanel from "./CollectionsVsDueReportPanel";
 import FamilyStatementReportPanel from "./FamilyStatementReportPanel";
 import GeneralLedgerReportPanel from "./GeneralLedgerReportPanel";
+import OutstandingByClassReportPanel from "./OutstandingByClassReportPanel";
 
 import "./reports.css";
 
@@ -15,7 +16,8 @@ import "./reports.css";
  * the report endpoints themselves require (see `apps/api/src/modules/finance/reports/routes.ts`).
  * One tab per ERPNext-backed report the gateway serves (see
  * `docs/modules/finance-reports-definitions.md`): aging, collections vs due, general ledger, and
- * family statement. `joinvoice_export` is deliberately not here — it's a per-invoice compliance
+ * family statement; plus two read from Studafy's own records: collections by method and what is
+ * outstanding per grade and section. `joinvoice_export` is deliberately not here — it's a per-invoice compliance
  * artifact with its own flow, not a report a finance user browses.
  *
  * Each tab owns its own filters, preview run, and download independently — switching tabs never
@@ -38,6 +40,9 @@ export default function ReportsCenterPage() {
           <Tabs.Tab value="collections_by_method">
             {t("financeReports.reports.center.tabs.collectionsByMethod")}
           </Tabs.Tab>
+          <Tabs.Tab value="outstanding_by_class">
+            {t("financeReports.reports.center.tabs.outstandingByClass")}
+          </Tabs.Tab>
           <Tabs.Tab value="general_ledger">
             {t("financeReports.reports.center.tabs.generalLedger")}
           </Tabs.Tab>
@@ -54,6 +59,9 @@ export default function ReportsCenterPage() {
         </Tabs.Panel>
         <Tabs.Panel value="collections_by_method">
           <CollectionsByMethodReportPanel />
+        </Tabs.Panel>
+        <Tabs.Panel value="outstanding_by_class">
+          <OutstandingByClassReportPanel />
         </Tabs.Panel>
         <Tabs.Panel value="general_ledger">
           <GeneralLedgerReportPanel />

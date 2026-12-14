@@ -1,3 +1,4 @@
+import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
@@ -50,8 +51,8 @@ mock.module("../../lib/api", () => ({ api: { GET: getMock } }));
 
 const loadFinanceDashboardPage = async (): Promise<ComponentType> =>
   (await import("./FinanceDashboardPage")).default;
-const loadFinanceOverdueInstallmentsPage = async (): Promise<ComponentType> =>
-  (await import("./FinanceOverdueInstallmentsPage")).default;
+const loadOverdueFamiliesPage = async (): Promise<ComponentType> =>
+  (await import("./overdue/OverdueFamiliesPage")).default;
 
 function fakeJwt(payload: unknown): string {
   const segment = (value: unknown) =>
@@ -75,11 +76,13 @@ async function renderInPortal(Page: ComponentType) {
   return render(
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <main>
-            <Page />
-          </main>
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter>
+            <main>
+              <Page />
+            </main>
+          </MemoryRouter>
+        </ToastProvider>
       </QueryClientProvider>
     </AuthProvider>,
   );
@@ -111,16 +114,16 @@ describe("finance dashboard accessibility", () => {
     await expectNoA11yViolations(container);
   });
 
-  test("overdue installments drill-through page", async () => {
+  test("overdue families drill-through page", async () => {
     getMock.mockImplementation((path: string) => {
-      if (path === "/api/finance/reports/collections-vs-due") {
-        return Promise.resolve({ data: emptyCollectionsVsDueReport() });
+      if (path === "/api/finance/families") {
+        return Promise.resolve({ data: { families: [], total: 0 } });
       }
       return Promise.resolve({ data: undefined });
     });
 
-    const { container } = await renderInPortal(await loadFinanceOverdueInstallmentsPage());
-    await screen.findByRole("heading", { name: "Overdue installments" });
+    const { container } = await renderInPortal(await loadOverdueFamiliesPage());
+    await screen.findByRole("heading", { name: "Overdue fees" });
 
     await expectNoA11yViolations(container);
   });

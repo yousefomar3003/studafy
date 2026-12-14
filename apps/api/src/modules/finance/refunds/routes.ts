@@ -9,7 +9,9 @@ import { requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 import { refundReceiptUrlFor } from "../receipts/url";
+import { withStudentIdentityTx } from "../students/service";
 
+import { refundLabels, refundSearchStudentIds } from "./labels";
 import {
   approveRefundBodySchema,
   correctionInvoiceParamSchema,
@@ -105,8 +107,9 @@ const listRouteDef = createRoute({
   operationId: "listRefunds",
   summary: "List refund requests",
   description:
-    "Paginated refund requests for the caller's school from the local read model. " +
-    "Filter by student or status.",
+    "Paginated refund requests for the caller's school from the local read model, newest first, " +
+    "each with its student, family, requester and approver by name. Filter by student, status or " +
+    "kind, or search by invoice number, student, family or guardian phone.",
   security: [{ bearerAuth: [] }],
   request: { query: refundQuerySchema },
   responses: standardResponses(
@@ -317,11 +320,38 @@ export function refundRoutes(
     const auth = requireAuth(c);
     const query = c.req.valid("query");
 
+    // Finance's role cannot read students or other staff, so the names come from the identity
+    // transaction; the refund rows themselves stay under the caller's own.
+    const searchStudentIds = query.search
+      ? await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+          refundSearchStudentIds(tx, auth.schoolId, query.search!),
+        )
+      : undefined;
     const { rows, total } = await withTenantTx(database, tenantFrom(c), (tx) =>
-      listRefunds(tx, auth.schoolId, query),
+      listRefunds(tx, auth.schoolId, { ...query, search_student_ids: searchStudentIds }),
+    );
+    const labels = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      refundLabels(tx, auth.schoolId, rows),
     );
 
-    return c.json({ refunds: rows.map(toRefundResponse), total }, 200);
+    return c.json(
+      {
+        refunds: rows.map((row) => ({
+          ...toRefundResponse(row),
+          ...(labels.get(row.id) ?? {
+            student_name: null,
+            admission_number: null,
+            family_id: null,
+            family_name: null,
+            invoice_id: null,
+            maker_name: null,
+            checker_name: null,
+          }),
+        })),
+        total,
+      },
+      200,
+    );
   });
 
   // --- Get refund by id ---

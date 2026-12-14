@@ -74,32 +74,61 @@
     }
   },
   "overdue": {
-    "title": "Overdue installments",
-    "intro": "Installments past due with a balance still owed, from the collections vs due report.",
-    "filteredTo": "Filtered to {{bucket}}.",
-    "clearFilter": "Clear filter",
+    "title": "Overdue fees",
+    "intro": "Families that owe money past its due date, from the invoices the school issued. Call the guardian or send a reminder; a family reminded in the last 24 hours is skipped.",
+    "caption": "Families with overdue fees",
+    "search": "Search",
+    "searchPlaceholder": "Family, child, guardian or phone",
+    "sort": {
+      "label": "Sort by",
+      "amount": "Largest overdue amount",
+      "age": "Longest overdue"
+    },
     "buckets": {
-      "range1": "0–30 days overdue",
+      "label": "Days overdue",
+      "all": "Any age",
+      "range1": "1–30 days overdue",
       "range2": "31–60 days overdue",
       "range3": "61–90 days overdue",
-      "range4": "90+ days overdue"
+      "range4": "More than 90 days overdue"
     },
     "columns": {
-      "party": "Party",
-      "reference": "Reference",
-      "dueDate": "Due date",
-      "outstanding": "Outstanding"
+      "family": "Family",
+      "children": "Children",
+      "admissionNumbers": "Student IDs",
+      "guardian": "Guardian",
+      "phone": "Phone",
+      "email": "Email",
+      "overdue": "Overdue",
+      "outstanding": "Outstanding",
+      "oldestDue": "Oldest due",
+      "daysOverdue": "Days overdue",
+      "lastReminder": "Last reminder",
+      "actions": "Actions"
     },
-    "loadError": "Unable to load the collections report.",
-    "missingColumns": "The collections report didn't include the columns this needs.",
-    "empty": "Nothing is overdue."
+    "dueAge_one": "{{date}} · {{count}} day",
+    "dueAge_other": "{{date}} · {{count}} days",
+    "remind": "Remind",
+    "remindFamily": "Send {{family}} an overdue reminder",
+    "remindedFamily": "{{family}} reminded",
+    "remindedRecently": "Reminded in the last 24 hours",
+    "remindSelected": "Remind selected ({{selected}})",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "loadError": "Overdue families could not be loaded.",
+    "empty": "Nothing is overdue.",
+    "noMatches": "No overdue family matches these filters."
+  },
+  "excelExport": {
+    "button": "Download Excel",
+    "error": "The Excel file could not be prepared. Try again.",
+    "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest."
   },
   "tiles": {
     "aging": {
       "title": "Aging buckets",
       "error": "Unable to load the accounts receivable aging report.",
       "empty": "No outstanding receivables to age.",
-      "viewOverdue": "View overdue installments →"
+      "viewOverdue": "View overdue families →"
     },
     "collections": {
       "title": "Collections vs due this term",
@@ -110,13 +139,12 @@
       "outstanding": "Outstanding receivables"
     },
     "overdue": {
-      "title": "Overdue installments",
-      "error": "Unable to load overdue installments.",
-      "missingColumns": "The collections report didn’t include the columns this needs.",
+      "title": "Overdue families",
+      "error": "Unable to load overdue families.",
       "empty": "Nothing is overdue.",
-      "dueLine_one": "Due {{date}} · {{count}}d overdue",
-      "dueLine_other": "Due {{date}} · {{count}}d overdue",
-      "viewAll": "View all overdue installments →"
+      "dueLine_one": "Oldest due {{date}} · {{count}}d overdue",
+      "dueLine_other": "Oldest due {{date}} · {{count}}d overdue",
+      "viewAll": "View all overdue families →"
     },
     "payments": {
       "title": "Recent payments",
@@ -141,9 +169,9 @@
     },
     "list": {
       "title": "Invoices",
-      "intro": "Search by student or invoice number, and filter by status.",
+      "intro": "Search by invoice number, student, family or guardian phone, and filter by status, payment, grade or section.",
       "generate": "Generate invoices",
-      "searchPlaceholder": "Search by student or invoice number…",
+      "searchPlaceholder": "Invoice number, student, family or phone…",
       "invoiceNumber": "Invoice #",
       "caption": "Invoices",
       "loadError": "Unable to load invoices.",
@@ -152,7 +180,15 @@
       "issuedFrom": "Issued from",
       "issuedTo": "Issued to",
       "dueFrom": "Due from",
-      "dueTo": "Due to"
+      "dueTo": "Due to",
+      "searchLabel": "Search invoices",
+      "payment": "Payment",
+      "paymentState": "Payment status",
+      "allPaymentStates": "Any payment status",
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "section": "Section",
+      "allSections": "All sections"
     },
     "detail": {
       "loadError": "Couldn't load this invoice. Please try again.",
@@ -385,7 +421,7 @@
       "createdToast_other": "{{count}} installments created",
       "created_one": "{{count}} installment created.",
       "created_other": "{{count}} installments created.",
-      "viewOverdue": "View overdue installments"
+      "viewOverdue": "View overdue families"
     }
   },
   "expenses": {
@@ -484,11 +520,11 @@
     "stats": {
       "collections": "Collections",
       "thisTerm": "This term",
-      "overdueHint": "Past due with a balance owed"
+      "overdueHint": "Families owing money past its due date"
     },
     "summary": {
-      "overdue_one": "{{count}} installment is overdue",
-      "overdue_other": "{{count}} installments are overdue"
+      "overdue_one": "{{count}} family has overdue fees",
+      "overdue_other": "{{count}} families have overdue fees"
     }
   },
   "studentPicker": {

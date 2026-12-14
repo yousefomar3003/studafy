@@ -7,6 +7,7 @@ import { CodedHttpException } from "../../../coded-http-exception";
 import { tenantTxRunner, withTenantTx } from "../../../db/tenant-tx";
 import { ErpNextError } from "../../../erpnext/client";
 import { schoolToday } from "../../../lib/school-today";
+import { likeContains } from "../../../lib/sql/like";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 import { formatMinorUnits, fromMinorUnits, getCurrencyByCode, toMinorUnits } from "../currency";
 import { projectInvoiceEntry } from "../invoices/projection";
@@ -89,6 +90,10 @@ export interface ListRefundsParams {
   student_id?: string;
   status?: RefundStatus;
   kind?: RefundKind;
+  /** Matched against the invoice and credit note numbers. */
+  search?: string;
+  /** With `search`: students it names (see `refundSearchStudentIds`), matched as well. */
+  search_student_ids?: readonly string[];
   limit: number;
   offset: number;
 }
@@ -1780,20 +1785,28 @@ export async function listRefunds(
     : tx``;
   const statusFilter = params.status ? tx` AND rr.status = ${params.status}` : tx``;
   const kindFilter = params.kind ? tx` AND rr.kind = ${params.kind}` : tx``;
+  const searchFilter = params.search
+    ? tx` AND (
+        rr.erpnext_invoice_id ILIKE ${likeContains(params.search)}
+        OR coalesce(rr.erpnext_credit_note_id, '') ILIKE ${likeContains(params.search)}
+        OR rr.student_id = ANY(${[...(params.search_student_ids ?? [])]}::uuid[])
+      )`
+    : tx``;
+  const filters = tx`${studentFilter}${statusFilter}${kindFilter}${searchFilter}`;
 
   const [rows, [count]] = await Promise.all([
     tx<Record<string, unknown>[]>`
       SELECT ${tx.unsafe(REFUND_COLUMNS)}
       FROM app.refund_requests AS rr
       JOIN app.currencies AS c ON c.id = rr.currency_id
-      WHERE ${conditions}${studentFilter}${statusFilter}${kindFilter}
-      ORDER BY rr.created_at DESC
+      WHERE ${conditions}${filters}
+      ORDER BY rr.created_at DESC, rr.id DESC
       LIMIT ${params.limit} OFFSET ${params.offset}
     `,
     tx<{ total: number }[]>`
       SELECT count(*)::int AS total
       FROM app.refund_requests AS rr
-      WHERE ${conditions}${studentFilter}${statusFilter}${kindFilter}
+      WHERE ${conditions}${filters}
     `,
   ]);
 

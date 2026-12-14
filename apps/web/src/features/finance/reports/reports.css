@@ -205,3 +205,9 @@
   color: var(--color-muted-foreground);
   font-size: var(--font-size-sm);
 }
+
+.reports-panel__downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

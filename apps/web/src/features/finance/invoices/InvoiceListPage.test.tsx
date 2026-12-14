@@ -21,9 +21,28 @@ const INVOICE = {
   due_date: "2026-10-31",
 };
 
+const CLASS_OPTIONS = {
+  grades: [
+    {
+      id: "grade-1",
+      name: "Grade 1",
+      name_ar: "الصف الأول",
+      sections: [
+        { id: "section-a", name: "A", name_ar: "أ" },
+        { id: "section-b", name: "B", name_ar: "ب" },
+      ],
+    },
+  ],
+};
+
 const getMock = mock((path: string, _init?: unknown) =>
   Promise.resolve({
-    data: path === "/api/finance/invoices" ? { invoices: [INVOICE], next_cursor: null } : undefined,
+    data:
+      path === "/api/finance/invoices"
+        ? { invoices: [INVOICE], next_cursor: null }
+        : path === "/api/finance/class-options"
+          ? CLASS_OPTIONS
+          : undefined,
   }),
 );
 
@@ -62,5 +81,33 @@ describe("InvoiceListPage", () => {
     fireEvent.change(issuedFrom, { target: { value: "" } });
     await waitFor(() => expect(listQueries()).toHaveLength(before + 2));
     expect(listQueries().at(-1)?.issued_from).toBeUndefined();
+  });
+
+  test("filters by payment status, grade and section", async () => {
+    const Page = await loadPage();
+    await renderFinance(<Page />);
+    await screen.findByText("ACC-SINV-0001");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Payment status" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Overdue" }));
+    await waitFor(() => expect(listQueries().at(-1)).toMatchObject({ payment_state: "overdue" }));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Grade" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Grade 1" }));
+    await waitFor(() =>
+      expect(listQueries().at(-1)).toMatchObject({
+        payment_state: "overdue",
+        grade_level_id: "grade-1",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Section" }));
+    fireEvent.click(await screen.findByRole("option", { name: "B" }));
+    await waitFor(() =>
+      expect(listQueries().at(-1)).toMatchObject({
+        grade_level_id: "grade-1",
+        section_id: "section-b",
+      }),
+    );
   });
 });

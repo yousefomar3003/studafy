@@ -13,6 +13,16 @@ export type InvoiceBatchItemStatus = InvoiceBatchItem["status"];
 export type CreateInvoiceBatchBody = components["schemas"]["CreateInvoiceBatchBody"];
 export type InvoiceBatchPreflightBody = components["schemas"]["InvoiceBatchPreflightBody"];
 export type InvoiceBatchUnlinkedStudent = components["schemas"]["InvoiceBatchUnlinkedStudent"];
+/** The list's `payment_state` filter; drafts and cancelled invoices are in none of them. */
+export type InvoicePaymentState = "unpaid" | "partly_paid" | "paid" | "overdue";
+
+/** This school year's grades, each with its sections, restated with plain arrays. */
+export interface ClassOptionGrade {
+  id: string;
+  name: string;
+  name_ar: string | null;
+  sections: { id: string; name: string; name_ar: string | null }[];
+}
 /** Restated with a plain array; see `../families/queries.ts` on the generated `readonly` arrays. */
 export interface InvoiceBatchPreflight {
   total_count: number;
@@ -21,6 +31,8 @@ export interface InvoiceBatchPreflight {
 }
 
 const PAGE_SIZE = 20;
+/** The largest page the API serves; used when every page is fetched for a download. */
+export const INVOICE_EXPORT_PAGE_SIZE = 100;
 
 export interface InvoiceFilters {
   /** `""` means "every status" — left off the request rather than sent empty. */
@@ -33,6 +45,10 @@ export interface InvoiceFilters {
   issuedTo?: string;
   dueFrom?: string;
   dueTo?: string;
+  /** `""` or absent means every payment state (drafts and cancelled included). */
+  paymentState?: InvoicePaymentState | "";
+  gradeLevelId?: string;
+  sectionId?: string;
 }
 
 /**
@@ -43,11 +59,12 @@ export interface InvoiceFilters {
 export async function fetchInvoicesPage(
   filters: InvoiceFilters,
   cursor: string | undefined,
+  limit = PAGE_SIZE,
 ): Promise<CursorPage<Invoice>> {
   const { data } = await api.GET("/api/finance/invoices", {
     params: {
       query: {
-        limit: PAGE_SIZE,
+        limit,
         cursor,
         status: (filters.status || undefined) as "draft" | "submitted" | "cancelled" | undefined,
         search: filters.search || undefined,
@@ -55,6 +72,9 @@ export async function fetchInvoicesPage(
         issued_to: filters.issuedTo || undefined,
         due_from: filters.dueFrom || undefined,
         due_to: filters.dueTo || undefined,
+        payment_state: filters.paymentState || undefined,
+        grade_level_id: filters.gradeLevelId || undefined,
+        section_id: filters.sectionId || undefined,
       },
     },
   });
@@ -65,6 +85,14 @@ export async function fetchInvoicesPage(
     items: (data?.invoices ?? []) as Invoice[],
     nextCursor: data?.next_cursor ?? undefined,
   };
+}
+
+export const CLASS_OPTIONS_KEY = ["finance", "class-options"] as const;
+
+/** This school year's grades and sections, for the list's grade and section filters. */
+export async function fetchClassOptions(): Promise<ClassOptionGrade[]> {
+  const { data } = await api.GET("/api/finance/class-options");
+  return (data?.grades ?? []) as ClassOptionGrade[];
 }
 
 export function invoiceQueryKey(invoiceId: string) {

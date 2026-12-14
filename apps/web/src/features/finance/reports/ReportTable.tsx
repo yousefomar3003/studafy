@@ -1,9 +1,10 @@
 import { DataGrid } from "@studafy/ui";
+import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
 import { reportSummaryCards } from "../queries";
 
-import { cellDisplay, columnAlign, reportColumns } from "./erp-report";
+import { reportDisplayColumns } from "./erp-report";
 
 import type { FinanceReportResponse } from "../queries";
 import type { DataGridColumn } from "@studafy/ui";
@@ -71,15 +72,26 @@ export function ReportTable({
     );
   }
 
-  const columns = reportColumns(report);
-  const gridColumns: DataGridColumn<ReportRow>[] = columns.map((column, columnIndex) => ({
-    id: column.fieldname ?? `col-${columnIndex}`,
-    header:
-      column.label ??
-      column.fieldname ??
-      t("financeReports.reports.table.columnFallback", { number: columnIndex + 1 }),
-    align: columnAlign(column),
-    renderCell: (row) => cellDisplay(report, row.index, column, columnIndex),
+  const columns = reportDisplayColumns(
+    report,
+    {
+      columnFallback: (number) => t("financeReports.reports.table.columnFallback", { number }),
+      student: t("financeReports.reports.table.student"),
+      family: t("financeReports.reports.table.family"),
+      className: t("financeReports.reports.table.class"),
+    },
+    (label, kind) =>
+      kind === "student" ? (
+        <Link to={`/portal/finance/students/${label.student_id}`}>{label.student_name}</Link>
+      ) : (
+        <Link to={`/portal/finance/families/${label.family_id}`}>{label.family_name}</Link>
+      ),
+  );
+  const gridColumns: DataGridColumn<ReportRow>[] = columns.map((column) => ({
+    id: column.id,
+    header: column.header,
+    align: column.align,
+    renderCell: (row) => column.display(row.index),
   }));
   const rows: ReportRow[] = report.rows.map((_, index) => ({ id: String(index), index }));
   const summary = reportSummaryCards(report);

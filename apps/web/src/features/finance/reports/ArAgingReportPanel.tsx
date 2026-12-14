@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { reportSheet } from "./excel";
 import { ExportPanel } from "./ExportPanel";
 import { REPORT_TYPE_DESCRIPTION_KEYS, REPORT_TYPE_LABEL_KEYS } from "./labels";
 import { fetchArAgingReport } from "./queries";
@@ -71,6 +72,10 @@ export default function ArAgingReportPanel() {
 
         <ExportPanel
           reportLabel={reportLabel}
+          excel={{
+            filenameBase: "ar-aging",
+            sheets: () => (query.data ? [reportSheet(query.data, reportLabel, t)] : null),
+          }}
           buildRequest={(fileFormat) => ({
             report_type: "ar_aging",
             file_format: fileFormat,

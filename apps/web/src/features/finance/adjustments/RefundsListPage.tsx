@@ -1,6 +1,6 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Select, useToast } from "@studafy/ui";
+import { Button, DataGrid, Input, Select, useToast } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -24,7 +24,7 @@ import { RejectRefundModal } from "./RejectRefundModal";
 import "./adjustments.css";
 
 import type { AuditTrailTarget } from "./AuditTrailModal";
-import type { Refund, RefundFilters, RefundKind, RefundStatus } from "./queries";
+import type { RefundFilters, RefundKind, RefundListItem, RefundStatus } from "./queries";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
 
 function apiErrorMessage(error: unknown, fallback: string): string {
@@ -39,7 +39,9 @@ function apiErrorMessage(error: unknown, fallback: string): string {
  * rejecting a pending refund (the checker step) requires `billing:refund` — deliberately stricter
  * than `billing:update`, which only the maker step needs (see `refunds/routes.ts`) — so FINANCE-role
  * users can see this list without being able to act on it; the row actions reflect that instead of
- * offering a control that would always 403.
+ * offering a control that would always 403. Each row names the student, family, who asked for it
+ * and who approved or rejected it; search finds a refund by invoice or credit note number, student,
+ * family or guardian phone.
  */
 export default function RefundsListPage() {
   const { t } = useTranslation();
@@ -54,9 +56,11 @@ export default function RefundsListPage() {
 
   const [status, setStatus] = useState<RefundStatus | "">("");
   const [kind, setKind] = useState<RefundKind | "">("");
+  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [offset, setOffset] = useState(0);
-  const [approveTarget, setApproveTarget] = useState<Refund | null>(null);
-  const [rejectTarget, setRejectTarget] = useState<Refund | null>(null);
+  const [approveTarget, setApproveTarget] = useState<RefundListItem | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<RefundListItem | null>(null);
   const [auditTarget, setAuditTarget] = useState<AuditTrailTarget | null>(null);
 
   const statusOptions: SelectOption<RefundStatus | "">[] = [
@@ -73,9 +77,9 @@ export default function RefundsListPage() {
     ),
   ];
 
-  const filters: RefundFilters = { status, kind };
+  const filters: RefundFilters = { status, kind, search };
   const listQuery = useQuery({
-    queryKey: ["finance", "adjustments", "refunds", "list", status, kind, offset],
+    queryKey: ["finance", "adjustments", "refunds", "list", status, kind, search, offset],
     queryFn: () => fetchRefundsPage(filters, offset),
   });
 
@@ -94,6 +98,12 @@ export default function RefundsListPage() {
     setOffset(0);
   }
 
+  function changeSearch(next: string) {
+    if (next === search) return;
+    setSearch(next);
+    setOffset(0);
+  }
+
   function invalidateList() {
     void queryClient.invalidateQueries({ queryKey: ["finance", "adjustments", "refunds"] });
   }
@@ -109,7 +119,7 @@ export default function RefundsListPage() {
     });
   }
 
-  const columns: DataGridColumn<Refund>[] = [
+  const columns: DataGridColumn<RefundListItem>[] = [
     {
       id: "created_at",
       header: t("financeReports.adjustments.common.created"),
@@ -125,9 +135,33 @@ export default function RefundsListPage() {
       renderCell: (row) => t(REFUND_KIND_LABEL_KEYS[row.kind]),
     },
     {
+      id: "student",
+      header: t("financeReports.adjustments.common.student"),
+      renderCell: (row) => (
+        <Link to={`/portal/finance/students/${row.student_id}`}>
+          {row.student_name ?? row.admission_number ?? "—"}
+        </Link>
+      ),
+    },
+    {
+      id: "family",
+      header: t("financeReports.adjustments.common.family"),
+      renderCell: (row) =>
+        row.family_id ? (
+          <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
+        ) : (
+          "—"
+        ),
+    },
+    {
       id: "invoice",
       header: t("financeReports.adjustments.common.invoice"),
-      renderCell: (row) => row.erpnext_invoice_id,
+      renderCell: (row) =>
+        row.invoice_id ? (
+          <Link to={`/portal/finance/invoices/${row.invoice_id}`}>{row.erpnext_invoice_id}</Link>
+        ) : (
+          row.erpnext_invoice_id
+        ),
     },
     {
       id: "amount",
@@ -148,6 +182,24 @@ export default function RefundsListPage() {
           {t(REFUND_STATUS_LABEL_KEYS[row.status])}
         </span>
       ),
+    },
+    {
+      id: "requested_by",
+      header: t("financeReports.adjustments.refunds.requestedBy"),
+      renderCell: (row) => row.maker_name ?? "—",
+    },
+    {
+      id: "decided_by",
+      header: t("financeReports.adjustments.refunds.decidedBy"),
+      renderCell: (row) =>
+        row.checker_name
+          ? t(
+              row.status === "rejected"
+                ? "financeReports.adjustments.refunds.rejectedBy"
+                : "financeReports.adjustments.refunds.approvedBy",
+              { name: row.checker_name },
+            )
+          : "—",
     },
     {
       id: "actions",
@@ -218,7 +270,22 @@ export default function RefundsListPage() {
         </Link>
       </div>
 
-      <div className="adjustments-list__toolbar">
+      <form
+        className="adjustments-list__toolbar"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          changeSearch(searchInput);
+        }}
+      >
+        <Input
+          label={t("financeReports.adjustments.refunds.search")}
+          type="search"
+          value={searchInput}
+          placeholder={t("financeReports.adjustments.refunds.searchPlaceholder")}
+          onChange={(event) => setSearchInput(event.target.value)}
+          onBlur={() => changeSearch(searchInput)}
+        />
         <Select
           label={t("financeReports.adjustments.common.status")}
           options={statusOptions}
@@ -231,7 +298,7 @@ export default function RefundsListPage() {
           value={kind}
           onChange={changeKind}
         />
-      </div>
+      </form>
 
       <DataGrid
         caption={t("financeReports.adjustments.refunds.caption")}
@@ -243,7 +310,9 @@ export default function RefundsListPage() {
         empty={
           listQuery.isError
             ? t("financeReports.adjustments.refunds.loadError")
-            : t("financeReports.adjustments.refunds.empty")
+            : search
+              ? t("financeReports.adjustments.refunds.noMatches")
+              : t("financeReports.adjustments.refunds.empty")
         }
       />
 
@@ -283,6 +352,10 @@ export default function RefundsListPage() {
       >
         {approveTarget ? (
           <dl className="adjustments-effect">
+            <div>
+              <dt>{t("financeReports.adjustments.common.student")}</dt>
+              <dd>{approveTarget.student_name ?? approveTarget.admission_number ?? "—"}</dd>
+            </div>
             <div>
               <dt>{t("financeReports.adjustments.common.invoice")}</dt>
               <dd>{approveTarget.erpnext_invoice_id}</dd>
