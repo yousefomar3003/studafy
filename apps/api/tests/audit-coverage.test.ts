@@ -442,6 +442,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/finance/expenses/{expenseId}",
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
+  "POST /api/finance/expenses/{expenseId}/submit",
   "POST /api/finance/reports/export",
   // Audit explorer (ST-046x). Queues the async CSV export; auditAction("insert",
   // "audit_export_jobs") declares the intent, and like the finance/attendance export routes the
@@ -472,9 +473,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "DELETE /api/messaging/conversations/{conversationId}/block",
   "POST /api/messaging/conversations/{conversationId}/reports",
   "PATCH /api/messaging/reports/{reportId}",
-  // Fee schedule generation (ST-122). Per-student installments derived from a fee structure.
-  // Audit row written by auditAction middleware in installments/routes.ts.
-  "POST /api/finance/fee-schedules/generate",
+  // Publishing a fee structure: auditAction declares the update in fee-structures/routes.ts and
+  // publishFeeStructure writes the status change.
+  "POST /api/finance/fee-structures/{feeStructureId}/publish",
   // Daily finance reconciliation (ST-122). Internal API-key-authenticated job that logs each run
   // to finance_reconciliation_logs. Audit row written by auditAction middleware in
   // finance/jobs/reconciliation.routes.ts.

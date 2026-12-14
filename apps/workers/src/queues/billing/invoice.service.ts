@@ -1,7 +1,10 @@
 import {
   loadSiblingDiscountRule,
   loadSiblingStandings,
+  minorToDecimal,
+  projectInvoiceInstalments,
   siblingPercentageFor,
+  splitMinorEvenly,
 } from "@studafy/billing";
 import { ERROR_CODES } from "@studafy/constants";
 import { v5 as uuidv5 } from "uuid";
@@ -18,6 +21,7 @@ import {
   markStudentAiPortionsInvoiced,
   studentAiInvoiceItems,
 } from "./student-ai-line";
+import { ensureStudentCustomer, loadStudentCustomerIdentity } from "./student-customer";
 
 import type { GenerateBatchInvoicesJobData, GenerateInvoiceJobData } from "./schemas";
 import type { JSONValue, Sql, TransactionSql } from "postgres";
@@ -117,6 +121,7 @@ interface ErpNextSalesInvoiceDoc {
   name?: string;
   customer?: string;
   grand_total?: number;
+  rounded_total?: number;
   total?: number;
   outstanding_amount?: number;
   currency?: string;
@@ -125,26 +130,32 @@ interface ErpNextSalesInvoiceDoc {
   docstatus?: number;
   custom_school_id?: string;
   items?: Record<string, unknown>[];
+  payment_schedule?: { idx?: number; due_date?: string; payment_amount?: number }[];
 }
 
-async function buildStudentCustomerId(
-  tx: TransactionSql,
-  schoolId: string,
-  studentId: string,
-): Promise<string> {
-  const [student] = await tx<{ admission_number: string }[]>`
-    SELECT s.admission_number
-    FROM app.students s
-    WHERE s.id = ${studentId}::uuid AND s.school_id = ${schoolId}::uuid
-  `;
-  if (!student) {
-    throw new CodedError(
-      404,
-      ERROR_CODES.INVOICE_STUDENT_NOT_FOUND,
-      `Student ${studentId} not found`,
-    );
-  }
-  return student.admission_number;
+/** A plan's due dates, ascending and each once. Empty when the invoice is not on a plan. */
+export function planDueDates(dueDates: readonly string[] | undefined): string[] {
+  return [...new Set((dueDates ?? []).map((date) => date.trim()).filter(Boolean))].sort();
+}
+
+/**
+ * The payment schedule for a plan: one row per due date, the invoice's total split evenly in minor
+ * units so the rows sum to it exactly (ERPNext refuses a schedule that does not). Amounts only, no
+ * `invoice_portion`: ERPNext would recompute each amount from a percentage and round it, and the
+ * rounded rows no longer sum to the total.
+ */
+export function planPaymentSchedule(
+  doc: ErpNextSalesInvoiceDoc,
+  dueDates: readonly string[],
+  minorUnit: number,
+): { due_date: string; payment_amount: number }[] {
+  const rounded = toMinorUnits(Number(doc.rounded_total ?? 0), minorUnit);
+  const total = rounded > 0n ? rounded : toMinorUnits(Number(doc.grand_total ?? 0), minorUnit);
+  const parts = splitMinorEvenly(total, dueDates.length);
+  return dueDates.map((due_date, index) => ({
+    due_date,
+    payment_amount: minorToDecimal(parts[index]!, minorUnit),
+  }));
 }
 
 class CodedError extends Error {
@@ -363,12 +374,14 @@ export async function generateInvoice(
 
   const [feeStructure] = await tx<
     {
+      id: string;
       program_erpnext_name: string | null;
       currency_id: string;
       erpnext_payload: Record<string, unknown>;
     }[]
   >`
-    SELECT fsc.program_erpnext_name,
+    SELECT fsc.id,
+           fsc.program_erpnext_name,
            c.code AS currency_id,
            fsc.erpnext_payload
     FROM app.fee_structure_cache fsc
@@ -387,10 +400,16 @@ export async function generateInvoice(
 
   const currencyCode = feeStructure.currency_id;
   const feePayload = feeStructure.erpnext_payload as Record<string, unknown>;
-  const rawComponents = feePayload.components as FeeStructureComponent[] | undefined;
-  const components = rawComponents ?? [];
+  // ERPNext's own field is `fees_category`; `fee_category` is how Studafy's request named it.
+  const rawComponents = (feePayload.components ?? []) as (FeeStructureComponent & {
+    fees_category?: string;
+  })[];
+  const components: FeeStructureComponent[] = rawComponents
+    .map((c) => ({ ...c, fee_category: c.fee_category ?? c.fees_category ?? "" }))
+    .filter((c) => c.fee_category !== "");
 
-  const customerId = await buildStudentCustomerId(tx, schoolId, params.studentId);
+  const student = await loadStudentCustomerIdentity(tx, schoolId, params.studentId);
+  const plan = planDueDates(params.dueDates);
 
   const items: SalesInvoiceItem[] = components.map((c) => ({
     item_code: c.fee_category,
@@ -400,11 +419,14 @@ export async function generateInvoice(
   }));
 
   const payload: Record<string, unknown> & { items: SalesInvoiceItem[] } = {
-    customer: customerId,
+    customer: student.admissionNumber,
     currency: currencyCode,
     items,
     // The school's own date (QA-044): an invoice raised at 01:00 in Riyadh is that day's.
     posting_date: await schoolToday(tx),
+    // Fees are billed to the fils: ERPNext's default would round 1250.500 JOD to 1251 (or 1250) and
+    // bill the parent a different amount than the fee structure says.
+    disable_rounded_total: 1,
     custom_school_id: schoolId,
     [INVOICE_IDEMPOTENCY_FIELD]: idempotencyKey,
   };
@@ -417,8 +439,8 @@ export async function generateInvoice(
   const scholarships = await approvedScholarships(tx, schoolId, params.studentId);
   const sibling = await siblingDiscount(tx, schoolId, params.studentId);
   if (sibling) scholarships.push(sibling);
+  const currency = await getCurrencyRef(tx, currencyCode);
   if (scholarships.length > 0) {
-    const currency = await getCurrencyRef(tx, currencyCode);
     const discountMinor = scholarshipDiscountMinor(
       components.map((c) => ({
         fee_category: c.fee_category,
@@ -432,8 +454,10 @@ export async function generateInvoice(
       payload.discount_amount = Number(discountMinor) / 10 ** currency.minorUnit;
     }
   }
-  if (params.dueDate) {
-    payload.due_date = params.dueDate;
+  // A plan's invoice is due on its last instalment; ERPNext sets the same from the schedule.
+  const dueDate = plan.at(-1) ?? params.dueDate;
+  if (dueDate) {
+    payload.due_date = dueDate;
   }
   // The student's Student AI portions due by this invoice (000238): their own lines, added after
   // the discounts above were computed on the structure's components, so no discount reduces them.
@@ -442,7 +466,7 @@ export async function generateInvoice(
       tx,
       schoolId,
       params.studentId,
-      params.dueDate ?? (payload.posting_date as string),
+      dueDate ?? (payload.posting_date as string),
     ),
     currencyCode,
   );
@@ -452,30 +476,50 @@ export async function generateInvoice(
   }
   applySalesTax(payload, await salesTaxSettings(tx, schoolId));
 
+  // An invoice only counts once it is submitted: drafts are left out of balances, cannot be paid,
+  // and never fire the webhook that projects them and tells the parents. One without a plan is
+  // inserted submitted. A plan's schedule is split from ERPNext's own total (discounts and tax
+  // included), so its invoice is inserted as a draft first and submitted with the schedule.
+  const submit = async (draft: ErpNextSalesInvoiceDoc): Promise<ErpNextSalesInvoiceDoc> => {
+    if (draft.docstatus !== 0 || !draft.name) return draft;
+    const body: Record<string, unknown> = { docstatus: 1 };
+    if (plan.length > 0) {
+      body.payment_schedule = planPaymentSchedule(draft, plan, currency.minorUnit);
+    }
+    const response = await client.put<{ data: ErpNextSalesInvoiceDoc }>(
+      `${SALES_INVOICE_PATH}/${encodeURIComponent(draft.name)}`,
+      body,
+    );
+    return response.data.data;
+  };
+
   // Claim-check against ERPNext itself (QA-022): an earlier attempt may have created the invoice
   // and then lost the answer (timeout, proxy 502) or its transaction (killed before COMMIT). Adopt
-  // that invoice instead of POSTing a second one. If ERPNext cannot be asked, nothing is sent; the
-  // job fails and its retry asks again.
+  // that invoice instead of POSTing a second one -- submitting it if that attempt stopped at the
+  // draft. If ERPNext cannot be asked, nothing is sent; the job fails and its retry asks again.
   let doc: ErpNextSalesInvoiceDoc;
   let status: SingleInvoiceResult["status"] = "created";
   try {
     const earlier = await findInvoiceByKey(client, idempotencyKey);
     if (earlier) {
-      doc = earlier;
+      doc = await submit(earlier);
       status = "already_exists";
     } else {
+      // One student's Customer is created once even when two of their invoices are raised at once.
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`erpnext-customer:${schoolId}:${params.studentId}`}, 0))`;
+      await ensureStudentCustomer(client, student);
       try {
-        const response = await client.post<{ data: ErpNextSalesInvoiceDoc }>(
-          SALES_INVOICE_PATH,
-          payload,
-        );
-        doc = response.data.data;
+        const response = await client.post<{ data: ErpNextSalesInvoiceDoc }>(SALES_INVOICE_PATH, {
+          ...payload,
+          docstatus: plan.length > 0 ? 0 : 1,
+        });
+        doc = await submit(response.data.data);
       } catch (error) {
         // The unique key field refused a duplicate: someone else's attempt got there first.
         const raced = error instanceof ErpNextError && error.status === 409;
         const adopted = raced ? await findInvoiceByKey(client, idempotencyKey) : null;
         if (!adopted) throw error;
-        doc = adopted;
+        doc = await submit(adopted);
         status = "already_exists";
       }
     }
@@ -490,6 +534,16 @@ export async function generateInvoice(
     studentId: params.studentId,
     currencyCode,
     idempotencyKey,
+  });
+  // The plan's instalments, for the overdue list, the family view and Student AI's due dates. The
+  // invoice webhook and every later re-read of the invoice re-project them (apps/api).
+  await projectInvoiceInstalments(tx, schoolId, {
+    invoice: doc,
+    studentId: params.studentId,
+    currencyId: currency.id,
+    minorUnit: currency.minorUnit,
+    feeStructureId: feeStructure.id,
+    force: plan.length > 0,
   });
   if (studentAi) {
     await markStudentAiPortionsInvoiced(tx, schoolId, studentAi.portionIds, row.erpnext_docname);
@@ -687,6 +741,7 @@ async function generateAndRecord(
           idempotencyKey,
           periodTitle: params.periodTitle,
           dueDate: params.dueDate,
+          dueDates: params.dueDates,
         },
         envBaseUrl,
         envApiKey,

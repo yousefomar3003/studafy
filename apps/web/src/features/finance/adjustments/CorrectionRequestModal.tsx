@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Modal, useToast } from "@studafy/ui";
+import { Button, Modal, Radio, RadioGroup, useToast } from "@studafy/ui";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
@@ -17,6 +17,8 @@ export interface CorrectionRequestModalProps {
   targetId: string | null;
   /** What is being corrected, for the description: an invoice or payment number and amount. */
   summary: string;
+  /** A cheque payment's reversal can say the cheque bounced rather than that it was a mistake. */
+  allowBouncedCheque?: boolean;
   onClose: () => void;
   onRequested: (request: Refund) => void;
 }
@@ -39,6 +41,7 @@ export function CorrectionRequestModal({
   kind,
   targetId,
   summary,
+  allowBouncedCheque = false,
   onClose,
   onRequested,
 }: CorrectionRequestModalProps) {
@@ -48,6 +51,9 @@ export function CorrectionRequestModal({
   const reversal = useRequestPaymentReversal();
   const mutation = kind === "invoice_cancellation" ? cancellation : reversal;
   const [reason, setReason] = useState("");
+  const [reasonCode, setReasonCode] = useState<"error_correction" | "bounced_cheque">(
+    "error_correction",
+  );
   const [touched, setTouched] = useState(false);
   const reasonId = useId();
   const errorId = `${reasonId}-error`;
@@ -60,7 +66,11 @@ export function CorrectionRequestModal({
     setTouched(true);
     if (trimmed === "" || !targetId) return;
     mutation.mutate(
-      { id: targetId, reasonNotes: trimmed },
+      {
+        id: targetId,
+        reasonNotes: trimmed,
+        ...(allowBouncedCheque ? { reasonCode } : {}),
+      },
       {
         onSuccess: (request) => {
           show({ variant: "success", title: t(`${base}.requestedToast`) });
@@ -85,6 +95,23 @@ export function CorrectionRequestModal({
     >
       <form onSubmit={handleSubmit} noValidate>
         <Modal.Body>
+          {allowBouncedCheque ? (
+            <RadioGroup
+              label={t("financeReports.adjustments.corrections.reversalReason")}
+              name="reversal-reason"
+              value={reasonCode}
+              onChange={(value) => setReasonCode(value as "error_correction" | "bounced_cheque")}
+            >
+              <Radio
+                value="error_correction"
+                label={t("financeReports.adjustments.corrections.reversalMistake")}
+              />
+              <Radio
+                value="bounced_cheque"
+                label={t("financeReports.adjustments.corrections.reversalBounced")}
+              />
+            </RadioGroup>
+          ) : null}
           <div className="sf-field">
             <label className="sf-field__label" htmlFor={reasonId}>
               {t("financeReports.adjustments.corrections.reason")}

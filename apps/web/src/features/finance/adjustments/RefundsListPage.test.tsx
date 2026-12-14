@@ -32,13 +32,20 @@ function makeRefund(overrides: Record<string, unknown> = {}) {
     completed_at: null,
     created_at: "2026-08-21T00:00:00.000Z",
     updated_at: "2026-08-21T00:00:00.000Z",
+    student_name: "Omar Saleh",
+    admission_number: "A-001",
+    family_id: "family-1",
+    family_name: "Saleh Family",
+    invoice_id: "invoice-1",
+    maker_name: "Lina Haddad",
+    checker_name: null,
     ...overrides,
   };
 }
 
 let currentRefunds = [makeRefund()];
 
-const getMock = mock((path: string) => {
+const getMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/refunds") {
     return Promise.resolve({ data: { refunds: currentRefunds, total: currentRefunds.length } });
   }
@@ -148,5 +155,43 @@ describe("RefundsListPage", () => {
 
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Reject" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  test("names the student, family and the people who requested and decided each refund", async () => {
+    currentRefunds = [
+      makeRefund({
+        status: "completed",
+        checker_id: "user-current",
+        checker_name: "Sami Khoury",
+      }),
+    ];
+    await renderAs("user-current", await loadPage());
+
+    expect((await screen.findByRole("link", { name: "Omar Saleh" })).getAttribute("href")).toBe(
+      "/portal/finance/students/student-1",
+    );
+    expect(screen.getByRole("link", { name: "Saleh Family" }).getAttribute("href")).toBe(
+      "/portal/finance/families/family-1",
+    );
+    expect(screen.getByRole("link", { name: "ACC-SINV-2026-00001" }).getAttribute("href")).toBe(
+      "/portal/finance/invoices/invoice-1",
+    );
+    expect(screen.getByText("Lina Haddad")).toBeTruthy();
+    expect(screen.getByText("Approved by Sami Khoury")).toBeTruthy();
+  });
+
+  test("searching sends the term to the list and says when nothing matches", async () => {
+    await renderAs("user-current", await loadPage());
+    await screen.findByText("ACC-SINV-2026-00001");
+
+    currentRefunds = [];
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "0791234567" } });
+    fireEvent.submit(screen.getByRole("search"));
+
+    expect(await screen.findByText("No refunds match this search.")).toBeTruthy();
+    const queries = getMock.mock.calls
+      .filter(([path]) => path === "/api/finance/refunds")
+      .map(([, init]) => (init as { params: { query: Record<string, unknown> } }).params.query);
+    expect(queries.at(-1)).toMatchObject({ search: "0791234567", offset: 0 });
   });
 });

@@ -33,10 +33,12 @@ function makeInvoice(overrides: Record<string, unknown> = {}) {
 }
 
 let invoice = makeInvoice();
+let student: Record<string, unknown> | undefined;
 let refunds: Record<string, unknown>[] = [];
 
 const getMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/invoices/{invoiceId}") return Promise.resolve({ data: invoice });
+  if (path === "/api/finance/students/{studentId}") return Promise.resolve({ data: student });
   if (path === "/api/finance/refunds") {
     return Promise.resolve({ data: { refunds, total: refunds.length } });
   }
@@ -64,10 +66,41 @@ afterEach(() => {
   getMock.mockClear();
   postMock.mockClear();
   invoice = makeInvoice();
+  student = undefined;
   refunds = [];
 });
 
 describe("InvoiceDetailPage", () => {
+  test("names the family as a household and lists the guardians' phones", async () => {
+    invoice = makeInvoice({
+      family_id: "family-1",
+      family_name: "Family of Maha Saleh",
+      family_child_count: 3,
+    });
+    student = {
+      id: "student-1",
+      name: "Omar Saleh",
+      admission_number: "ADM-1",
+      status: "enrolled",
+      family_id: "family-1",
+      family_name: "Family of Maha Saleh",
+      guardians: [
+        { user_id: "p1", name: "Maha Saleh", email: null, phone: "0791 234 567", is_primary: true },
+      ],
+    };
+    await renderPage();
+    await screen.findByRole("heading", { name: "Invoice ACC-SINV-0001" });
+    expect(screen.getByRole("link", { name: "Family of Maha Saleh" }).getAttribute("href")).toBe(
+      "/portal/finance/families/family-1",
+    );
+    expect(screen.getByText(/3 children/)).toBeTruthy();
+    const guardians = await screen.findByRole("list", { name: "Guardians" });
+    expect(within(guardians).getByRole("link", { name: "0791 234 567" }).getAttribute("href")).toBe(
+      "tel:0791234567",
+    );
+    expect(guardians.innerHTML).not.toContain("mailto:");
+  });
+
   test("shows the tax rows, the net total and the school's registration number", async () => {
     await renderPage();
     await screen.findByRole("heading", { name: "Invoice ACC-SINV-0001" });

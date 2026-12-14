@@ -167,3 +167,24 @@ export type {
   UploadPeriod,
 } from "./ai-revenue-share/upload-consistency";
 export type { ProgrammeStamp } from "./ai-revenue-share/programme";
+
+// A student's payment plan, carried by their invoice's ERPNext payment schedule: shared by the
+// workers (which raise the invoice) and the API (which re-projects it), so both split and settle
+// instalments the same way.
+export {
+  decimalToMinor,
+  instalmentKey,
+  instalmentsOf,
+  invoiceOfInstalmentKey,
+  isInvoiceInstalmentKey,
+  minorToDecimal,
+  projectInvoiceInstalments,
+  splitMinorEvenly,
+} from "./invoice-instalments";
+export type {
+  InstalmentProjection,
+  InstalmentStatus,
+  InvoiceScheduleRow,
+  InvoiceWithSchedule,
+  ProjectInvoiceInstalmentsParams,
+} from "./invoice-instalments";

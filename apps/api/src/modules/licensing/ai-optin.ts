@@ -512,6 +512,13 @@ export interface SchoolAiOptInOverview {
     waitingForSeat: number;
     released: number;
     transferred: number;
+    /** Students still marked applicant or suspended: they cannot opt in until marked enrolled. */
+    notEnrolled: number;
+    /**
+     * Enrolled students with no section this academic year. Only matters while the window is for
+     * some grades or sections: then they cannot opt in until placed in one.
+     */
+    unplaced: number;
   };
   seatsNeeded: number;
   openSeatRequest: { id: string; studentSeats: number | null; createdAt: string } | null;
@@ -565,6 +572,8 @@ export async function schoolAiOptInOverview(
           waiting: number;
           released: number;
           transferred: number;
+          not_enrolled: number;
+          unplaced: number;
         }[]
       >`
         SELECT
@@ -580,7 +589,18 @@ export async function schoolAiOptInOverview(
           count(*) FILTER (WHERE o.status = 'active')::int AS opted_in,
           count(*) FILTER (WHERE o.status = 'active' AND o.seat_id IS NULL)::int AS waiting,
           count(*) FILTER (WHERE o.status = 'released')::int AS released,
-          count(*) FILTER (WHERE o.status = 'transferred')::int AS transferred
+          count(*) FILTER (WHERE o.status = 'transferred')::int AS transferred,
+          (SELECT count(*)::int FROM app.students AS s
+           WHERE s.school_id = current_setting('app.school_id')::uuid
+             AND s.status IN ('applicant', 'suspended')) AS not_enrolled,
+          (SELECT count(*)::int FROM app.students AS s
+           WHERE s.school_id = current_setting('app.school_id')::uuid
+             AND s.status = 'enrolled'
+             AND NOT EXISTS (
+               SELECT 1 FROM app.student_sections AS ss
+               WHERE ss.school_id = s.school_id AND ss.student_id = s.id
+                 AND ss.academic_year_id = ${year.id}::uuid
+             )) AS unplaced
         FROM app.ai_optins AS o
         WHERE o.school_id = current_setting('app.school_id')::uuid
           AND o.academic_year_id = ${year.id}::uuid
@@ -635,6 +655,8 @@ export async function schoolAiOptInOverview(
       waitingForSeat: counts?.waiting ?? 0,
       released: counts?.released ?? 0,
       transferred: counts?.transferred ?? 0,
+      notEnrolled: counts?.not_enrolled ?? 0,
+      unplaced: counts?.unplaced ?? 0,
     },
     // Opt-ins take programme seats outside the licence's (000252): the licence needs none for them.
     seatsNeeded: 0,
@@ -818,9 +840,29 @@ export async function closeWindow(
 
 export type NotRecordedReason = "not_eligible" | "already_opted_in" | "not_found";
 
+/**
+ * Why a student the window does not let opt in is left out, so the school knows what to fix:
+ * `not_enrolled` (still an applicant, suspended, or left: mark them enrolled), `no_section` (the
+ * window is for some grades or sections and the student has no section this academic year: place
+ * them), `outside_window` (their section is in a grade or section the window does not include).
+ */
+export type NotEligibleDetail = "not_enrolled" | "no_section" | "outside_window";
+
+export interface NotRecorded {
+  studentId: string | null;
+  reference: string;
+  reason: NotRecordedReason;
+  /** Set for `not_eligible` only. */
+  detail: NotEligibleDetail | null;
+  /** The student's name when the student was found, so a CSV's rows can be named. */
+  studentName: string | null;
+  /** The student's enrolment status when found ("applicant", "enrolled", ...). */
+  studentStatus: string | null;
+}
+
 export interface RecordResult {
   recorded: AiOptInView[];
-  notRecorded: { studentId: string | null; reference: string; reason: NotRecordedReason }[];
+  notRecorded: NotRecorded[];
 }
 
 interface OptInContext {
@@ -955,15 +997,41 @@ async function insertOptIn(
   return view;
 }
 
-/** Of `studentIds`, who the open window lets opt in and who already has. */
+interface Eligibility {
+  eligible: boolean;
+  optedIn: boolean;
+  /** Why not, when not eligible. */
+  detail: NotEligibleDetail | null;
+  name: string;
+  status: string;
+}
+
+/** Of `studentIds`, who the open window lets opt in, who already has, and why the rest cannot. */
 async function eligibility(
   tx: TransactionSql,
   window: WindowRow,
   studentIds: readonly string[],
-): Promise<Map<string, { eligible: boolean; optedIn: boolean }>> {
-  const rows = await tx<{ id: string; eligible: boolean; opted_in: boolean }[]>`
+): Promise<Map<string, Eligibility>> {
+  const rows = await tx<
+    {
+      id: string;
+      name: string;
+      status: string;
+      eligible: boolean;
+      placed: boolean;
+      opted_in: boolean;
+    }[]
+  >`
     SELECT s.id::text AS id,
+           COALESCE(NULLIF(btrim(concat_ws(' ', s.first_name, s.last_name)), ''), s.admission_number)
+             AS name,
+           s.status::text AS status,
            (${eligibleIn(tx, window.id, window.academic_year_id)}) AS eligible,
+           EXISTS (
+             SELECT 1 FROM app.student_sections AS ss
+             WHERE ss.school_id = s.school_id AND ss.student_id = s.id
+               AND ss.academic_year_id = ${window.academic_year_id}::uuid
+           ) AS placed,
            EXISTS (
              SELECT 1 FROM app.ai_optins AS o
              WHERE o.school_id = s.school_id AND o.student_id = s.id
@@ -972,7 +1040,24 @@ async function eligibility(
     FROM app.students AS s
     WHERE s.school_id = current_setting('app.school_id')::uuid AND s.id = ANY(${[...studentIds]}::uuid[])
   `;
-  return new Map(rows.map((r) => [r.id, { eligible: r.eligible, optedIn: r.opted_in }]));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        eligible: r.eligible,
+        optedIn: r.opted_in,
+        detail: r.eligible
+          ? null
+          : r.status !== "enrolled"
+            ? "not_enrolled"
+            : r.placed
+              ? "outside_window"
+              : "no_section",
+        name: r.name,
+        status: r.status,
+      },
+    ]),
+  );
 }
 
 /** After opt-ins are written: seat them, size the seat request, tell the parents. */
@@ -1075,7 +1160,16 @@ export async function recordOnBehalf(
     for (const number of numbers) {
       const id = byNumber.get(number.toLowerCase());
       if (id) ids.add(id);
-      else result.notRecorded.push({ studentId: null, reference: number, reason: "not_found" });
+      else {
+        result.notRecorded.push({
+          studentId: null,
+          reference: number,
+          reason: "not_found",
+          detail: null,
+          studentName: null,
+          studentStatus: null,
+        });
+      }
     }
   }
   const studentIds = [...ids];
@@ -1083,11 +1177,24 @@ export async function recordOnBehalf(
   const toRecord: string[] = [];
   for (const studentId of studentIds) {
     const state = states.get(studentId);
-    if (!state) result.notRecorded.push({ studentId, reference: studentId, reason: "not_found" });
-    else if (state.optedIn) {
-      result.notRecorded.push({ studentId, reference: studentId, reason: "already_opted_in" });
-    } else if (!state.eligible) {
-      result.notRecorded.push({ studentId, reference: studentId, reason: "not_eligible" });
+    if (!state) {
+      result.notRecorded.push({
+        studentId,
+        reference: studentId,
+        reason: "not_found",
+        detail: null,
+        studentName: null,
+        studentStatus: null,
+      });
+    } else if (state.optedIn || !state.eligible) {
+      result.notRecorded.push({
+        studentId,
+        reference: studentId,
+        reason: state.optedIn ? "already_opted_in" : "not_eligible",
+        detail: state.optedIn ? null : state.detail,
+        studentName: state.name,
+        studentStatus: state.status,
+      });
     } else toRecord.push(studentId);
   }
 

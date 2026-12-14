@@ -100,10 +100,28 @@ per run, one short query per school when none are stuck), or at once when someon
 
 ### Payment plans
 
-`POST /api/finance/fee-schedules/generate` (`billing:update`) splits a submitted fee structure into
-installments for the students saved on it; ERPNext divides the total by `schedule_type` over the
-due dates. The web's Fees page offers it per structure. Installments show on the student's account
+A fee structure is a draft until it is published (`POST /api/finance/fee-structures/{id}/publish`,
+`billing:update`, docstatus 1); only published structures can be billed. Saving a structure creates
+what ERPNext needs if it is missing: its Fee Categories (with the company's income account and cost
+center), the Academic Year (from the Studafy year) and the Program (the Studafy grade's name, or
+"All Grades"). The receivable account and cost center come from the company.
+
+An installment plan is applied when the students are billed. An invoice batch with
+`installment_due_dates` (up to 12 unique dates, today or later; the Fees page asks for 2 to 12) gives each
+student **one** submitted Sales Invoice whose `payment_schedule` has a row per date. The total is
+split evenly to the fils, and any leftover goes to the earliest rows. `app.installment_cache` holds one row
+per schedule row (`erpnext_fee_schedule_id` = `<invoice>#<idx>`), projected whenever the invoice is
+projected. A payment fills the rows oldest first, because ERPNext does not track paid amounts per row
+without payment terms. Installments show on the student's account
 (`/portal/finance/students/:studentId`), the overdue list and the dashboard tiles.
+
+Invoices already issued keep their schedule; a plan never changes an existing invoice. Rows left over
+from the old Fee Schedule flow (`POST /api/finance/fee-schedules/generate`, removed) stay readable,
+and reconciliation no longer refreshes them. The billing worker creates each student's ERPNext
+Customer before its first invoice. The Customer is named after the admission number, so webhooks,
+refunds and reports still map it to the student. Its `customer_name` is the student's name and its
+group is `Student` when that group exists. Generated invoices are submitted and have
+`disable_rounded_total` set, so the amount due is exact to the fils.
 
 ### Sales tax (VAT)
 

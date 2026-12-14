@@ -101,6 +101,14 @@ function stubErpNext(): void {
       categoryExists = true;
       return json(200, { data: { name: "Student AI" } });
     }
+    if (url.pathname === "/api/resource/Customer" && method === "GET") {
+      // The student's Customer already exists, named after the admission number.
+      const filters = JSON.parse(url.searchParams.get("filters") ?? "[]") as string[][];
+      const byName = filters.find((filter) => filter[0] === "name");
+      return json(200, {
+        data: byName ? [{ name: byName[2], customer_name: "Student Name" }] : [],
+      });
+    }
     if (url.pathname === "/api/resource/Sales%20Invoice" && method === "GET") {
       // The claim-check before posting (QA-022): no earlier attempt created this invoice.
       return json(200, { data: [] });

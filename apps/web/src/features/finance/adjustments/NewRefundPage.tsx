@@ -197,9 +197,10 @@ function RefundForm({ onCreated }: RefundFormProps) {
 
   const reasonOptions: SelectOption<ReasonCode | "">[] = [
     { value: "", label: t("financeReports.adjustments.newRefund.selectReason") },
-    ...(Object.entries(REASON_CODE_LABEL_KEYS) as [ReasonCode, string][]).map(
-      ([value, labelKey]) => ({ value, label: t(labelKey) }),
-    ),
+    ...(Object.entries(REASON_CODE_LABEL_KEYS) as [ReasonCode, string][])
+      // A bounced cheque reverses its payment (the payments list); it is not a refund reason.
+      .filter(([value]) => value !== "bounced_cheque")
+      .map(([value, labelKey]) => ({ value, label: t(labelKey) })),
   ];
 
   const canSubmit = invoice !== null && isValidAmount && !exceedsPaidAmount && reasonCode !== "";

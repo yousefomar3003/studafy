@@ -525,9 +525,9 @@ const FinanceDashboardPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/FinanceDashboardPage"),
 );
-const FinanceOverdueInstallmentsPage = lazyWithCatalogs(
+const OverdueFamiliesPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
-  () => import("../features/finance/FinanceOverdueInstallmentsPage"),
+  () => import("../features/finance/overdue/OverdueFamiliesPage"),
 );
 const FeeStructureBuilderPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
@@ -556,6 +556,10 @@ const InvoiceBatchDetailPage = lazyWithCatalogs(
 const StudentFinancePage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/students/StudentFinancePage"),
+);
+const FinanceStudentsListPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/students/StudentsListPage"),
 );
 const TaxSettingsPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
@@ -1485,7 +1489,7 @@ export const routes: RouteObject[] = [
             path: "finance/overdue",
             element: (
               <RequirePermission permission={PERMISSIONS.REPORT_VIEW_FINANCIAL}>
-                <FinanceOverdueInstallmentsPage />
+                <OverdueFamiliesPage />
               </RequirePermission>
             ),
           },
@@ -1638,6 +1642,16 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <RefundDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Every student with class, family, guardian phones and balance. Gated on
+            // `billing:read`, as `GET /api/finance/student-accounts` behind it.
+            path: "finance/students",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <FinanceStudentsListPage />
               </RequirePermission>
             ),
           },

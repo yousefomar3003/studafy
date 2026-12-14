@@ -528,13 +528,25 @@ export async function sendFamilyReminder(
     reference: null,
     sentBy,
     vars: () => ({
-      familyName: balance.displayName,
+      familyName: greetingFamilyName(balance.displayName),
       amount,
       overdueCount: String(balance.overdueInvoiceCount),
     }),
     metadata: { family_id: familyId },
   });
   return { status: "sent", result };
+}
+
+/**
+ * A family's name as the reminder and statement greetings use it. Their templates already say
+ * "family" ("عائلة {familyName} الكريمة", "Dear {familyName}"), and an automatically created family
+ * is named "عائلة <parent>" or "Family of <parent>" (000283), so that word is dropped here: the
+ * Arabic greeting would otherwise read "عائلة عائلة ...". A name the school chose is kept as is.
+ */
+export function greetingFamilyName(displayName: string): string {
+  const name = displayName.trim();
+  const bare = name.replace(/^(?:عائلة|Family of)\s+/iu, "").trim();
+  return bare || name;
 }
 
 export type StatementOutcome =
@@ -561,7 +573,7 @@ export async function sendFamilyStatement(
     reference: null,
     sentBy,
     vars: () => ({
-      familyName: balance.displayName,
+      familyName: greetingFamilyName(balance.displayName),
       outstanding,
       childCount: String(balance.childCount),
     }),

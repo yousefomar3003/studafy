@@ -9,6 +9,8 @@ import { useTranslation } from "../../../lib/i18n";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
+import { GuardianContact } from "../families/family-format";
+import { fetchFinanceStudent, financeStudentQueryKey } from "../students/queries";
 
 import { invoiceStatusLabel, invoiceStatusTone } from "./labels";
 import { fetchInvoice, invoiceQueryKey } from "./queries";
@@ -49,6 +51,13 @@ export default function InvoiceDetailPage() {
     queryFn: () => fetchStudentRefunds(studentId as string),
     enabled: Boolean(studentId),
   });
+  // Who to call about this invoice: the student's guardians, with their phones.
+  const student = useQuery({
+    queryKey: financeStudentQueryKey(studentId ?? "none"),
+    queryFn: () => fetchFinanceStudent(studentId as string),
+    enabled: Boolean(studentId),
+  });
+  const guardians = student.data?.guardians ?? [];
 
   function handlePrint() {
     if (!query.data) return;
@@ -100,9 +109,31 @@ export default function InvoiceDetailPage() {
                 <Link to={`/portal/finance/families/${invoice.family_id}`}>
                   {invoice.family_name}
                 </Link>
+                {invoice.family_child_count ? (
+                  <>
+                    {" "}
+                    (
+                    {t("finance.invoices.detail.familyChildren", {
+                      count: invoice.family_child_count,
+                    })}
+                    )
+                  </>
+                ) : null}
               </>
             ) : null}
           </p>
+          {guardians.length > 0 ? (
+            <ul
+              className="invoices-detail__guardians"
+              aria-label={t("finance.invoices.detail.guardians")}
+            >
+              {guardians.map((guardian) => (
+                <li key={guardian.user_id}>
+                  <GuardianContact guardian={guardian} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
         <div className="invoices-detail__header-actions invoices-detail__no-print">
           <span

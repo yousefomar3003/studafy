@@ -90,7 +90,7 @@ const paymentSummarySchema = z
     amount_minor: z.number().int(),
     currency: z.string().length(3),
     currency_minor_unit: z.number().int(),
-    payment_mode: z.enum(["cash", "bank_transfer", "card_external"]).nullable(),
+    payment_mode: z.enum(["cash", "bank_transfer", "card_external", "cheque"]).nullable(),
     status: z.enum(["pending", "confirmed", "failed"]),
     erpnext_status: z.string(),
     receipt_url: z

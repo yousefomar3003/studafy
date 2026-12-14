@@ -124,7 +124,7 @@ const NOTES: Readonly<Record<TemplateLanguage, Partial<Record<StudentImportField
     first_name: "Required.",
     last_name: "Required.",
     date_of_birth: "Year-month-day, for example 2016-03-15.",
-    status: "Pick from the list. Blank means applicant.",
+    status: "Pick from the list. Blank means enrolled.",
     grade: "Pick from the list. The student is placed in this grade's section.",
     section:
       "Pick from the list. Leave blank if the grade has only one section. Unknown names are " +
@@ -149,7 +149,7 @@ const NOTES: Readonly<Record<TemplateLanguage, Partial<Record<StudentImportField
     first_name: "مطلوب.",
     last_name: "مطلوب.",
     date_of_birth: "سنة-شهر-يوم، مثل 2016-03-15.",
-    status: "اختر من القائمة. الفارغ يعني متقدم.",
+    status: "اختر من القائمة. الفارغ يعني مسجّل.",
     grade: "اختر من القائمة. يوضع الطالب في شعبة هذا الصف.",
     section:
       "اختر من القائمة. اتركها فارغة إذا كان للصف شعبة واحدة. الأسماء غير الموجودة يُبلّغ عنها ولا تُنشأ.",

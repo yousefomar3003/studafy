@@ -1,4 +1,4 @@
-import type { Invoice, InvoiceBatch, InvoiceBatchItem } from "./queries";
+import type { Invoice, InvoiceBatch, InvoiceBatchItem, InvoicePaymentState } from "./queries";
 import type { TFunction } from "i18next";
 
 // ---------------------------------------------------------------------------
@@ -36,6 +36,39 @@ export function invoiceStatusTone(
   if (status === "submitted") return "success";
   if (status === "draft") return "warning";
   return "neutral";
+}
+
+// ---------------------------------------------------------------------------
+// Payment state — where an issued invoice stands with the family, worked out the same way the
+// list's `payment_state` filter is (apps/api/src/modules/finance/invoices/service.ts).
+// ---------------------------------------------------------------------------
+
+export const PAYMENT_STATE_LABEL_KEYS: Record<InvoicePaymentState, string> = {
+  unpaid: "finance.invoiceStatus.Unpaid",
+  partly_paid: "finance.invoiceStatus.PartlyPaid",
+  paid: "finance.invoiceStatus.Paid",
+  overdue: "finance.invoiceStatus.Overdue",
+};
+
+/** Null for a draft or cancelled invoice, which is no one's debt. `today` is YYYY-MM-DD. */
+export function invoicePaymentState(
+  invoice: Pick<
+    Invoice,
+    "erpnext_status" | "outstanding_amount_minor" | "total_amount_minor" | "due_date"
+  >,
+  today: string,
+): InvoicePaymentState | null {
+  const status = invoice.erpnext_status.toLowerCase();
+  if (status === "draft" || status === "cancelled") return null;
+  if (invoice.outstanding_amount_minor <= 0) return "paid";
+  if (invoice.due_date && invoice.due_date < today) return "overdue";
+  return invoice.outstanding_amount_minor < invoice.total_amount_minor ? "partly_paid" : "unpaid";
+}
+
+export function paymentStateTone(state: InvoicePaymentState): "success" | "warning" | "danger" {
+  if (state === "paid") return "success";
+  if (state === "overdue") return "danger";
+  return "warning";
 }
 
 // ---------------------------------------------------------------------------

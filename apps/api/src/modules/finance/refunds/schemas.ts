@@ -2,12 +2,20 @@ import { z } from "@hono/zod-openapi";
 import { uuidSchema, dateTimeSchema } from "@studafy/shared-schemas";
 
 export const reasonCodeSchema = z
-  .enum(["overpayment", "withdrawal", "discount_adjustment", "error_correction", "write_off"])
+  .enum([
+    "overpayment",
+    "withdrawal",
+    "discount_adjustment",
+    "error_correction",
+    "write_off",
+    "bounced_cheque",
+  ])
   .openapi("ReasonCode", {
     description:
       "Classification for the refund reason. ERPNext receives this as a custom field but does not " +
       "enforce it — the classification is for local reporting and audit. `write_off` clears a " +
-      "balance that will not be collected and may not exceed the invoice's outstanding amount.",
+      "balance that will not be collected and may not exceed the invoice's outstanding amount. " +
+      "`bounced_cheque` is only for reversing a cheque payment the bank returned unpaid.",
   });
 
 export const refundKindSchema = z
@@ -21,11 +29,11 @@ export const refundKindSchema = z
   });
 
 export const payoutModeSchema = z
-  .enum(["cash", "bank_transfer", "card_external", "credit"])
+  .enum(["cash", "bank_transfer", "card_external", "cheque", "credit"])
   .openapi("RefundPayoutMode", {
     description:
       "How the part of a refund not taken off what the invoice still owes goes back to the family. " +
-      "`cash`, `bank_transfer` or `card_external`: handed back on approval, from the school's " +
+      "`cash`, `bank_transfer`, `card_external` or `cheque`: handed back on approval, from the school's " +
       "default account for that mode of payment in ERPNext. `credit`: kept on the family's account " +
       "for a later invoice.",
   });
@@ -160,6 +168,17 @@ export const refundQuerySchema = z
     student_id: uuidSchema.optional().openapi({ description: "Filter by student." }),
     status: refundStatusSchema.optional(),
     kind: refundKindSchema.optional(),
+    search: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .optional()
+      .openapi({
+        description:
+          "Matches the invoice or credit note number, or the student's name or admission number, " +
+          "the family's name, or a guardian's phone (digits only are compared).",
+      }),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -214,9 +233,25 @@ export const refundSchema = z
   })
   .openapi("Refund");
 
+export const refundListItemSchema = refundSchema
+  .extend({
+    student_name: z.string().nullable(),
+    admission_number: z.string().nullable(),
+    family_id: uuidSchema.nullable().openapi({ description: "Null when no family is linked." }),
+    family_name: z.string().nullable(),
+    invoice_id: uuidSchema.nullable().openapi({
+      description: "The invoice's Studafy id (app.invoice_cache), for linking; null if not cached.",
+    }),
+    maker_name: z.string().nullable().openapi({ description: "Who asked for it." }),
+    checker_name: z.string().nullable().openapi({
+      description: "Who approved or rejected it (see `status`); null while pending.",
+    }),
+  })
+  .openapi("RefundListItem");
+
 export const refundListSchema = z
   .object({
-    refunds: z.array(refundSchema),
+    refunds: z.array(refundListItemSchema),
     total: z.number().int(),
   })
   .openapi("RefundList");

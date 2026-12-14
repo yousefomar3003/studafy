@@ -48,6 +48,8 @@ function emptyResponsesFor(path: string): Promise<{ data: unknown }> {
       return Promise.resolve({ data: emptyReport("Accounts Receivable Summary") });
     case "/api/finance/payments":
       return Promise.resolve({ data: { payments: [], total: 0 } });
+    case "/api/finance/families":
+      return Promise.resolve({ data: { families: [], total: 0 } });
     default:
       return Promise.resolve({ data: undefined });
   }
@@ -141,6 +143,37 @@ describe("FinanceDashboardPage", () => {
               rows: [{ party_name: "Nour Family", range1: 120 }],
             },
           });
+        case "/api/finance/families":
+          return Promise.resolve({
+            data: {
+              total: 3,
+              families: [
+                {
+                  id: "family-1",
+                  display_name: "Nour Family",
+                  guardians: [],
+                  children: [],
+                  balances: [
+                    {
+                      currency: "JOD",
+                      currency_minor_unit: 3,
+                      billed: "500.000",
+                      billed_minor: 500000,
+                      outstanding: "120.000",
+                      outstanding_minor: 120000,
+                      overdue: "120.000",
+                      overdue_minor: 120000,
+                    },
+                  ],
+                  overdue_invoice_count: 1,
+                  oldest_overdue_due_date: "2026-07-01",
+                  days_overdue: 48,
+                  last_payment_date: null,
+                  last_reminder_at: null,
+                },
+              ],
+            },
+          });
         case "/api/finance/payments":
           return Promise.resolve({
             data: {
@@ -177,7 +210,9 @@ describe("FinanceDashboardPage", () => {
     expect(await screen.findByText("Total Collected")).toBeTruthy();
     expect(screen.getByText("5000.000")).toBeTruthy();
     expect(screen.getByText("0-30")).toBeTruthy();
-    expect(screen.getByText("Nour Family")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Nour Family" })).toBeTruthy();
+    expect(screen.getByText("120.000 JOD")).toBeTruthy();
+    expect(screen.getByText("Oldest due 2026-07-01 · 48d overdue")).toBeTruthy();
     expect(screen.getByText("75.000 JOD")).toBeTruthy();
     expect(screen.getByText("Confirmed")).toBeTruthy();
   });

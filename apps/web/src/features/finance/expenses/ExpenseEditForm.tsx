@@ -1,10 +1,13 @@
 import { ApiError } from "@studafy/api-client";
 import { Button, Input, useToast } from "@studafy/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { AccountField } from "./AccountField";
 import { useUpdateExpense } from "./mutations";
+import { EXPENSE_ACCOUNTS_QUERY_KEY, fetchExpenseAccountOptions } from "./queries";
 
 import type { Expense } from "./queries";
 import type { FormEvent } from "react";
@@ -26,6 +29,11 @@ export function ExpenseEditForm({ expense, onSaved, onCancel }: ExpenseEditFormP
   const [amount, setAmount] = useState(expense.amount);
   const [expenseDate, setExpenseDate] = useState(expense.expense_date);
   const [description, setDescription] = useState(expense.description ?? "");
+  const accountOptions = useQuery({
+    queryKey: EXPENSE_ACCOUNTS_QUERY_KEY,
+    queryFn: fetchExpenseAccountOptions,
+    staleTime: 5 * 60_000,
+  });
 
   const amountValue = Number(amount);
   const valid =
@@ -68,11 +76,12 @@ export function ExpenseEditForm({ expense, onSaved, onCancel }: ExpenseEditFormP
       onSubmit={handleSubmit}
       aria-label={t("finance.expenses.edit.label")}
     >
-      <Input
-        label={t("finance.common.category")}
+      <AccountField
+        label={t("finance.expenses.categoryField.default")}
+        accounts={accountOptions.data?.expense_accounts}
+        failed={accountOptions.isError}
         value={category}
-        onChange={(event) => setCategory(event.target.value)}
-        required
+        onChange={setCategory}
       />
       <Input
         label={t("finance.common.vendor")}

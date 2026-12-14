@@ -280,7 +280,7 @@ export async function createStudent(
         ${params.date_of_birth ? params.date_of_birth : null}::date,
         ${params.nationality_country_id ?? null}::uuid,
         ${params.admission_date ? params.admission_date : null}::date,
-        ${params.status ?? "applicant"}::app.student_status
+        ${params.status ?? "enrolled"}::app.student_status
       )
       RETURNING id, school_id, user_id, admission_number,
                 first_name, middle_name, last_name, preferred_name,
@@ -333,7 +333,7 @@ export async function createStudent(
       admission_number: params.admission_number,
       first_name: params.first_name,
       last_name: params.last_name,
-      status: params.status ?? "applicant",
+      status: params.status ?? "enrolled",
     },
   });
 
@@ -509,11 +509,20 @@ async function resolveGuardianFamily(
     INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
     SELECT
       ${schoolId}::uuid,
-      left(COALESCE(NULLIF(btrim(display_name), ''), 'Family'), 200),
-      id
-    FROM app.users
-    WHERE school_id = ${schoolId}::uuid
-      AND id = ${parentUserId}::uuid
+      -- A household, not the parent it starts from: "عائلة <parent>" in an Arabic school, else
+      -- "Family of <parent>" (000283 renamed the families created before).
+      left(
+        CASE
+          WHEN NULLIF(btrim(parent.display_name), '') IS NULL THEN 'Family'
+          WHEN coalesce(settings.locale, 'en') LIKE 'ar%' THEN 'عائلة ' || btrim(parent.display_name)
+          ELSE 'Family of ' || btrim(parent.display_name)
+        END,
+        200),
+      parent.id
+    FROM app.users AS parent
+    LEFT JOIN app.school_settings AS settings ON settings.school_id = parent.school_id
+    WHERE parent.school_id = ${schoolId}::uuid
+      AND parent.id = ${parentUserId}::uuid
     RETURNING id, display_name
   `;
   if (!created) throw new HTTPException(404, { message: "Parent user not found" });

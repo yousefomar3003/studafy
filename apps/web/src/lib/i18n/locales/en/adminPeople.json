@@ -307,7 +307,7 @@
         "admission_number": "Your school's unique ID for the student.",
         "email": "Optional. Students without an email sign in with their Studafy ID. An import never changes an existing student's sign-in email.",
         "date_of_birth": "Must be YYYY-MM-DD, for example 2012-09-01.",
-        "status": "One of {{values}}. Blank means applicant for a new student.",
+        "status": "One of {{values}}. Blank means enrolled for a new student.",
         "parent_email": "Optional. Parents without an email sign in with their Studafy ID. An email that already has an account is not linked.",
         "parent_name": "The parent's full name. Give a name or an email, plus the relationship.",
         "parent_relationship": "One of {{values}} (Arabic words such as أم or أب work too).",

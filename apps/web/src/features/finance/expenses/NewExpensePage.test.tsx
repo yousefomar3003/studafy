@@ -31,6 +31,22 @@ const UPLOAD_URL_RESPONSE = {
   expires_at: "2026-08-21T01:00:00.000Z",
 };
 
+const ACCOUNT_OPTIONS = {
+  company: "Studafy Demo Academy",
+  expense_accounts: [
+    { name: "Office Supplies - STUD", account_name: "Office Supplies", account_type: null },
+    { name: "Rent - STUD", account_name: "Rent", account_type: null },
+  ],
+  paid_from_accounts: [
+    { name: "Cash - STUD", account_name: "Cash", account_type: "Cash" },
+    { name: "Arab Bank - STUD", account_name: "Arab Bank", account_type: "Bank" },
+  ],
+  default_paid_from_account: "Cash - STUD",
+  suppliers: [{ name: "Amman Stationery Co.", supplier_name: "Amman Stationery Co." }],
+};
+
+/** Whether ERPNext answers the accounts request; off, the form falls back to typed names. */
+let accountsAvailable = true;
 let createExpenseCalls = 0;
 let uploadUrlCalls = 0;
 const postMock = mock((path: string, init?: { body: Record<string, unknown> }) => {
@@ -44,9 +60,15 @@ const postMock = mock((path: string, init?: { body: Record<string, unknown> }) =
   }
   return Promise.resolve({ data: undefined });
 });
-mock.module("../../../lib/api", () => ({
-  api: { GET: mock(() => Promise.resolve({ data: undefined })), POST: postMock },
-}));
+const getMock = mock((path: string) => {
+  if (path === "/api/finance/expenses/accounts") {
+    return accountsAvailable
+      ? Promise.resolve({ data: ACCOUNT_OPTIONS })
+      : Promise.reject(new Error("ERPNext unavailable"));
+  }
+  return Promise.resolve({ data: undefined });
+});
+mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock } }));
 
 const originalFetch = globalThis.fetch;
 const fetchMock = mock((_url: string, _init?: RequestInit) =>
@@ -75,14 +97,15 @@ function pickDocumentType(label: string) {
   fireEvent.click(screen.getByRole("option", { name: label }));
 }
 
+async function pickOption(combobox: string, option: string) {
+  fireEvent.click(await screen.findByRole("combobox", { name: combobox }));
+  fireEvent.click(screen.getByRole("option", { name: option }));
+}
+
 async function fillOutForm() {
-  pickDocumentType("Purchase invoice");
-  fireEvent.change(screen.getByLabelText("Expense account", { exact: false }), {
-    target: { value: "Office Supplies" },
-  });
-  fireEvent.change(screen.getByLabelText("Supplier", { exact: false }), {
-    target: { value: "Amman Stationery Co." },
-  });
+  pickDocumentType("Supplier bill (pay later)");
+  await pickOption("Expense account", "Office Supplies");
+  await pickOption("Supplier", "Amman Stationery Co.");
   fireEvent.change(screen.getByLabelText("Amount", { exact: false }), {
     target: { value: "42.5" },
   });
@@ -94,6 +117,7 @@ afterEach(() => {
   fetchMock.mockClear();
   createExpenseCalls = 0;
   uploadUrlCalls = 0;
+  accountsAvailable = true;
   globalThis.fetch = originalFetch;
 });
 
@@ -112,14 +136,59 @@ describe("NewExpensePage", () => {
     const [, init] = postMock.mock.calls[0] as [string, { body: Record<string, unknown> }];
     expect(init.body).toEqual({
       document_type: "purchase_invoice",
-      category: "Office Supplies",
+      // ERPNext's own account docname, with the company's abbreviation.
+      category: "Office Supplies - STUD",
       vendor: "Amman Stationery Co.",
       amount: 42.5,
       currency: "JOD",
       description: undefined,
       expense_date: undefined,
       attachment_storage_key: undefined,
+      paid_from_account: undefined,
+      submit: true,
     });
+  });
+
+  test("a paid-now expense is paid from the company's cash account unless another is picked, and can be kept as a draft", async () => {
+    renderPage(await loadPage());
+    await screen.findByRole("heading", { name: "Record an expense" });
+
+    pickDocumentType("Paid now (cash or bank)");
+    await pickOption("Expense account", "Rent");
+    fireEvent.change(screen.getByLabelText("Paid to", { exact: false }), {
+      target: { value: "Landlord" },
+    });
+    fireEvent.change(screen.getByLabelText("Amount", { exact: false }), {
+      target: { value: "300" },
+    });
+    await pickOption("Paid from", "Arab Bank");
+    fireEvent.click(screen.getByLabelText("Post to the ledger now"));
+    fireEvent.click(screen.getByRole("button", { name: "Record expense" }));
+
+    await screen.findByText("Expense recorded — 42.500 JOD");
+    const [, init] = postMock.mock.calls[0] as [string, { body: Record<string, unknown> }];
+    expect(init.body).toMatchObject({
+      document_type: "journal_entry",
+      category: "Rent - STUD",
+      vendor: "Landlord",
+      paid_from_account: "Arab Bank - STUD",
+      submit: false,
+    });
+  });
+
+  test("when ERPNext cannot list the accounts, the account is typed instead", async () => {
+    accountsAvailable = false;
+    renderPage(await loadPage());
+    await screen.findByRole("heading", { name: "Record an expense" });
+
+    pickDocumentType("Supplier bill (pay later)");
+    expect(await screen.findByText(/The accounts could not be loaded from ERPNext/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Expense account", { exact: false }), {
+      target: { value: "Office Supplies - STUD" },
+    });
+    expect(
+      (screen.getByLabelText("Expense account", { exact: false }) as HTMLInputElement).value,
+    ).toBe("Office Supplies - STUD");
   });
 
   test("uploads a receipt through the pre-signed flow before creating the expense", async () => {

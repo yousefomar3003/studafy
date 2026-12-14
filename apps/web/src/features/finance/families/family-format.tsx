@@ -1,5 +1,44 @@
-import type { FamilyBalance } from "./queries";
+import "./guardian-contact.css";
+
+import type { FamilyBalance, FamilyGuardian } from "./queries";
 import type { TFunction } from "i18next";
+
+/** A phone as a `tel:` link target: digits and a leading +, nothing else. */
+export function telHref(phone: string): string {
+  const trimmed = phone.trim();
+  return `tel:${trimmed.startsWith("+") ? "+" : ""}${trimmed.replace(/\D/g, "")}`;
+}
+
+/**
+ * How to reach a guardian: their phone as a call link and their email when they have one (a parent
+ * who signs in with a Studafy ID has none, so never a `mailto:null`). Phones and emails are always
+ * laid out left to right, so "+962 79 123 4567" reads the same on an Arabic page.
+ */
+export function GuardianContact({
+  guardian,
+  showName = true,
+}: {
+  guardian: Pick<FamilyGuardian, "name" | "email" | "phone">;
+  showName?: boolean;
+}) {
+  const phone = guardian.phone?.trim() || null;
+  const email = guardian.email?.trim() || null;
+  return (
+    <span className="guardian-contact">
+      {showName ? <span>{guardian.name}</span> : null}
+      {phone ? (
+        <a href={telHref(phone)} dir="ltr">
+          {phone}
+        </a>
+      ) : null}
+      {email ? (
+        <a href={`mailto:${email}`} dir="ltr">
+          {email}
+        </a>
+      ) : null}
+    </span>
+  );
+}
 
 /**
  * One line per currency. A family's money is never summed across currencies, so a household billed

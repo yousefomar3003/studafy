@@ -7,6 +7,7 @@ import { CodedHttpException } from "../../../coded-http-exception";
 import { tenantTxRunner, withTenantTx } from "../../../db/tenant-tx";
 import { ErpNextError } from "../../../erpnext/client";
 import { schoolToday } from "../../../lib/school-today";
+import { likeContains } from "../../../lib/sql/like";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 import { formatMinorUnits, fromMinorUnits, getCurrencyByCode, toMinorUnits } from "../currency";
 import { projectInvoiceEntry } from "../invoices/projection";
@@ -22,7 +23,12 @@ import type { TransactionSql } from "postgres";
 const SALES_INVOICE_RESOURCE = "/api/resource/Sales%20Invoice";
 
 export type ReasonCode =
-  "overpayment" | "withdrawal" | "discount_adjustment" | "error_correction" | "write_off";
+  | "overpayment"
+  | "withdrawal"
+  | "discount_adjustment"
+  | "error_correction"
+  | "write_off"
+  | "bounced_cheque";
 /**
  * What the approval does in ERPNext (000177). `credit_note`: a Credit Note Journal Entry for the
  * amount (a refund, a fee correction, a write-off; see buildCreditNoteEntry). `invoice_cancellation`: cancel an invoice nothing was paid against.
@@ -34,9 +40,9 @@ export type RefundStatus =
 
 /**
  * How the part of a refund not taken off what the invoice still owes goes back to the family (000271):
- * handed back by cash, bank transfer or card, or kept on their account as credit.
+ * handed back by cash, bank transfer, card or a school cheque, or kept on their account as credit.
  */
-export type PayoutMode = "cash" | "bank_transfer" | "card_external" | "credit";
+export type PayoutMode = "cash" | "bank_transfer" | "card_external" | "cheque" | "credit";
 
 /** What an approval did with the refund (000271). */
 export type RefundSettlement = "pending" | "invoice" | "paid_out" | "family_credit";
@@ -84,6 +90,10 @@ export interface ListRefundsParams {
   student_id?: string;
   status?: RefundStatus;
   kind?: RefundKind;
+  /** Matched against the invoice and credit note numbers. */
+  search?: string;
+  /** With `search`: students it names (see `refundSearchStudentIds`), matched as well. */
+  search_student_ids?: readonly string[];
   limit: number;
   offset: number;
 }
@@ -444,6 +454,14 @@ export async function initiateRefund(
     }
 
     const amountMinor = toMinorUnits(params.amount, currency.minorUnit);
+
+    if (params.reason_code === "bounced_cheque") {
+      throw new CodedHttpException(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        "A bounced cheque is a reason to reverse its payment, not to refund it",
+      );
+    }
 
     // A write-off clears a balance that will not be collected, so it can never exceed what is
     // still owed. ERPNext would accept a larger return and leave the family in credit.
@@ -1358,6 +1376,13 @@ export async function requestInvoiceCancellation(
   invoiceId: string,
   request: CorrectionRequest,
 ): Promise<RefundRow> {
+  if (request.reason_code === "bounced_cheque") {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "A bounced cheque is a reason to reverse its payment, not to cancel the invoice",
+    );
+  }
   return withTenantTx(database, context, async (tx) => {
     const schoolId = context.schoolId;
     const [invoice] = await tx<
@@ -1438,10 +1463,11 @@ export async function requestPaymentReversal(
         status: string;
         amount_minor: string;
         currency_id: string;
+        payment_mode: string | null;
       }[]
     >`
       SELECT id, student_id, erpnext_invoice_id, status, amount_minor::text AS amount_minor,
-             currency_id
+             currency_id, payment_mode
       FROM app.payment_cache
       WHERE school_id = ${context.schoolId}::uuid AND id = ${paymentId}::uuid
     `;
@@ -1455,6 +1481,15 @@ export async function requestPaymentReversal(
         payment.status !== "confirmed"
           ? "Only a confirmed payment can be reversed"
           : "This payment names no invoice; reverse it in ERPNext",
+      );
+    }
+    // A bounced cheque is a cheque payment the bank returned unpaid: the same reversal, with a
+    // reason the refunds queue and its reports can tell apart from a payment recorded by mistake.
+    if (request.reason_code === "bounced_cheque" && payment.payment_mode !== "cheque") {
+      throw new CodedHttpException(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        "Only a cheque payment can be reversed as a bounced cheque",
       );
     }
 
@@ -1750,20 +1785,28 @@ export async function listRefunds(
     : tx``;
   const statusFilter = params.status ? tx` AND rr.status = ${params.status}` : tx``;
   const kindFilter = params.kind ? tx` AND rr.kind = ${params.kind}` : tx``;
+  const searchFilter = params.search
+    ? tx` AND (
+        rr.erpnext_invoice_id ILIKE ${likeContains(params.search)}
+        OR coalesce(rr.erpnext_credit_note_id, '') ILIKE ${likeContains(params.search)}
+        OR rr.student_id = ANY(${[...(params.search_student_ids ?? [])]}::uuid[])
+      )`
+    : tx``;
+  const filters = tx`${studentFilter}${statusFilter}${kindFilter}${searchFilter}`;
 
   const [rows, [count]] = await Promise.all([
     tx<Record<string, unknown>[]>`
       SELECT ${tx.unsafe(REFUND_COLUMNS)}
       FROM app.refund_requests AS rr
       JOIN app.currencies AS c ON c.id = rr.currency_id
-      WHERE ${conditions}${studentFilter}${statusFilter}${kindFilter}
-      ORDER BY rr.created_at DESC
+      WHERE ${conditions}${filters}
+      ORDER BY rr.created_at DESC, rr.id DESC
       LIMIT ${params.limit} OFFSET ${params.offset}
     `,
     tx<{ total: number }[]>`
       SELECT count(*)::int AS total
       FROM app.refund_requests AS rr
-      WHERE ${conditions}${studentFilter}${statusFilter}${kindFilter}
+      WHERE ${conditions}${filters}
     `,
   ]);
 

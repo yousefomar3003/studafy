@@ -1,16 +1,19 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Card, Input, Select, useToast } from "@studafy/ui";
+import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Trans, useTranslation } from "../../../lib/i18n";
 
+import { AccountField } from "./AccountField";
 import { categoryFieldLabel, EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, vendorFieldLabel } from "./labels";
 import {
   useCreateExpense,
   useRequestExpenseUploadUrl,
   uploadFileToPresignedUrl,
 } from "./mutations";
+import { EXPENSE_ACCOUNTS_QUERY_KEY, fetchExpenseAccountOptions } from "./queries";
 
 import "./expenses.css";
 
@@ -28,7 +31,12 @@ const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 /**
  * Expense entry (`/portal/finance/expenses/new`), gated by `billing:update`. Single-step create —
  * unlike the refund maker/checker pair, an expense has no separate confirmation step,
- * so this follows `payments/RecordPaymentPage`'s simpler direct-submit shape instead.
+ * so this follows `payments/RecordPaymentPage`'s simpler direct-submit shape instead. It is posted to
+ * the ledger at once by default; unticked, it is saved as a draft that its detail page posts later.
+ *
+ * Accounts and suppliers are picked from ERPNext's own lists (`GET /api/finance/expenses/accounts`):
+ * a "paid now" expense names the cash or bank account it left from, a supplier bill names the
+ * supplier ERPNext will owe.
  *
  * The attachment (if any) goes through the pre-signed flow before the expense itself is created:
  * request an upload URL, PUT the bytes straight to S3, then create the expense with the returned
@@ -79,7 +87,19 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
   const [expenseDate, setExpenseDate] = useState("");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // `undefined` until chosen: the company's default cash account stands in until then.
+  const [paidFrom, setPaidFrom] = useState<string | undefined>(undefined);
+  const [postNow, setPostNow] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const accountOptions = useQuery({
+    queryKey: EXPENSE_ACCOUNTS_QUERY_KEY,
+    queryFn: fetchExpenseAccountOptions,
+    staleTime: 5 * 60_000,
+  });
+  const options = accountOptions.data;
+  const paidFromAccount = paidFrom ?? options?.default_paid_from_account ?? "";
+  const isJournalEntry = documentType === "journal_entry";
+  const suppliers = options?.suppliers ?? [];
 
   // Guards a double-click firing two submits before React re-renders the disabled button — same
   // reasoning `payments/RecordPaymentPage`'s own `submittingRef` documents.
@@ -101,6 +121,7 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
     documentType !== "" &&
     category.trim() !== "" &&
     vendor.trim() !== "" &&
+    (!isJournalEntry || paidFromAccount.trim() !== "") &&
     isValidAmount &&
     isValidCurrency;
 
@@ -133,6 +154,8 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
         description: description.trim() || undefined,
         expense_date: expenseDate || undefined,
         attachment_storage_key: attachmentStorageKey,
+        paid_from_account: isJournalEntry ? paidFromAccount.trim() : undefined,
+        submit: postNow,
       };
 
       const created = await createExpense.mutateAsync(body);
@@ -165,26 +188,56 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
             onChange={(value) => setDocumentType(value)}
           />
 
-          <Input
+          <AccountField
             label={categoryFieldLabel(documentType, t)}
-            type="text"
+            accounts={options?.expense_accounts}
+            failed={accountOptions.isError}
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            maxLength={200}
+            onChange={setCategory}
             disabled={!documentType}
             helperText={t("finance.expenses.new.categoryHelper")}
-            required
           />
 
-          <Input
-            label={vendorFieldLabel(documentType, t)}
-            type="text"
-            value={vendor}
-            onChange={(event) => setVendor(event.target.value)}
-            maxLength={200}
-            disabled={!documentType}
-            required
-          />
+          {documentType === "purchase_invoice" && suppliers.length > 0 ? (
+            <Select
+              label={vendorFieldLabel(documentType, t)}
+              options={[
+                { value: "", label: t("finance.expenses.new.selectSupplier") },
+                ...suppliers.map((supplier) => ({
+                  value: supplier.name,
+                  label: supplier.supplier_name,
+                })),
+              ]}
+              value={vendor}
+              onChange={setVendor}
+            />
+          ) : (
+            <Input
+              label={vendorFieldLabel(documentType, t)}
+              type="text"
+              value={vendor}
+              onChange={(event) => setVendor(event.target.value)}
+              maxLength={200}
+              disabled={!documentType}
+              helperText={
+                documentType === "purchase_invoice" && options
+                  ? t("finance.expenses.new.noSuppliers")
+                  : undefined
+              }
+              required
+            />
+          )}
+
+          {isJournalEntry ? (
+            <AccountField
+              label={t("finance.expenses.new.paidFrom")}
+              accounts={options?.paid_from_accounts}
+              failed={accountOptions.isError}
+              value={paidFromAccount}
+              onChange={setPaidFrom}
+              helperText={t("finance.expenses.new.paidFromHelper")}
+            />
+          ) : null}
 
           <Input
             label={t("finance.common.amount")}
@@ -248,6 +301,13 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
             />
             {file ? <p className="expenses-form__attachment-name">{file.name}</p> : null}
           </div>
+
+          <Checkbox
+            label={t("finance.expenses.new.postNow")}
+            checked={postNow}
+            onChange={(event) => setPostNow(event.target.checked)}
+          />
+          <p className="expenses-form__hint">{t("finance.expenses.new.postNowHelper")}</p>
 
           <div className="expenses-form__actions">
             <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>

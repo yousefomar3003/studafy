@@ -35,7 +35,15 @@ export interface ReceiptInput {
   invoiceId: string | null;
   amount: string;
   currency: string;
-  paymentMode: "cash" | "bank_transfer" | "card_external" | null;
+  paymentMode: "cash" | "bank_transfer" | "card_external" | "cheque" | null;
+  /** Cheque number, or the bank or terminal reference. */
+  referenceNo: string | null;
+  /** Date on the cheque or reference; a cheque's may be later than the payment date. */
+  referenceDate: string | null;
+  /** The bank a cheque is drawn on. */
+  draweeBank: string | null;
+  /** The staff member who recorded the payment (the cashier). */
+  recordedBy: string | null;
   generatedAt: Date;
 }
 
@@ -56,8 +64,14 @@ export interface RefundReceiptInput {
   paidOutAmount: string;
   refundAmount: string;
   currency: string;
-  payoutMode: "cash" | "bank_transfer" | "card_external";
-  reason: "overpayment" | "withdrawal" | "discount_adjustment" | "error_correction" | "write_off";
+  payoutMode: "cash" | "bank_transfer" | "card_external" | "cheque";
+  reason:
+    | "overpayment"
+    | "withdrawal"
+    | "discount_adjustment"
+    | "error_correction"
+    | "write_off"
+    | "bounced_cheque";
   notes: string | null;
   generatedAt: Date;
 }
@@ -65,6 +79,7 @@ export interface RefundReceiptInput {
 const LABELS = {
   en: {
     title: "Payment receipt",
+    provisionalTitle: "Payment receipt (provisional)",
     taxRegistration: "Tax registration number",
     receiptNumber: "Receipt number",
     date: "Payment date",
@@ -73,9 +88,20 @@ const LABELS = {
     family: "Family",
     invoice: "Invoice",
     method: "Payment method",
+    chequeNumber: "Cheque number",
+    chequeDate: "Cheque date",
+    draweeBank: "Drawn on",
+    reference: "Reference",
+    referenceDate: "Reference date",
+    recordedBy: "Cashier",
     status: "Status",
     amount: "Amount received",
-    modes: { cash: "Cash", bank_transfer: "Bank transfer", card_external: "Card" },
+    modes: {
+      cash: "Cash",
+      bank_transfer: "Bank transfer",
+      card_external: "Card",
+      cheque: "Cheque",
+    },
     statuses: {
       pending: "Recorded — awaiting confirmation",
       confirmed: "Confirmed",
@@ -86,6 +112,7 @@ const LABELS = {
   },
   ar: {
     title: "إيصال دفع",
+    provisionalTitle: "إيصال دفع مؤقت",
     taxRegistration: "الرقم الضريبي",
     receiptNumber: "رقم الإيصال",
     date: "تاريخ الدفع",
@@ -94,9 +121,15 @@ const LABELS = {
     family: "العائلة",
     invoice: "الفاتورة",
     method: "طريقة الدفع",
+    chequeNumber: "رقم الشيك",
+    chequeDate: "تاريخ الشيك",
+    draweeBank: "البنك المسحوب عليه",
+    reference: "الرقم المرجعي",
+    referenceDate: "تاريخ المرجع",
+    recordedBy: "أمين الصندوق",
     status: "الحالة",
     amount: "المبلغ المستلم",
-    modes: { cash: "نقدًا", bank_transfer: "تحويل بنكي", card_external: "بطاقة" },
+    modes: { cash: "نقدًا", bank_transfer: "تحويل بنكي", card_external: "بطاقة", cheque: "شيك" },
     statuses: {
       pending: "مسجّلة — بانتظار التأكيد",
       confirmed: "مؤكدة",
@@ -122,6 +155,7 @@ const REFUND_LABELS = {
       discount_adjustment: "Discount adjustment",
       error_correction: "Error correction",
       write_off: "Write-off",
+      bounced_cheque: "Bounced cheque",
     },
     receivedBy: "Received by (parent or guardian): name and signature",
     paidBy: "Paid by (school): name and signature",
@@ -141,6 +175,7 @@ const REFUND_LABELS = {
       discount_adjustment: "تعديل خصم",
       error_correction: "تصحيح خطأ",
       write_off: "شطب",
+      bounced_cheque: "شيك مرتجع",
     },
     // No brackets or colon inside an Arabic phrase: they are drawn with the Arabic font, which has
     // no glyphs for them (they print as empty boxes).
@@ -399,13 +434,24 @@ export async function renderReceiptPdf(input: ReceiptInput): Promise<Uint8Array>
   if (input.familyName) rows.push([labels.family, input.familyName]);
   if (input.invoiceId) rows.push([labels.invoice, input.invoiceId]);
   if (input.paymentMode) rows.push([labels.method, labels.modes[input.paymentMode]]);
+  const cheque = input.paymentMode === "cheque";
+  if (input.referenceNo) {
+    rows.push([cheque ? labels.chequeNumber : labels.reference, input.referenceNo]);
+  }
+  if (input.referenceDate) {
+    rows.push([cheque ? labels.chequeDate : labels.referenceDate, input.referenceDate]);
+  }
+  if (input.draweeBank) rows.push([labels.draweeBank, input.draweeBank]);
+  if (input.recordedBy) rows.push([labels.recordedBy, input.recordedBy]);
   rows.push([labels.status, labels.statuses[input.status]]);
+  // Handed over at the counter before ERPNext confirmed the payment: say so on the receipt itself.
+  const provisional = input.status === "pending";
 
   return renderLayout({
     locale: input.locale,
-    metadataTitle: LABELS.en.title,
+    metadataTitle: provisional ? LABELS.en.provisionalTitle : LABELS.en.title,
     schoolName: input.schoolName,
-    title: labels.title,
+    title: provisional ? labels.provisionalTitle : labels.title,
     amountLabel: labels.amount,
     amount: `${input.amount} ${input.currency}`,
     documentNumber: input.receiptNumber,

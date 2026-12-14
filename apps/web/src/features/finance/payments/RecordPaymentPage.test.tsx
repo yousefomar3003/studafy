@@ -13,6 +13,8 @@ const INVOICE = {
   student_id: "student-1",
   student_name: "Layla Haddad",
   admission_number: "ADM-001",
+  family_id: "family-1",
+  family_name: "Haddad family",
   erpnext_docname: "ACC-SINV-2026-00001",
   erpnext_status: "submitted",
   total_amount: "1000.000",
@@ -39,7 +41,12 @@ const CREATED_PAYMENT = {
   payment_mode: "cash",
   status: "pending",
   erpnext_status: "Draft",
-  receipt_url: null,
+  reference_no: null,
+  reference_date: null,
+  drawee_bank: null,
+  recorded_by: "user-cashier",
+  // Printable at once: provisional until ERPNext confirms the payment.
+  receipt_url: "/api/finance/payments/payment-1/receipt",
   payment_date: "2026-08-21",
   confirmed_at: null,
   last_synced_at: "2026-08-21T00:00:00.000Z",
@@ -144,9 +151,13 @@ describe("RecordPaymentPage", () => {
       currency: "JOD",
       reference_no: undefined,
       reference_date: undefined,
+      drawee_bank: undefined,
       posting_date: undefined,
       remarks: undefined,
     });
+    // The success card names the student and family, not just ERPNext's invoice number.
+    expect(screen.getByText("Layla Haddad")).toBeTruthy();
+    expect(screen.getByText("Haddad family")).toBeTruthy();
     expect(init.params.header["idempotency-key"]).toBeTruthy();
 
     // The receipt sits behind the API's bearer auth, so it is fetched, not linked: the button opens
@@ -156,7 +167,7 @@ describe("RecordPaymentPage", () => {
     const originalOpen = window.open;
     window.open = openSpy as unknown as typeof window.open;
     try {
-      fireEvent.click(await screen.findByRole("button", { name: "Open receipt" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Print receipt" }));
       await waitFor(() => expect(tab.location.href).toStartWith("blob:"));
       expect(openSpy).toHaveBeenCalledTimes(1);
       const receiptCall = getMock.mock.calls.find(
@@ -181,5 +192,36 @@ describe("RecordPaymentPage", () => {
     await screen.findByText("Payment recorded — 500 JOD");
 
     expect(createPaymentCalls).toBe(1);
+  });
+
+  test("a cheque needs its number and date, and carries the drawee bank", async () => {
+    renderPage(await loadPage());
+
+    await fillOutForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Cheque" }));
+    const submit = screen.getByRole("button", { name: "Record payment" });
+    expect(submit.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Cheque number", { exact: false }), {
+      target: { value: "004512" },
+    });
+    // Post-dated: later than the day it is received.
+    fireEvent.change(screen.getByLabelText("Cheque date", { exact: false }), {
+      target: { value: "2026-12-31" },
+    });
+    fireEvent.change(screen.getByLabelText("Drawn on (bank)", { exact: false }), {
+      target: { value: "Arab Bank" },
+    });
+    expect(submit.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(submit);
+
+    await screen.findByText("Payment recorded — 500 JOD");
+    const [, init] = postMock.mock.calls[0] as [string, { body: Record<string, unknown> }];
+    expect(init.body).toMatchObject({
+      payment_mode: "cheque",
+      reference_no: "004512",
+      reference_date: "2026-12-31",
+      drawee_bank: "Arab Bank",
+    });
   });
 });

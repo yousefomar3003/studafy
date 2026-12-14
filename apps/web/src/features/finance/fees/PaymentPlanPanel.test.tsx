@@ -33,7 +33,7 @@ const getMock = mock((path: string, _init?: unknown) =>
   }),
 );
 const postMock = mock((_path: string, _init?: unknown) =>
-  Promise.resolve({ data: { installments: [], total: 4 } }),
+  Promise.resolve({ data: { id: "batch-1", total_count: 2 } }),
 );
 
 mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock } }));
@@ -51,39 +51,44 @@ afterEach(() => {
 const load = async () => (await import("./PaymentPlanPanel")).PaymentPlanPanel;
 
 describe("PaymentPlanPanel", () => {
-  test("creates installments for the structure's students on the chosen due dates", async () => {
+  test("bills the structure's students in installments on the chosen due dates", async () => {
     const Panel = await load();
     await renderFinance(<Panel structure={STRUCTURE} />);
 
     expect(await screen.findByText("For 2 students.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Due date 1/), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText(/Due date 1/), { target: { value: "2099-11-01" } });
+    fireEvent.change(screen.getByLabelText(/Due date 2/), { target: { value: "2099-10-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Add a due date" }));
-    fireEvent.change(screen.getByLabelText(/Due date 2/), { target: { value: "2026-10-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create installments" }));
+    fireEvent.change(screen.getByLabelText(/Due date 3/), { target: { value: "2099-12-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Bill in installments" }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
-    expect(callTo(postMock.mock.calls, "/api/finance/fee-schedules/generate")?.body).toEqual({
-      fee_structure: "FS-2026-0001",
-      student_ids: ["student-1", "student-2"],
-      due_dates: ["2026-10-01", "2026-11-01"],
-      schedule_type: "term_wise",
-      academic_year_id: "year-1",
-      program: "Grade 5",
+    expect(callTo(postMock.mock.calls, "/api/finance/invoices/batches")?.body).toEqual({
+      fee_structure_erpnext_name: "FS-2026-0001",
+      period_title: "Grade 5 Fees",
+      installment_due_dates: ["2099-10-01", "2099-11-01", "2099-12-01"],
+      target_student_ids: ["student-1", "student-2"],
     });
-    expect(await screen.findByText(/4 installments created\./)).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "View progress" });
+    expect(link.closest("p")?.textContent).toContain("Billing 2 students in 3 installments.");
+    expect(link.getAttribute("href")).toBe("/portal/finance/invoices/batches/batch-1");
   });
 
-  test("the same due date twice is refused before anything is sent", async () => {
+  test("the same due date twice, or one in the past, is refused before anything is sent", async () => {
     const Panel = await load();
     await renderFinance(<Panel structure={STRUCTURE} />);
     await screen.findByText("For 2 students.");
-    fireEvent.change(screen.getByLabelText(/Due date 1/), { target: { value: "2026-11-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add a due date" }));
-    fireEvent.change(screen.getByLabelText(/Due date 2/), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText(/Due date 1/), { target: { value: "2099-11-01" } });
+    fireEvent.change(screen.getByLabelText(/Due date 2/), { target: { value: "2099-11-01" } });
     expect(screen.getByText("Each due date can be used once.")).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: "Create installments" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    const submit = () =>
+      screen.getByRole("button", { name: "Bill in installments" }) as HTMLButtonElement;
+    expect(submit().disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(/Due date 2/), { target: { value: "2000-01-01" } });
+    expect(screen.getByText("Due dates cannot be before today.")).toBeTruthy();
+    expect(submit().disabled).toBe(true);
+    expect(postMock).not.toHaveBeenCalled();
   });
 
   test("a draft structure, or one with no students, says what to do first", async () => {
@@ -91,7 +96,7 @@ describe("PaymentPlanPanel", () => {
     const { unmount } = await renderFinance(
       <Panel structure={{ ...STRUCTURE, erpnext_status: "draft" }} />,
     );
-    expect(await screen.findByText(/Submit this structure in ERPNext/)).toBeTruthy();
+    expect(await screen.findByText(/Publish this structure before billing it/)).toBeTruthy();
     unmount();
 
     students = [];

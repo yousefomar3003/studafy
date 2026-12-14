@@ -185,3 +185,10 @@
   margin: 0 0 var(--space-16);
   font-weight: var(--font-weight-medium);
 }
+
+/* A cheque's number under its method, so a bounced cheque is found by sight. */
+.payments-list__reference {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: 0.875em;
+}

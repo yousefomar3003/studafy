@@ -859,6 +859,11 @@
       "title": "Multi-year results",
       "where": "Principal › Academic setup › Multi-year results",
       "keywords": "multi-year results, two-year high school exam, grade 11 and grade 12, weighted result, cumulative result, years weighting, high school exam average"
+    },
+    "finance-students": {
+      "title": "Students (finance)",
+      "where": "Finance › Students",
+      "keywords": "students, student list, student balances, outstanding, overdue, guardian phone, parent phone, admission number, class, export students"
     }
   }
 }

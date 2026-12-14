@@ -40,6 +40,10 @@ INTEGRATION_ROLES = (
     "Education Manager",
     "Academics User",
     "Purchase User",
+    # Creating a Fee Category creates its Item (education's Fee Category.after_insert), and the fee
+    # structure, the invoice lines and the Student AI line all name one; without this role ERPNext
+    # refuses with "No permission for Item" and no school can set up its fees.
+    "Item Manager",
 )
 
 
@@ -327,6 +331,55 @@ def load_finance_demo(company):
     print(f"finance demo loaded: {len(DEMO_FAMILIES)} invoices")
 
 
+# Modes of payment Studafy records (apps/api/src/modules/finance/payments/service.ts) that move money
+# through a bank. ERPNext refuses a Payment Entry, and a refund handed back, in a mode with no
+# default account for the company ("Please set default Cash or Bank account in Mode of Payment"),
+# and schools never log in to ERPNext to set one. A new site only maps Cash.
+BANK_MODES = ("Cheque", "Wire Transfer", "Credit Card", "Bank Draft")
+
+
+def ensure_bank_mode_accounts(company):
+    """Give the bank modes of payment a default account: the company's default bank account, else a
+    "Bank" ledger created under the company's bank group. Never replaces an account already set."""
+    abbr = frappe.db.get_value("Company", company, "abbr")
+    account = frappe.db.get_value("Company", company, "default_bank_account")
+    if not account:
+        account = frappe.db.get_value(
+            "Account", {"company": company, "account_type": "Bank", "is_group": 0}, "name"
+        )
+    if not account:
+        parent = frappe.db.get_value(
+            "Account", {"company": company, "account_type": "Bank", "is_group": 1}, "name"
+        ) or frappe.db.get_value(
+            "Account", {"company": company, "account_name": "Bank Accounts", "is_group": 1}, "name"
+        )
+        if not parent:
+            print(f"no bank account group in {company}; bank modes of payment left unset")
+            return
+        account = frappe.get_doc(
+            {
+                "doctype": "Account",
+                "account_name": "Bank",
+                "parent_account": parent,
+                "company": company,
+                "account_type": "Bank",
+                "account_currency": frappe.db.get_value("Company", company, "default_currency"),
+                "is_group": 0,
+            }
+        ).insert(ignore_permissions=True).name
+        print(f"bank account created: {account}")
+    for mode in BANK_MODES:
+        if not frappe.db.exists("Mode of Payment", mode):
+            continue
+        doc = frappe.get_doc("Mode of Payment", mode)
+        if any(row.company == company for row in doc.accounts):
+            continue
+        doc.append("accounts", {"company": company, "default_account": account})
+        doc.save(ignore_permissions=True)
+        print(f"mode of payment {mode} -> {account}")
+    frappe.db.commit()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m erpnext_seed.provision")
     parser.add_argument("site", help="the site hostname, e.g. <slug>.erpnext.studafy.com")
@@ -364,6 +417,7 @@ def main(argv=None):
             set_integration_key(api_key, api_secret)
             ensure_scholarship_award_doctype()
             ensure_invoice_idempotency_field()
+            ensure_bank_mode_accounts(company)
             install_webhooks(args.school_id, args.api_url, webhook_secret)
             print(f"STUDAFY_COMPANY={company}")
         elif args.step == "fixtures":

@@ -8,7 +8,8 @@ import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { fetchUnlinkedSummary, UNLINKED_KEY } from "../unlinked/queries";
 
-import { childPositionLabel, MoneyLines } from "./family-format";
+import { FamiliesExcelButton } from "./FamiliesExcelButton";
+import { childPositionLabel, GuardianContact, MoneyLines } from "./family-format";
 import {
   FAMILIES_KEY,
   FAMILIES_PAGE_SIZE,
@@ -112,9 +113,11 @@ export default function FamiliesListPage() {
             <Link to={`/portal/finance/families/${row.id}`}>{row.display_name}</Link>
             {primary ? (
               <span className="families-cell__muted">
-                {primary.name} · <a href={`mailto:${primary.email}`}>{primary.email}</a>
+                <GuardianContact guardian={primary} />
               </span>
-            ) : null}
+            ) : (
+              <span className="families-cell__muted">{t("finance.families.noGuardian")}</span>
+            )}
           </div>
         );
       },
@@ -179,11 +182,14 @@ export default function FamiliesListPage() {
           <h1>{t("finance.families.list.title")}</h1>
           <p>{t("finance.families.list.intro")}</p>
         </div>
-        {canManage ? (
-          <Button variant="secondary" onClick={() => setConfirmBulk(true)}>
-            {t("finance.families.bulk.button")}
-          </Button>
-        ) : null}
+        <div className="families-actions">
+          <FamiliesExcelButton filters={filters} />
+          {canManage ? (
+            <Button variant="secondary" onClick={() => setConfirmBulk(true)}>
+              {t("finance.families.bulk.button")}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {unlinked.data && unlinkedTotal > 0 ? (

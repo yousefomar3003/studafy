@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
+import { GuardianContact } from "../families/family-format";
 import { invoiceStatusLabel, invoiceStatusTone } from "../invoices/labels";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { fetchPaymentsPage } from "../payments/queries";
@@ -45,9 +46,9 @@ function outstandingByCurrency(invoices: readonly Invoice[]): string {
 }
 
 /**
- * One student's account (`/portal/finance/students/:studentId`), gated by `billing:read`: what
- * they owe, their invoices, installment plan, payments, and every refund or correction asked for
- * them. Identity comes from the finance student endpoint, so finance staff (no `student:read`)
+ * One student's account (`/portal/finance/students/:studentId`), gated by `billing:read`: their
+ * family and how to reach its guardians (phones first), what they owe, their invoices, installment
+ * plan, payments, and every refund or correction asked for them. Identity comes from the finance student endpoint, so finance staff (no `student:read`)
  * can open it; a withdrawn student's account still opens, since a balance may still be owed.
  */
 export default function StudentFinancePage() {
@@ -225,6 +226,30 @@ export default function StudentFinancePage() {
               </>
             )}
           </p>
+          {identity.guardians.length > 0 ? (
+            <ul
+              className="student-finance__guardians"
+              aria-label={t("finance.studentAccount.guardians")}
+            >
+              {identity.guardians.map((guardian) => (
+                <li key={guardian.user_id}>
+                  <GuardianContact guardian={guardian} />
+                  {guardian.is_primary ? (
+                    <span className="student-finance__pill">
+                      {t("finance.families.detail.primary")}
+                    </span>
+                  ) : null}
+                  {!guardian.phone ? (
+                    <span className="student-finance__muted">
+                      {t("finance.families.detail.noPhone")}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : identity.family_id ? (
+            <p className="student-finance__muted">{t("finance.families.noGuardian")}</p>
+          ) : null}
         </div>
         <dl className="student-finance__balance">
           <dt>{t("finance.studentAccount.owed")}</dt>

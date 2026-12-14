@@ -816,7 +816,9 @@
       "confirm": "Record",
       "done_one": "{{count}} opt-in recorded.",
       "done_other": "{{count}} opt-ins recorded.",
-      "error": "Nothing was recorded."
+      "error": "Nothing was recorded.",
+      "done_zero": "Nobody was added to Student AI.",
+      "seeWhy": "See below who was left out and why."
     },
     "csv": {
       "import": "Import CSV",
@@ -838,7 +840,15 @@
       "not_eligible_one": "{{count}} student isn't in this window:",
       "not_eligible_other": "{{count}} students aren't in this window:",
       "not_found_one": "{{count}} admission number wasn't found:",
-      "not_found_other": "{{count}} admission numbers weren't found:"
+      "not_found_other": "{{count}} admission numbers weren't found:",
+      "recorded_zero": "Nobody was added to Student AI.",
+      "not_enrolled_one": "{{count}} student isn't marked enrolled. Mark them enrolled in Students, then record again:",
+      "not_enrolled_other": "{{count}} students aren't marked enrolled. Mark them enrolled in Students, then record again:",
+      "no_section_one": "{{count}} student has no section this school year, and this window is only for some grades or sections. Place them in a section, then record again:",
+      "no_section_other": "{{count}} students have no section this school year, and this window is only for some grades or sections. Place them in a section, then record again:",
+      "outside_window_one": "{{count}} student is in a grade or section this window doesn't include:",
+      "outside_window_other": "{{count}} students are in a grade or section this window doesn't include:",
+      "tuitionNotSynced": "The opt-ins are saved, but their Student AI fee couldn't be added to tuition yet. Finance can add it with Recalculate lines in Finance → Settings → Student AI on tuition."
     },
     "transfer": {
       "action": "Transfer",
@@ -866,6 +876,25 @@
     "programmeBilling": {
       "title": "Billed month by month, as parents pay",
       "body": "Every student who opts in gets Student AI from the school, with no minimum seats. The Student AI months go on the parent's tuition; each week you pay Studafy for the months parents have paid you, less your revenue share, and those months turn on for the students once you pay."
+    },
+    "readiness": {
+      "nobodyTitle": "Nobody can opt in yet",
+      "someTitle": "Some students can't opt in yet",
+      "notEnrolled_one": "{{students}} student is still marked applicant or suspended, not enrolled, so they can't get Student AI. Mark them enrolled in Students.",
+      "notEnrolled_other": "{{students}} students are still marked applicant or suspended, not enrolled, so they can't get Student AI. Mark them enrolled in Students.",
+      "unplaced_one": "{{students}} enrolled student has no section for {{year}}, and this window is only for some grades or sections. Place them in a section first.",
+      "unplaced_other": "{{students}} enrolled students have no section for {{year}}, and this window is only for some grades or sections. Place them in a section first.",
+      "noneInWindow": "No enrolled student is in the grades or sections this window is for. Close it and open one for the right grades, or for every student.",
+      "openStudents": "Open Students",
+      "openSections": "Open grades & sections"
+    },
+    "studentStatus": {
+      "applicant": "Applicant",
+      "enrolled": "Enrolled",
+      "suspended": "Suspended",
+      "graduated": "Graduated",
+      "withdrawn": "Withdrawn",
+      "archived": "Archived"
     }
   },
   "commitment": {

@@ -1438,9 +1438,15 @@ const GUARD_CASES: GuardCase[] = [
   },
   {
     method: "POST",
-    path: "/api/finance/fee-schedules/generate",
+    path: "/api/finance/fee-structures/{feeStructureId}/publish",
     permission: "billing:update",
-    source: "finance/installments/routes.ts",
+    source: "finance/fee-structures/routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/finance/fee-categories",
+    permission: "billing:update",
+    source: "finance/fee-structures/routes.ts",
   },
   {
     method: "GET",

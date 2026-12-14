@@ -9,7 +9,7 @@ import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
 
-import { childPositionLabel, moneyText } from "./family-format";
+import { childPositionLabel, GuardianContact, moneyText } from "./family-format";
 import { ManageHouseholdPanel } from "./ManageHouseholdPanel";
 import {
   FAMILIES_KEY,
@@ -124,14 +124,25 @@ export default function FamilyDetailPage() {
       <div className="families-header">
         <div>
           <h1>{family.display_name}</h1>
-          <ul className="families-guardians">
+          <p className="families-cell__muted">
+            {t("finance.families.detail.childrenCount", { count: family.children.length })}
+          </p>
+          {family.guardians.length === 0 ? (
+            <p className="families-cell__muted">{t("finance.families.noGuardian")}</p>
+          ) : null}
+          <ul className="families-guardians" aria-label={t("finance.families.detail.guardians")}>
             {family.guardians.map((guardian) => (
               <li key={guardian.user_id}>
                 <span>{guardian.name}</span>
                 {guardian.is_primary ? (
                   <span className="families-badge">{t("finance.families.detail.primary")}</span>
                 ) : null}
-                <a href={`mailto:${guardian.email}`}>{guardian.email}</a>
+                <GuardianContact guardian={guardian} showName={false} />
+                {!guardian.phone ? (
+                  <span className="families-cell__muted">
+                    {t("finance.families.detail.noPhone")}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
