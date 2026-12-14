@@ -280,7 +280,7 @@ export async function createStudent(
         ${params.date_of_birth ? params.date_of_birth : null}::date,
         ${params.nationality_country_id ?? null}::uuid,
         ${params.admission_date ? params.admission_date : null}::date,
-        ${params.status ?? "applicant"}::app.student_status
+        ${params.status ?? "enrolled"}::app.student_status
       )
       RETURNING id, school_id, user_id, admission_number,
                 first_name, middle_name, last_name, preferred_name,
@@ -333,7 +333,7 @@ export async function createStudent(
       admission_number: params.admission_number,
       first_name: params.first_name,
       last_name: params.last_name,
-      status: params.status ?? "applicant",
+      status: params.status ?? "enrolled",
     },
   });
 
