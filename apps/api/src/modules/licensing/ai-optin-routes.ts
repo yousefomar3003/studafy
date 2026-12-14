@@ -345,13 +345,16 @@ export function aiOptInRoutes(deps: LicensingDeps): OpenAPIHono<AppEnv> {
     const { result } = await runLicenseChange(deps, actor.schoolId, actor, (tx) =>
       recordOnBehalf(tx, actor.schoolId, body, actor),
     );
-    await resyncLines(
-      c,
-      actor,
-      result.recorded.map((optIn) => optIn.studentId),
-      "ai_optin_recorded",
-    );
-    return c.json(result, 200);
+    const tuitionLinesSynced =
+      result.recorded.length === 0
+        ? null
+        : await resyncLines(
+            c,
+            actor,
+            result.recorded.map((optIn) => optIn.studentId),
+            "ai_optin_recorded",
+          );
+    return c.json({ ...result, tuitionLinesSynced }, 200);
   });
 
   routes.openapi(transferRoute, async (c) => {

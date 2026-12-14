@@ -2,6 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
 import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../lib/auth";
 import { parseCsv } from "../../lib/csv";
@@ -144,12 +145,83 @@ export default function StudentAiPage() {
               </div>
             </div>
           ) : null}
+          <ReadinessBanner overview={data} />
           <Summary overview={data} />
           <WindowSection overview={data} canManage={canManage} />
           <StudentsSection overview={data} canManage={canManage} />
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Who cannot opt in while the window is live, and what to do about it: students still marked
+ * applicant or suspended (mark them enrolled), and, for a window limited to some grades or sections,
+ * enrolled students with no section this year (place them). Either one alone can leave a school with
+ * nobody to record, so it is said before anyone tries.
+ */
+function ReadinessBanner({ overview }: { overview: StudentAiOverview }) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormatters();
+  const permissions = usePermissions();
+  const optInWindow = overview.window;
+  if (!optInWindow || (optInWindow.state !== "open" && optInWindow.state !== "scheduled")) {
+    return null;
+  }
+  const scoped = optInWindow.gradeLevels.length > 0 || optInWindow.sections.length > 0;
+  const { notEnrolled, unplaced, eligible } = overview.counts;
+  const showNotEnrolled = notEnrolled > 0;
+  const showUnplaced = scoped && unplaced > 0;
+  if (!showNotEnrolled && !showUnplaced && eligible > 0) return null;
+
+  return (
+    <div
+      className="license-banner"
+      data-tone={eligible === 0 ? "danger" : "warning"}
+      data-testid="student-ai-readiness"
+      role="status"
+    >
+      <div>
+        <p className="license-banner__title">
+          {eligible === 0
+            ? t("schoolLicense.studentAi.readiness.nobodyTitle")
+            : t("schoolLicense.studentAi.readiness.someTitle")}
+        </p>
+        {showNotEnrolled ? (
+          <p className="license-banner__body">
+            {t("schoolLicense.studentAi.readiness.notEnrolled", {
+              count: notEnrolled,
+              students: formatNumber(notEnrolled),
+            })}{" "}
+            {permissions.has(PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS) ? (
+              <Link to="/portal/admin/students">
+                {t("schoolLicense.studentAi.readiness.openStudents")}
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+        {showUnplaced ? (
+          <p className="license-banner__body">
+            {t("schoolLicense.studentAi.readiness.unplaced", {
+              count: unplaced,
+              students: formatNumber(unplaced),
+              year: optInWindow.academicYear.name,
+            })}{" "}
+            {permissions.has(PERMISSIONS.TIMETABLE_MANAGE) ? (
+              <Link to="/portal/principal/sections">
+                {t("schoolLicense.studentAi.readiness.openSections")}
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+        {eligible === 0 && !showNotEnrolled && !showUnplaced ? (
+          <p className="license-banner__body">
+            {t("schoolLicense.studentAi.readiness.noneInWindow")}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -1083,8 +1155,15 @@ function RecordModal({
       {
         onSuccess: (result) => {
           show({
-            variant: result.notRecorded.length > 0 ? "warning" : "success",
+            variant:
+              result.recorded.length === 0
+                ? "error"
+                : result.notRecorded.length > 0 || result.tuitionLinesSynced === false
+                  ? "warning"
+                  : "success",
             title: t("schoolLicense.studentAi.record.done", { count: result.recorded.length }),
+            description:
+              result.recorded.length === 0 ? t("schoolLicense.studentAi.record.seeWhy") : undefined,
           });
           onRecorded(result);
         },
@@ -1180,7 +1259,24 @@ function RecordModal({
   );
 }
 
-const NOT_RECORDED = ["already_opted_in", "not_eligible", "not_found"] as const;
+/**
+ * The groups a recording's left-out students are reported in, each with what to fix. A student
+ * the window does not include is split by why (the API's `detail`), so "nobody was added" always
+ * comes with the reason.
+ */
+const NOT_RECORDED = [
+  { key: "not_enrolled", matches: (row: NotRecordedRow) => row.detail === "not_enrolled" },
+  { key: "no_section", matches: (row: NotRecordedRow) => row.detail === "no_section" },
+  { key: "outside_window", matches: (row: NotRecordedRow) => row.detail === "outside_window" },
+  {
+    key: "not_eligible",
+    matches: (row: NotRecordedRow) => row.reason === "not_eligible" && !row.detail,
+  },
+  { key: "already_opted_in", matches: (row: NotRecordedRow) => row.reason === "already_opted_in" },
+  { key: "not_found", matches: (row: NotRecordedRow) => row.reason === "not_found" },
+] as const;
+
+type NotRecordedRow = RecordOptInsResult["notRecorded"][number];
 
 /** What a recording did: how many were recorded, and who was not and why. */
 function RecordReport({
@@ -1193,10 +1289,11 @@ function RecordReport({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  const nobody = result.recorded.length === 0;
   return (
     <section
       className="license-banner"
-      data-tone={result.notRecorded.length > 0 ? "warning" : "neutral"}
+      data-tone={nobody ? "danger" : result.notRecorded.length > 0 ? "warning" : "neutral"}
       aria-labelledby="record-report"
       role="status"
     >
@@ -1211,17 +1308,27 @@ function RecordReport({
             })}
           </p>
         ) : null}
-        {NOT_RECORDED.map((reason) => {
-          const rows = result.notRecorded.filter((row) => row.reason === reason);
+        {result.tuitionLinesSynced === false ? (
+          <p className="license-banner__body" data-testid="student-ai-not-synced">
+            {t("schoolLicense.studentAi.report.tuitionNotSynced")}
+          </p>
+        ) : null}
+        {NOT_RECORDED.map((group) => {
+          const rows = result.notRecorded.filter(group.matches);
           if (rows.length === 0) return null;
-          const label = t(`schoolLicense.studentAi.report.${reason}`, { count: rows.length });
+          const label = t(`schoolLicense.studentAi.report.${group.key}`, { count: rows.length });
           return (
-            <div key={reason}>
+            <div key={group.key}>
               <p className="license-banner__body">{label}</p>
               <ul className="license-list" aria-label={label}>
                 {rows.map((row) => (
                   <li key={`${row.studentId ?? ""}-${row.reference}`}>
-                    {(row.studentId && names.get(row.studentId)) || row.reference}
+                    {row.studentName ||
+                      (row.studentId && names.get(row.studentId)) ||
+                      row.reference}
+                    {group.key === "not_enrolled" && row.studentStatus
+                      ? ` (${t(`schoolLicense.studentAi.studentStatus.${row.studentStatus}`, row.studentStatus)})`
+                      : ""}
                   </li>
                 ))}
               </ul>

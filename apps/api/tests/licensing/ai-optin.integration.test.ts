@@ -578,11 +578,21 @@ describe("on a parent's behalf", () => {
     });
     expect(result.notRecorded).toEqual(
       expect.arrayContaining([
-        { studentId: null, reference: "NO-SUCH-NUMBER", reason: "not_found" },
+        {
+          studentId: null,
+          reference: "NO-SUCH-NUMBER",
+          reason: "not_found",
+          detail: null,
+          studentName: null,
+          studentStatus: null,
+        },
         {
           studentId: already.studentId,
           reference: already.studentId,
           reason: "already_opted_in",
+          detail: null,
+          studentName: "Amina Tazi",
+          studentStatus: "enrolled",
         },
       ]),
     );
@@ -611,6 +621,81 @@ describe("on a parent's behalf", () => {
     );
     expect(list.total).toBe(3);
   });
+
+  integrationTest(
+    "says why nobody was added: an applicant, no section for a window's grades, outside its grades",
+    async () => {
+      // What a school sees when "it got added to no one": students added from the admin form or
+      // an import without a status are applicants, and a window for some grades needs each student
+      // placed in a section for its academic year. Each is reported with what to fix, and the
+      // overview counts them before anyone tries.
+      const f = await school(10);
+      await open(f, { sectionIds: [f.sectionA] });
+      const inWindow = await child(f, f.sectionA);
+      const applicant = await child(f, f.sectionA);
+      const otherSection = await child(f, f.sectionB);
+      const unplaced = await createStudent(db.sql, f.schoolId, {
+        firstName: "Omar",
+        lastName: "Haddad",
+      });
+      await asAdmin(f.schoolId, async (tx) => {
+        await tx`UPDATE app.students SET status = 'applicant' WHERE id = ${applicant.studentId}::uuid`;
+      });
+
+      const overview = await asUser(f.schoolId, f.admin.userId, (tx) =>
+        schoolAiOptInOverview(tx, NOW),
+      );
+      expect(overview.counts).toMatchObject({ eligible: 1, notEnrolled: 1, unplaced: 1 });
+
+      const result = await as(f.schoolId, f.admin, (tx) =>
+        recordOnBehalf(
+          tx,
+          f.schoolId,
+          {
+            studentIds: [applicant.studentId, otherSection.studentId, unplaced.id],
+            note: "Paper forms",
+          },
+          f.admin,
+          NOW,
+        ),
+      );
+      expect(result.recorded).toEqual([]);
+      const why = Object.fromEntries(
+        result.notRecorded.map((row) => [
+          row.studentId,
+          [row.reason, row.detail, row.studentStatus],
+        ]),
+      );
+      expect(why).toEqual({
+        [applicant.studentId]: ["not_eligible", "not_enrolled", "applicant"],
+        [otherSection.studentId]: ["not_eligible", "outside_window", "enrolled"],
+        [unplaced.id]: ["not_eligible", "no_section", "enrolled"],
+      });
+      expect(result.notRecorded.find((row) => row.studentId === unplaced.id)?.studentName).toBe(
+        "Omar Haddad",
+      );
+
+      // Placing the student and marking the applicant enrolled is all it takes.
+      await asAdmin(f.schoolId, async (tx) => {
+        await tx`UPDATE app.students SET status = 'enrolled' WHERE id = ${applicant.studentId}::uuid`;
+        await tx`
+          INSERT INTO app.student_sections (school_id, student_id, academic_year_id, section_id)
+          VALUES (${f.schoolId}::uuid, ${unplaced.id}::uuid, ${f.yearId}::uuid, ${f.sectionA}::uuid)
+        `;
+      });
+      const retried = await as(f.schoolId, f.admin, (tx) =>
+        recordOnBehalf(
+          tx,
+          f.schoolId,
+          { studentIds: [inWindow.studentId, applicant.studentId, unplaced.id], note: "Paper" },
+          f.admin,
+          NOW,
+        ),
+      );
+      expect(retried.notRecorded).toEqual([]);
+      expect(retried.recorded).toHaveLength(3);
+    },
+  );
 
   integrationTest("refused while no window is open", async () => {
     const f = await school(10);

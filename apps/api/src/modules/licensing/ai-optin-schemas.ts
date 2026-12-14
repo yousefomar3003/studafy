@@ -109,6 +109,18 @@ const overviewCountsSchema = z
     waitingForSeat: z.number().int(),
     released: z.number().int(),
     transferred: z.number().int(),
+    notEnrolled: z.number().int().openapi({
+      description:
+        "Students still marked applicant or suspended: they cannot opt in until marked enrolled.",
+    }),
+    unplaced: z
+      .number()
+      .int()
+      .openapi({
+        description:
+          "Enrolled students with no section this academic year. While the window is for some " +
+          "grades or sections, they cannot opt in until placed in one.",
+      }),
   })
   .openapi("AiOptInCounts");
 
@@ -218,11 +230,35 @@ const notRecordedSchema = z
     reason: z
       .enum(["not_eligible", "already_opted_in", "not_found"])
       .openapi("AiOptInNotRecordedReason"),
+    detail: z
+      .enum(["not_enrolled", "no_section", "outside_window"])
+      .nullable()
+      .openapi("AiOptInNotEligibleDetail", {
+        description:
+          "Why a `not_eligible` student cannot opt in: `not_enrolled` (an applicant, suspended or " +
+          "left: mark them enrolled), `no_section` (the window is for some grades or sections and " +
+          "the student has no section this academic year: place them), `outside_window` (their " +
+          "section is not one the window includes). Null for the other reasons.",
+      }),
+    studentName: z.string().nullable(),
+    studentStatus: z.string().nullable(),
   })
   .openapi("AiOptInNotRecorded");
 
 export const recordResultSchema = z
-  .object({ recorded: z.array(aiOptInSchema), notRecorded: z.array(notRecordedSchema) })
+  .object({
+    recorded: z.array(aiOptInSchema),
+    notRecorded: z.array(notRecordedSchema),
+    tuitionLinesSynced: z
+      .boolean()
+      .nullable()
+      .openapi({
+        description:
+          "Whether the recorded students' Student AI fee was added to their tuition (finance's " +
+          "Student AI lines). False when that step failed: the opt-ins stand, and finance's " +
+          "Recalculate (`POST /api/finance/student-ai/sync`) adds it. Null when nobody was recorded.",
+      }),
+  })
   .openapi("RecordAiOptInsResult");
 
 export const transferBodySchema = z

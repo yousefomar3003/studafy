@@ -2,6 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Checkbox, Table, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
@@ -32,7 +33,11 @@ export default function StudentAiBillingPage() {
   const { show } = useToast();
   const { formatCurrency } = useFormatters();
   const queryClient = useQueryClient();
-  const canEdit = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
+  const permissions = usePermissions();
+  const canEdit = permissions.has(PERMISSIONS.BILLING_UPDATE);
+  // Opt-ins are recorded on the licence's Student AI page (license:read: the school admin and
+  // principal); finance staff are told where, without a link they could not open.
+  const canOpenOptIns = permissions.has(PERMISSIONS.LICENSE_READ);
 
   const settings = useQuery({
     queryKey: STUDENT_AI_SETTINGS_KEY,
@@ -54,13 +59,17 @@ export default function StudentAiBillingPage() {
 
   const toast = (summary: SyncSummary, title: string) =>
     show({
-      variant: "success",
+      variant: summary.students === 0 ? "warning" : "success",
       title,
-      description: t("finance.studentAi.syncSummary", {
-        created: summary.created,
-        updated: summary.updated,
-        removed: summary.removed,
-      }),
+      // No opt-in at all: say where they come from rather than "0 added, 0 changed, 0 removed".
+      description:
+        summary.students === 0
+          ? t("finance.studentAi.syncNoOptIns")
+          : t("finance.studentAi.syncSummary", {
+              created: summary.created,
+              updated: summary.updated,
+              removed: summary.removed,
+            }),
     });
 
   const onError = (title: string) => (error: unknown) =>
@@ -156,7 +165,22 @@ export default function StudentAiBillingPage() {
         <Table.Body
           columnCount={COLUMN_COUNT}
           loading={lines.isPending}
-          empty={lines.isError ? t("finance.studentAi.linesError") : t("finance.studentAi.empty")}
+          empty={
+            lines.isError ? (
+              t("finance.studentAi.linesError")
+            ) : (
+              <div className="student-ai-billing__empty" data-testid="student-ai-lines-empty">
+                <p>{t("finance.studentAi.empty")}</p>
+                <p>
+                  {t("finance.studentAi.emptyHow")}{" "}
+                  {canOpenOptIns ? (
+                    <Link to="/portal/license/student-ai">{t("finance.studentAi.openOptIns")}</Link>
+                  ) : null}
+                </p>
+                {canEdit ? <p>{t("finance.studentAi.emptyRecalculate")}</p> : null}
+              </div>
+            )
+          }
         >
           {(lines.data ?? []).map((line) => (
             <Table.Row key={`${line.student_id}-${line.academic_year_id}`}>

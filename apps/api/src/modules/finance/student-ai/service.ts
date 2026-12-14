@@ -574,7 +574,8 @@ export function syncStudentAiFeeItemsInOwnTx(
  * The re-sync after another transaction committed (phase 2's opt-in, release or transfer; the
  * fee-schedule generator), best effort: the change itself stands, and a failure is logged at error
  * level with the school and students, so it is seen -- `POST /api/finance/student-ai/sync` (the
- * finance page's Recalculate) is the retry, and it is idempotent.
+ * finance page's Recalculate) is the retry, and it is idempotent. Returns whether it succeeded, so
+ * the caller can tell the school when the fee did not reach tuition yet.
  */
 export async function resyncStudentAiAfterCommit(
   database: Database | DatabasePools,
@@ -582,15 +583,17 @@ export async function resyncStudentAiAfterCommit(
   studentIds: readonly string[],
   log: Pick<Logger, "error">,
   trigger: string,
-): Promise<void> {
-  if (studentIds.length === 0) return;
+): Promise<boolean> {
+  if (studentIds.length === 0) return true;
   try {
     await syncStudentAiFeeItemsInOwnTx(database, actor, studentIds);
+    return true;
   } catch (err) {
     log.error(
       { err, school_id: actor.schoolId, student_ids: [...new Set(studentIds)], trigger },
       "student ai: re-sync of the tuition line failed; POST /api/finance/student-ai/sync retries it",
     );
+    return false;
   }
 }
 
