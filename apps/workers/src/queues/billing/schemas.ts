@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+/**
+ * A payment plan's due dates (at most 12): the invoice carries one ERPNext payment schedule row per
+ * date, the total split evenly, and its instalments are projected into app.installment_cache.
+ * Optional, so jobs enqueued before plans existed still parse.
+ */
+const planDueDatesSchema = z
+  .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+  .min(1)
+  .max(12)
+  .optional();
+
 export const generateInvoiceSchema = z.object({
   version: z.literal(1),
   schoolId: z.string().uuid(),
@@ -8,6 +19,7 @@ export const generateInvoiceSchema = z.object({
   idempotencyKey: z.string().uuid(),
   periodTitle: z.string().min(1),
   dueDate: z.string().optional(),
+  dueDates: planDueDatesSchema,
 });
 
 export type GenerateInvoiceJobData = z.infer<typeof generateInvoiceSchema>;
@@ -30,6 +42,7 @@ export const generateBatchInvoicesSchema = z.object({
   feeStructureErpnextName: z.string().min(1),
   periodTitle: z.string().min(1),
   dueDate: z.string().optional(),
+  dueDates: planDueDatesSchema,
 });
 
 export type GenerateBatchInvoicesJobData = z.infer<typeof generateBatchInvoicesSchema>;

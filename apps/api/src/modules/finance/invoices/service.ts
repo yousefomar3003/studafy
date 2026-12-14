@@ -16,6 +16,7 @@ import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 import { decodeKeysetCursor, encodeKeysetCursor } from "../../../lib/keyset-cursor";
+import { schoolToday } from "../../../lib/school-today";
 import { likeContains } from "../../../lib/sql/like";
 import { formatMinorUnits } from "../currency";
 
@@ -112,6 +113,8 @@ export interface CreateInvoiceBatchParams {
   fee_structure_erpnext_name: string;
   period_title: string;
   due_date?: string;
+  /** A payment plan's due dates; the batch's own due date is then the last of them. */
+  installment_due_dates?: string[];
   target_class_ids?: string[];
   /** Already resolved by the caller with `resolveBillableStudentIds` (finance/students/service.ts). */
   student_ids: string[];
@@ -434,6 +437,16 @@ export async function createInvoiceBatch(
     );
   }
 
+  const plan = [...(params.installment_due_dates ?? [])].sort();
+  if (plan.length > 0 && plan[0]! < (await schoolToday(tx))) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "Instalment due dates cannot be before today",
+    );
+  }
+  const dueDate = plan.at(-1) ?? params.due_date ?? null;
+
   const [batch] = await tx<Record<string, unknown>[]>`
     INSERT INTO app.invoice_batches (
       school_id, created_by, fee_structure_erpnext_name, period_title, due_date, total_count
@@ -442,7 +455,7 @@ export async function createInvoiceBatch(
       ${userId}::uuid,
       ${params.fee_structure_erpnext_name},
       ${params.period_title},
-      ${params.due_date ?? null},
+      ${dueDate},
       ${studentIds.length}
     )
     RETURNING id, school_id, created_by, status, fee_structure_erpnext_name, period_title,

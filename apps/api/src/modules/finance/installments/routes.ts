@@ -2,24 +2,16 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { PERMISSIONS } from "@studafy/constants";
 
 import { withTenantTx } from "../../../db/tenant-tx";
-import { auditAction } from "../../../middleware/auditEmitter";
 import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
-import { resyncStudentAiAfterCommit } from "../student-ai/service";
 
-import {
-  generateFeeScheduleBodySchema,
-  installmentListSchema,
-  installmentSchema,
-  installmentsQuerySchema,
-} from "./schemas";
-import { generateFeeSchedule, listInstallments, type InstallmentRow } from "./service";
+import { installmentListSchema, installmentSchema, installmentsQuerySchema } from "./schemas";
+import { listInstallments, type InstallmentRow } from "./service";
 
 import type { Database } from "../../../db/client";
 import type { AppEnv } from "../../../middleware/requestId";
-import type { TenantErpNextFactory } from "../client/tenant-client";
 import type { Context } from "hono";
 
 const studentIdParamSchema = z
@@ -70,44 +62,20 @@ const listInstallmentsRoute = createRoute({
   ),
 });
 
-const generateFeeScheduleRoute = createRoute({
-  method: "post",
-  path: "/api/finance/fee-schedules/generate",
-  tags: ["Finance"],
-  operationId: "generateFeeSchedule",
-  summary: "Generate fee schedules from a fee structure",
-  description:
-    "Forwards fee schedule generation payloads to ERPNext for each student in the request. " +
-    "Supports monthly, quarterly, term-wise, and yearly schedule types. " +
-    "ERPNext computes per-installment amounts and assigns due dates; results are projected " +
-    "into the local installment_cache read model. " +
-    "ERPNext's own rejection messages are returned verbatim on 400.",
-  security: [{ bearerAuth: [] }],
-  request: {
-    body: {
-      required: true,
-      content: { "application/json": { schema: generateFeeScheduleBodySchema } },
-    },
-  },
-  responses: standardResponses(
-    { 201: { description: "Created fee schedule installments.", schema: installmentListSchema } },
-    [400, 401, 403, 404, 429, 500],
-  ),
-});
-
-export function installmentRoutes(
-  database: Database,
-  erpnextFactory: TenantErpNextFactory,
-): OpenAPIHono<AppEnv> {
+/**
+ * A student's instalments: the rows of their invoices' payment schedules (`@studafy/billing`'s
+ * invoice-instalments). A payment plan is raised as an invoice batch with `installment_due_dates`
+ * (finance/invoices); the earlier `POST /api/finance/fee-schedules/generate`, which posted an ERPNext
+ * Fee Schedule per student, is gone: ERPNext's Fee Schedule bills a program or a student group,
+ * never one student, so it could not work on a real school's site.
+ */
+export function installmentRoutes(database: Database): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
-
-  routes.use("/api/finance/fee-schedules/generate", auditAction("insert", "installment_cache"));
 
   routes.use(
     "/api/finance/students/:studentId/installments",
     requirePermission(PERMISSIONS.BILLING_READ),
   );
-  routes.use("/api/finance/fee-schedules/generate", requirePermission(PERMISSIONS.BILLING_UPDATE));
 
   routes.openapi(listInstallmentsRoute, async (c) => {
     const auth = requireAuth(c);
@@ -125,44 +93,6 @@ export function installmentRoutes(
     );
 
     return c.json({ installments: rows.map(toResponse), total }, 200);
-  });
-
-  routes.openapi(generateFeeScheduleRoute, async (c) => {
-    const auth = requireAuth(c);
-    const body = c.req.valid("json");
-    const acceptLanguage = c.req.header("Accept-Language");
-
-    const rows = await withTenantTx(database, tenantFrom(c), async (tx) => {
-      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
-      return generateFeeSchedule(
-        tx,
-        erpnext,
-        auth.schoolId,
-        {
-          feeStructure: body.fee_structure,
-          studentIds: body.student_ids,
-          dueDates: body.due_dates,
-          academicYearId: body.academic_year_id,
-          program: body.program,
-          scheduleType: body.schedule_type,
-        },
-        acceptLanguage,
-      );
-    });
-
-    // The students' Student AI lines (000238) follow their instalments: re-spread what is not yet
-    // invoiced over the new due dates. Best effort, after the schedule is committed -- ERPNext has
-    // it already; a failure is logged at error level with the school and students, and
-    // `POST /api/finance/student-ai/sync` (idempotent) redoes it.
-    await resyncStudentAiAfterCommit(
-      database,
-      { schoolId: auth.schoolId, userId: auth.userId, requestId: c.get("requestId") },
-      body.student_ids,
-      c.get("log"),
-      "fee_schedule_generated",
-    );
-
-    return c.json({ installments: rows.map(toResponse), total: rows.length }, 201);
   });
 
   return routes;

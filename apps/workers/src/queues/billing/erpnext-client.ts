@@ -60,6 +60,11 @@ export class ErpNextClient {
     return this.request<T>("GET", path);
   }
 
+  /** Never auto-retried, like a POST: submitting a document twice is not harmless. */
+  async put<T = unknown>(path: string, body?: unknown): Promise<ErpNextResponse<T>> {
+    return this.request<T>("PUT", path, body);
+  }
+
   private async request<T>(
     method: string,
     path: string,
