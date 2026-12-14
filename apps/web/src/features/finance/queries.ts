@@ -23,7 +23,11 @@ export interface FinanceReportResponse {
     currency_precision: 3;
     currency_display: Record<string, string>[];
   };
+  /** The aging report's students behind each ERPNext Customer (`party`), keyed by that name. */
+  party_labels?: Record<string, FinancePartyLabel>;
 }
+
+export type FinancePartyLabel = components["schemas"]["FinancePartyLabel"];
 
 export type Payment = components["schemas"]["Payment"];
 /** A payment as `GET /api/finance/payments` lists it: with its student's name and family. */
@@ -153,95 +157,6 @@ export function agingBuckets(report: FinanceReportResponse): AgingBucket[] {
         0,
       ),
     }));
-}
-
-/** Matches `AGING_BUCKET_PATTERN`'s fixed 30/60/90 day boundaries, for mapping an installment's own
- * due date onto the same buckets the aging chart shows (see `overdueInstallments` below). */
-export function bucketForDaysOverdue(daysOverdue: number): string {
-  if (daysOverdue <= 30) return "range1";
-  if (daysOverdue <= 60) return "range2";
-  if (daysOverdue <= 90) return "range3";
-  return "range4";
-}
-
-/** Whole days between two YYYY-MM-DD dates. Only ever called with ERPNext's own date strings, so no
- * timezone handling beyond what `Date` gives a plain calendar date. */
-export function daysBetween(fromIsoDate: string, toIsoDate: string): number {
-  const from = new Date(fromIsoDate).getTime();
-  const to = new Date(toIsoDate).getTime();
-  return Math.round((to - from) / (24 * 60 * 60 * 1000));
-}
-
-// ---------------------------------------------------------------------------
-// Overdue installments — collections-vs-due ("Accounts Receivable", by payment term)
-// ---------------------------------------------------------------------------
-
-export interface OverdueInstallment {
-  dueDate: string;
-  daysOverdue: number;
-  bucket: string;
-  outstandingDisplay: string;
-  outstandingValue: number;
-  partyName: string;
-  reference: string;
-}
-
-const DUE_DATE_FIELDNAMES = ["due_date", "posting_date"] as const;
-const OUTSTANDING_FIELDNAMES = ["outstanding_amount", "outstanding", "outstanding_amt"] as const;
-const PARTY_NAME_FIELDNAMES = ["party_name", "party"] as const;
-const REFERENCE_FIELDNAMES = ["voucher_no", "invoice", "reference_name"] as const;
-
-/**
- * Rows from `collections-vs-due` that are past `today` with a balance still owed, oldest due date
- * first. Returns `null` rather than guessing when the report doesn't carry the due-date or
- * outstanding-amount column this needs — an honest "can't show this" beats a table built from the
- * wrong field.
- */
-export function overdueInstallments(
-  report: FinanceReportResponse,
-  today: string,
-): OverdueInstallment[] | null {
-  const columns = indexedColumns(report);
-  const dueDateColumn = findColumn(columns, DUE_DATE_FIELDNAMES);
-  const outstandingColumn = findColumn(columns, OUTSTANDING_FIELDNAMES);
-  if (!dueDateColumn || !outstandingColumn) return null;
-
-  const partyColumn = findColumn(columns, PARTY_NAME_FIELDNAMES);
-  const referenceColumn = findColumn(columns, REFERENCE_FIELDNAMES);
-  const outstandingFieldname = outstandingColumn.column.fieldname;
-
-  return report.rows
-    .map((row, rowIndex): OverdueInstallment => {
-      const dueDate = String(cellValue(row, dueDateColumn) ?? "");
-      const outstandingValue = toFiniteNumber(cellValue(row, outstandingColumn));
-      const daysOverdue = daysBetween(dueDate, today);
-
-      // `outstandingFieldname` and `rowIndex` are drawn only from this report's own metadata and
-      // rows, never external input — the same bounded-key shape `role-home.ts` documents for this
-      // rule.
-      /* eslint-disable security/detect-object-injection */
-      const apiFormattedOutstanding = outstandingFieldname
-        ? report.presentation.currency_display[rowIndex]?.[outstandingFieldname]
-        : undefined;
-      /* eslint-enable security/detect-object-injection */
-
-      return {
-        dueDate,
-        daysOverdue,
-        bucket: bucketForDaysOverdue(daysOverdue),
-        outstandingValue,
-        outstandingDisplay: apiFormattedOutstanding || formatAmount(outstandingValue, report),
-        partyName: partyColumn ? String(cellValue(row, partyColumn) ?? "") : "",
-        reference: referenceColumn ? String(cellValue(row, referenceColumn) ?? "") : "",
-      };
-    })
-    .filter(
-      (installment) =>
-        installment.dueDate !== "" &&
-        installment.dueDate < today &&
-        installment.outstandingValue > 0,
-    )
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
 // ---------------------------------------------------------------------------

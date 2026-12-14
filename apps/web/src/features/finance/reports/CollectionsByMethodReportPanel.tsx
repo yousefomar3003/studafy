@@ -5,6 +5,8 @@ import { useState } from "react";
 import { api } from "../../../lib/api";
 import { buildCsv, downloadCsv } from "../../../lib/csv";
 import { useTranslation } from "../../../lib/i18n";
+import { majorAmount } from "../export/excel";
+import { ExcelExportButton } from "../export/ExcelExportButton";
 import { PAYMENT_MODE_LABEL_KEYS } from "../labels";
 
 import type { components } from "@studafy/api-client";
@@ -65,7 +67,8 @@ function money(minor: number, unit: number, currency: string): string {
 /**
  * Money received per day and payment method (`GET /api/finance/reports/collections-by-method`),
  * from Studafy's own confirmed payments, so it runs while ERPNext is down. Defaults to today: the
- * daily cash-up. The CSV is built in the browser from the same rows the table shows.
+ * daily cash-up. The CSV and Excel files are built in the browser from the same rows the table
+ * shows (Excel with the amounts as numbers).
  */
 export default function CollectionsByMethodReportPanel() {
   const { t } = useTranslation();
@@ -124,14 +127,26 @@ export default function CollectionsByMethodReportPanel() {
     if (canRun) setRun({ from: fromDate, to: toDate });
   }
 
+  const downloadHeader = [
+    t("financeReports.reports.collectionsByMethod.day"),
+    t("finance.common.currency"),
+    ...MODES.map(modeLabel),
+    t("financeReports.reports.collectionsByMethod.total"),
+  ];
+
+  function excelTable() {
+    const lines = [...days, ...totals].map((row) => [
+      row.label,
+      row.currency,
+      ...MODES.map((mode) => majorAmount(row.byMode[mode], row.unit)),
+      majorAmount(row.total, row.unit),
+    ]);
+    return { rows: [downloadHeader, ...lines], truncated: false };
+  }
+
   function handleDownload() {
     if (!query.data || !run) return;
-    const header = [
-      t("financeReports.reports.collectionsByMethod.day"),
-      t("finance.common.currency"),
-      ...MODES.map(modeLabel),
-      t("financeReports.reports.collectionsByMethod.total"),
-    ];
+    const header = downloadHeader;
     const lines = [...days, ...totals].map((row) => [
       row.label,
       row.currency,
@@ -196,10 +211,16 @@ export default function CollectionsByMethodReportPanel() {
               getRowLabel={(row) => row.label}
               empty={t("financeReports.reports.collectionsByMethod.empty")}
             />
-            <div>
+            <div className="reports-panel__downloads">
               <Button type="button" variant="secondary" onClick={handleDownload}>
                 {t("financeReports.reports.collectionsByMethod.download")}
               </Button>
+              <ExcelExportButton
+                filenameBase={`collections-${run.from}-${run.to}`}
+                undated
+                sheetName={t("financeReports.reports.center.tabs.collectionsByMethod")}
+                build={excelTable}
+              />
             </div>
           </div>
         ) : null}

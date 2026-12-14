@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { reportSheet } from "./excel";
 import { ExportPanel } from "./ExportPanel";
 import { FamilyPickerField } from "./FamilyPickerField";
 import { REPORT_TYPE_DESCRIPTION_KEYS, REPORT_TYPE_LABEL_KEYS } from "./labels";
@@ -115,6 +116,24 @@ export default function FamilyStatementReportPanel() {
 
         <ExportPanel
           reportLabel={reportLabel}
+          excel={{
+            filenameBase: "family-statement",
+            sheets: () =>
+              query.data
+                ? [
+                    reportSheet(
+                      query.data.accounts_receivable,
+                      t("financeReports.reports.familyStatement.accountsReceivable"),
+                      t,
+                    ),
+                    reportSheet(
+                      query.data.general_ledger,
+                      t("financeReports.reports.familyStatement.generalLedger"),
+                      t,
+                    ),
+                  ]
+                : null,
+          }}
           buildRequest={(fileFormat) =>
             family
               ? {

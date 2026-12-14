@@ -8,12 +8,8 @@ import { helpPath } from "../help/content";
 import { HelpLink } from "../help/HelpLink";
 import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
-import {
-  overdueInstallments,
-  reportSummaryCards,
-  todayIsoDate,
-  useCollectionsVsDueQuery,
-} from "./queries";
+import { useOverdueFamiliesPreview } from "./overdue/queries";
+import { reportSummaryCards, useCollectionsVsDueQuery } from "./queries";
 import { AgingBucketsChartTile } from "./tiles/AgingBucketsChartTile";
 import { OverdueInstallmentsListTile } from "./tiles/OverdueInstallmentsListTile";
 import { RecentPaymentsFeedTile } from "./tiles/RecentPaymentsFeedTile";
@@ -27,10 +23,11 @@ import "./finance-dashboard.css";
  * Finance home (`/portal/finance`), gated by `report:viewFinancial` — the permission the finance
  * report endpoints themselves require (see `apps/api/src/modules/finance/reports/routes.ts`), which
  * the FINANCE role and ORG_ADMIN both hold. The summary strip shows ERPNext's own `report_summary`
- * cards from the collections-vs-due report verbatim, beside the overdue count drawn from that same
- * report; the aging chart and overdue list read ERPNext-backed reports Studafy passes through rather
- * than recomputes (see docs/modules/finance-reports-definitions.md); the payments feed reads the
- * local payment cache. Each figure and tile owns its own loading/error state.
+ * cards from the collections-vs-due report verbatim, beside the count of families owing money past
+ * due; the aging chart reads an ERPNext-backed report Studafy passes through rather than recomputes
+ * (see docs/modules/finance-reports-definitions.md); the overdue tile and count read Studafy's own
+ * family balances, the list `/portal/finance/overdue` shows; the payments feed reads the local
+ * payment cache. Each figure and tile owns its own loading/error state.
  *
  * Day-to-day finance work belongs to the FINANCE role, so only it gets the full set of management
  * links. Everyone else who reaches this page (school and super admins) gets a read-only overview:
@@ -81,13 +78,14 @@ export default function FinanceDashboardPage() {
   const collections = useCollectionsVsDueQuery();
   const status = collections.isPending ? "pending" : collections.isError ? "error" : "ready";
   const cards = collections.data ? reportSummaryCards(collections.data) : [];
-  // `null` when the report lacks the columns needed to tell what is overdue.
-  const overdue = collections.data ? overdueInstallments(collections.data, todayIsoDate()) : [];
-  const overdueCount = overdue?.length ?? 0;
+  // Families owing money past due, from Studafy's own invoice records (the overdue page's list).
+  const overdue = useOverdueFamiliesPreview();
+  const overdueCount = overdue.data?.total ?? 0;
+  const overdueStatus = overdue.isPending ? "pending" : overdue.isError ? "error" : "ready";
 
   const summary = useSummarySentence(
     [overdueCount > 0 ? t("finance.home.summary.overdue", { count: overdueCount }) : null],
-    { loading: collections.isPending, failed: collections.isError || overdue === null },
+    { loading: overdue.isPending, failed: overdue.isError },
   );
 
   const collectionItems: SummaryItem[] =
@@ -117,14 +115,11 @@ export default function FinanceDashboardPage() {
     {
       key: "overdue",
       label: t("finance.tiles.overdue.title"),
-      value: overdue === null ? "—" : formatNumber(overdueCount),
-      hint:
-        overdue === null
-          ? t("finance.tiles.overdue.missingColumns")
-          : t("finance.home.stats.overdueHint"),
+      value: formatNumber(overdueCount),
+      hint: t("finance.home.stats.overdueHint"),
       to: "/portal/finance/overdue",
       attention: overdueCount > 0,
-      status,
+      status: overdueStatus,
       errorMessage: t("finance.tiles.overdue.error"),
     },
   ];

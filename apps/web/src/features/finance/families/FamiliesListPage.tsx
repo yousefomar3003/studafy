@@ -8,6 +8,7 @@ import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { fetchUnlinkedSummary, UNLINKED_KEY } from "../unlinked/queries";
 
+import { FamiliesExcelButton } from "./FamiliesExcelButton";
 import { childPositionLabel, MoneyLines } from "./family-format";
 import {
   FAMILIES_KEY,
@@ -179,11 +180,14 @@ export default function FamiliesListPage() {
           <h1>{t("finance.families.list.title")}</h1>
           <p>{t("finance.families.list.intro")}</p>
         </div>
-        {canManage ? (
-          <Button variant="secondary" onClick={() => setConfirmBulk(true)}>
-            {t("finance.families.bulk.button")}
-          </Button>
-        ) : null}
+        <div className="families-actions">
+          <FamiliesExcelButton filters={filters} />
+          {canManage ? (
+            <Button variant="secondary" onClick={() => setConfirmBulk(true)}>
+              {t("finance.families.bulk.button")}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {unlinked.data && unlinkedTotal > 0 ? (

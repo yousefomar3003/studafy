@@ -45,7 +45,8 @@ export default function InvoiceBatchHistoryPage() {
     {
       id: "structure",
       header: t("finance.invoices.history.feeStructure"),
-      renderCell: (row) => row.fee_structure_erpnext_name,
+      // The name the school gave the structure; ERPNext's document name only when it is not cached.
+      renderCell: (row) => row.fee_structure_title ?? row.fee_structure_erpnext_name,
     },
     {
       id: "status",

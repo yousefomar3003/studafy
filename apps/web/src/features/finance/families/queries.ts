@@ -26,6 +26,8 @@ export interface FinanceFamily {
   children: FamilyChild[];
   balances: FamilyBalance[];
   overdue_invoice_count: number;
+  oldest_overdue_due_date: string | null;
+  days_overdue: number | null;
   last_payment_date: string | null;
   last_reminder_at: string | null;
 }

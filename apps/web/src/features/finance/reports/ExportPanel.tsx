@@ -6,22 +6,29 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { buildXlsxWorkbook, downloadXlsx } from "../../../lib/xlsx-write";
+import { excelFilename } from "../export/excel";
 
 import { EXPORT_STATUS_LABEL_KEYS, exportFileFormatLabel, exportStatusTone } from "./labels";
 import { useCreateReportExport } from "./mutations";
 import { exportJobQueryKey, fetchExportJob } from "./queries";
 
+import type { ReportSheet } from "./excel";
 import type { ExportFileFormat, ExportJob, ExportRequest } from "./queries";
 import type { SelectOption } from "@studafy/ui";
+
+/** The server's queued formats, plus Excel, which is written in the browser from the run report. */
+type PanelFormat = ExportFileFormat | "xlsx";
 
 const IN_FLIGHT_STATUSES = new Set<ExportJob["status"]>(["queued", "processing"]);
 const POLL_INTERVAL_MS = 2000;
 
 // Format codes, identical in every locale — deliberately not translated.
-const FORMAT_OPTIONS: SelectOption<ExportFileFormat>[] = [
+const FORMAT_OPTIONS: SelectOption<PanelFormat>[] = [
   { value: "csv", label: "CSV" },
   { value: "pdf", label: "PDF" },
 ];
+const EXCEL_OPTION: SelectOption<PanelFormat> = { value: "xlsx", label: "Excel" };
 
 function apiErrorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? (error.detail ?? error.title) : fallback;
@@ -38,6 +45,14 @@ export interface ExportPanelProps {
   buildRequest: (fileFormat: ExportFileFormat) => ExportRequest | null;
   /** Shown next to the button while `buildRequest` returns `null`. */
   disabledReason?: string;
+  /**
+   * Offers Excel too: written in the browser from the report already run on the page (no export
+   * job), so it is exactly what the preview shows. `sheets` returns null until the report has run.
+   */
+  excel?: {
+    filenameBase: string;
+    sheets: () => ReportSheet[] | null;
+  };
 }
 
 /**
@@ -51,11 +66,16 @@ export interface ExportPanelProps {
  * modal, no full-page spinner) while a job is in flight, and every other tab keeps working
  * independently.
  */
-export function ExportPanel({ reportLabel, buildRequest, disabledReason }: ExportPanelProps) {
-  const { t } = useTranslation();
+export function ExportPanel({
+  reportLabel,
+  buildRequest,
+  disabledReason,
+  excel,
+}: ExportPanelProps) {
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const permissions = usePermissions();
-  const [fileFormat, setFileFormat] = useState<ExportFileFormat>("csv");
+  const [fileFormat, setFileFormat] = useState<PanelFormat>("csv");
   const [jobId, setJobId] = useState<string | null>(null);
   // Which job id has already fired its ready/failed toast — a `useQuery` poll re-delivers the same
   // terminal status on every render until `jobId` changes, so this stops it firing twice.
@@ -101,10 +121,24 @@ export function ExportPanel({ reportLabel, buildRequest, disabledReason }: Expor
   // its own checker-only actions from a maker-only viewer.
   if (!permissions.has(PERMISSIONS.REPORT_EXPORT)) return null;
 
-  const request = buildRequest(fileFormat);
+  const excelSheets = fileFormat === "xlsx" && excel ? excel.sheets() : null;
+  const request = fileFormat === "xlsx" ? null : buildRequest(fileFormat);
+  const ready = fileFormat === "xlsx" ? excelSheets !== null : request !== null;
   const inFlight = Boolean(job && IN_FLIGHT_STATUSES.has(job.status));
+  const hint =
+    fileFormat === "xlsx" ? t("financeReports.reports.export.runFirst") : (disabledReason ?? null);
 
   function handleExport() {
+    if (fileFormat === "xlsx") {
+      if (!excel || !excelSheets) return;
+      downloadXlsx(
+        buildXlsxWorkbook(
+          excelSheets.map((sheet) => ({ ...sheet, rightToLeft: i18n.dir() === "rtl" })),
+        ),
+        excelFilename(excel.filenameBase),
+      );
+      return;
+    }
     if (!request) return;
     notifiedJobIdRef.current = null;
     createExport.mutate(request, {
@@ -123,7 +157,7 @@ export function ExportPanel({ reportLabel, buildRequest, disabledReason }: Expor
     <div className="reports-panel__export">
       <Select
         label={t("financeReports.reports.export.format")}
-        options={FORMAT_OPTIONS}
+        options={excel ? [...FORMAT_OPTIONS, EXCEL_OPTION] : FORMAT_OPTIONS}
         value={fileFormat}
         onChange={setFileFormat}
         disabled={inFlight}
@@ -133,16 +167,14 @@ export function ExportPanel({ reportLabel, buildRequest, disabledReason }: Expor
         variant="secondary"
         onClick={handleExport}
         loading={createExport.isPending}
-        disabled={!request || inFlight}
+        disabled={!ready || (fileFormat !== "xlsx" && inFlight)}
       >
         {t("financeReports.reports.export.downloadFormat", {
           format: exportFileFormatLabel(fileFormat),
         })}
       </Button>
 
-      {!request && disabledReason ? (
-        <p className="reports-panel__export-hint">{disabledReason}</p>
-      ) : null}
+      {!ready && hint ? <p className="reports-panel__export-hint">{hint}</p> : null}
 
       {job ? (
         <p className="reports-panel__export-status" aria-live="polite">

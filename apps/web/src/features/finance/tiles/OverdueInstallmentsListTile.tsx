@@ -2,22 +2,19 @@ import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
 import { useTranslation } from "../../../lib/i18n";
-import { overdueInstallments, todayIsoDate, useCollectionsVsDueQuery } from "../queries";
-
-const PREVIEW_LIMIT = 5;
+import { moneyText } from "../families/family-format";
+import { useOverdueFamiliesPreview } from "../overdue/queries";
 
 /**
- * Overdue installments (ST-200): the same `collections-vs-due` report the finance home's summary
- * strip reads, filtered to rows past due with a balance owed (see `overdueInstallments` in
- * `queries.ts`). Both go through `useCollectionsVsDueQuery`, so TanStack Query fetches the report
- * once for the page.
+ * Overdue families (ST-200): the families owing the most past due, from the same Studafy balances
+ * the overdue page lists (`GET /api/finance/families?balance=overdue&sort=overdue`). The finance
+ * home's summary count reads the same query (`useOverdueFamiliesPreview`), so the tile, the count
+ * and the page behind "View all" always agree.
  */
 export function OverdueInstallmentsListTile() {
   const { t } = useTranslation();
-  const { data, isPending, isError } = useCollectionsVsDueQuery();
-
-  const installments = data ? overdueInstallments(data, todayIsoDate()) : [];
-  const preview = (installments ?? []).slice(0, PREVIEW_LIMIT);
+  const { data, isPending, isError } = useOverdueFamiliesPreview();
+  const families = data?.items ?? [];
 
   return (
     <DashboardTile
@@ -25,27 +22,28 @@ export function OverdueInstallmentsListTile() {
       status={isPending ? "pending" : isError ? "error" : "ready"}
       errorMessage={t("finance.tiles.overdue.error")}
     >
-      {installments === null ? (
-        <p className="dashboard-tile__caption">{t("finance.tiles.overdue.missingColumns")}</p>
-      ) : preview.length === 0 ? (
+      {families.length === 0 ? (
         <p className="dashboard-tile__caption">{t("finance.tiles.overdue.empty")}</p>
       ) : (
         <ul className="finance-overdue-list" role="list">
-          {preview.map((installment, index) => (
-            <li
-              key={`${installment.reference || installment.partyName}-${index}`}
-              className="finance-overdue-list__item"
-            >
+          {families.map((family) => (
+            <li key={family.id} className="finance-overdue-list__item">
               <div>
-                <p className="finance-overdue-list__party">{installment.partyName || "—"}</p>
-                <p className="dashboard-tile__caption">
-                  {t("finance.tiles.overdue.dueLine", {
-                    date: installment.dueDate,
-                    count: installment.daysOverdue,
-                  })}
+                <p className="finance-overdue-list__party">
+                  <Link to={`/portal/finance/families/${family.id}`}>{family.display_name}</Link>
                 </p>
+                {family.oldest_overdue_due_date ? (
+                  <p className="dashboard-tile__caption">
+                    {t("finance.tiles.overdue.dueLine", {
+                      date: family.oldest_overdue_due_date,
+                      count: family.days_overdue ?? 0,
+                    })}
+                  </p>
+                ) : null}
               </div>
-              <span className="finance-overdue-list__amount">{installment.outstandingDisplay}</span>
+              <span className="finance-overdue-list__amount">
+                {moneyText(family.balances, "overdue")}
+              </span>
             </li>
           ))}
         </ul>

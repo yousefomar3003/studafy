@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { reportSheet } from "./excel";
 import { ExportPanel } from "./ExportPanel";
 import { REPORT_TYPE_DESCRIPTION_KEYS, REPORT_TYPE_LABEL_KEYS } from "./labels";
 import { fetchCollectionsVsDueReport } from "./queries";
@@ -72,6 +73,10 @@ export default function CollectionsVsDueReportPanel() {
 
         <ExportPanel
           reportLabel={reportLabel}
+          excel={{
+            filenameBase: "collections-vs-due",
+            sheets: () => (query.data ? [reportSheet(query.data, reportLabel, t)] : null),
+          }}
           buildRequest={(fileFormat) => ({
             report_type: "collections_vs_due",
             file_format: fileFormat,

@@ -17,7 +17,8 @@
       "previous": "Previous",
       "next": "Next",
       "kind": "Type",
-      "allKinds": "All types"
+      "allKinds": "All types",
+      "family": "Family"
     },
     "refundStatus": {
       "pending_approval": "Pending approval",
@@ -65,7 +66,14 @@
       "approveTitle": "Approve refund?",
       "approveDescription": "This records the refund in ERPNext. What the invoice still owes is credited first; any rest is handed back as the request says, or kept as credit. It cannot be undone from here.",
       "approveLabel": "Approve refund",
-      "approveError": "The refund could not be approved."
+      "approveError": "The refund could not be approved.",
+      "requestedBy": "Requested by",
+      "decidedBy": "Approved or rejected by",
+      "approvedBy": "Approved by {{name}}",
+      "rejectedBy": "Rejected by {{name}}",
+      "search": "Search",
+      "searchPlaceholder": "Invoice, student, family or phone",
+      "noMatches": "No refunds match this search."
     },
     "newRefund": {
       "back": "← Back to refunds",
@@ -318,7 +326,8 @@
         "collections": "Collections",
         "generalLedger": "General ledger",
         "familyStatement": "Family statement",
-        "collectionsByMethod": "Collections by method"
+        "collectionsByMethod": "Collections by method",
+        "outstandingByClass": "Outstanding by class"
       }
     },
     "types": {
@@ -349,13 +358,17 @@
       "failedTitle": "Export failed",
       "failedDescription": "{{report}} couldn't be generated. Please try again.",
       "queueErrorTitle": "Couldn't queue the export",
-      "tryAgain": "Please try again."
+      "tryAgain": "Please try again.",
+      "runFirst": "Run the report first to download it as Excel."
     },
     "table": {
       "running": "Running report…",
       "error": "Unable to run this report. Please check your filters and try again.",
       "columnFallback": "Column {{number}}",
-      "empty": "No records match these filters."
+      "empty": "No records match these filters.",
+      "student": "Student",
+      "family": "Family",
+      "class": "Class"
     },
     "filters": {
       "asOfDateOptional": "As of date (optional)",
@@ -410,6 +423,20 @@
       "total": "Total",
       "other": "Other",
       "download": "Download CSV"
+    },
+    "outstandingByClass": {
+      "description": "What issued invoices still owe, per grade and section this school year, with the part past due. From Studafy's own invoice records, so it runs even while ERPNext is unavailable.",
+      "caption": "Outstanding by grade and section",
+      "grade": "Grade",
+      "section": "Section",
+      "students": "Students owing",
+      "invoices": "Unpaid invoices",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "unplaced": "Not in a section",
+      "total": "Total",
+      "error": "The report could not be loaded.",
+      "empty": "Nothing is outstanding."
     }
   }
 }
