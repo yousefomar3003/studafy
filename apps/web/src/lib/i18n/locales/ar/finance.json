@@ -40,7 +40,8 @@
     "cash": "نقدًا",
     "bank_transfer": "تحويل بنكي",
     "card_external": "بطاقة (خارجية)",
-    "unknown": "طريقة غير معروفة"
+    "unknown": "طريقة غير معروفة",
+    "cheque": "شيك"
   },
   "paymentStatus": {
     "pending": "قيد الانتظار",
@@ -241,7 +242,7 @@
   "payments": {
     "list": {
       "title": "الدفعات",
-      "intro": "جميع الدفعات المسجلة لهذه المدرسة، مع إيصالات الدفعات المؤكَّدة.",
+      "intro": "جميع الدفعات المسجّلة لهذه المدرسة، مع إيصال لكل دفعة. الإيصال الذي يُطبع قبل أن يؤكد ERPNext الدفعة يُذكر فيه أنه مؤقت.",
       "receipt": "الإيصال",
       "caption": "الدفعات",
       "loadError": "تعذّر تحميل الدفعات.",
@@ -250,7 +251,7 @@
       "actions": "إجراءات",
       "reverse": "إلغاء الدفعة",
       "search": "بحث",
-      "searchPlaceholder": "رقم الدفعة أو الفاتورة، أو اسم الطالب أو رقمه",
+      "searchPlaceholder": "رقم الدفعة أو الفاتورة أو الشيك، أو اسم الطالب أو رقمه",
       "dateFrom": "مدفوعة من",
       "dateTo": "مدفوعة إلى",
       "noConfirmedTotal": "لا توجد دفعات مؤكدة تطابق هذه الفلاتر.",
@@ -259,7 +260,11 @@
       "confirmedTotal_two": "المؤكد: {{amount}} {{currency}} من دفعتين",
       "confirmedTotal_few": "المؤكد: {{amount}} {{currency}} من {{count}} دفعات",
       "confirmedTotal_many": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة",
-      "confirmedTotal_other": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة"
+      "confirmedTotal_other": "المؤكد: {{amount}} {{currency}} من {{count}} دفعة",
+      "recordedBy": "سجّلها",
+      "chequeNumber": "رقم {{number}}",
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
     },
     "record": {
       "back": "→ العودة إلى الدفعات",
@@ -279,10 +284,16 @@
       "remarks": "ملاحظات (اختياري)",
       "recordedLabel": "تم تسجيل الدفعة",
       "recordedHeadline": "تم تسجيل الدفعة — {{amount}} {{currency}}",
-      "awaiting": "بانتظار التأكيد من ERPNext. سيظهر الإيصال هنا بعد التأكيد.",
+      "awaiting": "بانتظار تأكيد ERPNext. يمكنك الآن طباعة إيصال مؤقت للعائلة.",
       "rejected": "رفض ERPNext هذه الدفعة في النهاية. راجع سجل الدفعات لمعرفة التفاصيل.",
       "recordAnother": "تسجيل دفعة أخرى",
-      "viewHistory": "عرض سجل الدفعات"
+      "viewHistory": "عرض سجل الدفعات",
+      "chequeNumber": "رقم الشيك",
+      "chequeDate": "تاريخ الشيك",
+      "chequeDateHelper": "التاريخ المكتوب على الشيك، وقد يكون بعد اليوم إذا كان الشيك مؤجلًا.",
+      "draweeBank": "البنك المسحوب عليه",
+      "draweeBankHelper": "البنك المسحوب عليه الشيك كما هو مطبوع عليه.",
+      "printReceipt": "طباعة الإيصال"
     },
     "picker": {
       "outstanding": "المستحق: {{amount}} {{currency}}",
@@ -403,18 +414,18 @@
   "expenses": {
     "back": "→ العودة إلى المصروفات",
     "documentType": {
-      "purchase_invoice": "فاتورة شراء",
-      "journal_entry": "قيد يومية"
+      "purchase_invoice": "فاتورة مورّد (تُدفع لاحقًا)",
+      "journal_entry": "مدفوع الآن (نقدًا أو من البنك)"
     },
     "categoryField": {
-      "default": "الفئة",
+      "default": "حساب المصروف",
       "purchase_invoice": "حساب المصروف",
-      "journal_entry": "الحساب"
+      "journal_entry": "حساب المصروف"
     },
     "vendorField": {
       "default": "المورّد",
       "purchase_invoice": "المورّد",
-      "journal_entry": "المرجع"
+      "journal_entry": "المدفوع له"
     },
     "list": {
       "title": "المصروفات",
@@ -441,7 +452,11 @@
       "attachReceipt": "إرفاق إيصال",
       "uploading": "جارٍ الرفع…",
       "attachedToast": "تم إرفاق الإيصال",
-      "attachError": "تعذّر إرفاق الإيصال."
+      "attachError": "تعذّر إرفاق الإيصال.",
+      "post": "ترحيل إلى الدفاتر",
+      "postedToast": "رُحّل المصروف إلى الدفاتر",
+      "postError": "تعذّر ترحيل المصروف.",
+      "postHint": "المسودة لم تدخل الحسابات بعد. بعد ترحيلها لا يمكن تعديلها من هنا."
     },
     "new": {
       "title": "تسجيل مصروف",
@@ -449,7 +464,7 @@
       "selectType": "اختر نوع المستند",
       "formLabel": "نموذج المصروف",
       "documentType": "نوع المستند",
-      "categoryHelper": "يجب أن يطابق مستندًا موجودًا في ERPNext — يتحقق منه ERPNext عند الإرسال.",
+      "categoryHelper": "حساب ERPNext الذي يُقيَّد عليه المصروف.",
       "currencyInvalid": "استخدم رمز عملة من 3 أحرف.",
       "expenseDate": "تاريخ المصروف (اختياري)",
       "receipt": "الإيصال (اختياري)",
@@ -457,7 +472,15 @@
       "recordedHeadline": "تم تسجيل المصروف — {{amount}} {{currency}}",
       "viewThisPrompt": "<expenseLink>اعرض هذا المصروف</expenseLink> لفتح إيصاله، إن كان مرفقًا.",
       "recordAnother": "تسجيل مصروف آخر",
-      "viewAll": "عرض المصروفات"
+      "viewAll": "عرض المصروفات",
+      "selectAccount": "اختر حسابًا",
+      "selectSupplier": "اختر مورّدًا",
+      "noSuppliers": "لا يوجد مورّدون في ERPNext بعد. أضف المورّد في ERPNext أولًا، أو سجّل المصروف كمدفوع الآن.",
+      "paidFrom": "دُفع من",
+      "paidFromHelper": "الصندوق أو الحساب البنكي الذي خرج منه المبلغ.",
+      "accountsError": "تعذّر تحميل الحسابات من ERPNext. اكتب اسم الحساب كما يظهر في ERPNext، مثل \"Rent - ABC\".",
+      "postNow": "ترحيل إلى الدفاتر الآن",
+      "postNowHelper": "لا يمكن تعديل المصروف بعد ترحيله. ألغِ التحديد لحفظه مسودة وترحيله بعد المراجعة."
     },
     "import": {
       "title": "استيراد المصروفات",
@@ -648,7 +671,7 @@
       "submit": "تسجيل الدفعة",
       "resultLabel": "نتيجة الدفعة",
       "detail": "التفاصيل",
-      "receiptsLater": "يؤكد ERPNext كل دفعة خلال ثوانٍ، وتُفتح الإيصالات من هنا بعد التأكيد.",
+      "receiptsLater": "يؤكد ERPNext كل دفعة خلال ثوانٍ. الإيصال الذي يُطبع قبل ذلك يُذكر فيه أنه مؤقت.",
       "retry": "إعادة المحاولة للفواتير التي فشلت",
       "outcome": {
         "completed": "سُجّلت الدفعة على جميع الفواتير.",

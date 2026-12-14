@@ -189,8 +189,15 @@ export const createFamilyPaymentBodySchema = z
     currency: currencyCodeSchema,
     payment_mode: paymentModeSchema,
     posting_date: dateSchema.optional(),
-    reference_no: z.string().trim().min(1).max(140).optional(),
-    reference_date: dateSchema.optional(),
+    reference_no: z.string().trim().min(1).max(140).optional().openapi({
+      description: "Cheque number, or the bank or terminal reference. Shared by every share.",
+    }),
+    reference_date: dateSchema.optional().openapi({
+      description: "Date on the cheque or reference; a cheque's may be post-dated.",
+    }),
+    drawee_bank: z.string().trim().min(1).max(140).optional().openapi({
+      description: "The bank a cheque is drawn on.",
+    }),
     remarks: z.string().trim().max(500).optional(),
     allocations: z
       .array(familyPaymentAllocationSchema)

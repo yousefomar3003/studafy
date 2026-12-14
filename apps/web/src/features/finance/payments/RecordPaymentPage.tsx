@@ -43,16 +43,20 @@ function apiErrorMessage(error: unknown, fallback: string, t: TFunction): string
  */
 export default function RecordPaymentPage() {
   const { t } = useTranslation();
-  const [payment, setPayment] = useState<Payment | null>(null);
+  const [recorded, setRecorded] = useState<{ payment: Payment; invoice: Invoice } | null>(null);
 
   return (
     <>
       <h1>{t("finance.payments.record.title")}</h1>
 
-      {payment ? (
-        <PaymentSuccess payment={payment} onReset={() => setPayment(null)} />
+      {recorded ? (
+        <PaymentSuccess
+          payment={recorded.payment}
+          invoice={recorded.invoice}
+          onReset={() => setRecorded(null)}
+        />
       ) : (
-        <PaymentForm onRecorded={setPayment} />
+        <PaymentForm onRecorded={(payment, invoice) => setRecorded({ payment, invoice })} />
       )}
     </>
   );
@@ -63,7 +67,8 @@ export default function RecordPaymentPage() {
 // ---------------------------------------------------------------------------
 
 interface PaymentFormProps {
-  onRecorded: (payment: Payment) => void;
+  /** The invoice is handed on so the success card can name the student, not just a document. */
+  onRecorded: (payment: Payment, invoice: Invoice) => void;
 }
 
 function PaymentForm({ onRecorded }: PaymentFormProps) {
@@ -92,6 +97,7 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
   const [mode, setMode] = useState<PaymentMode | "">("");
   const [referenceNo, setReferenceNo] = useState("");
   const [referenceDate, setReferenceDate] = useState("");
+  const [draweeBank, setDraweeBank] = useState("");
   const [postingDate, setPostingDate] = useState("");
   const [remarks, setRemarks] = useState("");
 
@@ -114,13 +120,16 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
   const remainingMinor = invoice ? invoice.outstanding_amount_minor - amountMinor : 0;
 
   const requiresReference = mode !== "" && mode !== "cash";
+  const isCheque = mode === "cheque";
+  // A cheque without its number and date cannot be deposited, matched or reported as bounced.
+  const chequeComplete = !isCheque || (referenceNo.trim() !== "" && referenceDate !== "");
 
   // Only what the gateway itself requires to accept the request (a resolvable student, a target
-  // invoice, a positive amount, a mode it can map — see `createPaymentBodySchema`'s doc comment).
-  // Exceeding the outstanding balance is deliberately *not* in this list: that is ERPNext's rule to
-  // enforce, not a second opinion re-implemented here, so it is surfaced as a warning below rather
-  // than blocking submit.
-  const canSubmit = invoice !== null && isValidAmount && mode !== "";
+  // invoice, a positive amount, a mode it can map — see `createPaymentBodySchema`'s doc comment),
+  // plus a cheque's number and date. Exceeding the outstanding balance is deliberately *not* in this
+  // list: that is ERPNext's rule to enforce, not a second opinion re-implemented here, so it is
+  // surfaced as a warning below rather than blocking submit.
+  const canSubmit = invoice !== null && isValidAmount && mode !== "" && chequeComplete;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -135,6 +144,7 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
       currency: invoice.currency,
       reference_no: referenceNo.trim() || undefined,
       reference_date: referenceDate || undefined,
+      drawee_bank: (isCheque && draweeBank.trim()) || undefined,
       posting_date: postingDate || undefined,
       remarks: remarks.trim() || undefined,
     };
@@ -142,7 +152,7 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
     createPayment.mutate(
       { body, idempotencyKey: idempotencyKeyRef.current },
       {
-        onSuccess: onRecorded,
+        onSuccess: (payment) => onRecorded(payment, invoice),
         onError: (error) => {
           submittingRef.current = false;
           show({
@@ -214,25 +224,56 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
             )}
           </RadioGroup>
 
-          <Input
-            label={t("finance.payments.record.referenceNumber")}
-            type="text"
-            value={referenceNo}
-            onChange={(event) => setReferenceNo(event.target.value)}
-            maxLength={140}
-            helperText={
-              requiresReference
-                ? t("finance.payments.record.referenceRequired")
-                : t("finance.payments.record.referenceOptional")
-            }
-          />
+          {isCheque ? (
+            <>
+              <Input
+                label={t("finance.payments.record.chequeNumber")}
+                type="text"
+                value={referenceNo}
+                onChange={(event) => setReferenceNo(event.target.value)}
+                maxLength={140}
+                required
+              />
+              <Input
+                label={t("finance.payments.record.chequeDate")}
+                type="date"
+                value={referenceDate}
+                onChange={(event) => setReferenceDate(event.target.value)}
+                helperText={t("finance.payments.record.chequeDateHelper")}
+                required
+              />
+              <Input
+                label={t("finance.payments.record.draweeBank")}
+                type="text"
+                value={draweeBank}
+                onChange={(event) => setDraweeBank(event.target.value)}
+                maxLength={140}
+                helperText={t("finance.payments.record.draweeBankHelper")}
+              />
+            </>
+          ) : (
+            <>
+              <Input
+                label={t("finance.payments.record.referenceNumber")}
+                type="text"
+                value={referenceNo}
+                onChange={(event) => setReferenceNo(event.target.value)}
+                maxLength={140}
+                helperText={
+                  requiresReference
+                    ? t("finance.payments.record.referenceRequired")
+                    : t("finance.payments.record.referenceOptional")
+                }
+              />
 
-          <Input
-            label={t("finance.payments.record.referenceDate")}
-            type="date"
-            value={referenceDate}
-            onChange={(event) => setReferenceDate(event.target.value)}
-          />
+              <Input
+                label={t("finance.payments.record.referenceDate")}
+                type="date"
+                value={referenceDate}
+                onChange={(event) => setReferenceDate(event.target.value)}
+              />
+            </>
+          )}
 
           <Input
             label={t("finance.payments.record.postingDate")}
@@ -267,6 +308,8 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
 
 interface PaymentSuccessProps {
   payment: Payment;
+  /** The invoice paid, as picked in the form: it names the student and family. */
+  invoice: Invoice;
   onReset: () => void;
 }
 
@@ -274,12 +317,13 @@ const CONFIRMING_STATUSES = new Set<Payment["status"]>(["pending"]);
 const POLL_INTERVAL_MS = 3000;
 
 /**
- * The payment just created is `status: "pending"` on the wire — ERPNext confirms it and supplies
- * `receipt_url` asynchronously via webhook (see `createPaymentBodySchema`'s doc comment). This
- * polls the same way `InvoiceBatchPage`'s `BatchProgress` polls a running batch: every 3s while
- * still pending, stopping once ERPNext confirms or rejects it.
+ * The payment just created is `status: "pending"` on the wire — ERPNext confirms it asynchronously
+ * via webhook (see `createPaymentBodySchema`'s doc comment). Its receipt can be printed at once, for
+ * the family at the counter; until ERPNext confirms, the receipt says it is provisional. This polls
+ * the same way `InvoiceBatchPage`'s `BatchProgress` polls a running batch: every 3s while still
+ * pending, stopping once ERPNext confirms or rejects it.
  */
-function PaymentSuccess({ payment: created, onReset }: PaymentSuccessProps) {
+function PaymentSuccess({ payment: created, invoice, onReset }: PaymentSuccessProps) {
   const { t } = useTranslation();
   const query = useQuery({
     queryKey: paymentQueryKey(created.id),
@@ -305,6 +349,16 @@ function PaymentSuccess({ payment: created, onReset }: PaymentSuccessProps) {
 
         <dl className="payments-success__summary">
           <div>
+            <dt>{t("finance.common.student")}</dt>
+            <dd>{invoice.student_name || "—"}</dd>
+          </div>
+          {invoice.family_name ? (
+            <div>
+              <dt>{t("finance.common.family")}</dt>
+              <dd>{invoice.family_name}</dd>
+            </div>
+          ) : null}
+          <div>
             <dt>{t("finance.common.invoice")}</dt>
             <dd>{payment.erpnext_invoice_id ?? "—"}</dd>
           </div>
@@ -312,6 +366,16 @@ function PaymentSuccess({ payment: created, onReset }: PaymentSuccessProps) {
             <dt>{t("finance.common.method")}</dt>
             <dd>{payment.payment_mode ? t(PAYMENT_MODE_LABEL_KEYS[payment.payment_mode]) : "—"}</dd>
           </div>
+          {payment.payment_mode === "cheque" && payment.reference_no ? (
+            <div>
+              <dt>{t("finance.payments.record.chequeNumber")}</dt>
+              <dd>
+                {payment.reference_no}
+                {payment.reference_date ? ` · ${payment.reference_date}` : ""}
+                {payment.drawee_bank ? ` · ${payment.drawee_bank}` : ""}
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt>{t("finance.common.date")}</dt>
             <dd>{payment.payment_date}</dd>
@@ -330,8 +394,13 @@ function PaymentSuccess({ payment: created, onReset }: PaymentSuccessProps) {
           <p>{t("finance.payments.record.awaiting")}</p>
         ) : payment.status === "failed" ? (
           <p role="alert">{t("finance.payments.record.rejected")}</p>
-        ) : payment.receipt_url ? (
-          <ReceiptButton paymentId={payment.id} variant="primary" />
+        ) : null}
+        {payment.receipt_url ? (
+          <ReceiptButton
+            paymentId={payment.id}
+            variant="primary"
+            label={t("finance.payments.record.printReceipt")}
+          />
         ) : null}
 
         <div className="payments-success__actions">

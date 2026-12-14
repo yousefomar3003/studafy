@@ -24,6 +24,7 @@ export const REASON_CODE_LABEL_KEYS: Record<ReasonCode, string> = {
   discount_adjustment: "financeReports.adjustments.reasonCode.discount_adjustment",
   error_correction: "financeReports.adjustments.reasonCode.error_correction",
   write_off: "financeReports.adjustments.reasonCode.write_off",
+  bounced_cheque: "financeReports.adjustments.reasonCode.bounced_cheque",
 };
 
 export const REFUND_KIND_LABEL_KEYS: Record<RefundKind, string> = {
@@ -44,6 +45,7 @@ export const PAYOUT_MODE_LABEL_KEYS: Record<PayoutMode, string> = {
   cash: "financeReports.adjustments.payoutMode.cash",
   bank_transfer: "financeReports.adjustments.payoutMode.bank_transfer",
   card_external: "financeReports.adjustments.payoutMode.card_external",
+  cheque: "financeReports.adjustments.payoutMode.cheque",
   credit: "financeReports.adjustments.payoutMode.credit",
 };
 

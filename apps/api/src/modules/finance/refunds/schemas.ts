@@ -2,12 +2,20 @@ import { z } from "@hono/zod-openapi";
 import { uuidSchema, dateTimeSchema } from "@studafy/shared-schemas";
 
 export const reasonCodeSchema = z
-  .enum(["overpayment", "withdrawal", "discount_adjustment", "error_correction", "write_off"])
+  .enum([
+    "overpayment",
+    "withdrawal",
+    "discount_adjustment",
+    "error_correction",
+    "write_off",
+    "bounced_cheque",
+  ])
   .openapi("ReasonCode", {
     description:
       "Classification for the refund reason. ERPNext receives this as a custom field but does not " +
       "enforce it — the classification is for local reporting and audit. `write_off` clears a " +
-      "balance that will not be collected and may not exceed the invoice's outstanding amount.",
+      "balance that will not be collected and may not exceed the invoice's outstanding amount. " +
+      "`bounced_cheque` is only for reversing a cheque payment the bank returned unpaid.",
   });
 
 export const refundKindSchema = z
@@ -21,11 +29,11 @@ export const refundKindSchema = z
   });
 
 export const payoutModeSchema = z
-  .enum(["cash", "bank_transfer", "card_external", "credit"])
+  .enum(["cash", "bank_transfer", "card_external", "cheque", "credit"])
   .openapi("RefundPayoutMode", {
     description:
       "How the part of a refund not taken off what the invoice still owes goes back to the family. " +
-      "`cash`, `bank_transfer` or `card_external`: handed back on approval, from the school's " +
+      "`cash`, `bank_transfer`, `card_external` or `cheque`: handed back on approval, from the school's " +
       "default account for that mode of payment in ERPNext. `credit`: kept on the family's account " +
       "for a later invoice.",
   });

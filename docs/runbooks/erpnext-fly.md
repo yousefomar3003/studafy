@@ -196,12 +196,13 @@ Before telling schools that finance is available, on a test school whose site is
 
 ### Bank transfer and card refunds and payments
 
-A refund handed back by bank transfer or card, and a payment received that way, leave from or go
-into the default account of ERPNext's `Wire Transfer` or `Credit Card` mode of payment. A new site
-has a default only for `Cash`. Until the school's own bank account is set
-(**Accounting → Mode of Payment → Wire Transfer → Accounts**, one row for the school's company),
-approval refuses those refunds with ERPNext's "Please set default Cash or Bank account in Mode of
-Payment …", and the refund stays pending. Cash and keep-as-credit refunds need nothing extra.
+A refund handed back by bank transfer, card or cheque, and a payment received that way, leave from
+or go into the default account of ERPNext's `Wire Transfer`, `Credit Card` or `Cheque` mode of
+payment. A new site has a default only for `Cash`. Until the school's own bank account is set
+(**Accounting → Mode of Payment → Wire Transfer** (and **Cheque**, **Credit Card**) **→ Accounts**,
+one row for the school's company), recording such a payment and approving such a refund are both
+refused with ERPNext's "Please set default Cash or Bank account in Mode of Payment …", and the refund
+stays pending. Cash and keep-as-credit refunds need nothing extra.
 
 ## 4. Restore
 

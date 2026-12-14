@@ -35,10 +35,15 @@ export async function fetchRefundReceipt(refundId: string, locale: string): Prom
 
 type ReceiptButtonProps = (
   { paymentId: string; refundId?: undefined } | { refundId: string; paymentId?: undefined }
-) & { variant?: ButtonVariant };
+) & { variant?: ButtonVariant; label?: string };
 
 /** Opens the receipt (a payment's, or a refund's) in a new tab. */
-export function ReceiptButton({ paymentId, refundId, variant = "tertiary" }: ReceiptButtonProps) {
+export function ReceiptButton({
+  paymentId,
+  refundId,
+  variant = "tertiary",
+  label,
+}: ReceiptButtonProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { show } = useToast();
@@ -68,7 +73,7 @@ export function ReceiptButton({ paymentId, refundId, variant = "tertiary" }: Rec
 
   return (
     <Button type="button" variant={variant} loading={opening} onClick={() => void open()}>
-      {t("finance.common.openReceipt")}
+      {label ?? t("finance.common.openReceipt")}
     </Button>
   );
 }

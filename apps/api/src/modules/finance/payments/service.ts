@@ -56,10 +56,10 @@ const SALES_INVOICE_RESOURCE = "/api/resource/Sales%20Invoice";
 export const BANK_CASH_ACCOUNT_METHOD =
   "/api/method/erpnext.accounts.doctype.sales_invoice.sales_invoice.get_bank_cash_account";
 
-export type PaymentMode = "cash" | "bank_transfer" | "card_external";
+export type PaymentMode = "cash" | "bank_transfer" | "card_external" | "cheque";
 
 /**
- * Our three modes to ERPNext `Mode of Payment` document names.
+ * Our modes to ERPNext `Mode of Payment` document names.
  *
  * These are the names ERPNext's own setup wizard creates, and ERPNext resolves the deposit account
  * from the Mode of Payment's per-company default — which is why the payload below sends the mode and
@@ -71,6 +71,7 @@ export const PAYMENT_MODE_MAP: Record<PaymentMode, string> = {
   cash: "Cash",
   bank_transfer: "Wire Transfer",
   card_external: "Credit Card",
+  cheque: "Cheque",
 };
 
 export interface CreatePaymentParams {
@@ -81,6 +82,8 @@ export interface CreatePaymentParams {
   currency: string;
   reference_no?: string;
   reference_date?: string;
+  /** The bank a cheque is drawn on. Kept locally: ERPNext's Payment Entry has no field for it. */
+  drawee_bank?: string;
   posting_date?: string;
   remarks?: string;
 }
@@ -98,6 +101,10 @@ export interface PaymentRow {
   payment_mode: PaymentMode | null;
   status: PaymentStatus;
   erpnext_status: string;
+  reference_no: string | null;
+  reference_date: string | null;
+  drawee_bank: string | null;
+  recorded_by: string | null;
   receipt_url: string | null;
   payment_date: string;
   confirmed_at: string | null;
@@ -109,6 +116,7 @@ export interface ListPaymentsParams {
   invoice_id?: string;
   status?: PaymentStatus;
   payment_mode?: PaymentMode;
+  recorded_by?: string;
   date_from?: string;
   date_to?: string;
   search?: string;
@@ -133,6 +141,10 @@ const CACHE_COLUMNS = `
   pc.payment_mode,
   pc.status,
   pc.erpnext_status,
+  pc.reference_no,
+  pc.reference_date::text AS reference_date,
+  pc.drawee_bank,
+  pc.recorded_by,
   pc.receipt_url,
   pc.payment_date::text AS payment_date,
   pc.confirmed_at,
@@ -159,6 +171,10 @@ function parseCacheRow(row: Record<string, unknown>): PaymentRow {
     payment_mode: row.payment_mode as PaymentMode | null,
     status: row.status as PaymentStatus,
     erpnext_status: row.erpnext_status as string,
+    reference_no: (row.reference_no as string | null) ?? null,
+    reference_date: (row.reference_date as string | null) ?? null,
+    drawee_bank: (row.drawee_bank as string | null) ?? null,
+    recorded_by: (row.recorded_by as string | null) ?? null,
     receipt_url: receiptUrlFor({ id: row.id as string, status: row.status as string }),
     payment_date: row.payment_date as string,
     confirmed_at: confirmedAt ? confirmedAt.toISOString() : null,
@@ -221,12 +237,14 @@ export async function listPayments(
   const student = params.student_id ? tx` AND pc.student_id = ${params.student_id}::uuid` : tx``;
   const invoice = params.invoice_id ? tx` AND pc.erpnext_invoice_id = ${params.invoice_id}` : tx``;
   const mode = params.payment_mode ? tx` AND pc.payment_mode = ${params.payment_mode}` : tx``;
+  const cashier = params.recorded_by ? tx` AND pc.recorded_by = ${params.recorded_by}::uuid` : tx``;
   const from = params.date_from ? tx` AND pc.payment_date >= ${params.date_from}::date` : tx``;
   const to = params.date_to ? tx` AND pc.payment_date <= ${params.date_to}::date` : tx``;
   const search = like
     ? tx` AND (
         pc.erpnext_docname ILIKE ${like}
         OR pc.erpnext_invoice_id ILIKE ${like}
+        OR pc.reference_no ILIKE ${like}
         OR pc.student_id IN (
           SELECT s.id FROM app.students AS s
           WHERE s.school_id = ${schoolId}::uuid
@@ -234,7 +252,7 @@ export async function listPayments(
         )
       )`
     : tx``;
-  const filters = tx`pc.school_id = ${schoolId}::uuid${student}${invoice}${mode}${from}${to}${search}`;
+  const filters = tx`pc.school_id = ${schoolId}::uuid${student}${invoice}${mode}${cashier}${from}${to}${search}`;
   // The status filter narrows the rows but not the totals: totals only ever count confirmed money.
   const statusFilter = params.status ? tx` AND pc.status = ${params.status}` : tx``;
 
@@ -273,6 +291,27 @@ export async function listPayments(
       count: t.count,
     })),
   };
+}
+
+/**
+ * The display names of the staff who recorded payments (`recorded_by`), for the payments list and
+ * the cash-up. Reads app.users, so it runs in the finance identity transaction
+ * (`withStudentIdentityTx`) like the student names beside it. A user with no display name is named
+ * by their email, which is what the school sees for them elsewhere.
+ */
+export async function staffNames(
+  tx: TransactionSql,
+  schoolId: string,
+  userIds: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter((id): id is string => id !== null))];
+  if (ids.length === 0) return new Map();
+  const rows = await tx<{ id: string; name: string }[]>`
+    SELECT id, coalesce(display_name, email) AS name
+    FROM app.users
+    WHERE school_id = ${schoolId}::uuid AND id = ANY(${ids}::uuid[])
+  `;
+  return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 // ---------------------------------------------------------------------------
@@ -485,6 +524,14 @@ export function buildPaymentEntryPayload(
 // Create
 // ---------------------------------------------------------------------------
 
+export interface CreatePaymentOptions {
+  /**
+   * The cashier stored on the payment. Defaults to the acting user (`context.userId`); a payment no
+   * staff member took at the counter (a guardian's online payment) passes null.
+   */
+  recordedBy?: string | null;
+}
+
 export interface CreatePaymentResult {
   row: PaymentRow;
   /** True when an earlier request with this key produced the row, so no ERPNext call was made. */
@@ -498,8 +545,11 @@ export async function createPayment(
   params: CreatePaymentParams,
   idempotencyKey: string,
   acceptLanguage?: string,
+  options: CreatePaymentOptions = {},
 ): Promise<CreatePaymentResult> {
   const schoolId = context.schoolId;
+  const recordedBy =
+    options.recordedBy === undefined ? (context.userId ?? null) : options.recordedBy;
   const requestHash = hashPaymentRequest(params);
 
   // --- Phase 1: reserve the key, and resolve everything that needs a transaction ---------------
@@ -640,7 +690,8 @@ export async function createPayment(
       INSERT INTO app.payment_cache (
         school_id, student_id, currency_id, erpnext_docname, erpnext_status,
         amount_minor, payment_date, erpnext_invoice_id, payment_mode, status,
-        idempotency_key, erpnext_payload, last_synced_at
+        idempotency_key, erpnext_payload, last_synced_at,
+        recorded_by, reference_no, reference_date, drawee_bank
       ) VALUES (
         ${schoolId}::uuid,
         ${params.student_id}::uuid,
@@ -654,7 +705,11 @@ export async function createPayment(
         'pending',
         ${idempotencyKey},
         ${tx.json(doc as unknown as JSONValue)}::jsonb,
-        CURRENT_TIMESTAMP
+        CURRENT_TIMESTAMP,
+        ${recordedBy}::uuid,
+        ${params.reference_no ?? null},
+        ${params.reference_date ?? null}::date,
+        ${params.drawee_bank ?? null}
       )
       ON CONFLICT (school_id, erpnext_docname) DO UPDATE
         SET erpnext_status  = EXCLUDED.erpnext_status,

@@ -616,6 +616,7 @@ export async function recordFamilyPayment(
           currency: currency.code,
           ...(body.reference_no !== undefined && { reference_no: body.reference_no }),
           ...(body.reference_date !== undefined && { reference_date: body.reference_date }),
+          ...(body.drawee_bank !== undefined && { drawee_bank: body.drawee_bank }),
           ...(body.posting_date !== undefined && { posting_date: body.posting_date }),
           ...(body.remarks !== undefined && { remarks: body.remarks }),
         },

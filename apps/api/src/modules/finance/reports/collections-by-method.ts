@@ -1,13 +1,13 @@
 /**
- * Collections by payment method and day: what was received, how, and when. The cash-up and bank
- * match report. Read from app.payment_cache, the local read model of confirmed Payment Entries,
+ * Collections by payment method and day: what was received, how, and when, and by which cashier.
+ * The cash-up and bank match report. Read from app.payment_cache, the local read model of confirmed Payment Entries,
  * rather than from ERPNext: it answers while ERPNext is down and costs one indexed query, not a
  * report run. Only confirmed payments count; a reversed payment was a mistake and is left out, a
  * pending one has not settled yet.
  */
 
 import { createRoute, z } from "@hono/zod-openapi";
-import { dateSchema } from "@studafy/shared-schemas";
+import { dateSchema, uuidSchema } from "@studafy/shared-schemas";
 
 import { standardResponses } from "../../../openapi/responses";
 import { formatMinorUnits } from "../currency";
@@ -18,7 +18,7 @@ import type { TransactionSql } from "postgres";
 export const COLLECTIONS_MAX_DAYS = 400;
 
 const paymentModeOrOther = z
-  .enum(["cash", "bank_transfer", "card_external"])
+  .enum(["cash", "bank_transfer", "card_external", "cheque"])
   .nullable()
   .openapi({
     description:
@@ -57,6 +57,18 @@ export const collectionsByMethodTotalSchema = z
   .object(collectionsAmountShape)
   .openapi("CollectionsByMethodTotal");
 
+export const collectionsByCashierRowSchema = z
+  .object({
+    recorded_by: uuidSchema.nullable().openapi({
+      description:
+        "The staff user who recorded the payments. Null for payments no cashier took: paid " +
+        "online, entered directly in ERPNext, or recorded before Studafy kept the cashier.",
+    }),
+    recorded_by_name: z.string().nullable(),
+    ...collectionsAmountShape,
+  })
+  .openapi("CollectionsByCashierRow");
+
 export const collectionsByMethodReportSchema = z
   .object({
     from_date: dateSchema,
@@ -66,6 +78,11 @@ export const collectionsByMethodReportSchema = z
     }),
     totals: z.array(collectionsByMethodTotalSchema).openapi({
       description: "The whole range per currency and method.",
+    }),
+    by_cashier: z.array(collectionsByCashierRowSchema).openapi({
+      description:
+        "The whole range per cashier, currency and method: what each cashier should hand over at " +
+        "the cash-up.",
     }),
   })
   .openapi("CollectionsByMethodReport");
@@ -78,8 +95,9 @@ export const collectionsByMethodRoute = createRoute({
   summary: "Money received per day and payment method",
   description:
     "Confirmed payments between `from_date` and `to_date`, grouped by day, currency and payment " +
-    "method, with totals for the range. Read from Studafy's payment records, so it answers while " +
-    "ERPNext is unavailable. Reversed and pending payments are not counted.",
+    "method, with totals for the range and a cash-up per cashier (`by_cashier`). Read from " +
+    "Studafy's payment records, so it answers while ERPNext is unavailable. Reversed and pending " +
+    "payments are not counted.",
   security: [{ bearerAuth: [] }],
   request: { query: collectionsByMethodQuerySchema },
   responses: standardResponses(
@@ -109,11 +127,32 @@ function amountFields(row: RawRow) {
   };
 }
 
+type CollectionsReport = z.infer<typeof collectionsByMethodReportSchema>;
+
+/**
+ * The report, with each cashier's id but not yet their name: names are read from app.users, which
+ * the caller does in the finance identity transaction (see `staffNames`).
+ */
 export async function collectionsByMethod(
   tx: TransactionSql,
   schoolId: string,
   range: { from_date: string; to_date: string },
-): Promise<z.infer<typeof collectionsByMethodReportSchema>> {
+): Promise<
+  Omit<CollectionsReport, "by_cashier"> & {
+    by_cashier: Omit<CollectionsReport["by_cashier"][number], "recorded_by_name">[];
+  }
+> {
+  const cashierRows = await tx<(Omit<RawRow, "date"> & { recorded_by: string | null })[]>`
+    SELECT pc.recorded_by, c.code AS currency, c.minor_unit, pc.payment_mode,
+           sum(pc.amount_minor)::text AS amount_minor, count(*)::int AS count
+    FROM app.payment_cache AS pc
+    JOIN app.currencies AS c ON c.id = pc.currency_id
+    WHERE pc.school_id = ${schoolId}::uuid
+      AND pc.status = 'confirmed'
+      AND pc.payment_date BETWEEN ${range.from_date}::date AND ${range.to_date}::date
+    GROUP BY pc.recorded_by, c.code, c.minor_unit, pc.payment_mode
+    ORDER BY pc.recorded_by NULLS LAST, c.code, pc.payment_mode NULLS LAST
+  `;
   const rows = await tx<RawRow[]>`
     SELECT pc.payment_date::text AS date, c.code AS currency, c.minor_unit, pc.payment_mode,
            sum(pc.amount_minor)::text AS amount_minor, count(*)::int AS count
@@ -143,5 +182,9 @@ export async function collectionsByMethod(
     to_date: range.to_date,
     rows: rows.map((row) => ({ date: row.date, ...amountFields(row) })),
     totals: [...totals.values()].map(amountFields),
+    by_cashier: cashierRows.map((row) => ({
+      recorded_by: row.recorded_by,
+      ...amountFields({ ...row, date: "" }),
+    })),
   };
 }

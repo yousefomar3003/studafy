@@ -17,7 +17,7 @@ import {
   paymentQuerySchema,
   paymentSchema,
 } from "./schemas";
-import { createPayment, getPayment, listPayments } from "./service";
+import { createPayment, getPayment, listPayments, staffNames } from "./service";
 
 import type { Database } from "../../../db/client";
 import type { AppEnv } from "../../../middleware/requestId";
@@ -62,7 +62,8 @@ const createRouteDef = createRoute({
   summary: "Record a payment against an invoice",
   description:
     "Forwards the payment to ERPNext as a submitted Payment Entry allocated to the target Sales " +
-    "Invoice. Supports full and partial amounts in cash, bank transfer, or externally-captured card.\n\n" +
+    "Invoice. Supports full and partial amounts in cash, bank transfer, cheque, or " +
+    "externally-captured card. The caller is stored as the payment's cashier (`recorded_by`).\n\n" +
     "ERPNext owns every financial rule: outstanding balance, overpayment rejection, and allocation. " +
     "Its refusal is returned as an RFC 9457 problem document with ERPNext's own message rather than " +
     "being pre-empted or paraphrased here.\n\n" +
@@ -70,7 +71,8 @@ const createRouteDef = createRoute({
     "creates exactly one Payment Entry, including after a crash mid-request; the same key with a " +
     "different body is refused with 409.\n\n" +
     'The response reports `status: "pending"` — submission is confirmed asynchronously by ERPNext\'s ' +
-    "webhook, which is also what supplies `receipt_url`.",
+    "webhook. `receipt_url` is present at once, so a receipt can be handed over at the counter; " +
+    "until the webhook confirms the payment, the receipt says it is provisional.",
   security: [{ bearerAuth: [] }],
   request: {
     headers: idempotencyHeaderSchema,
@@ -106,8 +108,8 @@ const listRouteDef = createRoute({
   summary: "List payments",
   description:
     "Paginated payments for the caller's school from the local read model. Filter by student, " +
-    "target invoice, or status; `status=pending` is the reconciliation view for payments ERPNext " +
-    "has not yet confirmed.",
+    "target invoice, status, method or cashier; `status=pending` is the reconciliation view for " +
+    "payments ERPNext has not yet confirmed. Each row names its student, family and cashier.",
   security: [{ bearerAuth: [] }],
   request: { query: paymentQuerySchema },
   responses: standardResponses(
@@ -124,7 +126,7 @@ const getRouteDef = createRoute({
   summary: "Get a payment",
   description:
     "Returns one payment by Studafy id or ERPNext Payment Entry docname, including `receipt_url` " +
-    "once ERPNext has confirmed it.",
+    "unless the payment failed.",
   security: [{ bearerAuth: [] }],
   request: { params: paymentIdParamSchema },
   responses: standardResponses(
@@ -181,19 +183,28 @@ export function paymentRoutes(
     const { rows, total, totals } = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
       listPayments(tx, auth.schoolId, query),
     );
-    // The cache row carries only a student id; finance needs to see whose money it is.
-    const families = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
-      studentFamilies(
-        tx,
-        auth.schoolId,
-        rows.map((row) => row.student_id),
-      ),
+    // The cache row carries only a student id and a cashier id; finance needs to see whose money it
+    // is and who took it.
+    const [families, cashiers] = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      Promise.all([
+        studentFamilies(
+          tx,
+          auth.schoolId,
+          rows.map((row) => row.student_id),
+        ),
+        staffNames(
+          tx,
+          auth.schoolId,
+          rows.map((row) => row.recorded_by),
+        ),
+      ]),
     );
     const payments = rows.map((row) => ({
       ...row,
       student_name: families.get(row.student_id)?.student_name ?? "",
       family_id: families.get(row.student_id)?.family_id ?? null,
       family_name: families.get(row.student_id)?.family_name ?? null,
+      recorded_by_name: row.recorded_by ? (cashiers.get(row.recorded_by) ?? null) : null,
     }));
 
     return c.json({ payments, total, totals }, 200);

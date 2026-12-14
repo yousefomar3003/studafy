@@ -40,7 +40,8 @@
     "cash": "Cash",
     "bank_transfer": "Bank transfer",
     "card_external": "Card (external)",
-    "unknown": "Unknown mode"
+    "unknown": "Unknown mode",
+    "cheque": "Cheque"
   },
   "paymentStatus": {
     "pending": "Pending",
@@ -230,7 +231,7 @@
   "payments": {
     "list": {
       "title": "Payments",
-      "intro": "Every payment recorded for this school, with receipts for confirmed ones.",
+      "intro": "Every payment recorded for this school, with a receipt for each one. A receipt printed before ERPNext confirms the payment says it is provisional.",
       "receipt": "Receipt",
       "caption": "Payments",
       "loadError": "Unable to load payments.",
@@ -239,12 +240,16 @@
       "actions": "Actions",
       "reverse": "Reverse",
       "search": "Search",
-      "searchPlaceholder": "Payment or invoice number, student name or ID",
+      "searchPlaceholder": "Payment, invoice or cheque number, student name or ID",
       "dateFrom": "Paid from",
       "dateTo": "Paid to",
       "noConfirmedTotal": "No confirmed payments match these filters.",
       "confirmedTotal_one": "Confirmed: {{amount}} {{currency}} from {{count}} payment",
-      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments"
+      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments",
+      "recordedBy": "Recorded by",
+      "chequeNumber": "No. {{number}}",
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
     },
     "record": {
       "back": "← Back to payments",
@@ -264,10 +269,16 @@
       "remarks": "Remarks (optional)",
       "recordedLabel": "Payment recorded",
       "recordedHeadline": "Payment recorded — {{amount}} {{currency}}",
-      "awaiting": "Awaiting confirmation from ERPNext. The receipt will appear here once confirmed.",
+      "awaiting": "Awaiting confirmation from ERPNext. You can already print a provisional receipt for the family.",
       "rejected": "ERPNext ultimately rejected this payment. Check the payment history for details.",
       "recordAnother": "Record another payment",
-      "viewHistory": "View payment history"
+      "viewHistory": "View payment history",
+      "chequeNumber": "Cheque number",
+      "chequeDate": "Cheque date",
+      "chequeDateHelper": "The date written on the cheque. It may be later than today for a post-dated cheque.",
+      "draweeBank": "Drawn on (bank)",
+      "draweeBankHelper": "The bank the cheque is drawn on, as printed on it.",
+      "printReceipt": "Print receipt"
     },
     "picker": {
       "outstanding": "Outstanding: {{amount}} {{currency}}",
@@ -376,18 +387,18 @@
   "expenses": {
     "back": "← Back to expenses",
     "documentType": {
-      "purchase_invoice": "Purchase invoice",
-      "journal_entry": "Journal entry"
+      "purchase_invoice": "Supplier bill (pay later)",
+      "journal_entry": "Paid now (cash or bank)"
     },
     "categoryField": {
-      "default": "Category",
+      "default": "Expense account",
       "purchase_invoice": "Expense account",
-      "journal_entry": "Account"
+      "journal_entry": "Expense account"
     },
     "vendorField": {
       "default": "Vendor",
       "purchase_invoice": "Supplier",
-      "journal_entry": "Reference"
+      "journal_entry": "Paid to"
     },
     "list": {
       "title": "Expenses",
@@ -414,7 +425,11 @@
       "attachReceipt": "Attach a receipt",
       "uploading": "Uploading…",
       "attachedToast": "Receipt attached",
-      "attachError": "The receipt could not be attached."
+      "attachError": "The receipt could not be attached.",
+      "post": "Post to the ledger",
+      "postedToast": "Expense posted to the ledger",
+      "postError": "The expense could not be posted.",
+      "postHint": "A draft is not in the accounts yet. Once posted it can no longer be edited here."
     },
     "new": {
       "title": "Record an expense",
@@ -422,7 +437,7 @@
       "selectType": "Select a document type",
       "formLabel": "Expense form",
       "documentType": "Document type",
-      "categoryHelper": "Must match an existing ERPNext document — ERPNext validates it on submit.",
+      "categoryHelper": "The ERPNext account the expense is booked to.",
       "currencyInvalid": "Use a 3-letter currency code.",
       "expenseDate": "Expense date (optional)",
       "receipt": "Receipt (optional)",
@@ -430,7 +445,15 @@
       "recordedHeadline": "Expense recorded — {{amount}} {{currency}}",
       "viewThisPrompt": "<expenseLink>View this expense</expenseLink> to open its receipt, if one was attached.",
       "recordAnother": "Record another expense",
-      "viewAll": "View expenses"
+      "viewAll": "View expenses",
+      "selectAccount": "Select an account",
+      "selectSupplier": "Select a supplier",
+      "noSuppliers": "There are no suppliers in ERPNext yet. Add the supplier in ERPNext first, or record the expense as paid now.",
+      "paidFrom": "Paid from",
+      "paidFromHelper": "The cash box or bank account the money left from.",
+      "accountsError": "The accounts could not be loaded from ERPNext. Type the account exactly as ERPNext names it, for example \"Rent - ABC\".",
+      "postNow": "Post to the ledger now",
+      "postNowHelper": "A posted expense can no longer be edited. Untick to save a draft and post it after review."
     },
     "import": {
       "title": "Import expenses",
@@ -593,7 +616,7 @@
       "submit": "Record payment",
       "resultLabel": "Payment result",
       "detail": "Detail",
-      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds; receipts open from here once it is.",
+      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds. A receipt printed before that says it is provisional.",
       "retry": "Retry the invoices that failed",
       "outcome": {
         "completed": "Payment recorded against every invoice.",

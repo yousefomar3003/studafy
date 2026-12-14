@@ -14,6 +14,7 @@ import {
   uploadFileToPresignedUrl,
   useConfirmExpenseAttachment,
   useRequestExpenseUploadUrl,
+  useSubmitExpense,
 } from "./mutations";
 import { expenseQueryKey, fetchExpense } from "./queries";
 
@@ -27,7 +28,8 @@ import "./expenses.css";
  * `NewExpensePage`'s doc comment on why the create response can't show one either.
  *
  * With `billing:update`: a draft can be corrected (ERPNext refuses edits to a submitted document,
- * so the page does not offer them), and a receipt can be attached to one that has none.
+ * so the page does not offer them) and posted to the ledger, and a receipt can be attached to one
+ * that has none.
  */
 export default function ExpenseDetailPage() {
   const { t } = useTranslation();
@@ -40,6 +42,7 @@ export default function ExpenseDetailPage() {
   const fileInputId = useId();
   const requestUploadUrl = useRequestExpenseUploadUrl();
   const confirmAttachment = useConfirmExpenseAttachment(expenseId ?? "");
+  const submitExpense = useSubmitExpense(expenseId ?? "");
   const query = useQuery({
     queryKey: expenseQueryKey(expenseId ?? ""),
     queryFn: () => fetchExpense(expenseId as string),
@@ -51,6 +54,21 @@ export default function ExpenseDetailPage() {
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: expenseQueryKey(expenseId ?? "") });
     void queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] });
+  }
+
+  function post() {
+    submitExpense.mutate(undefined, {
+      onSuccess: () => {
+        show({ variant: "success", title: t("finance.expenses.detail.postedToast") });
+        refresh();
+      },
+      onError: (error) =>
+        show({
+          variant: "error",
+          title: t("finance.expenses.detail.postError"),
+          description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
+        }),
+    });
   }
 
   async function attach(file: File) {
@@ -131,9 +149,17 @@ export default function ExpenseDetailPage() {
                   onCancel={() => setEditing(false)}
                 />
               ) : (
-                <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
-                  {t("finance.expenses.detail.edit")}
-                </Button>
+                <div className="expenses-detail__draft">
+                  <p>{t("finance.expenses.detail.postHint")}</p>
+                  <div className="expenses-form__actions">
+                    <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
+                      {t("finance.expenses.detail.edit")}
+                    </Button>
+                    <Button type="button" loading={submitExpense.isPending} onClick={post}>
+                      {t("finance.expenses.detail.post")}
+                    </Button>
+                  </div>
+                </div>
               )
             ) : null}
 

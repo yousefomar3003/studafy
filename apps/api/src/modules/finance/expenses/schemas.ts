@@ -110,10 +110,32 @@ export const createExpenseBodySchema = z
       description:
         "S3 storage key for a pre-uploaded attachment. Obtain via the upload-url endpoint.",
     }),
+    paid_from_account: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .openapi({
+        description:
+          "Journal Entry only: the ERPNext cash or bank account the expense was paid from " +
+          "(`GET /api/finance/expenses/accounts` lists them). Defaults to the company's default " +
+          "cash account. Ignored for a Purchase Invoice, which ERPNext books to the payable account.",
+      }),
+    submit: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Post the expense to the ledger at once (ERPNext submit). Left out or false, it is saved " +
+          "as a draft that can still be corrected and is posted later with " +
+          "`POST /api/finance/expenses/{expenseId}/submit`.",
+      }),
   })
   .openapi("CreateExpenseBody");
 
 export const updateExpenseBodySchema = createExpenseBodySchema
+  .omit({ submit: true })
   .partial()
   .refine((value) => Object.keys(value).length > 0, { message: "No fields to update" })
   .openapi("UpdateExpenseBody");
@@ -180,3 +202,30 @@ export const expenseSummarySchema = z
     grand_total_minor: z.number().int(),
   })
   .openapi("ExpenseSummary");
+
+const expenseAccountOptionSchema = z
+  .object({
+    name: z.string().openapi({ description: "ERPNext Account docname, e.g. 'Rent - STUD'." }),
+    account_name: z.string().openapi({ description: "The account's name without the suffix." }),
+    account_type: z.string().nullable(),
+  })
+  .openapi("ExpenseAccountOption");
+
+export const expenseAccountOptionsSchema = z
+  .object({
+    company: z.string().nullable().openapi({ description: "The school's ERPNext company." }),
+    expense_accounts: z.array(expenseAccountOptionSchema).openapi({
+      description: "Expense accounts an expense can be booked to (its category).",
+    }),
+    paid_from_accounts: z.array(expenseAccountOptionSchema).openapi({
+      description:
+        "Cash and bank accounts a paid-at-once expense (journal entry) can be paid from.",
+    }),
+    default_paid_from_account: z.string().nullable().openapi({
+      description: "The company's default cash account, used when none is chosen.",
+    }),
+    suppliers: z.array(z.object({ name: z.string(), supplier_name: z.string() })).openapi({
+      description: "ERPNext suppliers a supplier bill (purchase invoice) can be from.",
+    }),
+  })
+  .openapi("ExpenseAccountOptions");

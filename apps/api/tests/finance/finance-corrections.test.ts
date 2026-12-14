@@ -98,13 +98,19 @@ async function invoice(
   return row!.id;
 }
 
-async function payment(fixture: TenantFixture, docname: string, invoiceDoc: string, minor: number) {
+async function payment(
+  fixture: TenantFixture,
+  docname: string,
+  invoiceDoc: string,
+  minor: number,
+  mode: "cash" | "cheque" = "cash",
+) {
   const [row] = await database!.sql<{ id: string }[]>`
     INSERT INTO app.payment_cache
       (school_id, student_id, currency_id, erpnext_docname, erpnext_status, amount_minor,
        payment_date, last_synced_at, erpnext_invoice_id, payment_mode, status, confirmed_at)
     VALUES (${fixture.schoolId}::uuid, ${fixture.students[0]!.id}::uuid, ${await currencyId()}::uuid,
-            ${docname}, 'submitted', ${minor}, '2026-09-05', now(), ${invoiceDoc}, 'cash',
+            ${docname}, 'submitted', ${minor}, '2026-09-05', now(), ${invoiceDoc}, ${mode},
             'confirmed', now())
     RETURNING id
   `;
@@ -383,6 +389,31 @@ describeDb("reversing a payment", () => {
     expect(await invoiceRow(fixture.schoolId, "INV-AMB")).toEqual({
       erpnext_status: "submitted",
       outstanding: 100_000,
+    });
+  });
+
+  test("a bounced cheque is reversed with its own reason; a cash payment cannot bounce", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const finance = await financeOf(fixture);
+    await invoice(fixture, "INV-CHQ", { total: 100_000, outstanding: 0 });
+    const cheque = await payment(fixture, "PE-CHQ", "INV-CHQ", 100_000, "cheque");
+    const cash = await payment(fixture, "PE-CASH", "INV-CHQ", 1_000);
+
+    const refused = await post(finance, `/api/finance/payments/${cash}/reversal`, {
+      reason_code: "bounced_cheque",
+      reason_notes: "Returned by the bank",
+    });
+    expect(refused.status).toBe(400);
+
+    const asked = await post(finance, `/api/finance/payments/${cheque}/reversal`, {
+      reason_code: "bounced_cheque",
+      reason_notes: "Returned unpaid by Arab Bank: insufficient funds",
+    });
+    expect(asked.status).toBe(201);
+    expect((await asked.json()) as Refund).toMatchObject({
+      kind: "payment_reversal",
+      payment_entry_id: cheque,
+      reason_code: "bounced_cheque",
     });
   });
 

@@ -41,7 +41,24 @@ const SUMMARY = {
   grand_total_minor: 42500,
 };
 
+const ACCOUNT_OPTIONS = {
+  company: "Studafy Demo Academy",
+  expense_accounts: [
+    { name: "Office Supplies - STUD", account_name: "Office Supplies", account_type: null },
+    { name: "Rent - STUD", account_name: "Rent", account_type: null },
+  ],
+  paid_from_accounts: [
+    { name: "Cash - STUD", account_name: "Cash", account_type: "Cash" },
+    { name: "Arab Bank - STUD", account_name: "Arab Bank", account_type: "Bank" },
+  ],
+  default_paid_from_account: "Cash - STUD",
+  suppliers: [{ name: "Amman Stationery Co.", supplier_name: "Amman Stationery Co." }],
+};
+
 const getMock = mock((path: string) => {
+  if (path === "/api/finance/expenses/accounts") {
+    return Promise.resolve({ data: ACCOUNT_OPTIONS });
+  }
   if (path === "/api/finance/expenses") {
     return Promise.resolve({ data: { expenses: [EXPENSE], total: 1 } });
   }
@@ -132,13 +149,11 @@ describe("expense screens accessibility", () => {
     await screen.findByRole("heading", { name: "Record an expense" });
 
     fireEvent.click(screen.getByRole("combobox", { name: "Document type" }));
-    fireEvent.click(screen.getByRole("option", { name: "Purchase invoice" }));
-    fireEvent.change(screen.getByLabelText("Expense account", { exact: false }), {
-      target: { value: "Office Supplies" },
-    });
-    fireEvent.change(screen.getByLabelText("Supplier", { exact: false }), {
-      target: { value: "Amman Stationery Co." },
-    });
+    fireEvent.click(screen.getByRole("option", { name: "Supplier bill (pay later)" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Expense account" }));
+    fireEvent.click(screen.getByRole("option", { name: "Office Supplies" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Supplier" }));
+    fireEvent.click(screen.getByRole("option", { name: "Amman Stationery Co." }));
     fireEvent.change(screen.getByLabelText("Amount", { exact: false }), {
       target: { value: "42.5" },
     });
@@ -156,13 +171,11 @@ describe("expense screens accessibility", () => {
     await screen.findByRole("heading", { name: "Record an expense" });
 
     fireEvent.click(screen.getByRole("combobox", { name: "Document type" }));
-    fireEvent.click(screen.getByRole("option", { name: "Purchase invoice" }));
-    fireEvent.change(screen.getByLabelText("Expense account", { exact: false }), {
-      target: { value: "Office Supplies" },
-    });
-    fireEvent.change(screen.getByLabelText("Supplier", { exact: false }), {
-      target: { value: "Amman Stationery Co." },
-    });
+    fireEvent.click(screen.getByRole("option", { name: "Supplier bill (pay later)" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Expense account" }));
+    fireEvent.click(screen.getByRole("option", { name: "Office Supplies" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Supplier" }));
+    fireEvent.click(screen.getByRole("option", { name: "Amman Stationery Co." }));
     fireEvent.change(screen.getByLabelText("Amount", { exact: false }), {
       target: { value: "42.5" },
     });
