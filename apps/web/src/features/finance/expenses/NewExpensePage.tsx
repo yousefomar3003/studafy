@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Trans, useTranslation } from "../../../lib/i18n";
 import { BudgetWarning } from "../budgets/BudgetWarning";
@@ -77,10 +77,16 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
   const { show } = useToast();
   const requestUploadUrl = useRequestExpenseUploadUrl();
   const createExpense = useCreateExpense();
+  // `?paid_from=<ledger>` (a petty cash box's "Record expense" link) starts a paid-now expense
+  // from that account.
+  const [searchParams] = useSearchParams();
+  const presetPaidFrom = searchParams.get("paid_from")?.trim() || undefined;
   const descriptionId = useId();
   const attachmentId = useId();
 
-  const [documentType, setDocumentType] = useState<ExpenseDocumentType | "">("");
+  const [documentType, setDocumentType] = useState<ExpenseDocumentType | "">(
+    presetPaidFrom ? "journal_entry" : "",
+  );
   const [category, setCategory] = useState("");
   const [vendor, setVendor] = useState("");
   const [amountInput, setAmountInput] = useState("");
@@ -89,7 +95,7 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   // `undefined` until chosen: the company's default cash account stands in until then.
-  const [paidFrom, setPaidFrom] = useState<string | undefined>(undefined);
+  const [paidFrom, setPaidFrom] = useState<string | undefined>(presetPaidFrom);
   const [postNow, setPostNow] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const accountOptions = useQuery({

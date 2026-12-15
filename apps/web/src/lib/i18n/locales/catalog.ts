@@ -17,6 +17,7 @@ import arAttendanceOffice from "./ar/attendanceOffice.json";
 import arCustomLists from "./ar/customLists.json";
 import arExamWeeks from "./ar/examWeeks.json";
 import arFinance from "./ar/finance.json";
+import arFinanceBanking from "./ar/financeBanking.json";
 import arFinanceReports from "./ar/financeReports.json";
 import arMarketingPages from "./ar/marketingPages.json";
 import arOnboarding from "./ar/onboarding.json";
@@ -38,6 +39,7 @@ import enAttendanceOffice from "./en/attendanceOffice.json";
 import enCustomLists from "./en/customLists.json";
 import enExamWeeks from "./en/examWeeks.json";
 import enFinance from "./en/finance.json";
+import enFinanceBanking from "./en/financeBanking.json";
 import enFinanceReports from "./en/financeReports.json";
 import enMarketingPages from "./en/marketingPages.json";
 import enOnboarding from "./en/onboarding.json";
@@ -60,6 +62,7 @@ export const enCatalog = {
   finance: enFinance,
   financeReports: enFinanceReports,
   payroll: enPayroll,
+  financeBanking: enFinanceBanking,
   principal: enPrincipal,
   attendanceOffice: enAttendanceOffice,
   platform: enPlatform,
@@ -84,6 +87,7 @@ export const arCatalog = {
   finance: arFinance,
   financeReports: arFinanceReports,
   payroll: arPayroll,
+  financeBanking: arFinanceBanking,
   principal: arPrincipal,
   attendanceOffice: arAttendanceOffice,
   platform: arPlatform,

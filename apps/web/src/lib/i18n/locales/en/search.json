@@ -715,6 +715,21 @@
       "where": "Finance › Payroll › Settings",
       "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
     },
+    "bank-accounts": {
+      "title": "Bank accounts",
+      "where": "Finance › Bank accounts",
+      "keywords": "bank, bank accounts, bank statement, import statement, iban, current account"
+    },
+    "reconcile-bank": {
+      "title": "Reconcile a bank statement",
+      "where": "Finance › Bank accounts",
+      "keywords": "reconcile, bank reconciliation, match payments, statement, cleared cheques, bounced cheque, bank charges"
+    },
+    "petty-cash": {
+      "title": "Petty cash",
+      "where": "Finance › Petty cash",
+      "keywords": "petty cash, cash box, float, top up, cash count, custodian, cash over and short"
+    },
     "invoice-batches": {
       "title": "Invoice batch history",
       "where": "Finance › Invoices › Batches",

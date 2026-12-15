@@ -3,6 +3,8 @@ export { feeStructureStudentRoutes } from "./fee-structures/student-routes";
 export { financeInvoiceRoutes } from "./invoices/routes";
 export { expenseRoutes } from "./expenses/routes";
 export { payrollRoutes } from "./payroll/routes";
+export { bankingRoutes } from "./banking/routes";
+export { pettyCashRoutes } from "./petty-cash/routes";
 export { paymentRoutes } from "./payments/routes";
 export { onlineFeePaymentRoutes } from "./online-payments/routes";
 export { settleOnlineFeePayment } from "./online-payments/service";

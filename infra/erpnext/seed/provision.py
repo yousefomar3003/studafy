@@ -431,6 +431,50 @@ def ensure_payroll_accounts(company):
     frappe.db.commit()
 
 
+# Ledgers the bank reconciliation and petty cash screens post to (apps/api/src/modules/finance/
+# banking and petty-cash): a bank charge or interest line on a statement that no payment explains,
+# and the difference a petty cash count finds. A new site's chart of accounts has none of them, and
+# schools never log in to ERPNext to add them. apps/api looks each up by account_name and creates a
+# missing one itself, so this only saves the first use a round trip; keep the names in step.
+BANKING_LEDGERS = (
+    # (account_name, root_type, parent group account_name)
+    ("Bank Charges", "Expense", "Indirect Expenses"),
+    ("Interest Income", "Income", "Indirect Income"),
+    ("Cash Over and Short", "Expense", "Indirect Expenses"),
+)
+
+
+def ensure_banking_ledgers(company):
+    """Create the Bank Charges, Interest Income and Cash Over and Short ledgers under the company's
+    indirect expense and income groups. Never touches a ledger that already exists."""
+    for account_name, root_type, group_name in BANKING_LEDGERS:
+        if frappe.db.exists("Account", {"company": company, "account_name": account_name}):
+            continue
+        parent = frappe.db.get_value(
+            "Account",
+            {"company": company, "account_name": group_name, "is_group": 1, "root_type": root_type},
+            "name",
+        ) or frappe.db.get_value(
+            "Account", {"company": company, "root_type": root_type, "is_group": 1}, "name"
+        )
+        if not parent:
+            print(f"no {root_type} group in {company}; {account_name} left unset")
+            continue
+        name = frappe.get_doc(
+            {
+                "doctype": "Account",
+                "account_name": account_name,
+                "parent_account": parent,
+                "company": company,
+                "root_type": root_type,
+                "account_currency": frappe.db.get_value("Company", company, "default_currency"),
+                "is_group": 0,
+            }
+        ).insert(ignore_permissions=True).name
+        print(f"ledger created: {name}")
+    frappe.db.commit()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m erpnext_seed.provision")
     parser.add_argument("site", help="the site hostname, e.g. <slug>.erpnext.studafy.com")
@@ -470,6 +514,7 @@ def main(argv=None):
             ensure_invoice_idempotency_field()
             ensure_bank_mode_accounts(company)
             ensure_payroll_accounts(company)
+            ensure_banking_ledgers(company)
             install_webhooks(args.school_id, args.api_url, webhook_secret)
             print(f"STUDAFY_COMPANY={company}")
         elif args.step == "fixtures":

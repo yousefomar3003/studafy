@@ -117,6 +117,8 @@ import {
   EnvCredentialResolver,
   expenseRoutes,
   payrollRoutes,
+  bankingRoutes,
+  pettyCashRoutes,
   familyAccountRoutes,
   familyFinancialViewRoutes,
   feeStructureRoutes,
@@ -787,6 +789,10 @@ export function createApp({
     // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
     // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
     app.route("/", payrollRoutes(database, erpnextFactory));
+    // Bank accounts, statement imports and reconciliation, and petty cash boxes: ERPNext's ledgers
+    // and its bank reconciliation, driven from Studafy (schools never log in to ERPNext).
+    app.route("/", bankingRoutes(database, erpnextFactory));
+    app.route("/", pettyCashRoutes(database, erpnextFactory));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their
     // invoices (through the payment forwarder above), reminders and statements to guardians.

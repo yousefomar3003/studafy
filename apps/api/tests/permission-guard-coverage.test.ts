@@ -380,6 +380,18 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/payroll/staff",
   "POST /api/finance/payroll/staff/{profileId}/salary",
   "PUT /api/finance/payroll/settings",
+  // Bank accounts, statement imports and reconciliation (000293/000294), and petty cash (000295).
+  // auditAction declares each; emitAuditLog writes the row in the service's transaction.
+  "POST /api/finance/bank-accounts",
+  "PUT /api/finance/bank-accounts/{bankAccountId}/statement-mapping",
+  "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports/preview",
+  "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports",
+  "POST /api/finance/bank-accounts/{bankAccountId}/reconciliation/matches",
+  "POST /api/finance/bank-accounts/{bankAccountId}/reconciliation/quick-entries",
+  "POST /api/finance/petty-cash/boxes",
+  "PATCH /api/finance/petty-cash/boxes/{boxId}",
+  "POST /api/finance/petty-cash/boxes/{boxId}/top-ups",
+  "POST /api/finance/petty-cash/boxes/{boxId}/counts",
   "POST /api/finance/reports/export",
   // ST-046x. Audit explorer export queue, gated on AUDIT_LOG_EXPORT via requirePermission.
   "POST /api/audit/logs/export",
