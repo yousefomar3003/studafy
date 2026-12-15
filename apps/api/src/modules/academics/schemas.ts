@@ -913,6 +913,12 @@ export const promotionPreviewSchema = z
             .nullable()
             .openapi({ description: "Already placed in the target year, or already graduated." }),
           placed_section_id: uuidSchema.nullable(),
+          financial_hold: z.boolean().openapi({
+            description:
+              "The school's financial hold stops this student's placement in the next year until " +
+              "the fees are settled or finance overrides it; applying a placement fails with " +
+              "`financial_hold`.",
+          }),
         })
         .openapi("PromotionPreviewStudent"),
     ),
@@ -960,8 +966,9 @@ export const promotionResultSchema = z
             .nullable()
             .openapi({
               description:
-                "Why it failed: not_in_source_year, student_inactive, placed_in_target_year or " +
-                "section_not_in_target_year.",
+                "Why it failed: not_in_source_year, student_inactive, placed_in_target_year, " +
+                "section_not_in_target_year or financial_hold (the student owes more than the " +
+                "school's financial hold allows; finance can override it).",
             }),
         })
         .openapi("PromotionOutcome"),

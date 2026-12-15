@@ -8,6 +8,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
+import { assertReportCardsReleased } from "../../finance/financial-hold/service";
 import {
   certificateReadiness,
   getCertificate,
@@ -330,6 +331,19 @@ async function assertStudentAccess(
   return row.admin ? "staff" : "student_or_parent";
 }
 
+/**
+ * A student's report cards, certificates and results for the family: held back while the school's
+ * financial hold covers report cards and the student owes past its threshold (000289). Staff
+ * always see them.
+ */
+async function assertReleasedToFamily(
+  tx: TransactionSql,
+  studentId: string,
+  audience: "staff" | "student_or_parent",
+): Promise<void> {
+  if (audience === "student_or_parent") await assertReportCardsReleased(tx, studentId);
+}
+
 export function gradingResultsRoutes(database: Database): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
@@ -483,9 +497,20 @@ export function gradingResultsRoutes(database: Database): OpenAPIHono<AppEnv> {
     const tenant = tenantFrom(c);
     // RLS (app.can_read_student_result) hides certificates the caller may not see: a 404, not a 403.
     return c.json(
-      await withTenantTx(database, tenant, (tx) =>
-        getCertificate(tx, tenant.schoolId, certificateId),
-      ),
+      await withTenantTx(database, tenant, async (tx) => {
+        const certificate = await getCertificate(tx, tenant.schoolId, certificateId);
+        // Only the family's own read is held back; staff who may read it always can.
+        const [caller] = await tx<{ family: boolean }[]>`
+          SELECT NOT app.current_user_is_school_admin()
+                 AND app.is_related_to_student(${certificate.student_id}::uuid) AS family
+        `;
+        await assertReleasedToFamily(
+          tx,
+          certificate.student_id,
+          caller?.family ? "student_or_parent" : "staff",
+        );
+        return certificate;
+      }),
       200,
     );
   });
@@ -519,6 +544,7 @@ export function gradingResultsRoutes(database: Database): OpenAPIHono<AppEnv> {
     const tenant = tenantFrom(c);
     const results = await withTenantTx(database, tenant, async (tx) => {
       const audience = await assertStudentAccess(tx, studentId);
+      await assertReleasedToFamily(tx, studentId, audience);
       return listStudentResults(tx, tenant.schoolId, studentId, audience);
     });
     return c.json({ results }, 200);
@@ -528,7 +554,7 @@ export function gradingResultsRoutes(database: Database): OpenAPIHono<AppEnv> {
     const { studentId } = c.req.valid("param");
     const tenant = tenantFrom(c);
     const certificates = await withTenantTx(database, tenant, async (tx) => {
-      await assertStudentAccess(tx, studentId);
+      await assertReleasedToFamily(tx, studentId, await assertStudentAccess(tx, studentId));
       return listCertificates(tx, tenant.schoolId, { studentId });
     });
     return c.json({ certificates }, 200);
