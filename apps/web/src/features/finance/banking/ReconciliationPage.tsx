@@ -21,6 +21,7 @@ import {
   fetchReconciliation,
   QUICK_ENTRY_ACCOUNTS_QUERY_KEY,
   reconciliationQueryKey,
+  undoMatch,
 } from "./queries";
 
 import "./banking.css";
@@ -29,6 +30,7 @@ import type {
   BankAccount,
   ConfirmMatch,
   ConfirmMatchVoucher,
+  MatchedLine,
   MatchSuggestion,
   QuickEntryBody,
   Reconciliation,
@@ -61,7 +63,8 @@ function lineAmount(line: { deposit: string; withdrawal: string }, currency: str
  * and journal entries on the account's ledger that have not cleared. Suggested matches (same
  * amount, within three days, a matching reference scores higher) are confirmed in one go; any
  * line can be matched by hand to one or several entries, or turned into a bank charges or
- * interest entry. ERPNext's own reconciliation sets each entry's clearance date.
+ * interest entry. ERPNext's own reconciliation sets each entry's clearance date; a confirmed match
+ * can be undone from the matched lines, which clears it again.
  */
 export default function ReconciliationPage() {
   const { bankAccountId = "" } = useParams();
@@ -104,6 +107,7 @@ function ReconciliationView({ account }: { account: BankAccount }) {
   const [toDate, setToDate] = useState(todayIsoDate);
   const [matching, setMatching] = useState<StatementLine | null>(null);
   const [quickEntry, setQuickEntry] = useState<StatementLine | null>(null);
+  const [undoing, setUndoing] = useState<MatchedLine | null>(null);
 
   const reconciliation = useQuery({
     queryKey: reconciliationQueryKey(account.id, fromDate, toDate),
@@ -150,6 +154,7 @@ function ReconciliationView({ account }: { account: BankAccount }) {
             onQuickEntry={setQuickEntry}
           />
           <BookEntriesCard data={data} />
+          <MatchedLinesCard data={data} canManage={canManage} onUndo={setUndoing} />
           {matching ? (
             <ManualMatchModal data={data} line={matching} onClose={() => setMatching(null)} />
           ) : null}
@@ -159,6 +164,14 @@ function ReconciliationView({ account }: { account: BankAccount }) {
               currency={data.currency}
               line={quickEntry}
               onClose={() => setQuickEntry(null)}
+            />
+          ) : null}
+          {undoing ? (
+            <UndoMatchModal
+              bankAccountId={account.id}
+              currency={data.currency}
+              line={undoing}
+              onClose={() => setUndoing(null)}
             />
           ) : null}
         </>
@@ -520,6 +533,128 @@ function BookEntriesCard({ data }: { data: Reconciliation }) {
         )}
       </Card.Body>
     </Card>
+  );
+}
+
+function MatchedLinesCard({
+  data,
+  canManage,
+  onUndo,
+}: {
+  data: Reconciliation;
+  canManage: boolean;
+  onUndo: (line: MatchedLine) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card as="section" aria-label={t("financeBanking.reconcile.matchedLabel")}>
+      <Card.Body>
+        <h2>{t("financeBanking.reconcile.matchedTitle", { count: data.matched_lines.length })}</h2>
+        {data.matched_lines.length === 0 ? (
+          <p className="banking-hint">{t("financeBanking.reconcile.noMatched")}</p>
+        ) : (
+          <>
+            <p className="banking-hint">{t("financeBanking.reconcile.matchedIntro")}</p>
+            <div className="banking-table-wrap">
+              <table className="banking-table">
+                <caption className="sf-visually-hidden">
+                  {t("financeBanking.reconcile.matchedLabel")}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("financeBanking.common.date")}</th>
+                    <th scope="col">{t("financeBanking.common.description")}</th>
+                    <th scope="col" className="banking-num">
+                      {t("financeBanking.common.amount")}
+                    </th>
+                    <th scope="col">{t("financeBanking.reconcile.matchedTo")}</th>
+                    {canManage ? <th scope="col">{t("financeBanking.common.actions")}</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.matched_lines.map((line) => (
+                    <tr key={line.bank_transaction}>
+                      <td>{line.date}</td>
+                      <td>
+                        <span className="banking-stack">
+                          <span>{line.description}</span>
+                          {line.reference ? <bdi>{line.reference}</bdi> : null}
+                        </span>
+                      </td>
+                      <td className="banking-num">{lineAmount(line, data.currency)}</td>
+                      <td>
+                        <VoucherList vouchers={line.vouchers} />
+                      </td>
+                      {canManage ? (
+                        <td>
+                          <Button type="button" variant="tertiary" onClick={() => onUndo(line)}>
+                            {t("financeBanking.reconcile.undo")}
+                          </Button>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Card.Body>
+    </Card>
+  );
+}
+
+/** Confirms undoing a match: the line goes back to the open ones and its entries are uncleared. */
+function UndoMatchModal({
+  bankAccountId,
+  currency,
+  line,
+  onClose,
+}: {
+  bankAccountId: string;
+  currency: string;
+  line: MatchedLine;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { show } = useToast();
+  const queryClient = useQueryClient();
+  const undo = useMutation({
+    mutationFn: () => undoMatch(bankAccountId, line.bank_transaction),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: BANKING_QUERY_KEY });
+      show({ variant: "success", title: t("financeBanking.reconcile.undone") });
+      onClose();
+    },
+    onError: (error) =>
+      show({
+        variant: "error",
+        title: t("financeBanking.reconcile.undoError"),
+        description: apiErrorMessage(error, t("financeBanking.common.tryAgain")),
+      }),
+  });
+
+  return (
+    <Modal open onClose={onClose} title={t("financeBanking.reconcile.undoTitle")}>
+      <Modal.Body>
+        <p>
+          {t("financeBanking.reconcile.undoBody", {
+            date: line.date,
+            description: line.description,
+            amount: lineAmount(line, currency),
+          })}
+        </p>
+        <VoucherList vouchers={line.vouchers} />
+      </Modal.Body>
+      <Modal.Footer>
+        <Button type="button" variant="tertiary" onClick={onClose}>
+          {t("financeBanking.common.cancel")}
+        </Button>
+        <Button type="button" loading={undo.isPending} onClick={() => undo.mutate()}>
+          {t("financeBanking.reconcile.undoConfirm")}
+        </Button>
+      </Modal.Footer>
+    </Modal>
   );
 }
 

@@ -20,6 +20,11 @@ export type ConfirmMatchVoucher = Schemas["FinanceConfirmMatchVoucher"];
 export type MatchResult = Schemas["FinanceMatchResult"];
 export type QuickEntryBody = Schemas["FinanceQuickEntryBody"];
 export type QuickEntryAccounts = Schemas["FinanceQuickEntryAccounts"];
+export type MatchedLine = Schemas["FinanceReconciliationMatchedLine"];
+export type UndoMatchResult = Schemas["FinanceUndoMatchResult"];
+export type PaymentModeAccounts = Schemas["FinancePaymentModeAccounts"];
+export type PaymentModeAccount = Schemas["FinancePaymentModeAccount"];
+export type SetPaymentModeAccountBody = Schemas["FinanceSetPaymentModeAccountBody"];
 
 /** Everything under this key is refetched after an import, a match or a quick entry. */
 export const BANKING_QUERY_KEY = ["finance", "banking"] as const;
@@ -36,6 +41,23 @@ export async function fetchBankLedgers(): Promise<BankLedgerOptions> {
   const { data } = await api.GET("/api/finance/bank-accounts/ledgers");
   if (!data) throw new Error("Bank ledgers unavailable.");
   return data as BankLedgerOptions;
+}
+
+export const PAYMENT_MODES_QUERY_KEY = [...BANKING_QUERY_KEY, "payment-modes"] as const;
+
+/** Where each bank mode of payment (transfer, cheque, card) deposits fee payments, read live. */
+export async function fetchPaymentModes(): Promise<PaymentModeAccounts> {
+  const { data } = await api.GET("/api/finance/bank-accounts/payment-modes");
+  if (!data) throw new Error("Payment modes unavailable.");
+  return data as PaymentModeAccounts;
+}
+
+export async function setPaymentModeAccount(
+  body: SetPaymentModeAccountBody,
+): Promise<PaymentModeAccounts> {
+  const { data } = await api.PUT("/api/finance/bank-accounts/payment-modes", { body });
+  if (!data) throw new Error("Changing the payment mode's account returned no data.");
+  return data as PaymentModeAccounts;
 }
 
 export async function createBankAccount(body: CreateBankAccountBody): Promise<BankAccount> {
@@ -115,6 +137,18 @@ export async function confirmMatches(
   );
   if (!data) throw new Error("Confirming matches returned no data.");
   return data.results as MatchResult[];
+}
+
+export async function undoMatch(
+  bankAccountId: string,
+  bankTransaction: string,
+): Promise<UndoMatchResult> {
+  const { data } = await api.POST(
+    "/api/finance/bank-accounts/{bankAccountId}/reconciliation/unmatch",
+    { params: { path: { bankAccountId } }, body: { bank_transaction: bankTransaction } },
+  );
+  if (!data) throw new Error("Undoing the match returned no data.");
+  return data as UndoMatchResult;
 }
 
 export async function createQuickEntry(

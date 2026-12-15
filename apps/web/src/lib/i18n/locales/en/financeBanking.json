@@ -49,7 +49,27 @@
     "noStatement": "No statement imported yet",
     "pettyCashLink": "Petty cash →",
     "reconcile": "Reconcile",
-    "save": "Add account"
+    "save": "Add account",
+    "paymentModeLedgerHelper": "Fee payments by transfer, cheque and card are recorded here.",
+    "paymentModeLedgerOption": "{{ledger}} · fee payments"
+  },
+  "paymentModes": {
+    "label": "Where fee payments go",
+    "title": "Where fee payments go",
+    "intro": "Fee payments recorded by transfer, cheque or card are deposited into the account chosen for their method. A change applies to payments recorded after it.",
+    "mode": {
+      "cheque": "Cheque",
+      "wireTransfer": "Bank transfer",
+      "creditCard": "Card",
+      "bankDraft": "Bank draft"
+    },
+    "notSet": "Not set",
+    "otherLedger": "{{ledger}} (not one of these accounts)",
+    "noAccounts": "Add a bank account to choose where these payments go.",
+    "noModes": "The accounting system has no bank payment methods.",
+    "loadError": "Where payments go could not be read from the accounting system.",
+    "saved": "{{mode}} payments now go to {{account}}.",
+    "saveError": "The account could not be changed"
   },
   "import": {
     "title": "Import a bank statement",
@@ -194,7 +214,18 @@
     "accountsError": "The accounts could not be read. The default will be used.",
     "postEntry": "Post and match",
     "quickEntryDone": "Entry {{entry}} posted and matched.",
-    "quickEntryError": "The entry could not be posted"
+    "quickEntryError": "The entry could not be posted",
+    "matchedLabel": "Matched statement lines",
+    "matchedTitle": "Matched statement lines ({{count}})",
+    "matchedIntro": "The latest lines matched in this period. Undo a match to open the line and its entries again.",
+    "noMatched": "No statement lines are matched in this period.",
+    "matchedTo": "Matched to",
+    "undo": "Undo match",
+    "undoTitle": "Undo this match?",
+    "undoBody": "{{date}} · {{description}} · {{amount}} goes back to the lines to reconcile, and the entries matched to it are no longer cleared. A journal entry posted for it stays in the books.",
+    "undoConfirm": "Undo match",
+    "undone": "Match undone. The line is back among the lines to reconcile.",
+    "undoError": "The match could not be undone"
   },
   "pettyCash": {
     "title": "Petty cash",

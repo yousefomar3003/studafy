@@ -114,6 +114,24 @@ export async function insertDoc<T>(
   }
 }
 
+/** PUT changed fields of an existing document; a child table sent replaces the document's rows. */
+export async function updateDoc<T>(
+  erpnext: TenantErpNext,
+  doctype: string,
+  name: string,
+  body: Record<string, unknown>,
+  acceptLanguage?: string,
+): Promise<T> {
+  try {
+    const response = await erpnext.put<{ data: T }>(resourcePath(doctype, name), body, {
+      acceptLanguage,
+    });
+    return response.data.data;
+  } catch (error) {
+    translateErpNextError(error);
+  }
+}
+
 /** Call a whitelisted method; its return value is Frappe's `message`. */
 export async function callMethod<T>(
   erpnext: TenantErpNext,
@@ -286,6 +304,15 @@ export async function createLedger(
     acceptLanguage,
   );
 }
+
+/**
+ * The Modes of Payment that move money through a bank: infra/erpnext/seed/provision.py BANK_MODES,
+ * which gives each a default account for the company. Fee payments recorded in these modes (see
+ * PAYMENT_MODE_MAP in ../payments/service.ts) are deposited into that account. Keep in step.
+ */
+export const BANK_PAYMENT_MODES = ["Cheque", "Wire Transfer", "Credit Card", "Bank Draft"] as const;
+
+export type BankPaymentMode = (typeof BANK_PAYMENT_MODES)[number];
 
 /** The ledgers infra/erpnext/seed/provision.py BANKING_LEDGERS creates; keep the names in step. */
 export const BANKING_LEDGERS = {

@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { uuidSchema } from "@studafy/shared-schemas";
 
+import { BANK_PAYMENT_MODES } from "./erpnext";
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const money = z.string().openapi({ description: "Decimal string at the currency's precision." });
 
@@ -86,6 +88,14 @@ export const bankLedgerOptionsSchema = z
   .object({
     company: z.string(),
     currency: z.string(),
+    payment_mode_ledger: z
+      .string()
+      .nullable()
+      .openapi({
+        description:
+          "The ledger fee payments by transfer, cheque and card are deposited into (the bank modes " +
+          "of payment's default account), or null when none has one.",
+      }),
     ledgers: z.array(
       z
         .object({
@@ -99,6 +109,34 @@ export const bankLedgerOptionsSchema = z
     ),
   })
   .openapi("FinanceBankLedgerOptions");
+
+const bankPaymentModeSchema = z.enum(BANK_PAYMENT_MODES).openapi("FinanceBankPaymentMode");
+
+export const paymentModeAccountsSchema = z
+  .object({
+    company: z.string(),
+    modes: z.array(
+      z
+        .object({
+          mode_of_payment: bankPaymentModeSchema,
+          default_account: z.string().nullable().openapi({
+            description: "ERPNext ledger payments in this mode are deposited into.",
+          }),
+          bank_account_id: uuidSchema.nullable().openapi({
+            description: "The school's bank account on that ledger, if it has one.",
+          }),
+        })
+        .openapi("FinancePaymentModeAccount"),
+    ),
+  })
+  .openapi("FinancePaymentModeAccounts");
+
+export const setPaymentModeAccountBodySchema = z
+  .object({
+    mode_of_payment: bankPaymentModeSchema,
+    bank_account_id: uuidSchema,
+  })
+  .openapi("FinanceSetPaymentModeAccountBody");
 
 export const statementUploadBodySchema = z
   .object({
@@ -238,6 +276,29 @@ export const reconciliationSchema = z
         })
         .openapi("FinanceReconciliationSuggestion"),
     ),
+    matched_lines: z.array(
+      z
+        .object({
+          bank_transaction: z.string(),
+          date: z.string(),
+          description: z.string(),
+          reference: z.string().nullable(),
+          deposit: money,
+          withdrawal: money,
+          allocated: money,
+          unallocated: money,
+          vouchers: z.array(
+            z
+              .object({
+                payment_doctype: z.string(),
+                payment_name: z.string(),
+                allocated: money,
+              })
+              .openapi("FinanceReconciliationMatchedVoucher"),
+          ),
+        })
+        .openapi("FinanceReconciliationMatchedLine"),
+    ),
     summary: z
       .object({
         book_balance: money,
@@ -300,6 +361,28 @@ const matchResultSchema = z
 export const confirmMatchesResultSchema = z
   .object({ results: z.array(matchResultSchema) })
   .openapi("FinanceConfirmMatchesResult");
+
+export const undoMatchBodySchema = z
+  .object({ bank_transaction: z.string().trim().min(1).max(140) })
+  .openapi("FinanceUndoMatchBody");
+
+export const undoMatchResultSchema = z
+  .object({
+    bank_transaction: z.string(),
+    status: z.string(),
+    allocated: money,
+    unallocated: money,
+    released: z.array(
+      z
+        .object({
+          payment_doctype: z.string(),
+          payment_name: z.string(),
+          clearance_date: z.string().nullable(),
+        })
+        .openapi("FinanceReleasedVoucher"),
+    ),
+  })
+  .openapi("FinanceUndoMatchResult");
 
 export const quickEntryBodySchema = z
   .object({
