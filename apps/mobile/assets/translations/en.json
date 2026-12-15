@@ -3185,6 +3185,11 @@
       },
       "predictedTitle": "Predicted IB Diploma total",
       "predictedHelp": "From your teachers' predicted grades. This is not a result."
+    },
+    "financialHold": {
+      "title": "Report cards on hold",
+      "message": "Report cards are on hold. Please contact the school's finance office.",
+      "viewFees": "View fees"
     }
   },
   "features": {

@@ -5,9 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/localized_name.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
+import '../../shell/application/shell_providers.dart';
+import '../../shell/domain/app_role.dart';
 import '../application/academic_results_providers.dart';
 import '../domain/academic_results.dart';
+import '../domain/financial_hold.dart';
 import 'widgets/academic_result_widgets.dart';
+import 'widgets/financial_hold_notice.dart';
 import 'widgets/status_pill.dart';
 
 /// One certificate or report card, rendered from its stored `content` — the document exactly as
@@ -17,10 +21,21 @@ import 'widgets/status_pill.dart';
 /// A superseded or revoked document stays viewable but is flagged prominently as no longer valid
 /// (with the revocation date and reason); a valid one whose results were corrected since says a
 /// reissue is due.
+///
+/// While the school's financial hold keeps the student's report cards back, the document is not
+/// sent (403 `FINANCIAL_HOLD_REPORT_CARDS`) and [FinancialHoldNotice] explains why.
 class CertificateDetailScreen extends ConsumerWidget {
-  const CertificateDetailScreen({required this.certificateId, super.key});
+  const CertificateDetailScreen({
+    required this.certificateId,
+    this.studentId,
+    super.key,
+  });
 
   final String certificateId;
+
+  /// Whose document it is, when known: a parent held back by the financial hold is offered that
+  /// child's fees.
+  final String? studentId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,31 +52,39 @@ class CertificateDetailScreen extends ConsumerWidget {
       ),
       body: certificate.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
+        error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.space32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'academicResults.certificate.error'.tr(),
-                  textAlign: TextAlign.center,
+            child: isFinancialHoldError(error)
+                ? FinancialHoldNotice(feesStudentId: _feesStudentId(ref))
+                : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'academicResults.certificate.error'.tr(),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.space12),
+                    OutlinedButton(
+                      onPressed: () => ref.invalidate(
+                        academicCertificateProvider(certificateId),
+                      ),
+                      child: Text('academicResults.retry'.tr()),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.space12),
-                OutlinedButton(
-                  onPressed: () => ref.invalidate(
-                    academicCertificateProvider(certificateId),
-                  ),
-                  child: Text('academicResults.retry'.tr()),
-                ),
-              ],
-            ),
           ),
         ),
         data: (doc) => _Document(certificate: doc),
       ),
     );
   }
+
+  /// [studentId] when the reader is a parent; a student has no fees screen.
+  String? _feesStudentId(WidgetRef ref) =>
+      ref.watch(sessionRolesProvider).contains(AppRole.parent.claim)
+      ? studentId
+      : null;
 }
 
 class _Document extends StatelessWidget {
