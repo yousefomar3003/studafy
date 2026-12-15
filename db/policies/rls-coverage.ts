@@ -226,7 +226,11 @@ approved_flexible_columns(table_name, column_name) AS (
     -- validated whole by the API through the grading engine (a CHECK holds it to a 1-6 element
     -- array), read with the set and never joined or filtered on. Edited as one unit like
     -- diploma_config; a child table per part, grade and band would only scatter one setting.
-    ('equivalency_rule_sets', 'parts')
+    ('equivalency_rule_sets', 'parts'),
+    -- 000288: the accounts and amounts of a school's posted opening Journal Entry, a write-once
+    -- record of what was sent to ERPNext (which owns the ledger), validated by the API to balance
+    -- and read whole with the entry, never joined or filtered on.
+    ('ledger_opening_entries', 'lines')
 ),
 relations AS (
   SELECT
