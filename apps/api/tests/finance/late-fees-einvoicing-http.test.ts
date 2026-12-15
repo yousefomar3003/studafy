@@ -3,7 +3,7 @@
  * by default, saved only by a school admin, the late fee preview making the nightly job's decision,
  * a waiver raising an ERPNext credit note once, the e-invoicing credentials sealed and never
  * returned, and failed e-invoices retried by the officer. ERPNext is a fake here (the end-to-end run
- * against a real site is in docs/runbooks/finance-late-fees-einvoicing.md). Requires a live
+ * against a real site is in docs/runbooks/finance-late-fees.md). Requires a live
  * PostgreSQL instance, gated on TEST_DATABASE_URL.
  *
  *   TEST_DATABASE_URL=postgres://... bun test tests/finance/late-fees-einvoicing-http.test.ts
