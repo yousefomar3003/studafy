@@ -1,0 +1,159 @@
+/**
+ * Government e-invoicing: settings, the documents list, and an invoice's e-invoice status and QR.
+ * Own stylesheet, loaded with the page, as every finance feature.
+ */
+
+.einvoicing-settings {
+  display: grid;
+  gap: var(--space-24);
+  max-width: 680px;
+}
+
+.einvoicing-settings__form,
+.einvoicing-settings__fieldset {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.einvoicing-settings__fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.einvoicing-settings__legend {
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--space-8);
+}
+
+.einvoicing-settings__note {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.einvoicing-settings__warning {
+  margin: 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.einvoicing-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.einvoices-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.einvoices-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.einvoices-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-16);
+  padding: 0;
+  list-style: none;
+}
+
+.einvoices-error {
+  white-space: normal;
+  color: var(--color-danger-subtle-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.einvoices-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.einvoices-pagination__range {
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.einvoice-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  break-inside: avoid;
+}
+
+.einvoice-status h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--font-size-md);
+}
+
+.einvoice-status__text p {
+  margin: 0 0 var(--space-4);
+}
+
+.einvoice-status__detail {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.einvoice-status__pill {
+  display: inline-block;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  background-color: var(--color-muted-bg, var(--color-surface));
+  color: var(--color-muted-foreground);
+}
+
+.einvoice-status__pill[data-tone="success"] {
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.einvoice-status__pill[data-tone="danger"] {
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-danger-subtle-foreground);
+}
+
+.einvoice-status__pill[data-tone="info"] {
+  background-color: var(--color-info-subtle-bg, var(--color-surface));
+  color: var(--color-info-subtle-foreground, var(--color-foreground));
+}
+
+.einvoice-qr {
+  flex: none;
+}
+
+@media print {
+  .einvoice-status {
+    border: 0;
+    padding: 0;
+  }
+}

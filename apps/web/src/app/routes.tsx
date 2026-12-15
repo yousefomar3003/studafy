@@ -565,6 +565,22 @@ const TaxSettingsPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/settings/TaxSettingsPage"),
 );
+const LateFeeSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeeSettingsPage"),
+);
+const LateFeesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeesPage"),
+);
+const EInvoicingSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicingSettingsPage"),
+);
+const EInvoicesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicesPage"),
+);
 const StudentAiEarningsPage = lazyWithCatalogs(
   [...FINANCE_CATALOGS, "schoolLicense"],
   () => import("../features/finance/student-ai/StudentAiEarningsPage"),
@@ -1672,6 +1688,45 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <TaxSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Late fees (000300): readable with `billing:read`; the rule needs
+            // `organization:manageSettings` and the exclusions `billing:update`, which the page
+            // checks and the API enforces.
+            path: "finance/settings/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeeSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Tonight's late fees and the late fees report; waiving needs `billing:update`.
+            path: "finance/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Government e-invoicing (000301): readable with `billing:read`; saving and the
+            // connection test need `organization:manageSettings`, as the API.
+            path: "finance/settings/einvoicing",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicingSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // E-invoices sent and failed; sending one again needs `billing:update`.
+            path: "finance/einvoices",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicesPage />
               </RequirePermission>
             ),
           },

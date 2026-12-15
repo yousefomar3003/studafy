@@ -9,6 +9,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
+import { InvoiceEInvoiceStatus } from "../einvoicing/InvoiceEInvoiceStatus";
 import { GuardianContact } from "../families/family-format";
 import { fetchFinanceStudent, financeStudentQueryKey } from "../students/queries";
 
@@ -211,6 +212,9 @@ export default function InvoiceDetailPage() {
           </dl>
         </Card.Body>
       </Card>
+
+      {/* The government e-invoice and its QR, which print with the invoice once accepted. */}
+      <InvoiceEInvoiceStatus erpnextDocname={invoice.erpnext_docname} />
 
       <section
         aria-label={t("finance.invoices.detail.linesLabel")}

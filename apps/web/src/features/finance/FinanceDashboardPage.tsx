@@ -57,6 +57,10 @@ const FINANCE_LINK_GROUPS = [
       // What the school earns from Student AI and owes Studafy (aiRevenueShare:read, which every
       // role reaching this page holds).
       { key: "studentAiEarnings", to: "/portal/finance/student-ai", managementOnly: false },
+      // Tonight's late fees and the late fees charged (waiving is billing:update).
+      { key: "lateFees", to: "/portal/finance/late-fees", managementOnly: false },
+      // Government e-invoices, failed ones first.
+      { key: "einvoices", to: "/portal/finance/einvoices", managementOnly: false },
     ],
   },
   {
@@ -66,6 +70,9 @@ const FINANCE_LINK_GROUPS = [
       { key: "tax", to: "/portal/finance/settings/tax", managementOnly: false },
       // The Student AI line on tuition (000238): finance reads it, billing:update switches it.
       { key: "studentAi", to: "/portal/finance/settings/student-ai", managementOnly: false },
+      // Late fees and e-invoicing are the school admin's to set, like VAT.
+      { key: "lateFeeSettings", to: "/portal/finance/settings/late-fees", managementOnly: false },
+      { key: "einvoicing", to: "/portal/finance/settings/einvoicing", managementOnly: false },
     ],
   },
 ] as const;

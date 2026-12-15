@@ -70,7 +70,11 @@
       "tax": "Sales tax (VAT)",
       "studentAi": "Student AI on tuition",
       "studentAiEarnings": "Student AI earnings →",
-      "students": "Students →"
+      "students": "Students →",
+      "lateFees": "Late fees →",
+      "einvoices": "E-invoices →",
+      "lateFeeSettings": "Late fees",
+      "einvoicing": "Government e-invoicing"
     }
   },
   "overdue": {
@@ -931,6 +935,219 @@
       "status": "Status",
       "phones": "Guardian phones",
       "error": "The students list could not be downloaded."
+    }
+  },
+  "lateFees": {
+    "title": "Late fees",
+    "intro": "What tonight's run will charge, and every late fee charged. A late fee is its own invoice, \"Late fee / غرامة تأخير\", to the student's account.",
+    "settingsLink": "Late fee settings",
+    "periods": {
+      "once": "Once",
+      "month": "Month {{month}}"
+    },
+    "status": {
+      "charged": "Charged",
+      "waived": "Waived"
+    },
+    "skipReasons": {
+      "excluded": "excluded",
+      "currency": "another currency than the rule's",
+      "capped": "cap reached"
+    },
+    "columns": {
+      "chargedOn": "Charged on",
+      "lateItem": "Late invoice or instalment",
+      "dueDate": "Was due",
+      "period": "Period",
+      "overdue": "Overdue",
+      "lateFee": "Late fee",
+      "invoice": "Late fee invoice",
+      "waiveReason": "Waiver reason",
+      "creditNote": "Credit note",
+      "actions": "Actions"
+    },
+    "preview": {
+      "title": "Tonight's charges",
+      "off": "Late fees are off. This is what would be charged if they were on.",
+      "summary_one": "{{count}} late fee of {{total}} {{currency}} would be charged tonight ({{date}}).",
+      "summary_other": "{{count}} late fees totalling {{total}} {{currency}} would be charged tonight ({{date}}).",
+      "capped": "capped",
+      "skipped_one": "{{count}} late item is not charged",
+      "skipped_other": "{{count}} late items are not charged",
+      "empty": "Nothing is late enough to charge tonight.",
+      "loadError": "Tonight's charges could not be loaded."
+    },
+    "report": {
+      "title": "Late fees charged",
+      "from": "Charged from",
+      "to": "Charged to",
+      "totals": "Totals",
+      "totalLine": "{{currency}}: {{charged}} charged ({{chargedCount}}), {{waived}} waived ({{waivedCount}}), {{outstanding}} still owed",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "empty": "No late fees have been charged.",
+      "loadError": "Late fees could not be loaded."
+    },
+    "waive": {
+      "button": "Waive",
+      "buttonFor": "Waive the late fee for {{name}}",
+      "title": "Waive this late fee?",
+      "description": "A credit note cancels the {{amount}} {{currency}} that {{name}} still owes on {{invoice}}. The waiver and its reason are recorded.",
+      "reason": "Reason",
+      "reasonRequired": "Give a reason of at least 3 characters.",
+      "cancel": "Keep it",
+      "confirm": "Waive the late fee",
+      "done": "Late fee waived (credit note {{creditNote}}).",
+      "error": "The late fee could not be waived."
+    },
+    "settings": {
+      "title": "Late fees",
+      "intro": "Charge a late fee on invoices and plan instalments still owed after their due date. Off until you turn it on.",
+      "reportLink": "Tonight's charges and the late fees report",
+      "readOnly": "Only a school admin can change the late fee rule.",
+      "rule": "Late fee rule",
+      "enabled": "Charge late fees",
+      "method": "Late fee",
+      "methods": {
+        "fixed": "A fixed amount",
+        "percentage": "A percentage of what is overdue"
+      },
+      "fixedAmount": "Amount per late invoice or instalment",
+      "percentage": "Percentage",
+      "percentageHelp": "Of what the invoice or instalment still owes.",
+      "currency": "Currency",
+      "currencyHelp": "Only invoices in this currency are charged.",
+      "currencyInvalid": "Enter a 3-letter currency code, e.g. JOD.",
+      "graceDays": "Grace days",
+      "graceDaysHelp": "Days after the due date before a late fee is charged.",
+      "graceInvalid": "Enter a whole number of days from 0 to 365.",
+      "recurrence": "How often",
+      "recurrenceHelp": "Monthly charges again each month the invoice is still owed.",
+      "recurrences": {
+        "once": "Once per late invoice or instalment",
+        "monthly": "Every month while still owed"
+      },
+      "cap": "Most per invoice (optional)",
+      "capHelp": "The most one invoice is charged in late fees in total. Leave empty for no cap.",
+      "amountInvalid": "Enter an amount greater than 0.",
+      "percentInvalid": "Enter a percentage greater than 0 and at most 100.",
+      "howItWorks": "The run is nightly. Each late fee is a separate invoice on the student's account, never charged twice for the same invoice and period. Turning late fees on does not charge past months.",
+      "save": "Save",
+      "saved": "Late fee settings saved.",
+      "saveError": "The late fee settings could not be saved.",
+      "loadError": "The late fee settings could not be loaded."
+    },
+    "exclusions": {
+      "title": "Never charged a late fee",
+      "intro": "Students or whole families who are never charged, e.g. staff children or an agreed payment plan.",
+      "empty": "No one is excluded.",
+      "kind": "Exclude",
+      "kinds": {
+        "student": "Student",
+        "family": "Family"
+      },
+      "reason": "Reason (optional)",
+      "add": "Exclude",
+      "added": "Excluded from late fees.",
+      "addError": "Could not exclude them.",
+      "remove": "Remove",
+      "removeFor": "Charge {{name}} late fees again",
+      "removeError": "Could not remove the exclusion."
+    }
+  },
+  "einvoicing": {
+    "status": {
+      "pending": "Waiting to send",
+      "submitted": "Sent, no answer yet",
+      "accepted": "Accepted",
+      "validated": "Checked (dry run)",
+      "failed": "Failed"
+    },
+    "invoice": {
+      "title": "Government e-invoice (JoFotara)",
+      "acceptedOn": "Accepted on {{date}}",
+      "governmentUuid": "Government reference:",
+      "qr": "E-invoice QR code"
+    },
+    "documents": {
+      "title": "Government e-invoices",
+      "intro": "Invoices and credit notes sent to the tax authority (JoFotara). Fix what a failed one failed on, then send it again.",
+      "settings": "E-invoicing settings",
+      "counts": "E-invoices by status",
+      "creditNoteOf": "credit note of {{invoice}}",
+      "columns": {
+        "document": "Invoice",
+        "attempts": "Attempts",
+        "lastAttempt": "Last attempt",
+        "error": "Problem",
+        "actions": "Actions"
+      },
+      "retry": "Send again",
+      "retryFor": "Send {{number}} again",
+      "retried": "{{number}} will be sent again within minutes.",
+      "retryError": "It could not be sent again.",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "noneFailed": "No e-invoice has failed.",
+      "empty": "No e-invoices yet.",
+      "loadError": "E-invoices could not be loaded."
+    },
+    "settings": {
+      "title": "Government e-invoicing",
+      "intro": "Report every invoice and credit note to Jordan's national e-invoicing system (JoFotara) and print its QR code. Off until you turn it on.",
+      "documentsLink": "E-invoices sent and failed",
+      "readOnly": "Only a school admin can change e-invoicing.",
+      "enabled": "Send invoices to JoFotara",
+      "environment": "Mode",
+      "environmentHelp": "A dry run builds and checks every invoice without sending it.",
+      "environments": {
+        "dry_run": "Dry run (nothing sent)",
+        "production": "Production (real fiscal invoices)"
+      },
+      "productionWarning": "JoFotara has no test system: every invoice accepted in production is a real fiscal invoice and can only be reversed by a credit note.",
+      "taxpayer": "Taxpayer",
+      "tin": "Tax identification number (TIN)",
+      "sequence": "Income source sequence",
+      "sequenceHelp": "From the JoFotara portal, under your activity's income source.",
+      "registrationName": "Registered name",
+      "digitsOnly": "Digits only.",
+      "paymentMethod": "Invoice type",
+      "paymentMethodHelp": "Receivable for fees invoiced before payment; cash when paid on issue.",
+      "paymentMethods": {
+        "receivable": "Receivable",
+        "cash": "Cash"
+      },
+      "exemptCode": "Exempt fee categories are reported as",
+      "exemptCodeHelp": "For the fee categories exempt in the sales tax settings.",
+      "exemptCodes": {
+        "Z": "Exempt (Z)",
+        "O": "Zero-rated (O)"
+      },
+      "track": {
+        "income": "Sales tax is off, so invoices are reported as an income taxpayer, without tax.",
+        "general_sales": "Sales tax is on, so invoices are reported as a general sales taxpayer, with tax per line."
+      },
+      "credentials": "API credentials",
+      "credentialsHelp": "The Client-Id and Secret-Key from the JoFotara portal. They are stored encrypted and never shown again; leave a box empty to keep what is stored.",
+      "clientId": "Client-Id",
+      "secretKey": "Secret-Key",
+      "storedAs": "Stored: {{mask}}",
+      "notSet": "Not set",
+      "clearCredentials": "Forget the stored Client-Id and Secret-Key",
+      "needTaxpayer": "The TIN, income source sequence and registered name are needed to turn e-invoicing on.",
+      "needCredentials": "Production needs the Client-Id and Secret-Key.",
+      "enabledFrom": "Invoices dated from {{date}} are e-invoiced.",
+      "save": "Save",
+      "saved": "E-invoicing settings saved.",
+      "saveError": "The e-invoicing settings could not be saved.",
+      "loadError": "The e-invoicing settings could not be loaded.",
+      "testConnection": "Test connection",
+      "test": {
+        "ok": "JoFotara accepted the credentials.",
+        "credentials_refused": "JoFotara refused the Client-Id or Secret-Key.",
+        "unreachable": "JoFotara could not be reached.",
+        "inconclusive": "JoFotara answered, but whether the credentials work is unclear.",
+        "unsupported": "This provider has no connection test.",
+        "error": "The connection could not be tested."
+      }
     }
   }
 }

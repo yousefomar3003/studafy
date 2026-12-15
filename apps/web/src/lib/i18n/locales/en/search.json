@@ -700,6 +700,26 @@
       "where": "Finance › Settings › Tax",
       "keywords": "vat, tax, sales tax, tax rate, trn, tax registration number, tax exempt, zero-rated, value added tax"
     },
+    "late-fee-settings": {
+      "title": "Late fee settings",
+      "where": "Finance › Settings › Late fees",
+      "keywords": "late fee, late fees, late payment, penalty, fine, grace days, overdue charge, late charge, exclusions"
+    },
+    "late-fees": {
+      "title": "Late fees",
+      "where": "Finance › Late fees",
+      "keywords": "late fees, tonight's charges, late fee report, waive late fee, penalty, fine, overdue charge"
+    },
+    "einvoicing-settings": {
+      "title": "Government e-invoicing settings",
+      "where": "Finance › Settings › E-invoicing",
+      "keywords": "e-invoicing, einvoice, jofotara, istd, tax authority, qr code, client id, secret key, tin, income source sequence"
+    },
+    "einvoices": {
+      "title": "Government e-invoices",
+      "where": "Finance › E-invoices",
+      "keywords": "e-invoices, jofotara, failed e-invoices, send again, retry, tax authority, qr code"
+    },
     "student-ai-billing": {
       "title": "Student AI on tuition",
       "where": "Finance › Settings › Student AI",
