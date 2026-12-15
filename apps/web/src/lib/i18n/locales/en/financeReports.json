@@ -332,7 +332,8 @@
         "generalLedger": "General ledger",
         "familyStatement": "Family statement",
         "collectionsByMethod": "Collections by method",
-        "outstandingByClass": "Outstanding by class"
+        "outstandingByClass": "Outstanding by class",
+        "carryOver": "Year-end carry-over"
       }
     },
     "types": {

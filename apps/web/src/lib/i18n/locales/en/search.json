@@ -700,6 +700,16 @@
       "where": "Finance › Settings › Tax",
       "keywords": "vat, tax, sales tax, tax rate, trn, tax registration number, tax exempt, zero-rated, value added tax"
     },
+    "financial-hold": {
+      "title": "Financial hold settings",
+      "where": "Finance › Settings › Financial hold",
+      "keywords": "financial hold, fees hold, unpaid fees, block promotion, block re-enrolment, withhold report cards, overdue students"
+    },
+    "opening-balances": {
+      "title": "Opening balances",
+      "where": "Finance › Opening balances",
+      "keywords": "opening balance, previous balance, balance forward, migration, import balances, carry forward, opening journal entry, ledger opening"
+    },
     "student-ai-billing": {
       "title": "Student AI on tuition",
       "where": "Finance › Settings › Student AI",

@@ -344,7 +344,8 @@
         "generalLedger": "دفتر الأستاذ العام",
         "familyStatement": "كشف حساب الأسرة",
         "collectionsByMethod": "التحصيل حسب الطريقة",
-        "outstandingByClass": "المستحق حسب الصف"
+        "outstandingByClass": "المستحق حسب الصف",
+        "carryOver": "ترحيل نهاية السنة"
       }
     },
     "types": {
