@@ -7,7 +7,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
 import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
-import { standardResponses } from "../../../openapi/responses";
+import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
 import { fiscalYearOf } from "../statements/ledger";
 
 import {
@@ -168,7 +168,7 @@ const deleteBudgetRoute = createRoute({
   request: { params: budgetIdParamSchema },
   responses: {
     ...standardResponses({}, [401, 403, 404, 429, 500, 503]),
-    204: { description: "Removed." },
+    204: { description: "Removed.", headers: requestIdHeaders },
   },
 });
 
@@ -178,19 +178,28 @@ export function financeBudgetRoutes(
 ): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
-  routes.use(BASE, requirePermission(PERMISSIONS.BILLING_READ));
-  routes.use(BASE, onlyMethods(["POST"], auditAction("insert", "finance_budgets")));
-  routes.use(BASE, onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
-  routes.use(`${BASE}/options`, requirePermission(PERMISSIONS.BILLING_READ));
-  routes.use(`${BASE}/check`, requirePermission(PERMISSIONS.BILLING_READ));
-  routes.use(`${BASE}/variance`, requirePermission(PERMISSIONS.REPORT_VIEW_FINANCIAL));
-  routes.use(`${BASE}/:budgetId`, onlyMethods(["PUT"], auditAction("update", "finance_budgets")));
+  routes.use("/api/finance/budgets", requirePermission(PERMISSIONS.BILLING_READ));
   routes.use(
-    `${BASE}/:budgetId`,
+    "/api/finance/budgets",
+    onlyMethods(["POST"], auditAction("insert", "finance_budgets")),
+  );
+  routes.use(
+    "/api/finance/budgets",
+    onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)),
+  );
+  routes.use("/api/finance/budgets/options", requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use("/api/finance/budgets/check", requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use("/api/finance/budgets/variance", requirePermission(PERMISSIONS.REPORT_VIEW_FINANCIAL));
+  routes.use(
+    "/api/finance/budgets/:budgetId",
+    onlyMethods(["PUT"], auditAction("update", "finance_budgets")),
+  );
+  routes.use(
+    "/api/finance/budgets/:budgetId",
     onlyMethods(["DELETE"], auditAction("delete", "finance_budgets")),
   );
   routes.use(
-    `${BASE}/:budgetId`,
+    "/api/finance/budgets/:budgetId",
     onlyMethods(["PUT", "DELETE"], requirePermission(PERMISSIONS.BILLING_UPDATE)),
   );
 
