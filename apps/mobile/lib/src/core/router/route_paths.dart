@@ -65,6 +65,17 @@ abstract final class RoutePaths {
   /// [parentChildFees] for [studentId].
   static String parentChildFeesFor(String studentId) => '$parentFees/$studentId';
 
+  /// The signed-in member of staff's own payslips: approved and paid months, newest first. Opened
+  /// from Profile's "My payslips"; staff roles only (the API answers 403 to anyone else).
+  static const myPayslips = '/me/payslips';
+
+  /// One of the signed-in member of staff's payslips: earnings, deductions, net pay, the
+  /// employer's contributions, and its PDF.
+  static const myPayslipDetail = '/me/payslips/:payslipId';
+
+  /// [myPayslipDetail] for [payslipId].
+  static String myPayslipFor(String payslipId) => '$myPayslips/$payslipId';
+
   /// The signed-in user's notification inbox, opened from the app bar's bell — and where a
   /// tapped push lands when its own deep link is not one this app can open.
   static const notifications = '/notifications';

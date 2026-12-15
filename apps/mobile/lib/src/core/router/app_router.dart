@@ -11,6 +11,8 @@ import '../../features/ai/presentation/flashcards_screen.dart';
 import '../../features/ai/presentation/quiz_screen.dart';
 import '../../features/ai/presentation/widgets/ai_consent_gate.dart';
 import '../../features/ai/presentation/widgets/ai_paywall.dart';
+import '../../features/account/presentation/own_payslip_detail_screen.dart';
+import '../../features/account/presentation/own_payslips_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/notifications/presentation/notification_destination_screen.dart';
@@ -150,6 +152,17 @@ GoRouter createAppRouter({required AppConfig appConfig, Listenable? refreshListe
         path: RoutePaths.parentChildFees,
         builder: (context, state) =>
             ChildFeesScreen(studentId: state.pathParameters['studentId']!),
+      ),
+
+      // The signed-in member of staff's own payslips, and one of them (Profile's "My payslips").
+      GoRoute(
+        path: RoutePaths.myPayslips,
+        builder: (context, state) => const OwnPayslipsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.myPayslipDetail,
+        builder: (context, state) =>
+            OwnPayslipDetailScreen(payslipId: state.pathParameters['payslipId']!),
       ),
 
       // The notification inbox, for every role (the app bar's bell).

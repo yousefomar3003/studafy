@@ -6,6 +6,8 @@ import '../../../design/layout/bottom_inset_padding.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
 import '../../remedial_plans/application/remedial_plans_providers.dart';
 import '../../remedial_plans/presentation/widgets/remedial_plans_section.dart';
+import '../../shell/application/shell_providers.dart';
+import '../../shell/domain/app_role.dart';
 import '../application/academic_equivalency_providers.dart';
 import '../application/academic_results_providers.dart';
 import '../application/exam_entries_providers.dart';
@@ -16,9 +18,11 @@ import '../application/graduation_requirements_providers.dart';
 import '../application/transcript_providers.dart';
 import '../application/student_context_providers.dart';
 import '../domain/academic_results.dart';
+import '../domain/financial_hold.dart';
 import 'certificate_detail_screen.dart';
 import 'widgets/academic_result_widgets.dart';
 import 'widgets/exam_entries_section.dart';
+import 'widgets/financial_hold_notice.dart';
 import 'widgets/diploma_widgets.dart';
 import 'widgets/equivalency_section.dart';
 import 'widgets/graduation_requirements_section.dart';
@@ -39,6 +43,10 @@ import 'widgets/transcripts_section.dart';
 /// `currentStudentIdProvider`, i.e. `GET /api/students/me`); a parent opens it for the child
 /// selected on the Children tab. The API only serves a student their own results and a parent
 /// their linked children's.
+///
+/// While the school's financial hold keeps the child's report cards back (403
+/// `FINANCIAL_HOLD_REPORT_CARDS`), results and certificates show [FinancialHoldNotice] instead of
+/// an error, with "View fees" for a parent.
 class AcademicResultsScreen extends ConsumerWidget {
   const AcademicResultsScreen({this.studentId, this.studentName, super.key});
 
@@ -104,11 +112,21 @@ class _ResultsBody extends ConsumerWidget {
       },
       child: results.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => _Message(
-          icon: Icons.error_outline,
-          message: 'academicResults.error'.tr(),
-          onRetry: () => ref.invalidate(studentResultsProvider(studentId)),
-        ),
+        error: (error, _) => isFinancialHoldError(error)
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(AppSpacing.space24),
+                children: [
+                  FinancialHoldNotice(
+                    feesStudentId: _feesStudentId(ref, studentId),
+                  ),
+                ],
+              )
+            : _Message(
+                icon: Icons.error_outline,
+                message: 'academicResults.error'.tr(),
+                onRetry: () => ref.invalidate(studentResultsProvider(studentId)),
+              ),
         data: (list) {
           final termNames = {
             for (final result in list)
@@ -159,14 +177,23 @@ class _ResultsBody extends ConsumerWidget {
                     child: Center(child: CircularProgressIndicator()),
                   ),
                 ],
-                error: (_, _) => [
-                  Text('academicResults.certificatesError'.tr()),
+                error: (error, _) => [
+                  if (isFinancialHoldError(error))
+                    FinancialHoldNotice(
+                      compact: true,
+                      feesStudentId: _feesStudentId(ref, studentId),
+                    )
+                  else
+                    Text('academicResults.certificatesError'.tr()),
                 ],
                 data: (docs) => docs.isEmpty
                     ? [Text('academicResults.certificatesEmpty'.tr())]
                     : [
                         for (final doc in docs)
-                          _CertificateTile(certificate: doc),
+                          _CertificateTile(
+                            certificate: doc,
+                            studentId: studentId,
+                          ),
                       ],
               ),
               const SizedBox(height: AppSpacing.space16),
@@ -184,6 +211,13 @@ class _ResultsBody extends ConsumerWidget {
     );
   }
 }
+
+/// The child whose fees a held parent can open: [studentId] when the reader is a parent, else
+/// null (a student has no fees screen). Read only once a hold is shown.
+String? _feesStudentId(WidgetRef ref, String studentId) =>
+    ref.watch(sessionRolesProvider).contains(AppRole.parent.claim)
+    ? studentId
+    : null;
 
 class _ResultCard extends StatelessWidget {
   const _ResultCard({required this.result, required this.termNames});
@@ -267,9 +301,10 @@ class _ResultCard extends StatelessWidget {
 }
 
 class _CertificateTile extends StatelessWidget {
-  const _CertificateTile({required this.certificate});
+  const _CertificateTile({required this.certificate, required this.studentId});
 
   final AcademicCertificate certificate;
+  final String studentId;
 
   @override
   Widget build(BuildContext context) {
@@ -309,8 +344,10 @@ class _CertificateTile extends StatelessWidget {
         trailing: CertificateStatusPill(status: certificate.status),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                CertificateDetailScreen(certificateId: certificate.id),
+            builder: (_) => CertificateDetailScreen(
+              certificateId: certificate.id,
+              studentId: studentId,
+            ),
           ),
         ),
       ),
