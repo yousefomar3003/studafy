@@ -29,6 +29,8 @@ const ATTENDANCE_OFFICE_CATALOGS: readonly CatalogArea[] = ["attendanceOffice", 
 // use its strings.
 const PLATFORM_CATALOGS: readonly CatalogArea[] = ["platform", "platformLicensing"];
 const FINANCE_CATALOGS: readonly CatalogArea[] = ["finance", "financeReports"];
+// Payroll keeps its strings in its own area; its pages also use finance's shared ones (Excel export).
+const PAYROLL_CATALOGS: readonly CatalogArea[] = [...FINANCE_CATALOGS, "payroll"];
 // The school's license pages; the admin and principal dashboards also load it for their license tile.
 const LICENSE_CATALOGS: readonly CatalogArea[] = ["schoolLicense"];
 const ONBOARDING_CATALOGS: readonly CatalogArea[] = ["onboarding"];
@@ -629,6 +631,31 @@ const NewExpensePage = lazyWithCatalogs(
 const ExpenseDetailPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseDetailPage"),
+);
+const PayrollRunsPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollRunsPage"),
+);
+const PayrollRunPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollRunPage"),
+);
+const PayrollStaffPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollStaffPage"),
+);
+const PayrollStaffDetailPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollStaffDetailPage"),
+);
+const PayrollSettingsPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollSettingsPage"),
+);
+// A member of staff's own payslips, under /account.
+const MyPayslipsPage = lazyWithCatalogs(
+  [...ONBOARDING_CATALOGS, "payroll"],
+  () => import("../features/finance/payroll/MyPayslipsPage"),
 );
 const AccountPage = lazyWithCatalogs(
   ONBOARDING_CATALOGS,
@@ -1750,6 +1777,48 @@ export const routes: RouteObject[] = [
               </RequirePermission>
             ),
           },
+          // Payroll (000296): `payroll:manage` only (finance and the school admin), the same gate as
+          // every `/api/finance/payroll` route. Salaries are not for other billing readers.
+          {
+            path: "finance/payroll",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollRunsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/runs/:runId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollRunPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/staff",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollStaffPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/staff/:profileId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollStaffDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/settings",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollSettingsPage />
+              </RequirePermission>
+            ),
+          },
         ],
       },
       {
@@ -1776,6 +1845,12 @@ export const routes: RouteObject[] = [
             // the rest of `/account`: the API serves `GET /api/me/staff-record` to any staff role.
             path: "staff-record",
             element: <MyStaffRecordPage />,
+          },
+          {
+            // The caller's own payslips. No `RequirePermission`, same as `staff-record`: the API
+            // serves `GET /api/me/payslips` to any staff role, and only their own lines.
+            path: "payslips",
+            element: <MyPayslipsPage />,
           },
           {
             // Self-service account deletion — no `RequirePermission`, same posture as the rest of

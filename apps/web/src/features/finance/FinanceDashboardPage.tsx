@@ -1,8 +1,8 @@
-import { ROLES } from "@studafy/constants";
+import { PERMISSIONS, ROLES } from "@studafy/constants";
 
 import { HomeHeader, useSummarySentence } from "../../components/home/HomeHeader";
 import { HomeShortcutGroups, SummaryStrip } from "../../components/home/SummaryStrip";
-import { useAuth } from "../../lib/auth";
+import { useAuth, usePermissions } from "../../lib/auth";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 import { helpPath } from "../help/content";
 import { HelpLink } from "../help/HelpLink";
@@ -57,6 +57,13 @@ const FINANCE_LINK_GROUPS = [
       // What the school earns from Student AI and owes Studafy (aiRevenueShare:read, which every
       // role reaching this page holds).
       { key: "studentAiEarnings", to: "/portal/finance/student-ai", managementOnly: false },
+      // Staff salaries: finance and the school admin (payroll:manage), not the principal.
+      {
+        key: "payroll",
+        to: "/portal/finance/payroll",
+        managementOnly: false,
+        permission: PERMISSIONS.PAYROLL_MANAGE,
+      },
     ],
   },
   {
@@ -75,6 +82,7 @@ export default function FinanceDashboardPage() {
   const { formatNumber } = useFormatters();
   const { roles } = useAuth();
   const canManage = roles.includes(ROLES.FINANCE);
+  const permissions = usePermissions();
 
   const collections = useCollectionsVsDueQuery();
   const status = collections.isPending ? "pending" : collections.isError ? "error" : "ready";
@@ -141,6 +149,7 @@ export default function FinanceDashboardPage() {
           label: t(`finance.dashboard.groups.${group.key}`),
           links: group.links
             .filter((link) => canManage || !link.managementOnly)
+            .filter((link) => !("permission" in link) || permissions.has(link.permission))
             .map((link) => ({
               key: link.key,
               to: link.to,

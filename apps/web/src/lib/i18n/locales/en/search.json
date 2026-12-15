@@ -165,6 +165,11 @@
       "where": "Account › My staff record",
       "keywords": "my record, staff record, my file, qualifications, contract, employment details, personnel file"
     },
+    "my-payslips": {
+      "title": "My payslips",
+      "where": "Account › My payslips",
+      "keywords": "my payslips, payslip, salary slip, my salary, pay slip, monthly pay"
+    },
     "help": {
       "title": "Help center",
       "where": "Help",
@@ -689,6 +694,21 @@
       "title": "Record an expense",
       "where": "Finance › Expenses › New",
       "keywords": "record expense, new expense, add expense, purchase, receipt, spending, petty cash, supplier bill"
+    },
+    "payroll": {
+      "title": "Payroll",
+      "where": "Finance › Payroll",
+      "keywords": "payroll, salaries, salary, wages, pay staff, monthly payroll, payslips, bank transfer file, social security, ssc, gosi"
+    },
+    "payroll-staff": {
+      "title": "Staff salaries",
+      "where": "Finance › Payroll › Staff and salaries",
+      "keywords": "staff salaries, salary, basic salary, allowances, housing allowance, transport allowance, iban, employee number, raise, salary change"
+    },
+    "payroll-settings": {
+      "title": "Payroll settings",
+      "where": "Finance › Payroll › Settings",
+      "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
     },
     "invoice-batches": {
       "title": "Invoice batch history",
