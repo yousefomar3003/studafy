@@ -116,6 +116,8 @@ import { createFeatureService, featureRoutes, provideFeatures } from "./modules/
 import {
   EnvCredentialResolver,
   expenseRoutes,
+  bankingRoutes,
+  pettyCashRoutes,
   familyAccountRoutes,
   familyFinancialViewRoutes,
   feeStructureRoutes,
@@ -778,6 +780,10 @@ export function createApp({
     app.route("/", financeInvoiceRoutes(database, redis ?? null));
     app.route("/", financeReportRoutes(database, erpnextFactory, redis ?? null, storage));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Bank accounts, statement imports and reconciliation, and petty cash boxes: ERPNext's ledgers
+    // and its bank reconciliation, driven from Studafy (schools never log in to ERPNext).
+    app.route("/", bankingRoutes(database, erpnextFactory));
+    app.route("/", pettyCashRoutes(database, erpnextFactory));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their
     // invoices (through the payment forwarder above), reminders and statements to guardians.
