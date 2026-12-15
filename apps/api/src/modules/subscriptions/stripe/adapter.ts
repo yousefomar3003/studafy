@@ -127,6 +127,19 @@ function searchValue(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
 }
 
+/**
+ * Studafy branding for every hosted Checkout page: the white wordmark on the brand navy. Set per
+ * session so Checkout is branded in every Stripe account and Sandbox without Dashboard setup. The
+ * logo is the one emails use, always from the production host so Stripe can fetch it whichever
+ * environment created the session.
+ */
+const CHECKOUT_BRANDING = {
+  display_name: "Studafy",
+  logo: { type: "url", url: "https://app.studafy.com/email/studafy-logo.png" },
+  background_color: "#161551",
+  button_color: "#161551",
+} satisfies Stripe.Checkout.SessionCreateParams.BrandingSettings;
+
 export class StripeAdapter implements PaymentProviderPort {
   private readonly stripe: Stripe;
   private readonly webhookSecret: string;
@@ -197,6 +210,7 @@ export class StripeAdapter implements PaymentProviderPort {
     const session = await this.stripe.checkout.sessions.create({
       customer: input.customerId,
       mode: "subscription",
+      branding_settings: CHECKOUT_BRANDING,
       line_items: [{ price: input.priceId, quantity: input.quantity ?? 1 }],
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
@@ -224,6 +238,7 @@ export class StripeAdapter implements PaymentProviderPort {
     const session = await this.stripe.checkout.sessions.create({
       customer: input.customerId,
       mode: "payment",
+      branding_settings: CHECKOUT_BRANDING,
       line_items: [
         {
           quantity: 1,
@@ -735,6 +750,7 @@ export class StripeAdapter implements PaymentProviderPort {
   }): Promise<CreateBillingPortalSessionResult> {
     const session = await this.stripe.checkout.sessions.create({
       mode: "setup",
+      branding_settings: CHECKOUT_BRANDING,
       customer: input.customerId,
       payment_method_types: ["card"],
       success_url: input.successUrl,

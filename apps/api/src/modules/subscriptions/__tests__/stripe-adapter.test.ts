@@ -500,3 +500,47 @@ describe("StripeAdapter immediate storage change", () => {
     expect(fake.calls).toContain("invoices.void");
   });
 });
+
+test("every Checkout session carries the Studafy logo and colours", async () => {
+  const params: Record<string, unknown>[] = [];
+  const client = {
+    checkout: {
+      sessions: {
+        create: (p: Record<string, unknown>) => {
+          params.push(p);
+          return Promise.resolve({ id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" });
+        },
+      },
+    },
+  } as unknown as Stripe;
+  const adapter = new StripeAdapter({ secretKey: "sk_test_x", webhookSecret: "whsec_x", client });
+  const urls = { successUrl: "https://x/ok", cancelUrl: "https://x/no" };
+
+  await adapter.createCheckoutSession({
+    customerId: "cus_1",
+    priceId: "price_1",
+    amountMinor: 1000,
+    currency: "USD",
+    metadata: {},
+    ...urls,
+  });
+  await adapter.createPaymentSession({
+    customerId: "cus_1",
+    currency: "USD",
+    amountMinor: 1000,
+    description: "Fee",
+    metadata: {},
+    ...urls,
+  });
+  await adapter.createCardSetupSession({ customerId: "cus_1", ...urls });
+
+  expect(params).toHaveLength(3);
+  for (const p of params) {
+    expect(p.branding_settings).toEqual({
+      display_name: "Studafy",
+      logo: { type: "url", url: "https://app.studafy.com/email/studafy-logo.png" },
+      background_color: "#161551",
+      button_color: "#161551",
+    });
+  }
+});
