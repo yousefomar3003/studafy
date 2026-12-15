@@ -205,17 +205,17 @@ export async function getPayment(
   schoolId: string,
   paymentId: string,
 ): Promise<PaymentRow> {
-  // The id may be a local uuid or an ERPNext docname; the uuid cast is guarded because
-  // `<text> = <uuid>` would raise on a docname rather than simply not matching.
+  // The id may be a local uuid or an ERPNext docname. Which one is decided here, not in SQL: a
+  // guard in the WHERE clause does not stop Postgres folding `${paymentId}::uuid` while planning,
+  // so a docname raised "invalid input syntax for type uuid" (a 500) instead of matching.
+  const match = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId)
+    ? tx`pc.id = ${paymentId}::uuid`
+    : tx`pc.erpnext_docname = ${paymentId}`;
   const [row] = await tx<Record<string, unknown>[]>`
     SELECT ${tx.unsafe(CACHE_COLUMNS)}
     FROM app.payment_cache AS pc
     JOIN app.currencies AS c ON c.id = pc.currency_id
-    WHERE pc.school_id = ${schoolId}::uuid
-      AND (
-        pc.erpnext_docname = ${paymentId}
-        OR (${paymentId} ~ '^[0-9a-f-]{36}$' AND pc.id = ${paymentId}::uuid)
-      )
+    WHERE pc.school_id = ${schoolId}::uuid AND ${match}
   `;
 
   if (!row) {

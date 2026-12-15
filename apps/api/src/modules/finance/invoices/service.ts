@@ -501,11 +501,21 @@ export async function createInvoiceBatch(
   }
 
   const plan = [...(params.installment_due_dates ?? [])].sort();
-  if (plan.length > 0 && plan[0]! < (await schoolToday(tx))) {
+  const today = await schoolToday(tx);
+  if (plan.length > 0 && plan[0]! < today) {
     throw new CodedHttpException(
       400,
       ERROR_CODES.VALIDATION_FAILED,
       "Instalment due dates cannot be before today",
+    );
+  }
+  // ERPNext refuses an invoice due before its posting date (today), so a past due date would only
+  // fail every student's invoice one by one after the batch was accepted.
+  if (params.due_date && params.due_date < today) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "The due date cannot be before today",
     );
   }
   const dueDate = plan.at(-1) ?? params.due_date ?? null;
