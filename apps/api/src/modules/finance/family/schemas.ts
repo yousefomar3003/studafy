@@ -33,6 +33,12 @@ const currencyTotalSchema = z
       .string()
       .openapi({ description: "Decimal string at the currency's precision." }),
     outstanding_amount_minor: z.number().int(),
+    previous_years_outstanding: z.string().openapi({
+      description:
+        "Of the outstanding amount, what is carried over from earlier academic years (opening " +
+        "balances included): the \"Previous years' balance\". The rest is this year's.",
+    }),
+    previous_years_outstanding_minor: z.number().int(),
   })
   .openapi("CurrencyTotal");
 
@@ -49,6 +55,19 @@ const invoiceSummarySchema = z
     outstanding_amount_minor: z.number().int(),
     currency: z.string().length(3),
     currency_minor_unit: z.number().int(),
+    is_opening_balance: z.boolean().openapi({
+      description:
+        "What the family owed before the school moved to Studafy (an ERPNext opening invoice). " +
+        'Shown as "Previous balance".',
+    }),
+    is_previous_year: z.boolean().openapi({
+      description:
+        "Carried over from an earlier academic year (or an opening balance): part of the " +
+        "\"Previous years' balance\", not this year's charges.",
+    }),
+    academic_year_name: z.string().nullable().openapi({
+      description: "The academic year the invoice bills for, when known.",
+    }),
     pay_online_url: z
       .string()
       .nullable()

@@ -45,6 +45,9 @@ interface InvoiceCacheRow {
   currency: string;
   currency_minor_unit: number;
   last_synced_at: Date;
+  is_opening_balance: boolean;
+  is_previous_year: boolean;
+  academic_year_name: string | null;
 }
 
 interface InstallmentCacheRow {
@@ -86,6 +89,7 @@ interface TotalsEntry {
   total: bigint;
   paid: bigint;
   outstanding: bigint;
+  previousYears: bigint;
 }
 
 function toMinor(value: string | number): bigint {
@@ -113,6 +117,9 @@ function parseInvoiceRow(raw: Record<string, unknown>): InvoiceCacheRow {
     currency: String(raw.currency),
     currency_minor_unit: Number(raw.currency_minor_unit),
     last_synced_at: toDate(raw.last_synced_at),
+    is_opening_balance: raw.is_opening_balance === true,
+    is_previous_year: raw.is_previous_year === true,
+    academic_year_name: toNullableString(raw.academic_year_name),
   };
 }
 
@@ -160,11 +167,19 @@ function addTotals(
   total: bigint,
   paid: bigint,
   outstanding: bigint,
+  previousYears: bigint,
 ): void {
-  const entry = acc.get(currency) ?? { minorUnit, total: 0n, paid: 0n, outstanding: 0n };
+  const entry = acc.get(currency) ?? {
+    minorUnit,
+    total: 0n,
+    paid: 0n,
+    outstanding: 0n,
+    previousYears: 0n,
+  };
   entry.total += total;
   entry.paid += paid;
   entry.outstanding += outstanding;
+  entry.previousYears += previousYears;
   acc.set(currency, entry);
 }
 
@@ -178,6 +193,8 @@ function toCurrencyTotal(currency: string, entry: TotalsEntry) {
     paid_amount_minor: Number(entry.paid),
     outstanding_amount: formatMinorUnits(entry.outstanding, entry.minorUnit),
     outstanding_amount_minor: Number(entry.outstanding),
+    previous_years_outstanding: formatMinorUnits(entry.previousYears, entry.minorUnit),
+    previous_years_outstanding_minor: Number(entry.previousYears),
   };
 }
 
@@ -196,6 +213,9 @@ function toInvoiceSummary(row: InvoiceCacheRow, payRedirectBaseUrl: string | und
     outstanding_amount_minor: Number(row.outstanding_amount_minor),
     currency: row.currency,
     currency_minor_unit: minorUnit,
+    is_opening_balance: row.is_opening_balance,
+    is_previous_year: row.is_previous_year,
+    academic_year_name: row.academic_year_name,
     pay_online_url: hasOutstanding
       ? buildPayOnlineUrl(payRedirectBaseUrl, row.erpnext_docname, row.student_id)
       : null,
@@ -313,9 +333,15 @@ export async function aggregateFamilyFinancialView(
       SELECT ic.id, ic.student_id, ic.erpnext_docname, ic.erpnext_status,
              ic.issued_date::text AS issued_date, ic.due_date::text AS due_date,
              ic.total_amount_minor, ic.outstanding_amount_minor,
-             ic.last_synced_at, c.code AS currency, c.minor_unit AS currency_minor_unit
+             ic.last_synced_at, c.code AS currency, c.minor_unit AS currency_minor_unit,
+             coalesce(ic.erpnext_payload ->> 'is_opening', 'No') = 'Yes' AS is_opening_balance,
+             app.invoice_is_previous_year(ic.school_id, ic.academic_year_id, ic.issued_date,
+                                          ic.erpnext_payload) AS is_previous_year,
+             year.name AS academic_year_name
       FROM app.invoice_cache AS ic
       JOIN app.currencies AS c ON c.id = ic.currency_id
+      LEFT JOIN app.academic_years AS year
+        ON year.id = ic.academic_year_id AND year.school_id = ic.school_id
       WHERE ic.school_id = ${schoolId}::uuid AND ic.student_id = ANY(${studentIds}::uuid[])
       ORDER BY ic.issued_date DESC, ic.erpnext_docname
     `,
@@ -372,6 +398,7 @@ export async function aggregateFamilyFinancialView(
         row.total_amount_minor,
         row.total_amount_minor - row.outstanding_amount_minor,
         row.outstanding_amount_minor,
+        row.is_previous_year ? row.outstanding_amount_minor : 0n,
       );
     }
     for (const [currency, entry] of studentTotals) {
@@ -382,6 +409,7 @@ export async function aggregateFamilyFinancialView(
         entry.total,
         entry.paid,
         entry.outstanding,
+        entry.previousYears,
       );
     }
 

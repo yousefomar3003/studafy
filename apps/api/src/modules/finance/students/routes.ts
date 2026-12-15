@@ -111,6 +111,14 @@ const studentAccountQuerySchema = z
     balance: z.enum(["outstanding", "overdue"]).optional().openapi({
       description: "Only students who owe money (`outstanding`) or owe it past due (`overdue`).",
     }),
+    year_scope: z
+      .enum(["previous_years", "current_year"])
+      .optional()
+      .openapi({
+        description:
+          "Count only invoices carried over from earlier academic years (opening balances " +
+          "included), or only this year's, for `balance` and the sort.",
+      }),
     status: z.enum(STUDENT_STATUSES).optional().openapi({
       description: "Only students with this enrolment status. Omitted, every student.",
     }),
@@ -130,6 +138,10 @@ const studentAccountBalanceSchema = z
     outstanding_minor: z.number().int(),
     overdue: z.string(),
     overdue_minor: z.number().int(),
+    previous_years_outstanding: z.string().openapi({
+      description: "The part of `outstanding` carried over from earlier academic years.",
+    }),
+    previous_years_outstanding_minor: z.number().int(),
   })
   .openapi("FinanceStudentAccountBalance", {
     description:
