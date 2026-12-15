@@ -321,6 +321,17 @@ describe("structure", () => {
         "/api/finance/invoices/{invoiceId}/cancellation",
         "/api/finance/payments/{paymentId}/reversal",
         "/api/finance/tax-settings",
+        // Late fees (000300) and government e-invoicing (000301).
+        "/api/finance/late-fees/settings",
+        "/api/finance/late-fees/exclusions",
+        "/api/finance/late-fees/exclusions/{exclusionId}",
+        "/api/finance/late-fees/preview",
+        "/api/finance/late-fees/charges",
+        "/api/finance/late-fees/charges/{chargeId}/waive",
+        "/api/finance/einvoicing/settings",
+        "/api/finance/einvoicing/settings/test-connection",
+        "/api/finance/einvoicing/documents",
+        "/api/finance/einvoicing/documents/{documentId}/retry",
         // The Student AI line on tuition (000238): billing:read / billing:update.
         "/api/finance/student-ai/settings",
         "/api/finance/student-ai/lines",
@@ -1826,6 +1837,21 @@ describe("security", () => {
         "POST /api/finance/payments/{paymentId}/reversal",
         "GET /api/finance/tax-settings",
         "PUT /api/finance/tax-settings",
+        // Late fees (000300): billing:read; the rule organization:manageSettings; exclusions and
+        // waivers billing:update. E-invoicing (000301): billing:read; settings and the connection
+        // test organization:manageSettings; retry billing:update.
+        "GET /api/finance/late-fees/settings",
+        "PUT /api/finance/late-fees/settings",
+        "POST /api/finance/late-fees/exclusions",
+        "DELETE /api/finance/late-fees/exclusions/{exclusionId}",
+        "GET /api/finance/late-fees/preview",
+        "GET /api/finance/late-fees/charges",
+        "POST /api/finance/late-fees/charges/{chargeId}/waive",
+        "GET /api/finance/einvoicing/settings",
+        "PUT /api/finance/einvoicing/settings",
+        "POST /api/finance/einvoicing/settings/test-connection",
+        "GET /api/finance/einvoicing/documents",
+        "POST /api/finance/einvoicing/documents/{documentId}/retry",
         // The Student AI line on tuition (000238): billing:read / billing:update.
         "GET /api/finance/student-ai/settings",
         "PUT /api/finance/student-ai/settings",

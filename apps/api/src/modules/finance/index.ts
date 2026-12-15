@@ -18,6 +18,8 @@ export { familyFinancialViewRoutes } from "./family/routes";
 export { familyAccountRoutes } from "./family-accounts/routes";
 export { siblingDiscountRoutes } from "./sibling-discount/routes";
 export { taxSettingsRoutes } from "./tax-settings/routes";
+export { lateFeeRoutes } from "./late-fees/routes";
+export { einvoicingRoutes } from "./einvoicing/routes";
 export { studentAiFinanceRoutes } from "./student-ai/routes";
 export {
   listStudentAiOptIns,

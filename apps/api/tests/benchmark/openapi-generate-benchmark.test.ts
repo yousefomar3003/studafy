@@ -322,6 +322,17 @@ const EXPECTED_PATHS = [
   "/api/finance/invoices/{invoiceId}/cancellation",
   "/api/finance/payments/{paymentId}/reversal",
   "/api/finance/tax-settings",
+  // Late fees (000300) and government e-invoicing (000301).
+  "/api/finance/late-fees/settings",
+  "/api/finance/late-fees/exclusions",
+  "/api/finance/late-fees/exclusions/{exclusionId}",
+  "/api/finance/late-fees/preview",
+  "/api/finance/late-fees/charges",
+  "/api/finance/late-fees/charges/{chargeId}/waive",
+  "/api/finance/einvoicing/settings",
+  "/api/finance/einvoicing/settings/test-connection",
+  "/api/finance/einvoicing/documents",
+  "/api/finance/einvoicing/documents/{documentId}/retry",
   // The Student AI line on tuition (000238).
   "/api/finance/student-ai/settings",
   "/api/finance/student-ai/lines",

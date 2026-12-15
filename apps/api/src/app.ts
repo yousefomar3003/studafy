@@ -115,6 +115,7 @@ import { externalExamRoutes } from "./modules/external-exams";
 import { createFeatureService, featureRoutes, provideFeatures } from "./modules/features";
 import {
   EnvCredentialResolver,
+  einvoicingRoutes,
   expenseRoutes,
   familyAccountRoutes,
   familyFinancialViewRoutes,
@@ -123,6 +124,7 @@ import {
   financeInvoiceRoutes,
   financeReportRoutes,
   installmentRoutes,
+  lateFeeRoutes,
   onlineFeePaymentRoutes,
   paymentRoutes,
   receiptRoutes,
@@ -770,6 +772,9 @@ export function createApp({
     app.route("/", financeUnlinkedRoutes(database));
     // Receipts are rendered from the payment cache, so they need no ERPNext client either.
     app.route("/", receiptRoutes(database));
+    // Government e-invoicing (000301): settings (credentials sealed with `recordKeyring`), the
+    // documents and their retry. The worker sends them; nothing here calls ERPNext.
+    app.route("/", einvoicingRoutes(database, recordKeyring));
   }
 
   if (database && erpnextFactory) {
@@ -786,6 +791,9 @@ export function createApp({
     // provider webhook below and recorded in ERPNext through the payment forwarder above.
     app.route("/", onlineFeePaymentRoutes(database, paymentProviders));
     app.route("/", refundRoutes(database, erpnextFactory));
+    // Late fees (000300): the rule, the preview of tonight's run, the report and waivers (an
+    // ERPNext credit note). The nightly job that charges them is in apps/workers.
+    app.route("/", lateFeeRoutes(database, erpnextFactory));
     app.route("/", installmentRoutes(database));
     app.route("/", reconciliationRoutes(database, erpnextFactory, logger));
   }

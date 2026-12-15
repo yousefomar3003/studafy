@@ -18,6 +18,7 @@
 import notoSansArabic from "@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff" with { type: "file" };
 import * as fontkitModule from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { encode as encodeQr } from "uqr";
 
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 
@@ -44,6 +45,8 @@ export interface ReceiptInput {
   draweeBank: string | null;
   /** The staff member who recorded the payment (the cashier). */
   recordedBy: string | null;
+  /** The paid invoice's government e-invoice QR (000301), once the tax authority accepted it. */
+  einvoiceQr?: string | null;
   generatedAt: Date;
 }
 
@@ -81,6 +84,7 @@ const LABELS = {
     title: "Payment receipt",
     provisionalTitle: "Payment receipt (provisional)",
     taxRegistration: "Tax registration number",
+    einvoiceQr: "Invoice e-invoicing QR (JoFotara)",
     receiptNumber: "Receipt number",
     date: "Payment date",
     student: "Student",
@@ -114,6 +118,7 @@ const LABELS = {
     title: "إيصال دفع",
     provisionalTitle: "إيصال دفع مؤقت",
     taxRegistration: "الرقم الضريبي",
+    einvoiceQr: "رمز الفوترة الإلكترونية للفاتورة (جو فوترة)",
     receiptNumber: "رقم الإيصال",
     date: "تاريخ الدفع",
     student: "الطالب",
@@ -343,6 +348,8 @@ interface ReceiptLayout {
   signatures: string[];
   footer: string;
   generatedAt: Date;
+  /** A QR code (the e-invoice's) with its caption, drawn under the rows. */
+  qr?: { value: string; caption: string } | null;
 }
 
 async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
@@ -397,6 +404,32 @@ async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
     line(label, y, { size: 10, color: muted });
     line(value, y, { size: 11, offset: 170 });
     y -= 24;
+  }
+
+  if (layout.qr) {
+    // The tax authority's QR, as it must appear on the printed invoice: dark modules as squares,
+    // with the quiet zone uqr adds around them.
+    const matrix = encodeQr(layout.qr.value, { ecc: "M", border: 2 }).data;
+    const size = 120;
+    const cell = size / matrix.length;
+    y -= 6;
+    line(layout.qr.caption, y, { size: 9, color: muted });
+    y -= 8 + size;
+    const left = rtl ? right - size : margin;
+    matrix.forEach((row, r) =>
+      row.forEach((dark, c) => {
+        if (dark) {
+          page.drawRectangle({
+            x: left + c * cell,
+            y: y + size - (r + 1) * cell,
+            width: cell,
+            height: cell,
+            color: rgb(0, 0, 0),
+          });
+        }
+      }),
+    );
+    y -= 10;
   }
 
   for (const caption of layout.signatures) {
@@ -459,6 +492,7 @@ export async function renderReceiptPdf(input: ReceiptInput): Promise<Uint8Array>
     signatures: [],
     footer: labels.footer,
     generatedAt: input.generatedAt,
+    qr: input.einvoiceQr ? { value: input.einvoiceQr, caption: labels.einvoiceQr } : null,
   });
 }
 
