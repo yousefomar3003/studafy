@@ -291,7 +291,18 @@
     },
     "commitmentLabel": "Commitment",
     "commitmentDefault": "Keep the licence's (full year for a new licence)",
-    "commitmentHelp": "Full year: the school's whole academic year, can't be cancelled. Month to month: cancellable, with no revenue share by default."
+    "commitmentHelp": "Full year: the school's whole academic year, can't be cancelled. Month to month: cancellable, with no revenue share by default.",
+    "currencyUnpriced": "{{code}} (no tier prices yet)",
+    "saveAndSend": "Save and send to the school",
+    "sent": "Quote saved and sent to the school.",
+    "sendError": "The quote was saved as a draft but not sent. Send it from the quotes list below.",
+    "blocked": {
+      "terms": "Fill in the terms to save: a licence to change, the months and the currency.",
+      "adjustmentReason": "Give a reason for the adjustment to save.",
+      "schedule": "Fix the instalments to save: each needs an amount and a due date, and together they must add up to the total.",
+      "price": "The price can't be worked out, so the quote can't be saved. See Price breakdown: a tier may need a price in this currency (Pricing settings).",
+      "termsReason": "Give the school a reason for changing its terms to save."
+    }
   },
   "quotes": {
     "title": "Quotes",

@@ -92,6 +92,9 @@ export default function CalculatorPage() {
   const school = useSchoolDetailQuery(schoolId ?? "", schoolId !== null);
   const licenses = useSchoolLicensesQuery(schoolId);
   const createQuote = useCreateQuote();
+  const sendQuote = useQuoteAction();
+  // Which save button was pressed, so only that one shows it is working.
+  const [saveMode, setSaveMode] = useState<"draft" | "send">("draft");
 
   const [kind, setKind] = useState<QuoteKind>(
     (KINDS as readonly string[]).includes(params.get("kind") ?? "")
@@ -279,9 +282,35 @@ export default function CalculatorPage() {
     plan === "custom" &&
     (customSchedule === null || (calculation.data?.scheduleErrors.length ?? 0) > 0);
 
-  function save() {
+  // Why the quote can't be saved yet, in the order the form is filled in; null once it can be.
+  const saveBlocked: string | null = !schoolId
+    ? t("platformLicensing.calculator.pickSchoolFirst")
+    : !body
+      ? t("platformLicensing.calculator.blocked.terms")
+      : reasonMissing
+        ? t("platformLicensing.calculator.blocked.adjustmentReason")
+        : plan === "custom" && customSchedule === null
+          ? t("platformLicensing.calculator.blocked.schedule")
+          : calculation.isError
+            ? t("platformLicensing.calculator.blocked.price")
+            : !calculation.data
+              ? null
+              : scheduleInvalid
+                ? t("platformLicensing.calculator.blocked.schedule")
+                : termsReasonMissing
+                  ? t("platformLicensing.calculator.blocked.termsReason")
+                  : null;
+  const canSave = !saveBlocked && Boolean(calculation.data);
+
+  function save(andSend: boolean) {
     if (!schoolId || !body || reasonMissing || scheduleInvalid || termsReasonMissing) return;
     const { changeRequestId, ...terms } = body;
+    const failed = (title: string) => (error: unknown) =>
+      show({
+        variant: "error",
+        title,
+        description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
+      });
     createQuote.mutate(
       {
         schoolId,
@@ -294,14 +323,22 @@ export default function CalculatorPage() {
         },
       },
       {
-        onSuccess: () =>
-          show({ variant: "success", title: t("platformLicensing.calculator.saved") }),
-        onError: (error) =>
-          show({
-            variant: "error",
-            title: t("platformLicensing.calculator.saveError"),
-            description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
-          }),
+        onSuccess: (quote) => {
+          if (!andSend) {
+            show({ variant: "success", title: t("platformLicensing.calculator.saved") });
+            return;
+          }
+          sendQuote.mutate(
+            { schoolId, quoteId: quote.id, action: "send" },
+            {
+              onSuccess: () =>
+                show({ variant: "success", title: t("platformLicensing.calculator.sent") }),
+              // The draft is kept: it can still be sent from the quotes list below.
+              onError: failed(t("platformLicensing.calculator.sendError")),
+            },
+          );
+        },
+        onError: failed(t("platformLicensing.calculator.saveError")),
       },
     );
   }
@@ -364,7 +401,20 @@ export default function CalculatorPage() {
                 value={effectiveCurrency}
                 onChange={setCurrency}
                 disabled={license !== null}
-                options={currencies.map((code) => ({ value: code, label: code }))}
+                options={[
+                  ...currencies.map((code) => ({ value: code, label: code })),
+                  // The school's or licence's currency still shows when no tier is priced in it.
+                  ...(effectiveCurrency && !currencies.includes(effectiveCurrency)
+                    ? [
+                        {
+                          value: effectiveCurrency,
+                          label: t("platformLicensing.calculator.currencyUnpriced", {
+                            code: effectiveCurrency,
+                          }),
+                        },
+                      ]
+                    : []),
+                ]}
               />
               {kind === "seat_increase" ? null : (
                 <Input
@@ -545,22 +595,29 @@ export default function CalculatorPage() {
             <Card.Footer>
               <Button
                 variant="primary"
-                disabled={
-                  !schoolId ||
-                  !body ||
-                  reasonMissing ||
-                  scheduleInvalid ||
-                  termsReasonMissing ||
-                  !calculation.data
-                }
-                loading={createQuote.isPending}
-                onClick={save}
+                disabled={!canSave || sendQuote.isPending}
+                loading={saveMode === "send" && (createQuote.isPending || sendQuote.isPending)}
+                onClick={() => {
+                  setSaveMode("send");
+                  save(true);
+                }}
+              >
+                {t("platformLicensing.calculator.saveAndSend")}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!canSave || sendQuote.isPending}
+                loading={saveMode === "draft" && createQuote.isPending}
+                onClick={() => {
+                  setSaveMode("draft");
+                  save(false);
+                }}
               >
                 {t("platformLicensing.calculator.save")}
               </Button>
-              {!schoolId ? (
-                <span className="platform-muted">
-                  {t("platformLicensing.calculator.pickSchoolFirst")}
+              {saveBlocked ? (
+                <span className="platform-muted" role="status">
+                  {saveBlocked}
                 </span>
               ) : null}
             </Card.Footer>
