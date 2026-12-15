@@ -142,6 +142,14 @@ approved_flexible_columns(table_name, column_name) AS (
     ('audit_export_jobs', 'parameters'),
     -- R-08: the raw, externally-defined SES SNS event payload is audited verbatim in email_events.
     ('email_events', 'payload'),
+    -- 000296: a payslip as it was computed and paid (its earnings, deductions, employer
+    -- contributions and the month's one-off amounts), frozen once the run is approved so a later
+    -- salary or rule change never alters it. The totals, run, person and salary version are
+    -- relational columns; the salary itself is relational (payroll_salary_components).
+    ('payroll_run_lines', 'adjustments'),
+    ('payroll_run_lines', 'earnings'),
+    ('payroll_run_lines', 'deductions'),
+    ('payroll_run_lines', 'employer_contributions'),
     ('student_imports', 'errors'),
     ('student_imports', 'summary'),
     -- ST-299: a CSV's header row and the field -> header map it was staged with. The field set is
