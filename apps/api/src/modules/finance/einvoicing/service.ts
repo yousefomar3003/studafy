@@ -2,17 +2,21 @@
  * Government e-invoicing (000301): the school's settings, the queue of documents and the officer's
  * view of them. The worker that builds and submits documents is apps/workers einvoicing.ts.
  *
- * The API credentials (Client-Id, Secret-Key) are sealed with the records keyring (ADR-019, the
- * platform's one encryption of per-school secrets), bound to the school and the field, and never
- * returned: a response carries only whether each is set and its mask.
+ * The API credentials (Client-Id, Secret-Key) are sealed (lib/security/school-credentials.ts: the
+ * records keyring of ADR-019, bound to the school and the field) and never returned: a response
+ * carries only whether each is set and its mask.
  */
 
 import { einvoicingProvider, einvoiceNumberOf, type ConnectionCheck } from "@studafy/billing";
 import { ERROR_CODES } from "@studafy/constants";
-import { openRecordValue, sealRecordValue, type RecordKeyring } from "@studafy/records";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 import { schoolToday } from "../../../lib/school-today";
+import {
+  openSchoolCredential,
+  sealSchoolCredential,
+  type SchoolCredentialKeyring,
+} from "../../../lib/security/school-credentials";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 
 import type {
@@ -113,18 +117,9 @@ export async function getEInvoicingSettings(
   };
 }
 
-function seal(keyring: RecordKeyring, schoolId: string, fieldId: string, value: string) {
-  return sealRecordValue(
-    keyring,
-    { schoolId, subjectKind: "school_credential", subjectId: schoolId, fieldId },
-    "short_text",
-    value,
-  );
-}
-
 export async function saveEInvoicingSettings(
   tx: TransactionSql,
-  keyring: RecordKeyring,
+  keyring: SchoolCredentialKeyring,
   schoolId: string,
   userId: string,
   body: UpdateEInvoicingSettingsBody,
@@ -139,19 +134,21 @@ export async function saveEInvoicingSettings(
   if (keepCredentials && before?.credentials_key_id) {
     const open = (field: string, ciphertext: Uint8Array | null, mask: string | null) =>
       ciphertext
-        ? String(
-            openRecordValue(
-              keyring,
-              { schoolId, subjectKind: "school_credential", subjectId: schoolId, fieldId: field },
-              { ciphertext, keyId: before.credentials_key_id!, mask: mask ?? "" },
-            ).unwrap(),
-          )
+        ? openSchoolCredential(keyring, schoolId, field, {
+            ciphertext,
+            keyId: before.credentials_key_id!,
+            mask,
+          })
         : null;
     clientId ??= open(CLIENT_ID_FIELD, before.client_id_ciphertext, before.client_id_mask);
     secretKey ??= open(SECRET_KEY_FIELD, before.secret_key_ciphertext, before.secret_key_mask);
   }
-  const sealedClient = clientId ? seal(keyring, schoolId, CLIENT_ID_FIELD, clientId) : null;
-  const sealedSecret = secretKey ? seal(keyring, schoolId, SECRET_KEY_FIELD, secretKey) : null;
+  const sealedClient = clientId
+    ? sealSchoolCredential(keyring, schoolId, CLIENT_ID_FIELD, clientId)
+    : null;
+  const sealedSecret = secretKey
+    ? sealSchoolCredential(keyring, schoolId, SECRET_KEY_FIELD, secretKey)
+    : null;
   const keyId = sealedClient?.keyId ?? sealedSecret?.keyId ?? null;
 
   if (body.is_enabled && body.environment === "production" && (!sealedClient || !sealedSecret)) {
@@ -223,7 +220,7 @@ export async function saveEInvoicingSettings(
 /** Ask the provider whether the stored credentials work, without registering any invoice. */
 export async function testEInvoicingConnection(
   tx: TransactionSql,
-  keyring: RecordKeyring,
+  keyring: SchoolCredentialKeyring,
   schoolId: string,
   options: { fetch?: typeof fetch } = {},
 ): Promise<ConnectionCheck> {
@@ -236,13 +233,11 @@ export async function testEInvoicingConnection(
     );
   }
   const open = (field: string, ciphertext: Uint8Array, mask: string | null) =>
-    String(
-      openRecordValue(
-        keyring,
-        { schoolId, subjectKind: "school_credential", subjectId: schoolId, fieldId: field },
-        { ciphertext, keyId: row.credentials_key_id!, mask: mask ?? "" },
-      ).unwrap(),
-    );
+    openSchoolCredential(keyring, schoolId, field, {
+      ciphertext,
+      keyId: row.credentials_key_id!,
+      mask,
+    });
   return einvoicingProvider(row.provider).testConnection(
     {
       clientId: open(CLIENT_ID_FIELD, row.client_id_ciphertext, row.client_id_mask),

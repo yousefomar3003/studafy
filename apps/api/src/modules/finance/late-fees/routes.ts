@@ -44,6 +44,10 @@ const EXCLUSION = `${BASE}/exclusions/{exclusionId}`;
 const PREVIEW = `${BASE}/preview`;
 const CHARGES = `${BASE}/charges`;
 const WAIVE = `${BASE}/charges/{chargeId}/waive`;
+// Wildcards for .use(), held in constants (tests/security/route-guard-wiring.test.ts).
+const EVERYTHING = `${BASE}/*`;
+const ONE_EXCLUSION = `${EXCLUSIONS}/*`;
+const ONE_CHARGE = `${CHARGES}/*`;
 
 function tenantFrom(c: Context<AppEnv>) {
   const auth = requireAuth(c);
@@ -182,7 +186,7 @@ export function lateFeeRoutes(
 ): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
-  routes.use(`${BASE}/*`, requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use(EVERYTHING, requirePermission(PERMISSIONS.BILLING_READ));
   routes.use(SETTINGS, onlyMethods(["PUT"], auditAction("update", "school_late_fee_settings")));
   routes.use(
     SETTINGS,
@@ -190,16 +194,10 @@ export function lateFeeRoutes(
   );
   routes.use(EXCLUSIONS, onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
   routes.use(EXCLUSIONS, onlyMethods(["POST"], auditAction("insert", "late_fee_exclusions")));
-  routes.use(
-    `${EXCLUSIONS}/*`,
-    onlyMethods(["DELETE"], requirePermission(PERMISSIONS.BILLING_UPDATE)),
-  );
-  routes.use(
-    `${EXCLUSIONS}/*`,
-    onlyMethods(["DELETE"], auditAction("delete", "late_fee_exclusions")),
-  );
-  routes.use(`${CHARGES}/*`, onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
-  routes.use(`${CHARGES}/*`, onlyMethods(["POST"], auditAction("update", "late_fee_charges")));
+  routes.use(ONE_EXCLUSION, onlyMethods(["DELETE"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
+  routes.use(ONE_EXCLUSION, onlyMethods(["DELETE"], auditAction("delete", "late_fee_exclusions")));
+  routes.use(ONE_CHARGE, onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
+  routes.use(ONE_CHARGE, onlyMethods(["POST"], auditAction("update", "late_fee_charges")));
 
   // Writes run as the caller; reads that name students run as the finance identity, because a
   // finance user cannot see app.students under its own role scope (../students/service.ts).

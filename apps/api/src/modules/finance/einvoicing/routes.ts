@@ -29,8 +29,8 @@ import {
 } from "./service";
 
 import type { Database } from "../../../db/client";
+import type { SchoolCredentialKeyring } from "../../../lib/security/school-credentials";
 import type { AppEnv } from "../../../middleware/requestId";
-import type { RecordKeyring } from "@studafy/records";
 import type { Context } from "hono";
 
 const BASE = "/api/finance/einvoicing";
@@ -38,6 +38,9 @@ const SETTINGS = `${BASE}/settings`;
 const TEST = `${BASE}/settings/test-connection`;
 const DOCUMENTS = `${BASE}/documents`;
 const RETRY = `${BASE}/documents/{documentId}/retry`;
+// Wildcards for .use(), held in constants (tests/security/route-guard-wiring.test.ts).
+const EVERYTHING = `${BASE}/*`;
+const ONE_DOCUMENT = `${DOCUMENTS}/*`;
 
 function tenantFrom(c: Context<AppEnv>) {
   const auth = requireAuth(c);
@@ -135,21 +138,21 @@ const retryDef = createRoute({
   ),
 });
 
-export function einvoicingRoutes(database: Database, keyring: RecordKeyring): OpenAPIHono<AppEnv> {
+export function einvoicingRoutes(
+  database: Database,
+  keyring: SchoolCredentialKeyring,
+): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
-  routes.use(`${BASE}/*`, requirePermission(PERMISSIONS.BILLING_READ));
+  routes.use(EVERYTHING, requirePermission(PERMISSIONS.BILLING_READ));
   routes.use(
     SETTINGS,
     onlyMethods(["PUT"], requirePermission(PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS)),
   );
   routes.use(SETTINGS, onlyMethods(["PUT"], auditAction("update", "school_einvoicing_settings")));
   routes.use(TEST, requirePermission(PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS));
-  routes.use(
-    `${DOCUMENTS}/*`,
-    onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)),
-  );
-  routes.use(`${DOCUMENTS}/*`, onlyMethods(["POST"], auditAction("update", "einvoice_documents")));
+  routes.use(ONE_DOCUMENT, onlyMethods(["POST"], requirePermission(PERMISSIONS.BILLING_UPDATE)));
+  routes.use(ONE_DOCUMENT, onlyMethods(["POST"], auditAction("update", "einvoice_documents")));
 
   routes.openapi(getSettingsDef, async (c) => {
     const context = tenantFrom(c);
