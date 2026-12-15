@@ -473,6 +473,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("finance-reports", "page", "/portal/finance/reports", FINANCE_REPORTS),
   entry("expenses", "page", "/portal/finance/expenses", BILLING_READ),
   entry("record-expense", "action", "/portal/finance/expenses/new", BILLING_UPDATE),
+  entry("bank-accounts", "page", "/portal/finance/banking", BILLING_READ),
+  // Reconciling starts from an account's row on the bank accounts page.
+  entry("reconcile-bank", "action", "/portal/finance/banking", BILLING_READ),
+  entry("petty-cash", "page", "/portal/finance/petty-cash", BILLING_READ),
   // Readable by finance; saving is the school admin's, checked by the page.
   entry("tax-settings", "page", "/portal/finance/settings/tax", BILLING_READ),
   // The Student AI line on tuition (000238): finance reads it; switching needs billing:update.

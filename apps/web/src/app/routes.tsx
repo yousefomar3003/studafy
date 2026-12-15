@@ -29,6 +29,8 @@ const ATTENDANCE_OFFICE_CATALOGS: readonly CatalogArea[] = ["attendanceOffice", 
 // use its strings.
 const PLATFORM_CATALOGS: readonly CatalogArea[] = ["platform", "platformLicensing"];
 const FINANCE_CATALOGS: readonly CatalogArea[] = ["finance", "financeReports"];
+// Bank accounts, reconciliation and petty cash add their own strings to the finance ones.
+const BANKING_CATALOGS: readonly CatalogArea[] = [...FINANCE_CATALOGS, "financeBanking"];
 // The school's license pages; the admin and principal dashboards also load it for their license tile.
 const LICENSE_CATALOGS: readonly CatalogArea[] = ["schoolLicense"];
 const ONBOARDING_CATALOGS: readonly CatalogArea[] = ["onboarding"];
@@ -629,6 +631,26 @@ const NewExpensePage = lazyWithCatalogs(
 const ExpenseDetailPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseDetailPage"),
+);
+const BankAccountsPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/BankAccountsPage"),
+);
+const StatementImportPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/StatementImportPage"),
+);
+const ReconciliationPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/ReconciliationPage"),
+);
+const PettyCashPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/petty-cash/PettyCashPage"),
+);
+const PettyCashBoxPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/petty-cash/PettyCashBoxPage"),
 );
 const AccountPage = lazyWithCatalogs(
   ONBOARDING_CATALOGS,
@@ -1747,6 +1769,50 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <ExpenseDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Bank accounts, statement import and reconciliation, gated like their API
+            // (apps/api/src/modules/finance/banking/routes.ts): reading needs `billing:read`;
+            // importing writes Bank Transactions to ERPNext, so its page needs `billing:update`.
+            path: "finance/banking",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <BankAccountsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/banking/:bankAccountId/import",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_UPDATE}>
+                <StatementImportPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/banking/:bankAccountId/reconcile",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <ReconciliationPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Petty cash boxes (apps/api/src/modules/finance/petty-cash/routes.ts).
+            path: "finance/petty-cash",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <PettyCashPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/petty-cash/:boxId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <PettyCashBoxPage />
               </RequirePermission>
             ),
           },

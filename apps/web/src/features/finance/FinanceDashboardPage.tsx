@@ -54,6 +54,8 @@ const FINANCE_LINK_GROUPS = [
     links: [
       { key: "reports", to: "/portal/finance/reports", managementOnly: false },
       { key: "expenses", to: "/portal/finance/expenses", managementOnly: true },
+      { key: "bankAccounts", to: "/portal/finance/banking", managementOnly: true },
+      { key: "pettyCash", to: "/portal/finance/petty-cash", managementOnly: true },
       // What the school earns from Student AI and owes Studafy (aiRevenueShare:read, which every
       // role reaching this page holds).
       { key: "studentAiEarnings", to: "/portal/finance/student-ai", managementOnly: false },
