@@ -3,6 +3,7 @@ import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 import { formatMinorUnits } from "../currency";
+import { einvoiceQrFor } from "../einvoicing/service";
 import {
   instalmentStatusOn,
   invoiceDiscountMinor,
@@ -62,6 +63,7 @@ export async function loadReceipt(
     admissionNumber: details?.admission_number ?? "",
     familyName: details?.family_name ?? null,
     invoiceId: payment.erpnext_invoice_id,
+    einvoiceQr: await einvoiceQrFor(tx, schoolId, payment.erpnext_invoice_id),
     amount: payment.amount,
     currency: payment.currency,
     paymentMode: payment.payment_mode,

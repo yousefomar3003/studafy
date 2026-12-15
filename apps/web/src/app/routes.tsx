@@ -578,6 +578,22 @@ const OpeningBalancesPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/opening-balances/OpeningBalancesPage"),
 );
+const LateFeeSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeeSettingsPage"),
+);
+const LateFeesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeesPage"),
+);
+const EInvoicingSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicingSettingsPage"),
+);
+const EInvoicesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicesPage"),
+);
 const StudentAiEarningsPage = lazyWithCatalogs(
   [...FINANCE_CATALOGS, "schoolLicense"],
   () => import("../features/finance/student-ai/StudentAiEarningsPage"),
@@ -1748,12 +1764,51 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            // Late fees (000300): readable with `billing:read`; the rule needs
+            // `organization:manageSettings` and the exclusions `billing:update`, which the page
+            // checks and the API enforces.
+            path: "finance/settings/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeeSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
             // Opening balances (000288): students' balances from before Studafy and the ledger's
             // opening entry. `billing:read` to see; importing and posting need `billing:update`.
             path: "finance/opening-balances",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <OpeningBalancesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Tonight's late fees and the late fees report; waiving needs `billing:update`.
+            path: "finance/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Government e-invoicing (000301): readable with `billing:read`; saving and the
+            // connection test need `organization:manageSettings`, as the API.
+            path: "finance/settings/einvoicing",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicingSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // E-invoices sent and failed; sending one again needs `billing:update`.
+            path: "finance/einvoices",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicesPage />
               </RequirePermission>
             ),
           },

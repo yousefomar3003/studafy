@@ -26,6 +26,8 @@ export { carryOverRoutes } from "./carry-over/routes";
 export { openingBalanceRoutes } from "./opening-balances/routes";
 export { siblingDiscountRoutes } from "./sibling-discount/routes";
 export { taxSettingsRoutes } from "./tax-settings/routes";
+export { lateFeeRoutes } from "./late-fees/routes";
+export { einvoicingRoutes } from "./einvoicing/routes";
 export { studentAiFinanceRoutes } from "./student-ai/routes";
 export {
   listStudentAiOptIns,

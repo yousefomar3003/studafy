@@ -250,6 +250,27 @@ def ensure_invoice_idempotency_field():
     print("Sales Invoice idempotency field created")
 
 
+def ensure_late_fee_category():
+    """The `Late fee` Fee Category (and, through education's after_insert, its Item).
+
+    apps/workers' nightly late-fee run bills every late fee as one line of this item, on a separate
+    Sales Invoice "Late fee / غرامة تأخير" (apps/workers/src/queues/billing/late-fees.ts). The run
+    also creates it on first use; doing it here means the item exists, and can be priced or mapped
+    to an income account, before a school turns late fees on. Idempotent.
+    """
+    if frappe.db.exists("Fee Category", "Late fee"):
+        return
+    frappe.get_doc(
+        {
+            "doctype": "Fee Category",
+            "category_name": "Late fee",
+            "description": "Late fee / غرامة تأخير",
+        }
+    ).insert(ignore_permissions=True)
+    frappe.db.commit()
+    print("Late fee category created")
+
+
 DEMO_FAMILIES = (
     # (customer, student name, invoice amount, days ago issued, days until due, amount paid)
     #
@@ -567,6 +588,7 @@ def main(argv=None):
             set_integration_key(api_key, api_secret)
             ensure_scholarship_award_doctype()
             ensure_invoice_idempotency_field()
+            ensure_late_fee_category()
             ensure_bank_mode_accounts(company)
             ensure_payroll_accounts(company)
             ensure_banking_ledgers(company)

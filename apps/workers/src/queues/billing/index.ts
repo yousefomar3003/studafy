@@ -37,6 +37,15 @@ export {
   FINANCE_RECONCILIATION_CRON_PATTERN,
 } from "./finance-reconciliation-scheduler";
 export { runFinanceReconciliation } from "./finance-reconciliation";
+export {
+  scheduleLateFeeAndEInvoiceJobs,
+  LATE_FEES_CRON_PATTERN,
+  EINVOICE_SUBMISSIONS_CRON_PATTERN,
+} from "./late-fees-scheduler";
+export { runLateFees } from "./late-fees";
+export type { LateFeeRunResult } from "./late-fees";
+export { runEInvoiceSubmissions } from "./einvoicing";
+export type { EInvoiceRunResult } from "./einvoicing";
 export type { FinanceReconciliationResult } from "./finance-reconciliation";
 export {
   scheduleStorageQuotaReconciliationJob,

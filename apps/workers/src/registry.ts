@@ -614,6 +614,8 @@ export const QUEUE_REGISTRY: QueueDefinition[] = [
           bucket: workerEnv.S3_APP_FILES_BUCKET,
         },
         db(),
+        // Opens the schools' sealed e-invoicing credentials (000301).
+        resolveRecordKeyring(workerEnv),
       ),
     // Terminal failures of `process-billing-event` park the app.billing_events row itself (ST-132).
     // The row already holds the verbatim provider payload, the reason and the attempt count, so it

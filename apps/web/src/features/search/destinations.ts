@@ -499,6 +499,12 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("financial-hold", "page", "/portal/finance/settings/financial-hold", BILLING_READ),
   // Opening balances (000288): importing and posting need billing:update; the page checks.
   entry("opening-balances", "page", "/portal/finance/opening-balances", BILLING_READ),
+  // Late fees (000300): the rule is the school admin's, exclusions finance's; both checked by the page.
+  entry("late-fee-settings", "page", "/portal/finance/settings/late-fees", BILLING_READ),
+  entry("late-fees", "page", "/portal/finance/late-fees", BILLING_READ),
+  // Government e-invoicing (000301): saving is the school admin's, checked by the page.
+  entry("einvoicing-settings", "page", "/portal/finance/settings/einvoicing", BILLING_READ),
+  entry("einvoices", "page", "/portal/finance/einvoices", BILLING_READ),
   // The Student AI line on tuition (000238): finance reads it; switching needs billing:update.
   entry("student-ai-billing", "page", "/portal/finance/settings/student-ai", BILLING_READ),
   // The school's Student AI earnings and revenue share (aiRevenueShare:read, phase 6).

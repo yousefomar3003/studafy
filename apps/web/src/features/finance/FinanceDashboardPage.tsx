@@ -70,6 +70,10 @@ const FINANCE_LINK_GROUPS = [
         managementOnly: false,
         permission: PERMISSIONS.PAYROLL_MANAGE,
       },
+      // Tonight's late fees and the late fees charged (waiving is billing:update).
+      { key: "lateFees", to: "/portal/finance/late-fees", managementOnly: false },
+      // Government e-invoices, failed ones first.
+      { key: "einvoices", to: "/portal/finance/einvoices", managementOnly: false },
     ],
   },
   {
@@ -85,6 +89,9 @@ const FINANCE_LINK_GROUPS = [
         to: "/portal/finance/settings/financial-hold",
         managementOnly: false,
       },
+      // Late fees and e-invoicing are the school admin's to set, like VAT.
+      { key: "lateFeeSettings", to: "/portal/finance/settings/late-fees", managementOnly: false },
+      { key: "einvoicing", to: "/portal/finance/settings/einvoicing", managementOnly: false },
     ],
   },
 ] as const;

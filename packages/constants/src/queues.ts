@@ -126,6 +126,14 @@ export const JOB_NAMES = {
   // installment_cache against ERPNext (POST /api/finance/reconciliation/run, X-Api-Key) -- the API owns
   // the per-school ERPNext clients, so the worker only triggers it. Carries no payload.
   RUN_FINANCE_RECONCILIATION: "run-finance-reconciliation",
+  // Daily late fees (000300). Scheduled job: for every school with late fees on, raises a separate
+  // ERPNext invoice for each overdue invoice or instalment past its grace days, once per item and
+  // period (the idempotency key), so running it twice never charges twice. Carries no payload.
+  RUN_LATE_FEES: "run-late-fees",
+  // Government e-invoicing (000301). Scheduled every 5 minutes: queues the invoices and credit notes
+  // of schools with e-invoicing on, then builds, checks and submits those due (new ones, and
+  // retries with backoff). Carries no payload.
+  RUN_EINVOICE_SUBMISSIONS: "run-einvoice-submissions",
   // School license lifecycle (session 3 of docs/billing/feature-licensing.md). Scheduled hourly:
   // expires licenses past their end date, expires quotes past their valid-until date, and marks
   // invoices overdue. Never suspends: suspension is the super admin's decision. Carries no payload.

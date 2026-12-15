@@ -115,6 +115,7 @@ import { externalExamRoutes } from "./modules/external-exams";
 import { createFeatureService, featureRoutes, provideFeatures } from "./modules/features";
 import {
   EnvCredentialResolver,
+  einvoicingRoutes,
   expenseRoutes,
   payrollRoutes,
   bankingRoutes,
@@ -131,6 +132,7 @@ import {
   carryOverRoutes,
   openingBalanceRoutes,
   installmentRoutes,
+  lateFeeRoutes,
   onlineFeePaymentRoutes,
   paymentRoutes,
   receiptRoutes,
@@ -781,6 +783,9 @@ export function createApp({
     // The financial hold (000289) and the year-end carry-over (000290) read Studafy's own tables.
     app.route("/", financialHoldRoutes(database));
     app.route("/", carryOverRoutes(database));
+    // Government e-invoicing (000301): settings (credentials sealed with `recordKeyring`), the
+    // documents and their retry. The worker sends them; nothing here calls ERPNext.
+    app.route("/", einvoicingRoutes(database, recordKeyring));
   }
 
   if (database && erpnextFactory) {
@@ -809,6 +814,9 @@ export function createApp({
     // provider webhook below and recorded in ERPNext through the payment forwarder above.
     app.route("/", onlineFeePaymentRoutes(database, paymentProviders));
     app.route("/", refundRoutes(database, erpnextFactory));
+    // Late fees (000300): the rule, the preview of tonight's run, the report and waivers (an
+    // ERPNext credit note). The nightly job that charges them is in apps/workers.
+    app.route("/", lateFeeRoutes(database, erpnextFactory));
     app.route("/", installmentRoutes(database));
     app.route("/", reconciliationRoutes(database, erpnextFactory, logger));
   }
