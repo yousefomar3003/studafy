@@ -234,6 +234,14 @@ export default function PromotionPage() {
             {summary.failed.length > 0 ? (
               <li>{t("principal.promotion.done.failedCount", { count: summary.failed.length })}</li>
             ) : null}
+            {summary.failed.some((outcome) => outcome.error === "financial_hold") ? (
+              <li>
+                {t("principal.promotion.done.financialHold", {
+                  count: summary.failed.filter((outcome) => outcome.error === "financial_hold")
+                    .length,
+                })}
+              </li>
+            ) : null}
           </ul>
         </section>
       ) : null}
@@ -395,6 +403,11 @@ export default function PromotionPage() {
                           </Table.Cell>
                           <Table.Cell>
                             {t(`principal.promotion.reason.${student.reason}`)}
+                            {student.financial_hold && !student.done ? (
+                              <span className="promotion__hold">
+                                {t("principal.promotion.financialHold")}
+                              </span>
+                            ) : null}
                           </Table.Cell>
                         </Table.Row>
                       );

@@ -8,6 +8,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { LinkedListsPanel } from "../../custom-lists/LinkedListsPanel";
+import { FinancialHoldTag } from "../../finance/financial-hold/FinancialHoldBadge";
+import { useStudentHolds } from "../../finance/financial-hold/queries";
 import { calendarDay } from "../../records/fields";
 import { RecordsPanel } from "../../records/RecordsPanel";
 
@@ -564,6 +566,8 @@ export default function StudentProfilePage() {
     queryFn: () => fetchStudent(studentId!),
     enabled: Boolean(studentId),
   });
+  // The school's financial hold (000289), for whoever may read the student's billing.
+  const holds = useStudentHolds(studentId ? [studentId] : [], canViewAdmissionData);
 
   if (!studentId) {
     return <p role="alert">{t("adminPeople.students.profile.noStudent")}</p>;
@@ -582,6 +586,14 @@ export default function StudentProfilePage() {
   return (
     <>
       <h1>{fullName(student) || t("adminPeople.students.profile.studentFallback")}</h1>
+      {holds.data?.holds.get(student.id)?.over_threshold ? (
+        <p>
+          <FinancialHoldTag hold={holds.data.holds.get(student.id)} />{" "}
+          <Link to={`/portal/finance/students/${student.id}`}>
+            {t("finance.financialHold.openFinance")}
+          </Link>
+        </p>
+      ) : null}
 
       <Tabs defaultValue={initialTab}>
         <Tabs.List>
