@@ -55,11 +55,12 @@ type Stage =
 /** Lines listed in the dialog before collapsing into "and N more" (the full list is downloadable). */
 const VISIBLE_ISSUES = 8;
 
-/** A CSV as text, or an Excel workbook's first sheet converted to CSV in the browser (the reader
- * is loaded only when a workbook is picked). */
+/** The files the picker offers and a drop accepts: CSV or an Excel workbook. */
 const IMPORT_ACCEPT =
   ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+/** A CSV as text, or an Excel workbook's first sheet converted to CSV in the browser (the reader
+ * is loaded only when a workbook is picked). */
 async function readAsCsv(file: File): Promise<string> {
   const { isXlsxFile, xlsxToCsv } = await import("../lib/xlsx");
   if (!isXlsxFile(file)) return file.text();
