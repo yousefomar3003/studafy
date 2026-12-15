@@ -3,11 +3,14 @@ import { Tabs } from "@studafy/ui";
 import { useTranslation } from "../../../lib/i18n";
 
 import ArAgingReportPanel from "./ArAgingReportPanel";
+import BudgetVsActualReportPanel from "./BudgetVsActualReportPanel";
 import CollectionsByMethodReportPanel from "./CollectionsByMethodReportPanel";
 import CollectionsVsDueReportPanel from "./CollectionsVsDueReportPanel";
 import FamilyStatementReportPanel from "./FamilyStatementReportPanel";
+import FinancialStatementPanel from "./FinancialStatementPanel";
 import GeneralLedgerReportPanel from "./GeneralLedgerReportPanel";
 import OutstandingByClassReportPanel from "./OutstandingByClassReportPanel";
+import { STATEMENT_KINDS } from "./statements";
 
 import "./reports.css";
 
@@ -16,7 +19,8 @@ import "./reports.css";
  * the report endpoints themselves require (see `apps/api/src/modules/finance/reports/routes.ts`).
  * One tab per ERPNext-backed report the gateway serves (see
  * `docs/modules/finance-reports-definitions.md`): aging, collections vs due, general ledger, and
- * family statement; plus two read from Studafy's own records: collections by method and what is
+ * family statement; the financial statements (trial balance, income statement, balance sheet, cash
+ * flow) and budget vs actual; plus two read from Studafy's own records: collections by method and what is
  * outstanding per grade and section. `joinvoice_export` is deliberately not here — it's a per-invoice compliance
  * artifact with its own flow, not a report a finance user browses.
  *
@@ -49,6 +53,12 @@ export default function ReportsCenterPage() {
           <Tabs.Tab value="family_statement">
             {t("financeReports.reports.center.tabs.familyStatement")}
           </Tabs.Tab>
+          {STATEMENT_KINDS.map((kind) => (
+            <Tabs.Tab key={kind} value={kind}>
+              {t(`financeReports.statements.tabs.${kind}`)}
+            </Tabs.Tab>
+          ))}
+          <Tabs.Tab value="budget_vs_actual">{t("financeReports.budgets.report.tab")}</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="ar_aging">
@@ -68,6 +78,14 @@ export default function ReportsCenterPage() {
         </Tabs.Panel>
         <Tabs.Panel value="family_statement">
           <FamilyStatementReportPanel />
+        </Tabs.Panel>
+        {STATEMENT_KINDS.map((kind) => (
+          <Tabs.Panel key={kind} value={kind}>
+            <FinancialStatementPanel kind={kind} />
+          </Tabs.Panel>
+        ))}
+        <Tabs.Panel value="budget_vs_actual">
+          <BudgetVsActualReportPanel />
         </Tabs.Panel>
       </Tabs>
     </>

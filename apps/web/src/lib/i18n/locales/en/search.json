@@ -690,6 +690,11 @@
       "where": "Finance › Expenses › New",
       "keywords": "record expense, new expense, add expense, purchase, receipt, spending, petty cash, supplier bill"
     },
+    "budgets": {
+      "title": "Budgets",
+      "where": "Finance › Budgets",
+      "keywords": "budget, budgets, budget vs actual, spending limit, expense budget, variance, monthly budget, financial statements"
+    },
     "invoice-batches": {
       "title": "Invoice batch history",
       "where": "Finance › Invoices › Batches",
