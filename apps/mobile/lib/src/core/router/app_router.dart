@@ -15,6 +15,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/notifications/presentation/notification_destination_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/parent/presentation/fees_screens.dart';
 import '../../features/parent/presentation/parent_communication_screen.dart';
 import '../../features/parent/presentation/student_ai_opt_in_screen.dart';
 import '../../features/student/presentation/assignment_detail_screen.dart';
@@ -137,6 +138,18 @@ GoRouter createAppRouter({required AppConfig appConfig, Listenable? refreshListe
       GoRoute(
         path: RoutePaths.parentStudentAi,
         builder: (context, state) => const StudentAiOptInScreen(),
+      ),
+
+      // The family's fees, and one child's. Deep-linked from the fee notifications (invoice
+      // issued, payment received, reminder, statement).
+      GoRoute(
+        path: RoutePaths.parentFees,
+        builder: (context, state) => const FamilyFeesScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.parentChildFees,
+        builder: (context, state) =>
+            ChildFeesScreen(studentId: state.pathParameters['studentId']!),
       ),
 
       // The notification inbox, for every role (the app bar's bell).
