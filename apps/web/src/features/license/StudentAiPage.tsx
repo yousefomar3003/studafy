@@ -4,6 +4,7 @@ import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studaf
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { FileDropZone } from "../../components/FileDropZone";
 import { usePermissions } from "../../lib/auth";
 import { parseCsv } from "../../lib/csv";
 import { useFormatters, useTranslation } from "../../lib/i18n";
@@ -51,6 +52,9 @@ const FILTERS: readonly AiOptInStudentFilter[] = [
 
 /** The API takes up to this many admission numbers in one request. */
 export const MAX_CSV_ADMISSION_NUMBERS = 2000;
+
+/** The files the admission-number import's picker offers and a drop accepts. */
+const ADMISSION_NUMBERS_ACCEPT = ".csv,text/csv,.xlsx";
 
 /** A header naming the school's admission number ("Admission number", "Adm. no", "رقم القيد"). */
 const ADMISSION_HEADER = /admission|^adm\b|adm\.?\s*no|رقم\s*القيد|القيد/i;
@@ -766,45 +770,51 @@ function StudentsSection({
       </div>
 
       {canManage ? (
-        <div
-          className="license-toolbar"
-          role="group"
-          aria-label={t("schoolLicense.studentAi.students.bulk")}
+        <FileDropZone
+          accept={ADMISSION_NUMBERS_ACCEPT}
+          disabled={!windowOpen}
+          onFile={(file) => void readCsv(file)}
         >
-          <div className="license-toolbar__actions">
-            <Button
-              variant="primary"
-              disabled={picked.length === 0}
-              onClick={() => setRecording({ kind: "students", rows: picked })}
-            >
-              {t("schoolLicense.studentAi.record.selected", { count: picked.length })}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!windowOpen}
-              onClick={() => fileInput.current?.click()}
-            >
-              {t("schoolLicense.studentAi.csv.import")}
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              accept=".csv,text/csv,.xlsx"
-              aria-label={t("schoolLicense.studentAi.csv.fileLabel")}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void readCsv(file);
-              }}
-            />
+          <div
+            className="license-toolbar"
+            role="group"
+            aria-label={t("schoolLicense.studentAi.students.bulk")}
+          >
+            <div className="license-toolbar__actions">
+              <Button
+                variant="primary"
+                disabled={picked.length === 0}
+                onClick={() => setRecording({ kind: "students", rows: picked })}
+              >
+                {t("schoolLicense.studentAi.record.selected", { count: picked.length })}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!windowOpen}
+                onClick={() => fileInput.current?.click()}
+              >
+                {t("schoolLicense.studentAi.csv.import")}
+              </Button>
+              <input
+                ref={fileInput}
+                type="file"
+                hidden
+                accept={ADMISSION_NUMBERS_ACCEPT}
+                aria-label={t("schoolLicense.studentAi.csv.fileLabel")}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void readCsv(file);
+                }}
+              />
+            </div>
+            <p className="license-muted">
+              {windowOpen
+                ? t("schoolLicense.studentAi.csv.help")
+                : t("schoolLicense.studentAi.record.needsWindow")}
+            </p>
           </div>
-          <p className="license-muted">
-            {windowOpen
-              ? t("schoolLicense.studentAi.csv.help")
-              : t("schoolLicense.studentAi.record.needsWindow")}
-          </p>
-        </div>
+        </FileDropZone>
       ) : null}
 
       {report ? (

@@ -11,6 +11,7 @@ import {
 } from "../lib/data-transfer";
 import { useTranslation } from "../lib/i18n";
 
+import { FileDropZone } from "./FileDropZone";
 import { KeepColumnPanel } from "./KeepColumnPanel";
 
 import "./data-transfer.css";
@@ -53,6 +54,10 @@ type Stage =
 
 /** Lines listed in the dialog before collapsing into "and N more" (the full list is downloadable). */
 const VISIBLE_ISSUES = 8;
+
+/** The files the picker offers and a drop accepts: CSV or an Excel workbook. */
+const IMPORT_ACCEPT =
+  ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** A CSV as text, or an Excel workbook's first sheet converted to CSV in the browser (the reader
  * is loaded only when a workbook is picked). */
@@ -239,19 +244,21 @@ export function ImportCsvButton<TRecord>({
               <Button variant="secondary" onClick={() => void downloadTemplate()}>
                 {t("dataTransfer.import.downloadTemplate")}
               </Button>
-              <label className="data-transfer__file-label" htmlFor={inputId}>
-                {t("dataTransfer.import.chooseFile")}
-              </label>
-              <input
-                ref={inputRef}
-                id={inputId}
-                type="file"
-                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void handleFile(file);
-                }}
-              />
+              <FileDropZone accept={IMPORT_ACCEPT} onFile={(file) => void handleFile(file)}>
+                <label className="data-transfer__file-label" htmlFor={inputId}>
+                  {t("dataTransfer.import.chooseFile")}
+                </label>
+                <input
+                  ref={inputRef}
+                  id={inputId}
+                  type="file"
+                  accept={IMPORT_ACCEPT}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void handleFile(file);
+                  }}
+                />
+              </FileDropZone>
             </div>
           </>
         );

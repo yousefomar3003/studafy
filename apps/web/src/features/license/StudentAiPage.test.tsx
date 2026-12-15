@@ -565,6 +565,25 @@ describe("StudentAiPage", () => {
     expect(within(missing).getByText("A-999")).toBeTruthy();
   });
 
+  test("takes the admission-number CSV dropped onto the toolbar too", async () => {
+    await renderPage();
+    await (await table()).findByText("Noor Aziz");
+    const zone = screen
+      .getByLabelText("CSV file of admission numbers")
+      .closest(".file-drop-zone") as HTMLElement;
+    const csv = new File(["Admission number\nA-004\n"], "dropped.csv", { type: "text/csv" });
+    fireEvent.drop(zone, { dataTransfer: { files: [csv], types: ["Files"] } });
+
+    const dialog = within(
+      await screen.findByRole("dialog", {
+        name: "Record Student AI for 1 student on the parent's behalf",
+      }),
+    );
+    expect(dialog.getByTestId("csv-summary").textContent).toBe(
+      "1 admission number found in dropped.csv.",
+    );
+  });
+
   test("only a student who left can have their seat transferred or released", async () => {
     await renderPage();
     const sara = await rowOf("Sara Ali");

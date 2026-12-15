@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { FileDropZone } from "../../../../components/FileDropZone";
 import { downloadBlob } from "../../../../lib/csv";
 import { useTranslation } from "../../../../lib/i18n";
 import { fetchAcademicYears } from "../../timetable/queries";
@@ -23,6 +24,8 @@ import "../../students/students.css";
 import "./structure-import.css";
 
 const YEARS_KEY = ["structure-import", "academic-years"] as const;
+
+const XLSX_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function apiErrorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? (error.detail ?? error.title) : fallback;
@@ -98,10 +101,13 @@ export default function StructureImportPage() {
     }
   }
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const picked = event.target.files?.[0];
     event.target.value = "";
-    if (!picked) return;
+    if (picked) void handleFile(picked);
+  }
+
+  async function handleFile(picked: File) {
     setBanner(null);
     let sheets: Partial<Record<StructureSheet, string>>;
     try {
@@ -185,18 +191,24 @@ export default function StructureImportPage() {
                 />
               </div>
             ) : null}
-            <div className="students-import__upload">
-              <label className="sf-field__label" htmlFor="structure-file">
-                {t("adminPeople.structureImport.upload.fileLabel")}
-              </label>
-              <input
-                id="structure-file"
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={(event) => void handleFileChange(event)}
-                disabled={busy !== null}
-              />
-            </div>
+            <FileDropZone
+              accept={XLSX_ACCEPT}
+              onFile={(file) => void handleFile(file)}
+              disabled={busy !== null}
+            >
+              <div className="students-import__upload">
+                <label className="sf-field__label" htmlFor="structure-file">
+                  {t("adminPeople.structureImport.upload.fileLabel")}
+                </label>
+                <input
+                  id="structure-file"
+                  type="file"
+                  accept={XLSX_ACCEPT}
+                  onChange={handleFileChange}
+                  disabled={busy !== null}
+                />
+              </div>
+            </FileDropZone>
             {busy === "upload" ? (
               <p aria-live="polite">{t("adminPeople.structureImport.upload.reading")}</p>
             ) : null}
