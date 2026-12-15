@@ -250,6 +250,27 @@ def ensure_invoice_idempotency_field():
     print("Sales Invoice idempotency field created")
 
 
+def ensure_late_fee_category():
+    """The `Late fee` Fee Category (and, through education's after_insert, its Item).
+
+    apps/workers' nightly late-fee run bills every late fee as one line of this item, on a separate
+    Sales Invoice "Late fee / غرامة تأخير" (apps/workers/src/queues/billing/late-fees.ts). The run
+    also creates it on first use; doing it here means the item exists, and can be priced or mapped
+    to an income account, before a school turns late fees on. Idempotent.
+    """
+    if frappe.db.exists("Fee Category", "Late fee"):
+        return
+    frappe.get_doc(
+        {
+            "doctype": "Fee Category",
+            "category_name": "Late fee",
+            "description": "Late fee / غرامة تأخير",
+        }
+    ).insert(ignore_permissions=True)
+    frappe.db.commit()
+    print("Late fee category created")
+
+
 DEMO_FAMILIES = (
     # (customer, student name, invoice amount, days ago issued, days until due, amount paid)
     #
@@ -380,6 +401,156 @@ def ensure_bank_mode_accounts(company):
     frappe.db.commit()
 
 
+# The accounts a Studafy payroll run posts to (apps/api/src/modules/finance/payroll/ledger.ts,
+# PAYROLL_ACCOUNT_NAMES: keep the names in step). (account name, root type, parent groups to try in
+# order). None gets an account type: a Payable or Receivable account would need a party (an ERPNext
+# Employee) on every journal line, and Studafy keeps staff in Studafy, not in ERPNext (no HRMS app).
+PAYROLL_ACCOUNTS = (
+    ("Salaries and Wages", "Expense", ("Indirect Expenses", "Expenses")),
+    ("Employer Social Security", "Expense", ("Indirect Expenses", "Expenses")),
+    ("Payroll Payable", "Liability", ("Accounts Payable", "Current Liabilities")),
+    ("Social Security Payable", "Liability", ("Duties and Taxes", "Current Liabilities")),
+    ("Payroll Deductions Payable", "Liability", ("Accounts Payable", "Current Liabilities")),
+    ("Staff Salary Advances", "Asset", ("Loans and Advances (Assets)", "Current Assets")),
+)
+
+
+def ensure_payroll_accounts(company):
+    """The ledger accounts payroll journals post to, each created under the first of its parent groups
+    the company has. An account that already exists (the standard chart has a Payroll Payable) is
+    left exactly as it is. Idempotent."""
+    currency = frappe.db.get_value("Company", company, "default_currency")
+    for account_name, root_type, parents in PAYROLL_ACCOUNTS:
+        if frappe.db.exists(
+            "Account", {"company": company, "account_name": account_name, "is_group": 0}
+        ):
+            continue
+        parent = None
+        for group in parents:
+            parent = frappe.db.get_value(
+                "Account",
+                {"company": company, "account_name": group, "is_group": 1, "root_type": root_type},
+                "name",
+            )
+            if parent:
+                break
+        if not parent:
+            print(f"no {root_type} group for {account_name} in {company}; left for an accountant")
+            continue
+        name = frappe.get_doc(
+            {
+                "doctype": "Account",
+                "account_name": account_name,
+                "parent_account": parent,
+                "company": company,
+                "root_type": root_type,
+                "account_currency": currency,
+                "is_group": 0,
+            }
+        ).insert(ignore_permissions=True).name
+        print(f"payroll account created: {name}")
+    frappe.db.commit()
+
+
+# Ledgers the bank reconciliation and petty cash screens post to (apps/api/src/modules/finance/
+# banking and petty-cash): a bank charge or interest line on a statement that no payment explains,
+# and the difference a petty cash count finds. A new site's chart of accounts has none of them, and
+# schools never log in to ERPNext to add them. apps/api looks each up by account_name and creates a
+# missing one itself, so this only saves the first use a round trip; keep the names in step.
+BANKING_LEDGERS = (
+    # (account_name, root_type, parent group account_name)
+    ("Bank Charges", "Expense", "Indirect Expenses"),
+    ("Interest Income", "Income", "Indirect Income"),
+    ("Cash Over and Short", "Expense", "Indirect Expenses"),
+)
+
+
+def ensure_banking_ledgers(company):
+    """Create the Bank Charges, Interest Income and Cash Over and Short ledgers under the company's
+    indirect expense and income groups. Never touches a ledger that already exists."""
+    for account_name, root_type, group_name in BANKING_LEDGERS:
+        if frappe.db.exists("Account", {"company": company, "account_name": account_name}):
+            continue
+        parent = frappe.db.get_value(
+            "Account",
+            {"company": company, "account_name": group_name, "is_group": 1, "root_type": root_type},
+            "name",
+        ) or frappe.db.get_value(
+            "Account", {"company": company, "root_type": root_type, "is_group": 1}, "name"
+        )
+        if not parent:
+            print(f"no {root_type} group in {company}; {account_name} left unset")
+            continue
+        name = frappe.get_doc(
+            {
+                "doctype": "Account",
+                "account_name": account_name,
+                "parent_account": parent,
+                "company": company,
+                "root_type": root_type,
+                "account_currency": frappe.db.get_value("Company", company, "default_currency"),
+                "is_group": 0,
+            }
+        ).insert(ignore_permissions=True).name
+        print(f"ledger created: {name}")
+    frappe.db.commit()
+
+
+# The Fee Category (and so the Item) every opening balance invoice bills under
+# (apps/workers/src/queues/billing/opening-balance.ts OPENING_BALANCE_FEE_CATEGORY).
+OPENING_BALANCE_FEE_CATEGORY = "Opening Balance"
+
+
+def ensure_opening_balance_setup(company):
+    """What opening balances need (apps/workers opening-balance.ts): a Temporary account to credit
+    opening invoices to, and the "Opening Balance" fee category they bill under.
+
+    ERPNext's standard charts already hold "Temporary Opening" (account_type Temporary) under
+    "Temporary Accounts"; a company without one gets it. The fee category's Item is created by
+    education's Fee Category.after_insert. Never changes an account or category already there.
+    Idempotent.
+    """
+    if not frappe.db.exists(
+        "Account", {"company": company, "account_type": "Temporary", "is_group": 0, "disabled": 0}
+    ):
+        parent = frappe.db.get_value(
+            "Account",
+            {"company": company, "account_name": "Temporary Accounts", "is_group": 1},
+            "name",
+        ) or frappe.db.get_value(
+            "Account",
+            {"company": company, "root_type": "Asset", "is_group": 1, "parent_account": ["in", ("", None)]},
+            "name",
+        )
+        if not parent:
+            print(f"no asset account group in {company}; opening balances cannot be posted")
+        else:
+            account = frappe.get_doc(
+                {
+                    "doctype": "Account",
+                    "account_name": "Temporary Opening",
+                    "parent_account": parent,
+                    "company": company,
+                    "account_type": "Temporary",
+                    "account_currency": frappe.db.get_value("Company", company, "default_currency"),
+                    "is_group": 0,
+                }
+            ).insert(ignore_permissions=True)
+            print(f"temporary opening account created: {account.name}")
+    if frappe.db.exists("DocType", "Fee Category") and not frappe.db.exists(
+        "Fee Category", OPENING_BALANCE_FEE_CATEGORY
+    ):
+        frappe.get_doc(
+            {
+                "doctype": "Fee Category",
+                "category_name": OPENING_BALANCE_FEE_CATEGORY,
+                "description": "What a family owed before the school moved to Studafy",
+            }
+        ).insert(ignore_permissions=True)
+        print(f"fee category created: {OPENING_BALANCE_FEE_CATEGORY}")
+    frappe.db.commit()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m erpnext_seed.provision")
     parser.add_argument("site", help="the site hostname, e.g. <slug>.erpnext.studafy.com")
@@ -417,7 +588,11 @@ def main(argv=None):
             set_integration_key(api_key, api_secret)
             ensure_scholarship_award_doctype()
             ensure_invoice_idempotency_field()
+            ensure_late_fee_category()
             ensure_bank_mode_accounts(company)
+            ensure_payroll_accounts(company)
+            ensure_banking_ledgers(company)
+            ensure_opening_balance_setup(company)
             install_webhooks(args.school_id, args.api_url, webhook_secret)
             print(f"STUDAFY_COMPANY={company}")
         elif args.step == "fixtures":

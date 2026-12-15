@@ -49,7 +49,7 @@ export function MoneyLines({
   field,
 }: {
   balances: readonly FamilyBalance[];
-  field: "billed" | "outstanding" | "overdue";
+  field: "billed" | "outstanding" | "overdue" | "previous_years_outstanding";
 }) {
   const lines = balances.filter((balance) => balance[`${field}_minor`] > 0);
   if (lines.length === 0) return <>—</>;
@@ -67,7 +67,7 @@ export function MoneyLines({
 /** The same lines as text, for places that take a string: "2130.000 JOD + 50.00 AED", or "—". */
 export function moneyText(
   balances: readonly FamilyBalance[],
-  field: "billed" | "outstanding" | "overdue",
+  field: "billed" | "outstanding" | "overdue" | "previous_years_outstanding",
 ): string {
   const lines = balances.filter((balance) => balance[`${field}_minor`] > 0);
   if (lines.length === 0) return "—";

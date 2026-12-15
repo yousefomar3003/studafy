@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/app_lock.dart';
@@ -10,6 +11,7 @@ import '../../../core/auth/auth_providers.dart';
 import '../../../core/auth/saved_account.dart';
 import '../../../core/di/app_providers.dart';
 import '../../../core/localization/app_locales.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../design/tokens/app_radius_tokens.dart';
 import '../../../design/tokens/app_spacing_tokens.dart';
 import '../../account/application/account_settings_providers.dart';
@@ -43,8 +45,9 @@ import '../../../design/layout/bottom_inset_padding.dart';
 /// 30 days later. See
 /// `apps/mobile/store/review-checklist.md` §1.
 ///
-/// Members of staff also get "My staff record" ([OwnStaffRecordScreen]) and "Lists"
-/// ([CustomListsScreen]), the school's custom lists they may read.
+/// Members of staff also get "My staff record" ([OwnStaffRecordScreen]), "My payslips"
+/// ([RoutePaths.myPayslips]) and "Lists" ([CustomListsScreen]), the school's custom lists they may
+/// read.
 ///
 /// "Switch account" ([showAccountSwitcher]) moves between the accounts signed in on this phone, for
 /// example a parent's accounts at two schools, or a student handing the family phone to a parent or
@@ -165,6 +168,16 @@ class ProfileTabScreen extends ConsumerWidget {
                             builder: (_) => const OwnStaffRecordScreen(),
                           ),
                         ),
+                      ),
+                      // Their own payslips, once finance approves a month. Teachers have no web
+                      // app, so this is where they read their pay.
+                      const Divider(height: 1, indent: 68),
+                      _SettingsRow(
+                        key: const Key('profilePayslips'),
+                        icon: Icons.receipt_long_outlined,
+                        titleKey: 'account.payslips.title',
+                        trailing: Icons.chevron_right,
+                        onTap: () => context.push(RoutePaths.myPayslips),
                       ),
                     ],
                     // The school's custom lists this member of staff may read (bus routes, lockers).

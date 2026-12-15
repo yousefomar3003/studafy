@@ -10,13 +10,17 @@ import { runAiRevenueShareStatements } from "./ai-revenue-share-statements";
 import { retryBillingEvent } from "./billing-event.service";
 import { runCostReport } from "./cost-report";
 import { runDunningSweep } from "./dunning-sweep";
+import { runEInvoiceSubmissions } from "./einvoicing";
 import { runFinanceReconciliation } from "./finance-reconciliation";
 import { generateInvoice, generateBatchInvoices } from "./invoice.service";
+import { runLateFees } from "./late-fees";
 import { runLicenseLifecycle } from "./license-lifecycle";
 import { runLicenseReminders } from "./license-reminders";
+import { processOpeningBalanceImport } from "./opening-balance";
 import {
   generateInvoiceSchema,
   generateBatchInvoicesSchema,
+  generateOpeningBalanceInvoicesSchema,
   processBillingEventSchema,
 } from "./schemas";
 import { runSeatReconciliation } from "./seat-reconciliation";
@@ -35,8 +39,10 @@ import type {
   BillingJobData,
   GenerateInvoiceJobData,
   GenerateBatchInvoicesJobData,
+  GenerateOpeningBalanceInvoicesJobData,
 } from "./schemas";
 import type { DatabaseSource } from "../../db/pool";
+import type { RecordKeyring } from "@studafy/records";
 import type { Job } from "bullmq";
 import type { Sql } from "postgres";
 
@@ -59,8 +65,36 @@ export async function processBillingJob(
   databaseUrl: string,
   storageOptions?: StorageReconciliationOptions,
   sql?: Sql,
+  recordKeyring?: RecordKeyring,
 ): Promise<unknown> {
   const database: DatabaseSource = sql ?? databaseUrl;
+
+  // Daily late fees (000300) and the e-invoicing submissions (000301). No payload; each runs over
+  // every school with the feature on, one tenant transaction per school (or per document).
+  if (job.name === JOB_NAMES.RUN_LATE_FEES) {
+    const lease = leaseDatabase(database);
+    try {
+      return await runLateFees(
+        lease.sql,
+        { baseUrl: process.env.ERPNEXT_API_URL, apiKey: process.env.ERPNEXT_API_KEY },
+        workerLogger,
+      );
+    } finally {
+      await lease.release();
+    }
+  }
+  if (job.name === JOB_NAMES.RUN_EINVOICE_SUBMISSIONS) {
+    if (!recordKeyring) throw new Error("The records keyring is required to send e-invoices");
+    const lease = leaseDatabase(database);
+    try {
+      return await runEInvoiceSubmissions(lease.sql, workerLogger, {
+        erpnext: { baseUrl: process.env.ERPNEXT_API_URL, apiKey: process.env.ERPNEXT_API_KEY },
+        keyring: recordKeyring,
+      });
+    } finally {
+      await lease.release();
+    }
+  }
 
   if (job.name === JOB_NAMES.GENERATE_INVOICE) {
     const parsed = generateInvoiceSchema.safeParse(job.data);
@@ -76,6 +110,14 @@ export async function processBillingJob(
       return { processed: false, reason: "invalid job data", errors: parsed.error.issues };
     }
     return processBatchInvoices(parsed.data, databaseUrl, job);
+  }
+
+  if (job.name === JOB_NAMES.GENERATE_OPENING_BALANCE_INVOICES) {
+    const parsed = generateOpeningBalanceInvoicesSchema.safeParse(job.data);
+    if (!parsed.success) {
+      return { processed: false, reason: "invalid job data", errors: parsed.error.issues };
+    }
+    return processOpeningBalances(parsed.data, databaseUrl, job);
   }
 
   // Payment-provider webhook retry (ST-132). Shares this queue because it is billing work and the queue is
@@ -404,6 +446,29 @@ async function processBatchInvoices(
       process.env.ERPNEXT_API_URL,
       process.env.ERPNEXT_API_KEY,
       isFinalAttempt,
+    );
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+async function processOpeningBalances(
+  data: GenerateOpeningBalanceInvoicesJobData,
+  databaseUrl: string,
+  job: Job<BillingJobData>,
+): Promise<unknown> {
+  // Its own small pool, like the batch run: one tenant transaction per row, held across that row's
+  // ERPNext calls.
+  const sql = createPool(databaseUrl, { max: 2 });
+  const attempts = job.opts.attempts ?? 1;
+  try {
+    return await processOpeningBalanceImport(
+      sql,
+      data.schoolId,
+      data.importId,
+      process.env.ERPNEXT_API_URL,
+      process.env.ERPNEXT_API_KEY,
+      job.attemptsMade + 1 >= attempts,
     );
   } finally {
     await sql.end({ timeout: 5 });

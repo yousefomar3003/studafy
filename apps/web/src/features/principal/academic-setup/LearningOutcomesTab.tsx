@@ -1,6 +1,7 @@
 import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
+import { FileDropZone } from "../../../components/FileDropZone";
 import { useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
@@ -545,15 +546,17 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     <Modal open onClose={onClose} title={t("academicGrading.outcomes.importTitle")}>
       <Modal.Body>
         <p className="ag-muted">{t("academicGrading.outcomes.importHelp")}</p>
-        <label className="sf-field__label" htmlFor="ag-outcome-csv-file">
-          {t("academicGrading.outcomes.importFile")}
-        </label>
-        <input
-          id="ag-outcome-csv-file"
-          type="file"
-          accept=".csv,text/csv,text/plain"
-          onChange={(event) => void pick(event.target.files?.[0])}
-        />
+        <FileDropZone accept=".csv,text/csv,text/plain" onFile={(file) => void pick(file)}>
+          <label className="sf-field__label" htmlFor="ag-outcome-csv-file">
+            {t("academicGrading.outcomes.importFile")}
+          </label>
+          <input
+            id="ag-outcome-csv-file"
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            onChange={(event) => void pick(event.target.files?.[0])}
+          />
+        </FileDropZone>
         <TextArea
           label={t("academicGrading.outcomes.importText")}
           value={csv}

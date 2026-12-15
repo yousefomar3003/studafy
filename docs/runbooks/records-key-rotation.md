@@ -42,6 +42,15 @@ after a suspected exposure, without losing any value.
    ```
    Every row should show the new id. If old ids remain, look for `record re-seal failed for school`
    warnings, fix the cause, and wait for another run.
+   Schools' e-invoicing credentials (`docs/runbooks/finance-einvoicing.md`) use the same keyring but
+   are not re-sealed by the job. They are re-sealed under the current key whenever a school admin
+   saves the e-invoicing settings. Check them too:
+   ```sql
+   SELECT credentials_key_id, count(*) FROM app.school_einvoicing_settings
+   WHERE credentials_key_id IS NOT NULL GROUP BY 1;
+   ```
+   For any school still on the old id, have its admin save Finance › Settings › Government
+   e-invoicing once (no need to re-enter the credentials) before removing the old key.
 5. **Remove the old key** from `RECORDS_ENCRYPTION_KEYS` on both apps. A value still sealed with it
    would no longer open, which is why step 4 must show zero first.
 6. **Destroy the old key** in the password manager once the deploy is healthy, and record the

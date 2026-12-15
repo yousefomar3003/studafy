@@ -165,6 +165,11 @@
       "where": "Account › My staff record",
       "keywords": "my record, staff record, my file, qualifications, contract, employment details, personnel file"
     },
+    "my-payslips": {
+      "title": "My payslips",
+      "where": "Account › My payslips",
+      "keywords": "my payslips, payslip, salary slip, my salary, pay slip, monthly pay"
+    },
     "help": {
       "title": "Help center",
       "where": "Help",
@@ -690,6 +695,41 @@
       "where": "Finance › Expenses › New",
       "keywords": "record expense, new expense, add expense, purchase, receipt, spending, petty cash, supplier bill"
     },
+    "budgets": {
+      "title": "Budgets",
+      "where": "Finance › Budgets",
+      "keywords": "budget, budgets, budget vs actual, spending limit, expense budget, variance, monthly budget, financial statements"
+    },
+    "payroll": {
+      "title": "Payroll",
+      "where": "Finance › Payroll",
+      "keywords": "payroll, salaries, salary, wages, pay staff, monthly payroll, payslips, bank transfer file, social security, ssc, gosi"
+    },
+    "payroll-staff": {
+      "title": "Staff salaries",
+      "where": "Finance › Payroll › Staff and salaries",
+      "keywords": "staff salaries, salary, basic salary, allowances, housing allowance, transport allowance, iban, employee number, raise, salary change"
+    },
+    "payroll-settings": {
+      "title": "Payroll settings",
+      "where": "Finance › Payroll › Settings",
+      "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
+    },
+    "bank-accounts": {
+      "title": "Bank accounts",
+      "where": "Finance › Bank accounts",
+      "keywords": "bank, bank accounts, bank statement, import statement, iban, current account"
+    },
+    "reconcile-bank": {
+      "title": "Reconcile a bank statement",
+      "where": "Finance › Bank accounts",
+      "keywords": "reconcile, bank reconciliation, match payments, statement, cleared cheques, bounced cheque, bank charges"
+    },
+    "petty-cash": {
+      "title": "Petty cash",
+      "where": "Finance › Petty cash",
+      "keywords": "petty cash, cash box, float, top up, cash count, custodian, cash over and short"
+    },
     "invoice-batches": {
       "title": "Invoice batch history",
       "where": "Finance › Invoices › Batches",
@@ -699,6 +739,16 @@
       "title": "Sales tax (VAT) settings",
       "where": "Finance › Settings › Tax",
       "keywords": "vat, tax, sales tax, tax rate, trn, tax registration number, tax exempt, zero-rated, value added tax"
+    },
+    "financial-hold": {
+      "title": "Financial hold settings",
+      "where": "Finance › Settings › Financial hold",
+      "keywords": "financial hold, fees hold, unpaid fees, block promotion, block re-enrolment, withhold report cards, overdue students"
+    },
+    "opening-balances": {
+      "title": "Opening balances",
+      "where": "Finance › Opening balances",
+      "keywords": "opening balance, previous balance, balance forward, migration, import balances, carry forward, opening journal entry, ledger opening"
     },
     "student-ai-billing": {
       "title": "Student AI on tuition",
@@ -864,6 +914,26 @@
       "title": "Students (finance)",
       "where": "Finance › Students",
       "keywords": "students, student list, student balances, outstanding, overdue, guardian phone, parent phone, admission number, class, export students"
+    },
+    "late-fee-settings": {
+      "title": "Late fee settings",
+      "where": "Finance › Settings › Late fees",
+      "keywords": "late fee, late fees, late payment, penalty, fine, grace days, overdue charge, late charge, exclusions"
+    },
+    "late-fees": {
+      "title": "Late fees",
+      "where": "Finance › Late fees",
+      "keywords": "late fees, tonight's charges, late fee report, waive late fee, penalty, fine, overdue charge"
+    },
+    "einvoicing-settings": {
+      "title": "Government e-invoicing settings",
+      "where": "Finance › Settings › E-invoicing",
+      "keywords": "e-invoicing, einvoice, jofotara, istd, tax authority, qr code, client id, secret key, tin, income source sequence"
+    },
+    "einvoices": {
+      "title": "Government e-invoices",
+      "where": "Finance › E-invoices",
+      "keywords": "e-invoices, jofotara, failed e-invoices, send again, retry, tax authority, qr code"
     }
   }
 }

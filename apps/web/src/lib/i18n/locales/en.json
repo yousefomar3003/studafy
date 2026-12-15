@@ -380,6 +380,11 @@
     "customList": {
       "unrecognised": "Studafy doesn't recognise any column of this sheet. You can keep it as a custom list instead.",
       "create": "Create a custom list from this sheet"
+    },
+    "drop": {
+      "hint": "Or drag and drop the file here.",
+      "active": "Drop the file to use it.",
+      "wrongType": "This file can't be imported here. Use a {{types}} file."
     }
   },
   "home": {

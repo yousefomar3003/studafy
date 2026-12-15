@@ -443,6 +443,45 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  // Payroll (000296). auditAction declares each intent; emitAuditLog writes the row from the
+  // service transaction, naming what changed but never salary amounts or bank details.
+  "PUT /api/finance/payroll/settings",
+  "POST /api/finance/payroll/staff",
+  "PATCH /api/finance/payroll/staff/{profileId}",
+  "POST /api/finance/payroll/staff/{profileId}/salary",
+  "POST /api/finance/payroll/runs",
+  "PATCH /api/finance/payroll/runs/{runId}/lines/{lineId}",
+  "POST /api/finance/payroll/runs/{runId}/recalculate",
+  "POST /api/finance/payroll/runs/{runId}/approve",
+  "POST /api/finance/payroll/runs/{runId}/unapprove",
+  "POST /api/finance/payroll/runs/{runId}/cancel",
+  "POST /api/finance/payroll/runs/{runId}/pay",
+  // Bank accounts, statement imports and reconciliation (000293/000294), and petty cash (000295).
+  // auditAction declares each; emitAuditLog writes the row in the service's transaction.
+  "POST /api/finance/bank-accounts",
+  "PUT /api/finance/bank-accounts/payment-modes",
+  "PUT /api/finance/bank-accounts/{bankAccountId}/statement-mapping",
+  "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports/preview",
+  "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports",
+  "POST /api/finance/bank-accounts/{bankAccountId}/reconciliation/matches",
+  "POST /api/finance/bank-accounts/{bankAccountId}/reconciliation/quick-entries",
+  "POST /api/finance/bank-accounts/{bankAccountId}/reconciliation/unmatch",
+  "POST /api/finance/petty-cash/boxes",
+  "PATCH /api/finance/petty-cash/boxes/{boxId}",
+  "POST /api/finance/petty-cash/boxes/{boxId}/top-ups",
+  "POST /api/finance/petty-cash/boxes/{boxId}/counts",
+  // Opening balances (000288): the staged preview, its confirm and retry, a balance entered by
+  // hand, the ledger's opening JE and its reversal; each writes its own emitAuditLog row.
+  "POST /api/finance/opening-balances/imports",
+  "POST /api/finance/opening-balances/imports/{importId}/confirm",
+  "POST /api/finance/opening-balances/imports/{importId}/retry",
+  "POST /api/finance/opening-balances/students/{studentId}",
+  "POST /api/finance/opening-balances/ledger",
+  "POST /api/finance/opening-balances/ledger/{entryId}/reverse",
+  // The financial hold (000289): settings, and a student's override and its revocation.
+  "PUT /api/finance/financial-hold/settings",
+  "POST /api/finance/financial-hold/students/{studentId}/override",
+  "DELETE /api/finance/financial-hold/students/{studentId}/override",
   "POST /api/finance/reports/export",
   // Audit explorer (ST-046x). Queues the async CSV export; auditAction("insert",
   // "audit_export_jobs") declares the intent, and like the finance/attendance export routes the

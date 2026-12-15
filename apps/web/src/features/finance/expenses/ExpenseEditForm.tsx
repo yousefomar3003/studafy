@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { BudgetWarning } from "../budgets/BudgetWarning";
 
 import { AccountField } from "./AccountField";
 import { useUpdateExpense } from "./mutations";
@@ -96,6 +97,12 @@ export function ExpenseEditForm({ expense, onSaved, onCancel }: ExpenseEditFormP
         suffix={expense.currency}
         onChange={(event) => setAmount(event.target.value)}
         required
+      />
+      <BudgetWarning
+        account={category}
+        amount={amount}
+        date={expenseDate}
+        currency={expense.currency}
       />
       <Input
         type="date"

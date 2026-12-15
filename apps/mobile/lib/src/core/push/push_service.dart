@@ -28,7 +28,8 @@ const _permissionRequestedKey = 'push_permission_requested';
 /// is always present (see `buildDataPayload` on the delivery worker), so routing on it directly
 /// reaches the parent's alert center regardless of what `route` says. The parent's Student AI
 /// notices (`AI_OPTIN_AVAILABLE`, `AI_OPTIN_CONFIRMED`) always open their Student AI screen the
-/// same way.
+/// same way. A fee notice opens its child's fees (`/parent/fees/<id>`, the route the server sends),
+/// or the family's fees when it carries no openable route (an older server sent `/`).
 ///
 /// Any other route is followed only when the app can open it on its own
 /// ([isOpenableNotificationRoute]); otherwise the tap opens the notification inbox, where the
@@ -44,6 +45,7 @@ String? resolveNotificationTapRoute(Map<String, dynamic> data) {
   }
   final route = data['route'];
   if (route is String && isOpenableNotificationRoute(route)) return route;
+  if (type is String && type.startsWith('FEE_')) return RoutePaths.parentFees;
   return type is String && type.isNotEmpty ? RoutePaths.notifications : null;
 }
 

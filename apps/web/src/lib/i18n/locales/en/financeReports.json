@@ -322,6 +322,180 @@
       "family_credit": "Kept as credit on the family's account"
     }
   },
+  "budgets": {
+    "title": "Budgets",
+    "description": "Set each year's budget per expense account, and optionally a target per income account, spread evenly or month by month. Budgets are saved to ERPNext too.",
+    "seeReport": "See budget vs actual in Reports.",
+    "fiscalYear": "Fiscal year",
+    "add": "Add budget",
+    "edit": "Edit",
+    "editFor": "Edit the budget for {{account}}",
+    "removeFor": "Remove the budget for {{account}}",
+    "loading": "Loading budgets…",
+    "loadError": "Budgets could not be loaded. Try again in a moment.",
+    "empty": "No budgets for {{year}} yet.",
+    "rootType": {
+      "Expense": "Expense",
+      "Income": "Income"
+    },
+    "accountOption": {
+      "Expense": "{{name}} (expense)",
+      "Income": "{{name}} (income)"
+    },
+    "splitLabel": {
+      "equal": "Spread evenly",
+      "custom": "Month by month"
+    },
+    "table": {
+      "caption": "Budgets for {{year}}",
+      "account": "Account",
+      "erpnextAccount": "ERPNext account",
+      "type": "Type",
+      "annual": "Year's budget",
+      "split": "Monthly split",
+      "erpnext": "ERPNext budget",
+      "actions": "Actions"
+    },
+    "form": {
+      "addTitle": "Add a budget",
+      "editTitle": "Change a budget",
+      "description": "For fiscal year {{year}}, in {{currency}}.",
+      "account": "Account",
+      "selectAccount": "Choose an account",
+      "annual": "Year's budget",
+      "amountInvalid": "Enter an amount of zero or more, with at most {{decimals}} decimals.",
+      "split": "Monthly split",
+      "splitEqual": "Spread evenly over the year",
+      "splitCustom": "Set each month",
+      "months": "Budget per month",
+      "monthsMatch": "The months add up to the year's budget.",
+      "monthsMismatch": "The months add up to {{total}}, not {{annual}}.",
+      "spreadEvenly": "Spread the year evenly",
+      "save": "Save budget",
+      "cancel": "Cancel",
+      "saved": "Budget saved",
+      "saveError": "The budget was not saved",
+      "tryAgain": "Try again in a moment."
+    },
+    "remove": {
+      "action": "Remove",
+      "title": "Remove this budget?",
+      "description": "The budget for {{account}} in {{year}} will be removed here and cancelled in ERPNext. Postings are not affected.",
+      "confirm": "Remove budget",
+      "done": "Budget removed",
+      "error": "The budget was not removed"
+    },
+    "report": {
+      "tab": "Budget vs actual",
+      "title": "Budget vs actual",
+      "description": "Each budgeted account's budget, what was actually posted in ERPNext, the variance and the share used. Expenses over budget are in red.",
+      "manage": "Set budgets",
+      "month": "Up to month",
+      "currentMonth": "This month",
+      "idle": "Choose a fiscal year, then run the report.",
+      "empty": "No budgets for this year yet.",
+      "view": "Show",
+      "viewMonth": "The month",
+      "viewYearToDate": "Year to date",
+      "periodMonth": "{{month}} · fiscal year {{year}} · amounts in {{currency}}",
+      "periodYearToDate": "Year to date, through {{month}} · fiscal year {{year}} · amounts in {{currency}}",
+      "budget": "Budget",
+      "actual": "Actual",
+      "variance": "Variance",
+      "percentUsed": "% used",
+      "status": "Status",
+      "over": "Over budget",
+      "within": "Within budget",
+      "total": {
+        "Expense": "Total expenses",
+        "Income": "Total income"
+      }
+    },
+    "warning": {
+      "annual": "Over budget: this expense takes the account {{over}} over its {{budget}} budget for {{year}} ({{remaining}} was left).",
+      "toMonth": "Ahead of budget: {{spent}} is already posted against {{budget}} budgeted up to this month.",
+      "canStillSave": "You can still record it."
+    },
+    "tile": {
+      "title": "Spend vs budget",
+      "spent": "{{spent}} spent of {{budget}}",
+      "caption": "Fiscal year {{year}}: {{percent}}% of the expense budget used.",
+      "over": "Fiscal year {{year}}: spending is over the expense budget.",
+      "meter": "Share of the year's expense budget spent",
+      "empty": "No expense budgets set for this year.",
+      "error": "Budgets could not be loaded.",
+      "manage": "Budgets"
+    }
+  },
+  "statements": {
+    "tabs": {
+      "trial_balance": "Trial balance",
+      "income_statement": "Income statement",
+      "balance_sheet": "Balance sheet",
+      "cash_flow": "Cash flow"
+    },
+    "titles": {
+      "trial_balance": "Trial balance",
+      "income_statement": "Income statement (profit and loss)",
+      "balance_sheet": "Balance sheet",
+      "cash_flow": "Cash flow statement"
+    },
+    "descriptions": {
+      "trial_balance": "Every account's opening balance, the period's debits and credits, and its closing balance, from ERPNext's books. One fiscal year at a time.",
+      "income_statement": "Income less expenses for the period, by account, from ERPNext's books. Choose monthly, quarterly or yearly columns.",
+      "balance_sheet": "What the school owns and owes, and its equity, at the end of each period, from ERPNext's books.",
+      "cash_flow": "Where cash came from and went: operations, investing and financing, from ERPNext's books."
+    },
+    "period": {
+      "label": "Period",
+      "fiscalYear": "Fiscal year {{name}}",
+      "academicYear": "Academic year {{name}}",
+      "custom": "Custom dates",
+      "loading": "Loading years…",
+      "loadError": "The fiscal years could not be loaded; enter dates."
+    },
+    "periodicity": {
+      "label": "Columns",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "half_yearly": "Half-yearly",
+      "yearly": "Yearly"
+    },
+    "periodLine": "{{from}} to {{to}} · amounts in {{currency}}",
+    "idle": "Choose a period, then run the statement.",
+    "empty": "No postings in this period.",
+    "account": "Account",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "print": "Print",
+    "tieOut": {
+      "balanced": {
+        "trial_balance": "Ties out: total debits equal total credits.",
+        "income_statement": "Ties out: income less expenses matches the general ledger.",
+        "balance_sheet": "Ties out: assets equal liabilities plus equity plus the profit not yet closed.",
+        "cash_flow": "Ties out: the net change in cash matches the cash and bank accounts."
+      },
+      "unbalanced": "Does not tie out: off by {{difference}}. Check the books in ERPNext with your accountant before relying on this statement.",
+      "items": {
+        "opening_debit": "Opening debit",
+        "opening_credit": "Opening credit",
+        "debit": "Debits",
+        "credit": "Credits",
+        "closing_debit": "Closing debit",
+        "closing_credit": "Closing credit",
+        "assets": "Assets",
+        "liabilities": "Liabilities",
+        "equity": "Equity",
+        "unclosed_profit_loss": "Profit not yet closed",
+        "income": "Income",
+        "expense": "Expenses",
+        "net_profit": "Net profit",
+        "ledger_net_profit": "Net profit in the ledger",
+        "net_change_in_cash": "Net change in cash",
+        "ledger_change_in_cash": "Change in cash and bank accounts"
+      }
+    }
+  },
   "reports": {
     "center": {
       "title": "Reports",
@@ -332,7 +506,8 @@
         "generalLedger": "General ledger",
         "familyStatement": "Family statement",
         "collectionsByMethod": "Collections by method",
-        "outstandingByClass": "Outstanding by class"
+        "outstandingByClass": "Outstanding by class",
+        "carryOver": "Year-end carry-over"
       }
     },
     "types": {

@@ -1546,7 +1546,14 @@
       "failedCount_two": "{{count}} تعذّر نقلهم (منسحب، أو لم تعد الشعبة موجودة)",
       "failedCount_few": "{{count}} تعذّر نقلهم (منسحب، أو لم تعد الشعبة موجودة)",
       "failedCount_many": "{{count}} تعذّر نقلهم (منسحب، أو لم تعد الشعبة موجودة)",
-      "failedCount_other": "{{count}} تعذّر نقلهم (منسحب، أو لم تعد الشعبة موجودة)"
-    }
+      "failedCount_other": "{{count}} تعذّر نقلهم (منسحب، أو لم تعد الشعبة موجودة)",
+      "financialHold_zero": "{{count}} لم يُنقلوا بسبب حجز مالي",
+      "financialHold_one": "{{count}} لم يُنقلوا بسبب حجز مالي",
+      "financialHold_two": "{{count}} لم يُنقلوا بسبب حجز مالي",
+      "financialHold_few": "{{count}} لم يُنقلوا بسبب حجز مالي",
+      "financialHold_many": "{{count}} لم يُنقلوا بسبب حجز مالي",
+      "financialHold_other": "{{count}} لم يُنقلوا بسبب حجز مالي"
+    },
+    "financialHold": "حجز مالي: يجب تسديد الرصيد أو أن يرفع القسم المالي الحجز قبل نقل هذا الطالب."
   }
 }

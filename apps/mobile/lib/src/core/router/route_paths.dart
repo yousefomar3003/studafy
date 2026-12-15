@@ -52,6 +52,30 @@ abstract final class RoutePaths {
   /// `AI_OPTIN_CONFIRMED` notifications.
   static const parentStudentAi = '/parent/student-ai';
 
+  /// The family's fees: every linked child's tuition and the household total. Opened from the
+  /// home's family fees card, and the deep link of the `FEE_PAYMENT_REMINDER` and
+  /// `FEE_STATEMENT` notifications.
+  static const parentFees = '/parent/fees';
+
+  /// One child's fees: this year's tuition, fees by category, the payment plan, invoices and
+  /// receipts. The deep link of the `FEE_INVOICE_ISSUED` and `FEE_PAYMENT_RECEIVED`
+  /// notifications.
+  static const parentChildFees = '/parent/fees/:studentId';
+
+  /// [parentChildFees] for [studentId].
+  static String parentChildFeesFor(String studentId) => '$parentFees/$studentId';
+
+  /// The signed-in member of staff's own payslips: approved and paid months, newest first. Opened
+  /// from Profile's "My payslips"; staff roles only (the API answers 403 to anyone else).
+  static const myPayslips = '/me/payslips';
+
+  /// One of the signed-in member of staff's payslips: earnings, deductions, net pay, the
+  /// employer's contributions, and its PDF.
+  static const myPayslipDetail = '/me/payslips/:payslipId';
+
+  /// [myPayslipDetail] for [payslipId].
+  static String myPayslipFor(String payslipId) => '$myPayslips/$payslipId';
+
   /// The signed-in user's notification inbox, opened from the app bar's bell — and where a
   /// tapped push lands when its own deep link is not one this app can open.
   static const notifications = '/notifications';

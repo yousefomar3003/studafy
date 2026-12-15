@@ -1,0 +1,43 @@
+/* FileDropZone: a dashed area around an import's file picker that also takes a dropped file. */
+.file-drop-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.file-drop-zone[data-dragging] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-subtle-bg);
+}
+
+.file-drop-zone[data-disabled] {
+  opacity: 0.7;
+}
+
+.file-drop-zone__hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.file-drop-zone[data-dragging] .file-drop-zone__hint {
+  color: var(--color-accent-subtle-foreground);
+}
+
+.file-drop-zone__error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger-subtle-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-drop-zone {
+    transition: none;
+  }
+}

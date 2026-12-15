@@ -26,6 +26,13 @@ export default function AccountPage() {
             </Link>
           </li>
         ) : null}
+        {holdsStaffRole(roles) ? (
+          <li>
+            <Link to="/account/payslips" className="link-tiles__item">
+              {t("onboarding.account.payslipsLink")}
+            </Link>
+          </li>
+        ) : null}
         <li>
           <Link to="/account/delete" className="link-tiles__item">
             {t("onboarding.account.deleteLink")}

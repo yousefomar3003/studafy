@@ -188,3 +188,31 @@ export type {
   InvoiceWithSchedule,
   ProjectInvoiceInstalmentsParams,
 } from "./invoice-instalments";
+
+// Late fees on overdue fees (000300): shared by the workers (the nightly job that charges them) and
+// the API (the officer's preview of tonight's run), so both reach the same answer.
+export {
+  addDays,
+  addMonths,
+  currentLateFeePeriod,
+  lateFeeAmountMinor,
+  loadLateFeeInputs,
+  loadLateFeeRule,
+  planLateFees,
+} from "./late-fees";
+export type {
+  ExistingLateFeeCharge,
+  LateFeeInputs,
+  LateFeeMethod,
+  LateFeePlan,
+  LateFeeRecurrence,
+  LateFeeRule,
+  LateFeeSkipReason,
+  LateItem,
+  PlannedLateFee,
+  SkippedLateItem,
+} from "./late-fees";
+
+// Government e-invoicing (000301): the provider interface and Jordan's JoFotara. Shared by the
+// workers (which build and submit documents) and the API (settings, test connection, previews).
+export * from "./einvoicing";

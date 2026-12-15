@@ -1,0 +1,195 @@
+/**
+ * Bank accounts, statement import, reconciliation and petty cash screens. Loaded only with those
+ * routes; each finance feature owns its stylesheet (see `expenses/expenses.css`). Logical properties
+ * throughout so the screens mirror in Arabic.
+ */
+
+.banking-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-block-end: var(--space-16);
+}
+
+.banking-header__actions,
+.banking-actions,
+.banking-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.banking-actions {
+  margin-block-start: var(--space-16);
+}
+
+.banking-back {
+  margin-block-end: var(--space-8);
+}
+
+.banking-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-16);
+  margin-block-end: var(--space-16);
+}
+
+.banking-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 2px);
+}
+
+.banking-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.banking-form--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: start;
+}
+
+.banking-hint {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.banking-error {
+  color: var(--color-danger-foreground, var(--color-danger));
+}
+
+.banking-warning {
+  color: var(--color-warning-subtle-foreground);
+}
+
+.banking-errors {
+  padding: var(--space-12) var(--space-16);
+  margin-block: var(--space-16);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.banking-errors ul {
+  margin: 0;
+  padding-inline-start: var(--space-16);
+}
+
+.banking-headline {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.banking-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-12) var(--space-16);
+  margin: 0 0 var(--space-12);
+}
+
+.banking-summary dt {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.banking-summary dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.banking-difference[data-balanced="true"] {
+  color: var(--color-success-subtle-foreground);
+}
+
+.banking-difference[data-balanced="false"] {
+  color: var(--color-warning-subtle-foreground);
+}
+
+.banking-table-wrap {
+  overflow-x: auto;
+  margin-block-start: var(--space-12);
+}
+
+.banking-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.banking-table th,
+.banking-table td {
+  padding: var(--space-8) var(--space-12);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.banking-table th {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+}
+
+.banking-table .banking-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.banking-table tfoot th,
+.banking-table tfoot td {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-foreground);
+}
+
+.banking-check {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.banking-vouchers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.banking-tag {
+  display: inline-block;
+  margin-inline-start: var(--space-8);
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs, var(--font-size-sm));
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.banking-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-block-size: 360px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The cards and tables of a page, one under the other. Scoped: this sheet stays loaded after
+   leaving the page, so nothing here may style another screen's cards. */
+.banking-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.banking-page > h1,
+.banking-page > p {
+  margin: 0;
+}

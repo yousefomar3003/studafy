@@ -13,6 +13,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { FileDropZone } from "../../../components/FileDropZone";
 import { HelpLink } from "../../../features/help/HelpLink";
 import { onboardingStepHelpPath } from "../../../features/help/onboarding-guide-links";
 import { api } from "../../../lib/api";
@@ -140,14 +141,20 @@ export function StudentImportStep({ cachedImport, onNext, onSkip }: StudentImpor
             <Button type="button" variant="secondary" onClick={handleDownloadTemplate}>
               {t("onboarding.setup.students.downloadTemplate")}
             </Button>
-            <label htmlFor="student-csv-file">{t("onboarding.setup.students.fileLabel")}</label>
-            <input
-              id="student-csv-file"
-              type="file"
+            <FileDropZone
               accept=".csv,text/csv"
-              onChange={handleFileChange}
+              onFile={(file) => uploadMutation.mutate(file)}
               disabled={uploadMutation.isPending}
-            />
+            >
+              <label htmlFor="student-csv-file">{t("onboarding.setup.students.fileLabel")}</label>
+              <input
+                id="student-csv-file"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleFileChange}
+                disabled={uploadMutation.isPending}
+              />
+            </FileDropZone>
             {uploadMutation.isPending ? (
               <p aria-live="polite">{t("onboarding.setup.students.validating")}</p>
             ) : null}

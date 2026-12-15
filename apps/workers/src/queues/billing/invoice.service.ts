@@ -27,7 +27,7 @@ import type { GenerateBatchInvoicesJobData, GenerateInvoiceJobData } from "./sch
 import type { JSONValue, Sql, TransactionSql } from "postgres";
 
 /** The armed school's local date (app.school_today, migration 000242; QA-044). */
-async function schoolToday(tx: TransactionSql): Promise<string> {
+export async function schoolToday(tx: TransactionSql): Promise<string> {
   const [row] = await tx<{ today: string }[]>`SELECT app.school_today()::text AS today`;
   return row!.today;
 }
@@ -87,7 +87,7 @@ function statusFromDocstatus(docstatus: number | null | undefined): string {
   return "draft";
 }
 
-async function getCurrencyRef(
+export async function getCurrencyRef(
   tx: TransactionSql,
   code: string,
 ): Promise<{ id: string; code: string; minorUnit: number }> {
@@ -102,7 +102,7 @@ async function getCurrencyRef(
   return { id: row.id, code: row.code, minorUnit: row.minor_unit };
 }
 
-function toMinorUnits(amount: number, minorUnit: number): bigint {
+export function toMinorUnits(amount: number, minorUnit: number): bigint {
   if (!Number.isFinite(amount)) {
     throw new RangeError(`Cannot convert non-finite amount to minor units: ${amount}`);
   }
@@ -117,7 +117,7 @@ interface FeeStructureComponent {
   description?: string;
 }
 
-interface ErpNextSalesInvoiceDoc {
+export interface ErpNextSalesInvoiceDoc {
   name?: string;
   customer?: string;
   grand_total?: number;
@@ -129,6 +129,8 @@ interface ErpNextSalesInvoiceDoc {
   due_date?: string;
   docstatus?: number;
   custom_school_id?: string;
+  /** "Yes" on an opening balance (000288). */
+  is_opening?: string;
   items?: Record<string, unknown>[];
   payment_schedule?: { idx?: number; due_date?: string; payment_amount?: number }[];
 }
@@ -158,7 +160,7 @@ export function planPaymentSchedule(
   }));
 }
 
-class CodedError extends Error {
+export class CodedError extends Error {
   public readonly statusCode: number;
   public readonly code: string;
 
@@ -170,7 +172,7 @@ class CodedError extends Error {
   }
 }
 
-async function projectToCache(
+export async function projectToCache(
   tx: TransactionSql,
   schoolId: string,
   doc: ErpNextSalesInvoiceDoc,
@@ -178,6 +180,8 @@ async function projectToCache(
     studentId: string;
     currencyCode: string;
     idempotencyKey: string;
+    /** The year the invoice bills for (its fee structure's, 000290); null when it has none. */
+    academicYearId?: string | null;
   },
 ): Promise<InvoiceCacheRow> {
   const erpnextName = doc.name;
@@ -197,7 +201,7 @@ async function projectToCache(
     INSERT INTO app.invoice_cache (
       school_id, student_id, currency_id, erpnext_docname, erpnext_status,
       total_amount_minor, outstanding_amount_minor, issued_date, due_date,
-      erpnext_payload, last_synced_at
+      erpnext_payload, last_synced_at, academic_year_id
     ) VALUES (
       ${schoolId}::uuid,
       ${params.studentId}::uuid,
@@ -209,10 +213,13 @@ async function projectToCache(
       ${issuedDate}::date,
       ${dueDate !== null ? (dueDate as string) : null}::date,
       ${tx.json(doc as unknown as JSONValue)}::jsonb,
-      CURRENT_TIMESTAMP
+      CURRENT_TIMESTAMP,
+      ${params.academicYearId ?? null}::uuid
     )
     ON CONFLICT (school_id, erpnext_docname) DO UPDATE
       SET erpnext_status           = EXCLUDED.erpnext_status,
+          -- The webhook may have projected the invoice first, without knowing its year.
+          academic_year_id         = COALESCE(EXCLUDED.academic_year_id, app.invoice_cache.academic_year_id),
           total_amount_minor       = EXCLUDED.total_amount_minor,
           outstanding_amount_minor = EXCLUDED.outstanding_amount_minor,
           erpnext_payload          = EXCLUDED.erpnext_payload,
@@ -251,7 +258,7 @@ async function projectToCache(
  * The Sales Invoice already created for this key, if any. Throws when ERPNext cannot answer: the
  * caller must not POST without knowing, or an earlier attempt's invoice would be duplicated.
  */
-async function findInvoiceByKey(
+export async function findInvoiceByKey(
   client: ErpNextClient,
   idempotencyKey: string,
 ): Promise<ErpNextSalesInvoiceDoc | null> {
@@ -376,12 +383,14 @@ export async function generateInvoice(
     {
       id: string;
       program_erpnext_name: string | null;
+      academic_year_id: string | null;
       currency_id: string;
       erpnext_payload: Record<string, unknown>;
     }[]
   >`
     SELECT fsc.id,
            fsc.program_erpnext_name,
+           fsc.academic_year_id,
            c.code AS currency_id,
            fsc.erpnext_payload
     FROM app.fee_structure_cache fsc
@@ -534,6 +543,7 @@ export async function generateInvoice(
     studentId: params.studentId,
     currencyCode,
     idempotencyKey,
+    academicYearId: feeStructure.academic_year_id,
   });
   // The plan's instalments, for the overdue list, the family view and Student AI's due dates. The
   // invoice webhook and every later re-read of the invoice re-project them (apps/api).

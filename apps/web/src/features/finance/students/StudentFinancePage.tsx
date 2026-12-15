@@ -1,13 +1,19 @@
-import { DataGrid } from "@studafy/ui";
+import { PERMISSIONS } from "@studafy/constants";
+import { Button, DataGrid } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
 import { GuardianContact } from "../families/family-format";
+import { CarryOverTag } from "../financial-hold/CarryOverTag";
+import { FinancialHoldPanel } from "../financial-hold/FinancialHoldBadge";
 import { invoiceStatusLabel, invoiceStatusTone } from "../invoices/labels";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
+import { AddOpeningBalanceModal } from "../opening-balances/AddOpeningBalanceModal";
 import { fetchPaymentsPage } from "../payments/queries";
 
 import {
@@ -25,11 +31,15 @@ import type { Invoice } from "../invoices/queries";
 import type { PaymentListItem } from "../queries";
 import type { DataGridColumn } from "@studafy/ui";
 
-/** Outstanding per currency over invoices still owed (not drafts, not cancelled). */
-function outstandingByCurrency(invoices: readonly Invoice[]): string {
+/**
+ * Outstanding per currency over invoices still owed (not drafts, not cancelled); with
+ * `previousYearsOnly`, only what is carried over from earlier years or opening balances (000290).
+ */
+function outstandingByCurrency(invoices: readonly Invoice[], previousYearsOnly = false): string {
   const sums = new Map<string, { minor: number; unit: number }>();
   for (const invoice of invoices) {
     if (invoice.erpnext_status !== "submitted") continue;
+    if (previousYearsOnly && !invoice.is_previous_year) continue;
     const sum = sums.get(invoice.currency) ?? { minor: 0, unit: invoice.currency_minor_unit };
     sum.minor += invoice.outstanding_amount_minor;
     sums.set(invoice.currency, sum);
@@ -56,6 +66,8 @@ export default function StudentFinancePage() {
   const { formatDate } = useFormatters();
   const { studentId = "" } = useParams<{ studentId: string }>();
   const enabled = studentId !== "";
+  const canEdit = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
+  const [addingOpening, setAddingOpening] = useState(false);
 
   const student = useQuery({
     queryKey: financeStudentQueryKey(studentId),
@@ -92,7 +104,10 @@ export default function StudentFinancePage() {
       id: "number",
       header: t("finance.invoices.list.invoiceNumber"),
       renderCell: (row) => (
-        <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+        <>
+          <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+          <CarryOverTag invoice={row} />
+        </>
       ),
     },
     {
@@ -251,11 +266,38 @@ export default function StudentFinancePage() {
             <p className="student-finance__muted">{t("finance.families.noGuardian")}</p>
           ) : null}
         </div>
-        <dl className="student-finance__balance">
-          <dt>{t("finance.studentAccount.owed")}</dt>
-          <dd>{invoices.data ? outstandingByCurrency(invoices.data) : "…"}</dd>
-        </dl>
+        <div className="student-finance__side">
+          <dl className="student-finance__balance">
+            <dt>{t("finance.studentAccount.owed")}</dt>
+            <dd>{invoices.data ? outstandingByCurrency(invoices.data) : "…"}</dd>
+            {invoices.data?.some(
+              (invoice) =>
+                invoice.is_previous_year &&
+                invoice.erpnext_status === "submitted" &&
+                invoice.outstanding_amount_minor > 0,
+            ) ? (
+              <>
+                <dt>{t("finance.carryOver.previousYearsBalance")}</dt>
+                <dd className="student-finance__secondary">
+                  {outstandingByCurrency(invoices.data, true)}
+                </dd>
+              </>
+            ) : null}
+          </dl>
+          {canEdit ? (
+            <Button type="button" variant="secondary" onClick={() => setAddingOpening(true)}>
+              {t("finance.openingBalances.manual.open")}
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      <FinancialHoldPanel studentId={studentId} />
+      <AddOpeningBalanceModal
+        studentId={studentId}
+        open={addingOpening}
+        onClose={() => setAddingOpening(false)}
+      />
 
       <section aria-label={t("finance.studentAccount.invoices")}>
         <h2>{t("finance.studentAccount.invoices")}</h2>

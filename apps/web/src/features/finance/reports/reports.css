@@ -211,3 +211,28 @@
   flex-wrap: wrap;
   gap: var(--space-8);
 }
+
+/* The family statement's previous years' balance (000290): one line per currency. */
+.reports-panel__carry-over {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+  margin-block: 0 var(--space-16);
+}
+
+.reports-panel__carry-over dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.reports-panel__carry-over dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.reports-panel__totals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: var(--font-weight-semibold);
+}

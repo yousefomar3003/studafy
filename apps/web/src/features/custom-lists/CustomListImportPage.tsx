@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { FileDropZone } from "../../components/FileDropZone";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -200,19 +201,21 @@ export default function CustomListImportPage() {
         noValidate
       >
         <div className="custom-lists__file">
-          <label className="sf-field__label" htmlFor={fileId}>
-            {t("customLists.import.file")}
-          </label>
-          <input
-            id={fileId}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void chooseFile(file);
-              event.target.value = "";
-            }}
-          />
+          <FileDropZone accept=".csv,text/csv" onFile={(file) => void chooseFile(file)}>
+            <label className="sf-field__label" htmlFor={fileId}>
+              {t("customLists.import.file")}
+            </label>
+            <input
+              id={fileId}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void chooseFile(file);
+                event.target.value = "";
+              }}
+            />
+          </FileDropZone>
           {sheet ? (
             <p className="custom-lists__muted">
               {t("customLists.import.chosen", { file: sheet.fileName })}

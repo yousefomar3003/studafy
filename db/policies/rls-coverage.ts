@@ -142,6 +142,14 @@ approved_flexible_columns(table_name, column_name) AS (
     ('audit_export_jobs', 'parameters'),
     -- R-08: the raw, externally-defined SES SNS event payload is audited verbatim in email_events.
     ('email_events', 'payload'),
+    -- 000296: a payslip as it was computed and paid (its earnings, deductions, employer
+    -- contributions and the month's one-off amounts), frozen once the run is approved so a later
+    -- salary or rule change never alters it. The totals, run, person and salary version are
+    -- relational columns; the salary itself is relational (payroll_salary_components).
+    ('payroll_run_lines', 'adjustments'),
+    ('payroll_run_lines', 'earnings'),
+    ('payroll_run_lines', 'deductions'),
+    ('payroll_run_lines', 'employer_contributions'),
     ('student_imports', 'errors'),
     ('student_imports', 'summary'),
     -- ST-299: a CSV's header row and the field -> header map it was staged with. The field set is
@@ -226,7 +234,20 @@ approved_flexible_columns(table_name, column_name) AS (
     -- validated whole by the API through the grading engine (a CHECK holds it to a 1-6 element
     -- array), read with the set and never joined or filtered on. Edited as one unit like
     -- diploma_config; a child table per part, grade and band would only scatter one setting.
-    ('equivalency_rule_sets', 'parts')
+    ('equivalency_rule_sets', 'parts'),
+    -- 000288: the accounts and amounts of a school's posted opening Journal Entry, a write-once
+    -- record of what was sent to ERPNext (which owns the ledger), validated by the API to balance
+    -- and read whole with the entry, never joined or filtered on.
+    ('ledger_opening_entries', 'lines'),
+    -- 000291: a budget's optional monthly split, twelve amounts that are always read and written
+    -- with their budget row and checked by the API to sum to the yearly amount.
+    ('finance_budgets', 'monthly_amounts_minor'),
+    -- 000293: how one bank's statement export lays out its columns, saved per bank account so the
+    -- next upload is one click; read whole by the import screen, never joined or filtered on.
+    ('bank_accounts', 'statement_mapping'),
+    -- 000301: the government e-invoicing system's raw response, kept as received for the officer
+    -- and for audit; the fields Studafy acts on (status, UUID, QR) are separate columns.
+    ('einvoice_documents', 'response')
 ),
 relations AS (
   SELECT
@@ -713,6 +734,11 @@ ORDER BY (rule_code = '__SUMMARY__') DESC, rule_code, schema_name, table_name, c
 
 const RLS_COVERAGE_EXPLAIN_QUERY = `EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${RLS_COVERAGE_QUERY}`;
 
+const RLS_COVERAGE_ANALYZE_CATALOGS =
+  "ANALYZE pg_catalog.pg_class, pg_catalog.pg_attribute, pg_catalog.pg_constraint, " +
+  "pg_catalog.pg_namespace, pg_catalog.pg_index, pg_catalog.pg_policy, pg_catalog.pg_proc, " +
+  "pg_catalog.pg_trigger, pg_catalog.pg_type, pg_catalog.pg_am";
+
 function roundMilliseconds(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -737,6 +763,13 @@ export async function auditRlsCoverage(
   budgetMs = RLS_COVERAGE_BUDGET_MS,
 ): Promise<RlsCoverageReport> {
   await client.unsafe("SELECT 1");
+  // A database migrated moments ago (every CI run) still carries its template's catalog statistics:
+  // pg_constraint reads as ~100 rows when it holds thousands, so the planner nests loops over every
+  // tenant relation and foreign key, and the timing below measures that stale estimate (3x slower)
+  // rather than the catalog's size. Refresh the statistics of the catalogs this audit reads first.
+  // The budget itself is unchanged. A role that may not analyze a catalog gets a WARNING, not an
+  // error, and the audit then runs on whatever statistics it has.
+  await client.unsafe(RLS_COVERAGE_ANALYZE_CATALOGS);
   // EXPLAIN ANALYZE reports PostgreSQL's own planning plus execution time. Measuring that server-side
   // duration keeps the CI budget focused on catalog work instead of host scheduler/network jitter.
   for (let iteration = 0; iteration < RLS_COVERAGE_WARMUP_COUNT; iteration += 1) {

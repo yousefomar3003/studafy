@@ -138,6 +138,9 @@ describeDb("invoice batch targets", () => {
       installment_due_dates: ["2099-02-01"],
     });
     expect(both.status).toBe(400);
+    // ERPNext refuses an invoice due before it is posted: refused here, not student by student.
+    const pastDue = await createBatch(finance, { due_date: "2000-01-01" });
+    expect(pastDue.status).toBe(400);
     const tooMany = await createBatch(finance, {
       installment_due_dates: Array.from(
         { length: 13 },

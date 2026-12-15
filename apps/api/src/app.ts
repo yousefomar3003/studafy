@@ -115,14 +115,24 @@ import { externalExamRoutes } from "./modules/external-exams";
 import { createFeatureService, featureRoutes, provideFeatures } from "./modules/features";
 import {
   EnvCredentialResolver,
+  einvoicingRoutes,
   expenseRoutes,
+  payrollRoutes,
+  bankingRoutes,
+  pettyCashRoutes,
   familyAccountRoutes,
   familyFinancialViewRoutes,
   feeStructureRoutes,
   feeStructureStudentRoutes,
   financeInvoiceRoutes,
+  financeBudgetRoutes,
   financeReportRoutes,
+  financeStatementRoutes,
+  financialHoldRoutes,
+  carryOverRoutes,
+  openingBalanceRoutes,
   installmentRoutes,
+  lateFeeRoutes,
   onlineFeePaymentRoutes,
   paymentRoutes,
   receiptRoutes,
@@ -770,6 +780,12 @@ export function createApp({
     app.route("/", financeUnlinkedRoutes(database));
     // Receipts are rendered from the payment cache, so they need no ERPNext client either.
     app.route("/", receiptRoutes(database));
+    // The financial hold (000289) and the year-end carry-over (000290) read Studafy's own tables.
+    app.route("/", financialHoldRoutes(database));
+    app.route("/", carryOverRoutes(database));
+    // Government e-invoicing (000301): settings (credentials sealed with `recordKeyring`), the
+    // documents and their retry. The worker sends them; nothing here calls ERPNext.
+    app.route("/", einvoicingRoutes(database, recordKeyring));
   }
 
   if (database && erpnextFactory) {
@@ -777,7 +793,19 @@ export function createApp({
     app.route("/", feeStructureStudentRoutes(database));
     app.route("/", financeInvoiceRoutes(database, redis ?? null));
     app.route("/", financeReportRoutes(database, erpnextFactory, redis ?? null, storage));
+    // Financial statements run by ERPNext's own reports, and budgets mirrored to ERPNext Budgets.
+    app.route("/", financeStatementRoutes(database, erpnextFactory));
+    app.route("/", financeBudgetRoutes(database, erpnextFactory));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
+    // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
+    app.route("/", payrollRoutes(database, erpnextFactory));
+    // Bank accounts, statement imports and reconciliation, and petty cash boxes: ERPNext's ledgers
+    // and its bank reconciliation, driven from Studafy (schools never log in to ERPNext).
+    app.route("/", bankingRoutes(database, erpnextFactory));
+    app.route("/", pettyCashRoutes(database, erpnextFactory));
+    // Opening balances (000288): student balances via the billing worker, the ledger's opening JE.
+    app.route("/", openingBalanceRoutes(database, erpnextFactory, redis ?? null));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their
     // invoices (through the payment forwarder above), reminders and statements to guardians.
@@ -786,6 +814,9 @@ export function createApp({
     // provider webhook below and recorded in ERPNext through the payment forwarder above.
     app.route("/", onlineFeePaymentRoutes(database, paymentProviders));
     app.route("/", refundRoutes(database, erpnextFactory));
+    // Late fees (000300): the rule, the preview of tonight's run, the report and waivers (an
+    // ERPNext credit note). The nightly job that charges them is in apps/workers.
+    app.route("/", lateFeeRoutes(database, erpnextFactory));
     app.route("/", installmentRoutes(database));
     app.route("/", reconciliationRoutes(database, erpnextFactory, logger));
   }

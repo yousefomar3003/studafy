@@ -29,6 +29,10 @@ const ATTENDANCE_OFFICE_CATALOGS: readonly CatalogArea[] = ["attendanceOffice", 
 // use its strings.
 const PLATFORM_CATALOGS: readonly CatalogArea[] = ["platform", "platformLicensing"];
 const FINANCE_CATALOGS: readonly CatalogArea[] = ["finance", "financeReports"];
+// Payroll keeps its strings in its own area; its pages also use finance's shared ones (Excel export).
+const PAYROLL_CATALOGS: readonly CatalogArea[] = [...FINANCE_CATALOGS, "payroll"];
+// Bank accounts, reconciliation and petty cash add their own strings to the finance ones.
+const BANKING_CATALOGS: readonly CatalogArea[] = [...FINANCE_CATALOGS, "financeBanking"];
 // The school's license pages; the admin and principal dashboards also load it for their license tile.
 const LICENSE_CATALOGS: readonly CatalogArea[] = ["schoolLicense"];
 const ONBOARDING_CATALOGS: readonly CatalogArea[] = ["onboarding"];
@@ -126,7 +130,8 @@ const StudentsListPage = lazyWithCatalogs(
   () => import("../features/admin/students/StudentsListPage"),
 );
 const StudentProfilePage = lazyWithCatalogs(
-  [...ADMIN_CATALOGS, "records"],
+  // "finance": the financial hold badge (000289) for readers of the student's billing.
+  [...ADMIN_CATALOGS, "records", "finance"],
   () => import("../features/admin/students/StudentProfilePage"),
 );
 const AdminParentRecordsPage = lazyWithCatalogs(
@@ -565,6 +570,30 @@ const TaxSettingsPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/settings/TaxSettingsPage"),
 );
+const FinancialHoldSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/settings/FinancialHoldSettingsPage"),
+);
+const OpeningBalancesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/opening-balances/OpeningBalancesPage"),
+);
+const LateFeeSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeeSettingsPage"),
+);
+const LateFeesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/late-fees/LateFeesPage"),
+);
+const EInvoicingSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicingSettingsPage"),
+);
+const EInvoicesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/einvoicing/EInvoicesPage"),
+);
 const StudentAiEarningsPage = lazyWithCatalogs(
   [...FINANCE_CATALOGS, "schoolLicense"],
   () => import("../features/finance/student-ai/StudentAiEarningsPage"),
@@ -618,6 +647,10 @@ const ReportsCenterPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/reports/ReportsCenterPage"),
 );
+const BudgetsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/budgets/BudgetsPage"),
+);
 const ExpenseListPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseListPage"),
@@ -629,6 +662,51 @@ const NewExpensePage = lazyWithCatalogs(
 const ExpenseDetailPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseDetailPage"),
+);
+const BankAccountsPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/BankAccountsPage"),
+);
+const StatementImportPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/StatementImportPage"),
+);
+const ReconciliationPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/banking/ReconciliationPage"),
+);
+const PettyCashPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/petty-cash/PettyCashPage"),
+);
+const PettyCashBoxPage = lazyWithCatalogs(
+  BANKING_CATALOGS,
+  () => import("../features/finance/petty-cash/PettyCashBoxPage"),
+);
+const PayrollRunsPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollRunsPage"),
+);
+const PayrollRunPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollRunPage"),
+);
+const PayrollStaffPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollStaffPage"),
+);
+const PayrollStaffDetailPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollStaffDetailPage"),
+);
+const PayrollSettingsPage = lazyWithCatalogs(
+  PAYROLL_CATALOGS,
+  () => import("../features/finance/payroll/PayrollSettingsPage"),
+);
+// A member of staff's own payslips, under /account.
+const MyPayslipsPage = lazyWithCatalogs(
+  [...ONBOARDING_CATALOGS, "payroll"],
+  () => import("../features/finance/payroll/MyPayslipsPage"),
 );
 const AccountPage = lazyWithCatalogs(
   ONBOARDING_CATALOGS,
@@ -1676,6 +1754,65 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            // The financial hold (000289): readable with `billing:read`; saving needs
+            // `organization:manageSettings`, which the page checks and the API enforces.
+            path: "finance/settings/financial-hold",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <FinancialHoldSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Late fees (000300): readable with `billing:read`; the rule needs
+            // `organization:manageSettings` and the exclusions `billing:update`, which the page
+            // checks and the API enforces.
+            path: "finance/settings/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeeSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Opening balances (000288): students' balances from before Studafy and the ledger's
+            // opening entry. `billing:read` to see; importing and posting need `billing:update`.
+            path: "finance/opening-balances",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <OpeningBalancesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Tonight's late fees and the late fees report; waiving needs `billing:update`.
+            path: "finance/late-fees",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <LateFeesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Government e-invoicing (000301): readable with `billing:read`; saving and the
+            // connection test need `organization:manageSettings`, as the API.
+            path: "finance/settings/einvoicing",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicingSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // E-invoices sent and failed; sending one again needs `billing:update`.
+            path: "finance/einvoices",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <EInvoicesPage />
+              </RequirePermission>
+            ),
+          },
+          {
             // The school's Student AI earnings (phase 6): owed and paid to Studafy, the revenue
             // share per period and the year's earnings. `aiRevenueShare:read`: finance, the school
             // admin and the principal, as the API.
@@ -1721,6 +1858,16 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            // Gated on `billing:read`, the budget API's read gate; adding and changing a budget
+            // needs `billing:update`, enforced by the API and reflected by the page's controls.
+            path: "finance/budgets",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <BudgetsPage />
+              </RequirePermission>
+            ),
+          },
+          {
             // Gated on `billing:read`, matching the expense gateway's own read routes
             // (apps/api/src/modules/finance/expenses/routes.ts).
             path: "finance/expenses",
@@ -1750,6 +1897,92 @@ export const routes: RouteObject[] = [
               </RequirePermission>
             ),
           },
+          {
+            // Bank accounts, statement import and reconciliation, gated like their API
+            // (apps/api/src/modules/finance/banking/routes.ts): reading needs `billing:read`;
+            // importing writes Bank Transactions to ERPNext, so its page needs `billing:update`.
+            path: "finance/banking",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <BankAccountsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/banking/:bankAccountId/import",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_UPDATE}>
+                <StatementImportPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/banking/:bankAccountId/reconcile",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <ReconciliationPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Petty cash boxes (apps/api/src/modules/finance/petty-cash/routes.ts).
+            path: "finance/petty-cash",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <PettyCashPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/petty-cash/:boxId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <PettyCashBoxPage />
+              </RequirePermission>
+            ),
+          },
+          // Payroll (000296): `payroll:manage` only (finance and the school admin), the same gate as
+          // every `/api/finance/payroll` route. Salaries are not for other billing readers.
+          {
+            path: "finance/payroll",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollRunsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/runs/:runId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollRunPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/staff",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollStaffPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/staff/:profileId",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollStaffDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "finance/payroll/settings",
+            element: (
+              <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
+                <PayrollSettingsPage />
+              </RequirePermission>
+            ),
+          },
         ],
       },
       {
@@ -1776,6 +2009,12 @@ export const routes: RouteObject[] = [
             // the rest of `/account`: the API serves `GET /api/me/staff-record` to any staff role.
             path: "staff-record",
             element: <MyStaffRecordPage />,
+          },
+          {
+            // The caller's own payslips. No `RequirePermission`, same as `staff-record`: the API
+            // serves `GET /api/me/payslips` to any staff role, and only their own lines.
+            path: "payslips",
+            element: <MyPayslipsPage />,
           },
           {
             // Self-service account deletion — no `RequirePermission`, same posture as the rest of
