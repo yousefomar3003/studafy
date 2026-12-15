@@ -201,6 +201,14 @@ const GUARD_EXEMPT: Record<string, string> = {
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "GET /api/me/staff-record/{fieldId}/document/download":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
+  // Payroll (000296): a member of staff's own payslips; a staff-role gate, then RLS limits the
+  // lines to the caller's own.
+  "GET /api/me/payslips":
+    "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
+  "GET /api/me/payslips/{payslipId}":
+    "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
+  "GET /api/me/payslips/{payslipId}/pdf":
+    "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "GET /api/notification-preferences":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "PATCH /api/notification-preferences":

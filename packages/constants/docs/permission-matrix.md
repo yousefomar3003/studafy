@@ -75,6 +75,7 @@ Source of truth: `src/permissions.ts` (`PERMISSIONS`, `ROLE_PERMISSIONS`). Regen
 | `billing:refund`                 | ✅          | ✅        |           |                    |         |            |         |        |       |               |
 | `billing:viewInvoices`           | ✅          | ✅        |           |                    | ✅      |            |         |        |       | ✅            |
 | `billing:approveScholarship`     | ✅          | ✅        |           |                    |         |            |         |        |       |               |
+| `payroll:manage`                 | ✅          | ✅        |           |                    | ✅      |            |         |        |       |               |
 | `report:read`                    | ✅          | ✅        | ✅        |                    | ✅      |            |         |        |       | ✅            |
 | `report:export`                  | ✅          | ✅        |           |                    | ✅      |            |         |        |       |               |
 | `report:viewFinancial`           | ✅          | ✅        |           |                    | ✅      |            |         |        |       |               |

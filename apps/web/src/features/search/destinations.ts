@@ -93,6 +93,7 @@ const LICENSE = { requiredPermission: P.LICENSE_READ, ...SCHOOL } as const;
 const FINANCE_REPORTS = { requiredPermission: P.REPORT_VIEW_FINANCIAL, ...SCHOOL } as const;
 const BILLING_READ = { requiredPermission: P.BILLING_READ, ...SCHOOL } as const;
 const BILLING_UPDATE = { requiredPermission: P.BILLING_UPDATE, ...SCHOOL } as const;
+const PAYROLL = { requiredPermission: P.PAYROLL_MANAGE, ...SCHOOL } as const;
 
 const SETUP = "/portal/principal/academic-setup";
 
@@ -113,6 +114,15 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   // (principalDashboard:view), finance (report:viewFinancial), teachers and the attendance office
   // (attendanceDashboard:view). The page itself checks the staff role.
   entry("my-staff-record", "page", "/account/staff-record", {
+    ...SCHOOL,
+    alsoRequiresAny: [
+      P.PRINCIPAL_DASHBOARD_VIEW,
+      P.REPORT_VIEW_FINANCIAL,
+      P.ATTENDANCE_DASHBOARD_VIEW,
+    ],
+  }),
+  // The caller's own payslips: offered to the same staff permissions as `my-staff-record`.
+  entry("my-payslips", "page", "/account/payslips", {
     ...SCHOOL,
     alsoRequiresAny: [
       P.PRINCIPAL_DASHBOARD_VIEW,
@@ -475,6 +485,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("record-expense", "action", "/portal/finance/expenses/new", BILLING_UPDATE),
   // Budgets per account and year (000291); budget vs actual is a report-center tab.
   entry("budgets", "page", "/portal/finance/budgets", BILLING_READ),
+  // Payroll (000296): finance and the school admin only.
+  entry("payroll", "page", "/portal/finance/payroll", PAYROLL),
+  entry("payroll-staff", "page", "/portal/finance/payroll/staff", PAYROLL),
+  entry("payroll-settings", "page", "/portal/finance/payroll/settings", PAYROLL),
   // Readable by finance; saving is the school admin's, checked by the page.
   entry("tax-settings", "page", "/portal/finance/settings/tax", BILLING_READ),
   // The Student AI line on tuition (000238): finance reads it; switching needs billing:update.

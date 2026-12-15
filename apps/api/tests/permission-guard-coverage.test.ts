@@ -368,6 +368,18 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  // Payroll (000296).
+  "PATCH /api/finance/payroll/runs/{runId}/lines/{lineId}",
+  "PATCH /api/finance/payroll/staff/{profileId}",
+  "POST /api/finance/payroll/runs",
+  "POST /api/finance/payroll/runs/{runId}/approve",
+  "POST /api/finance/payroll/runs/{runId}/cancel",
+  "POST /api/finance/payroll/runs/{runId}/pay",
+  "POST /api/finance/payroll/runs/{runId}/recalculate",
+  "POST /api/finance/payroll/runs/{runId}/unapprove",
+  "POST /api/finance/payroll/staff",
+  "POST /api/finance/payroll/staff/{profileId}/salary",
+  "PUT /api/finance/payroll/settings",
   "POST /api/finance/reports/export",
   // ST-046x. Audit explorer export queue, gated on AUDIT_LOG_EXPORT via requirePermission.
   "POST /api/audit/logs/export",

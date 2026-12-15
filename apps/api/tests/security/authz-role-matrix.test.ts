@@ -1367,6 +1367,25 @@ const GUARD_CASES: GuardCase[] = [
     permission: "billing:read",
     source: "finance/expenses/routes.ts",
   },
+  // Payroll (000296): salary data, payroll:manage only (finance and the school admin).
+  {
+    method: "GET",
+    path: "/api/finance/payroll/settings",
+    permission: "payroll:manage",
+    source: "finance/payroll/routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/finance/payroll/staff",
+    permission: "payroll:manage",
+    source: "finance/payroll/routes.ts",
+  },
+  {
+    method: "GET",
+    path: "/api/finance/payroll/runs",
+    permission: "payroll:manage",
+    source: "finance/payroll/routes.ts",
+  },
   // The Student AI line on tuition (000238): reads on billing:read, the switch and the
   // recalculation on billing:update (the recalculation is the write probe: it is idempotent).
   {

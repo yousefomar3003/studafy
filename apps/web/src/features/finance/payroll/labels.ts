@@ -1,0 +1,37 @@
+import { useFormatters } from "../../../lib/i18n";
+
+import type { PayrollRunStatus } from "./queries";
+
+export type StatusTone = "neutral" | "accent" | "success" | "danger";
+
+/** How each run status is coloured: a draft is work in progress, approved is owed, paid is done. */
+export const RUN_STATUS_TONE: Record<PayrollRunStatus, StatusTone> = {
+  draft: "neutral",
+  approved: "accent",
+  paid: "success",
+  cancelled: "danger",
+};
+
+/** Formats minor units in a currency at its own precision (JOD has three decimals). */
+export function useMoney() {
+  const { formatCurrency } = useFormatters();
+  return (minor: number, currency: string, minorUnit: number) =>
+    formatCurrency(minor / 10 ** minorUnit, currency, {
+      minimumFractionDigits: minorUnit,
+      maximumFractionDigits: minorUnit,
+    });
+}
+
+/** "2026-11" as the month's name in the reader's language ("November 2026", "تشرين الثاني ٢٠٢٦"). */
+export function useMonthLabel() {
+  const { formatDate } = useFormatters();
+  return (period: string) => {
+    const [year, month] = period.split("-").map(Number);
+    if (!year || !month) return period;
+    return formatDate(new Date(Date.UTC(year, month - 1, 15)), {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  };
+}

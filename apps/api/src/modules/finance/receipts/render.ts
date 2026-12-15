@@ -190,7 +190,7 @@ interface GlyphPath {
   scale(x: number, y: number): GlyphPath;
   toSVG(): string;
 }
-interface LayoutFont {
+export interface LayoutFont {
   unitsPerEm: number;
   layout(text: string): {
     glyphs: { path: GlyphPath }[];
@@ -204,7 +204,8 @@ const fontkit = ((fontkitModule as unknown as { default?: Fontkit }).default ??
   fontkitModule) as unknown as Fontkit;
 
 let arabicFont: Promise<LayoutFont> | null = null;
-function loadArabicFont(): Promise<LayoutFont> {
+/** Noto Sans Arabic, loaded once; shared with the payslip renderer (../payroll/payslip-render.ts). */
+export function loadArabicFont(): Promise<LayoutFont> {
   arabicFont ??= Bun.file(notoSansArabic)
     .arrayBuffer()
     .then((bytes) => fontkit.create(Buffer.from(bytes)));
@@ -261,13 +262,14 @@ function latinSafe(value: string): string {
   );
 }
 
-interface TextStyle {
+export interface TextStyle {
   size: number;
   bold?: boolean;
   color?: RGB;
 }
 
-class TextPainter {
+/** Draws mixed Arabic and Latin text; shared with the payslip renderer. */
+export class TextPainter {
   constructor(
     private readonly page: PDFPage,
     private readonly latin: PDFFont,

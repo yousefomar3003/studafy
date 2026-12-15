@@ -20,6 +20,7 @@ export type CatalogArea =
   | "adminSchool"
   | "finance"
   | "financeReports"
+  | "payroll"
   | "principal"
   | "attendanceOffice"
   | "platform"
@@ -56,6 +57,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     adminSchool: () => import("./locales/en/adminSchool.json"),
     finance: () => import("./locales/en/finance.json"),
     financeReports: () => import("./locales/en/financeReports.json"),
+    payroll: () => import("./locales/en/payroll.json"),
     principal: () => import("./locales/en/principal.json"),
     attendanceOffice: () => import("./locales/en/attendanceOffice.json"),
     platform: () => import("./locales/en/platform.json"),
@@ -76,6 +78,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     adminSchool: () => import("./locales/ar/adminSchool.json"),
     finance: () => import("./locales/ar/finance.json"),
     financeReports: () => import("./locales/ar/financeReports.json"),
+    payroll: () => import("./locales/ar/payroll.json"),
     principal: () => import("./locales/ar/principal.json"),
     attendanceOffice: () => import("./locales/ar/attendanceOffice.json"),
     platform: () => import("./locales/ar/platform.json"),

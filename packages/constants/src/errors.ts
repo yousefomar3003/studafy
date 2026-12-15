@@ -225,6 +225,11 @@ export const ERROR_CODES = {
 
   // Finance gateway — expenses.
   EXPENSE_NOT_FOUND: "EXPENSE_NOT_FOUND",
+  // Payroll (000296).
+  PAYROLL_PROFILE_NOT_FOUND: "PAYROLL_PROFILE_NOT_FOUND",
+  PAYROLL_RUN_NOT_FOUND: "PAYROLL_RUN_NOT_FOUND",
+  PAYROLL_PAYSLIP_NOT_FOUND: "PAYROLL_PAYSLIP_NOT_FOUND",
+  PAYROLL_RUN_EXISTS: "PAYROLL_RUN_EXISTS",
 
   // Finance gateway — payments (ST-121). Reusing a key for a different body is reported with the
   // existing CONFLICT_IDEMPOTENCY_KEY_MISMATCH above rather than a payment-specific twin; the
