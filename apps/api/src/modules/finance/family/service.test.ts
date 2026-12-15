@@ -180,10 +180,14 @@ describeDb("family financial view aggregation", () => {
 
     const sectionB = view.students[1]!;
     expect(sectionB.invoices[0]!.pay_online_url).toBeNull();
+    // Still owed after its due date (2026-06-01): overdue, even though the cached row still says
+    // pending (the daily reconciliation marks it; the parent should not wait for that).
     expect(sectionB.installments[0]).toMatchObject({
       erpnext_fee_schedule_id: "FS-2",
-      status: "pending",
+      status: "overdue",
       outstanding_amount: "500.000",
+      invoice_docname: null,
+      sequence: null,
     });
 
     expect(view.household_totals).toEqual([
@@ -256,6 +260,274 @@ describeDb("family financial view aggregation", () => {
     expect(view.household_totals).toEqual([]);
     expect(view.data_as_of).toBeNull();
     expect(view.reconciled_at).toBeNull();
+  });
+});
+
+/** `days` from today, as a date (UTC; the fixtures stay well clear of a day boundary). */
+function dayOffset(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+describeDb("family financial view: the full tuition picture", () => {
+  test("per child and household: this year, discounts, previous balance, plan, overdue", async () => {
+    const school = await createSchool(db.sql);
+    const parent = await createUser(db.sql, school.id, { displayName: "Tuition Parent" });
+    const older = await createStudent(db.sql, school.id, {
+      admissionNumber: "TUI-1",
+      firstName: "Omar",
+      lastName: "Haddad",
+    });
+    const younger = await createStudent(db.sql, school.id, {
+      admissionNumber: "TUI-2",
+      firstName: "Lina",
+      lastName: "Haddad",
+    });
+
+    const familyId = await withTx(school.id, parent.id, async (tx) => {
+      const currencyId = await getCurrencyId(tx, "JOD");
+      await tx`
+        INSERT INTO app.academic_years (school_id, code, name, starts_on, ends_on, status)
+        VALUES
+          (${school.id}, 'PREV', 'Last year', ${dayOffset(-465)}::date, ${dayOffset(-101)}::date,
+           'closed'),
+          (${school.id}, 'CUR', 'This year', ${dayOffset(-100)}::date, ${dayOffset(265)}::date,
+           'active')
+      `;
+      const [family] = await tx<{ id: string }[]>`
+        INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
+        VALUES (${school.id}, 'Haddad', ${parent.id})
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.parent_child_links (school_id, parent_user_id, student_id, relationship, family_id)
+        VALUES
+          (${school.id}, ${parent.id}, ${older.id}, 'mother', ${family!.id}),
+          (${school.id}, ${parent.id}, ${younger.id}, 'mother', ${family!.id})
+      `;
+      await tx`
+        INSERT INTO app.sibling_discount_settings (school_id, is_enabled, fee_category, updated_by)
+        VALUES (${school.id}, true, NULL, ${parent.id})
+      `;
+      await tx`
+        INSERT INTO app.sibling_discount_tiers (school_id, child_position, percentage)
+        VALUES (${school.id}, 2, 10)
+      `;
+
+      const items = (rows: [string, number][]) =>
+        tx.json(
+          rows.map(([code, amount]) => ({ item_code: code, item_name: code, qty: 1, amount })),
+        );
+      const insertInvoice = (
+        studentId: string,
+        docname: string,
+        status: string,
+        total: number,
+        outstanding: number,
+        issued: string,
+        due: string,
+        payload: unknown,
+      ) => tx`
+        INSERT INTO app.invoice_cache (
+          school_id, student_id, currency_id, erpnext_docname, erpnext_status,
+          total_amount_minor, outstanding_amount_minor, issued_date, due_date,
+          erpnext_payload, last_synced_at
+        ) VALUES (
+          ${school.id}, ${studentId}, ${currencyId}, ${docname}, ${status},
+          ${total}, ${outstanding}, ${issued}::date, ${due}::date, ${payload as never}::jsonb,
+          now()
+        )
+      `;
+
+      // Omar: this year's fees on a three-instalment plan, the first instalment paid and the second
+      // overdue; and an opening balance carried from before Studafy.
+      await insertInvoice(
+        older.id,
+        "INV-PLAN",
+        "submitted",
+        3_000_000,
+        2_000_000,
+        dayOffset(-60),
+        dayOffset(90),
+        tx.json({
+          items: [
+            { item_code: "Tuition", item_name: "Tuition", qty: 1, amount: 2600 },
+            { item_code: "Books", item_name: "Books", qty: 1, amount: 400 },
+          ],
+        }),
+      );
+      await tx`
+        INSERT INTO app.installment_cache (
+          school_id, student_id, erpnext_fee_schedule_id, due_date, total_amount_minor,
+          paid_amount_minor, outstanding_amount_minor, currency_id, status, erpnext_payload, synced_at
+        ) VALUES
+          (${school.id}, ${older.id}, 'INV-PLAN#1', ${dayOffset(-30)}::date, 1000000, 1000000, 0,
+           ${currencyId}, 'paid', '{}'::jsonb, now()),
+          (${school.id}, ${older.id}, 'INV-PLAN#2', ${dayOffset(-5)}::date, 1000000, 0, 1000000,
+           ${currencyId}, 'pending', '{}'::jsonb, now()),
+          (${school.id}, ${older.id}, 'INV-PLAN#3', ${dayOffset(90)}::date, 1000000, 0, 1000000,
+           ${currencyId}, 'pending', '{}'::jsonb, now())
+      `;
+      await insertInvoice(
+        older.id,
+        "INV-OPEN",
+        "submitted",
+        250_000,
+        250_000,
+        dayOffset(-20),
+        dayOffset(-10),
+        tx.json({
+          is_opening: "Yes",
+          items: [
+            { item_code: "Opening Balance", item_name: "Opening Balance", qty: 1, amount: 250 },
+          ],
+        }),
+      );
+
+      // Lina: this year's fees with the sibling discount, not yet due; last year's invoice still
+      // partly owed; and a cancelled invoice, which must not count at all.
+      await insertInvoice(
+        younger.id,
+        "INV-SIB",
+        "submitted",
+        2_700_000,
+        2_700_000,
+        dayOffset(-1),
+        dayOffset(45),
+        tx.json({
+          discount_amount: 300,
+          items: [
+            { item_code: "Tuition", item_name: "Tuition", qty: 1, amount: 2600 },
+            { item_code: "Transport", item_name: "Transport", qty: 1, amount: 400 },
+          ],
+        }),
+      );
+      await insertInvoice(
+        younger.id,
+        "INV-LAST-YEAR",
+        "submitted",
+        900_000,
+        100_000,
+        dayOffset(-300),
+        dayOffset(-200),
+        items([["Tuition", 900]]),
+      );
+      await insertInvoice(
+        younger.id,
+        "INV-CANCELLED",
+        "cancelled",
+        999_000,
+        0,
+        dayOffset(-2),
+        dayOffset(30),
+        items([["Tuition", 999]]),
+      );
+      return family!.id;
+    });
+
+    const view = await withTx(school.id, parent.id, (tx) =>
+      aggregateFamilyFinancialView(tx, school.id, familyId, [older.id, younger.id], "en", PAY_BASE),
+    );
+
+    expect(view.current_academic_year).toMatchObject({ name: "This year" });
+    const [omar, lina] = view.students;
+    expect(omar!.student_name).toBe("Omar Haddad");
+    expect(lina!.student_name).toBe("Lina Haddad");
+
+    // Omar: 3000 this year, 1000 paid, 2000 owed; the 250 opening balance is the previous balance;
+    // overdue is the second instalment and the opening balance; next is the third instalment.
+    expect(omar!.tuition_summary).toEqual([
+      expect.objectContaining({
+        gross_amount: "3000.000",
+        discount_amount: "0.000",
+        net_amount: "3000.000",
+        paid_amount: "1000.000",
+        outstanding_amount: "2000.000",
+        previous_balance_amount: "250.000",
+        total_outstanding_amount: "2250.000",
+        overdue_amount: "1250.000",
+        next_due_date: dayOffset(90),
+        next_due_amount: "1000.000",
+      }),
+    ]);
+    const plan = omar!.invoices.find((row) => row.erpnext_docname === "INV-PLAN")!;
+    expect(plan).toMatchObject({
+      payment_status: "overdue",
+      overdue_amount: "1000.000",
+      paid_amount: "1000.000",
+      is_previous_balance: false,
+      academic_year_name: "This year",
+      pdf_url: `/api/finance/invoices/${plan.id}/pdf`,
+    });
+    expect(plan.lines.map((line) => [line.category, line.amount])).toEqual([
+      ["Tuition", "2600.000"],
+      ["Books", "400.000"],
+    ]);
+    expect(plan.installments.map((row) => [row.sequence, row.status, row.invoice_docname])).toEqual(
+      [
+        [1, "paid", "INV-PLAN"],
+        [2, "overdue", "INV-PLAN"],
+        [3, "pending", "INV-PLAN"],
+      ],
+    );
+    expect(omar!.invoices.find((row) => row.erpnext_docname === "INV-OPEN")).toMatchObject({
+      is_opening: true,
+      is_previous_balance: true,
+      payment_status: "overdue",
+    });
+    // The opening balance is not one of this year's fees.
+    expect(omar!.fee_breakdown.map((row) => row.category)).toEqual(["Tuition", "Books"]);
+    expect(omar!.discount_sources).toEqual([]);
+
+    // Lina: 3000 gross less the 300 sibling discount; last year's 100 is the previous balance; the
+    // cancelled invoice is nowhere.
+    expect(lina!.invoices.map((row) => row.erpnext_docname).sort()).toEqual([
+      "INV-LAST-YEAR",
+      "INV-SIB",
+    ]);
+    expect(lina!.tuition_summary).toEqual([
+      expect.objectContaining({
+        gross_amount: "3000.000",
+        discount_amount: "300.000",
+        net_amount: "2700.000",
+        paid_amount: "0.000",
+        outstanding_amount: "2700.000",
+        previous_balance_amount: "100.000",
+        overdue_amount: "100.000",
+        next_due_date: dayOffset(45),
+        next_due_amount: "2700.000",
+      }),
+    ]);
+    expect(lina!.invoices.find((row) => row.erpnext_docname === "INV-LAST-YEAR")).toMatchObject({
+      is_previous_balance: true,
+      academic_year_name: "Last year",
+    });
+    expect(lina!.discount_sources).toEqual([
+      {
+        kind: "sibling",
+        name: "",
+        percentage: "10.00",
+        amount: null,
+        currency: null,
+        fee_category: null,
+      },
+    ]);
+    expect(lina!.totals[0]).toMatchObject({ total_amount: "3600.000", paid_amount: "800.000" });
+
+    // The household: both children, per currency; the next payment is Lina's, sooner than Omar's.
+    expect(view.household_tuition_summary).toEqual([
+      expect.objectContaining({
+        gross_amount: "6000.000",
+        discount_amount: "300.000",
+        net_amount: "5700.000",
+        paid_amount: "1000.000",
+        outstanding_amount: "4700.000",
+        previous_balance_amount: "350.000",
+        total_outstanding_amount: "5050.000",
+        overdue_amount: "1350.000",
+        next_due_date: dayOffset(45),
+        next_due_amount: "2700.000",
+      }),
+    ]);
   });
 });
 
