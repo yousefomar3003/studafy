@@ -79,6 +79,10 @@ export const JOB_NAMES = {
   GENERATE_PROGRESS_REPORT: "generate-progress-report",
   GENERATE_INVOICE: "generate-invoice",
   GENERATE_BATCH_INVOICES: "generate-batch-invoices",
+  // Opening balances (000288): one job per confirmed import, turning each of its pending rows into a
+  // submitted ERPNext opening Sales Invoice. Carries the import's id; the rows ride in
+  // app.opening_balance_import_rows, so a retry resumes with the rows still pending.
+  GENERATE_OPENING_BALANCE_INVOICES: "generate-opening-balance-invoices",
   // Retired: the daily digest emails (parent attendance/fee digest, and the per-recipient
   // notification digest). Studafy sends no notification email. The names stay so the workers can
   // remove their schedulers from Redis and drop any job still queued under them

@@ -243,6 +243,23 @@ export const ERROR_CODES = {
   FAMILY_PAYMENT_EXCEEDS_BALANCE: "FAMILY_PAYMENT_EXCEEDS_BALANCE",
   FAMILY_NOT_FOUND: "FAMILY_NOT_FOUND",
 
+  // Opening balances (000288). OPENING_BALANCE_IMPORT_NOT_FOUND: no such import in the school.
+  // OPENING_BALANCE_IMPORT_STATE: confirming an import that is not a validated preview, or one with
+  // nothing to create. LEDGER_OPENING_ALREADY_POSTED: the school's ledger opening entry is posted
+  // (or being posted) already; reverse it first. LEDGER_OPENING_UNBALANCED: debits differ from
+  // credits. LEDGER_OPENING_NOT_FOUND: no posted entry to reverse.
+  OPENING_BALANCE_IMPORT_NOT_FOUND: "OPENING_BALANCE_IMPORT_NOT_FOUND",
+  OPENING_BALANCE_IMPORT_STATE: "OPENING_BALANCE_IMPORT_STATE",
+  LEDGER_OPENING_ALREADY_POSTED: "LEDGER_OPENING_ALREADY_POSTED",
+  LEDGER_OPENING_UNBALANCED: "LEDGER_OPENING_UNBALANCED",
+  LEDGER_OPENING_NOT_FOUND: "LEDGER_OPENING_NOT_FOUND",
+
+  // Financial hold (000289): the school holds back the next year's placement or the report cards of
+  // a student who owes more than its threshold, until finance or an admin overrides it.
+  FINANCIAL_HOLD_PROMOTION: "FINANCIAL_HOLD_PROMOTION",
+  FINANCIAL_HOLD_REPORT_CARDS: "FINANCIAL_HOLD_REPORT_CARDS",
+  FINANCIAL_HOLD_OVERRIDE_NOT_FOUND: "FINANCIAL_HOLD_OVERRIDE_NOT_FOUND",
+
   // Finance gateway — refunds (ST-124).
   REFUND_NOT_FOUND: "REFUND_NOT_FOUND",
   REFUND_INVALID_STATUS: "REFUND_INVALID_STATUS",
