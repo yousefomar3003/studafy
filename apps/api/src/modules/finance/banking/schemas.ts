@@ -45,7 +45,9 @@ export const bankAccountSchema = z
     currency_minor_unit: z.number().int(),
     gl_account: z.string().openapi({ description: "ERPNext ledger (Account docname)." }),
     erpnext_bank_account: z.string().openapi({ description: "ERPNext Bank Account docname." }),
-    statement_mapping: statementMappingSchema.nullable(),
+    // A union, not `.nullable()`: that would make the shared component itself nullable, and with it
+    // the statement-mapping request body.
+    statement_mapping: z.union([statementMappingSchema, z.null()]),
     last_import: z
       .object({
         imported_at: z.string(),
