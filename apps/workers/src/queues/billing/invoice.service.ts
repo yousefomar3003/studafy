@@ -87,7 +87,7 @@ function statusFromDocstatus(docstatus: number | null | undefined): string {
   return "draft";
 }
 
-async function getCurrencyRef(
+export async function getCurrencyRef(
   tx: TransactionSql,
   code: string,
 ): Promise<{ id: string; code: string; minorUnit: number }> {
@@ -117,7 +117,7 @@ interface FeeStructureComponent {
   description?: string;
 }
 
-interface ErpNextSalesInvoiceDoc {
+export interface ErpNextSalesInvoiceDoc {
   name?: string;
   customer?: string;
   grand_total?: number;
@@ -170,7 +170,7 @@ class CodedError extends Error {
   }
 }
 
-async function projectToCache(
+export async function projectToCache(
   tx: TransactionSql,
   schoolId: string,
   doc: ErpNextSalesInvoiceDoc,
@@ -251,7 +251,7 @@ async function projectToCache(
  * The Sales Invoice already created for this key, if any. Throws when ERPNext cannot answer: the
  * caller must not POST without knowing, or an earlier attempt's invoice would be duplicated.
  */
-async function findInvoiceByKey(
+export async function findInvoiceByKey(
   client: ErpNextClient,
   idempotencyKey: string,
 ): Promise<ErpNextSalesInvoiceDoc | null> {

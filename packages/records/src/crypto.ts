@@ -28,7 +28,9 @@ export interface RecordKeyring {
  * Where a sealed value belongs. Bound into the ciphertext as AAD. A custom list cell
  * (docs/modules/custom-lists.md) is sealed the same way, as subject kind "custom_list_row" with
  * the row as subject and the column as field, so a cell can never be opened as a record answer or
- * as another row's or column's cell.
+ * as another row's or column's cell. A school's integration credential (e-invoicing API keys,
+ * 000301) is sealed as subject kind "school_credential", the school as subject and the setting as
+ * field, e.g. "einvoicing.secret_key".
  */
 export interface RecordSealContext {
   schoolId: string;
@@ -37,7 +39,7 @@ export interface RecordSealContext {
   fieldId: string;
 }
 
-export type RecordSealSubjectKind = RecordSubjectKind | "custom_list_row";
+export type RecordSealSubjectKind = RecordSubjectKind | "custom_list_row" | "school_credential";
 
 export interface SealedRecordValue {
   ciphertext: Uint8Array;

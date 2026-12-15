@@ -10,8 +10,10 @@ import { runAiRevenueShareStatements } from "./ai-revenue-share-statements";
 import { retryBillingEvent } from "./billing-event.service";
 import { runCostReport } from "./cost-report";
 import { runDunningSweep } from "./dunning-sweep";
+import { runEInvoiceSubmissions } from "./einvoicing";
 import { runFinanceReconciliation } from "./finance-reconciliation";
 import { generateInvoice, generateBatchInvoices } from "./invoice.service";
+import { runLateFees } from "./late-fees";
 import { runLicenseLifecycle } from "./license-lifecycle";
 import { runLicenseReminders } from "./license-reminders";
 import {
@@ -37,6 +39,7 @@ import type {
   GenerateBatchInvoicesJobData,
 } from "./schemas";
 import type { DatabaseSource } from "../../db/pool";
+import type { RecordKeyring } from "@studafy/records";
 import type { Job } from "bullmq";
 import type { Sql } from "postgres";
 
@@ -59,8 +62,36 @@ export async function processBillingJob(
   databaseUrl: string,
   storageOptions?: StorageReconciliationOptions,
   sql?: Sql,
+  recordKeyring?: RecordKeyring,
 ): Promise<unknown> {
   const database: DatabaseSource = sql ?? databaseUrl;
+
+  // Daily late fees (000300) and the e-invoicing submissions (000301). No payload; each runs over
+  // every school with the feature on, one tenant transaction per school (or per document).
+  if (job.name === JOB_NAMES.RUN_LATE_FEES) {
+    const lease = leaseDatabase(database);
+    try {
+      return await runLateFees(
+        lease.sql,
+        { baseUrl: process.env.ERPNEXT_API_URL, apiKey: process.env.ERPNEXT_API_KEY },
+        workerLogger,
+      );
+    } finally {
+      await lease.release();
+    }
+  }
+  if (job.name === JOB_NAMES.RUN_EINVOICE_SUBMISSIONS) {
+    if (!recordKeyring) throw new Error("The records keyring is required to send e-invoices");
+    const lease = leaseDatabase(database);
+    try {
+      return await runEInvoiceSubmissions(lease.sql, workerLogger, {
+        erpnext: { baseUrl: process.env.ERPNEXT_API_URL, apiKey: process.env.ERPNEXT_API_KEY },
+        keyring: recordKeyring,
+      });
+    } finally {
+      await lease.release();
+    }
+  }
 
   if (job.name === JOB_NAMES.GENERATE_INVOICE) {
     const parsed = generateInvoiceSchema.safeParse(job.data);
