@@ -92,6 +92,13 @@ export const PERMISSIONS = {
   // Approving, rejecting and revoking a student's scholarship award. Finance requests an award with
   // `billing:update`; only school leadership (ORG_ADMIN) decides it, the same split as refunds.
   BILLING_APPROVE_SCHOLARSHIP: "billing:approveScholarship",
+  // The school's payroll (000296): staff salary profiles, statutory contribution settings, monthly
+  // runs, their approval and payment, payslips and payroll exports. Salary data is sensitive, so it
+  // is its own permission rather than part of billing:*: held by FINANCE and the school admin, never
+  // by the principal or support. Mirrored in the database by app.current_user_can_manage_payroll().
+  // Each member of staff reads their own payslips without it (GET /api/me/payslips), by holding a
+  // staff role, as with their own staff record.
+  PAYROLL_MANAGE: "payroll:manage",
 
   REPORT_READ: "report:read",
   REPORT_EXPORT: "report:export",
@@ -567,6 +574,8 @@ const FINANCE_PERMISSIONS: readonly Permission[] = [
   PERMISSIONS.BILLING_READ,
   PERMISSIONS.BILLING_UPDATE,
   PERMISSIONS.BILLING_VIEW_INVOICES,
+  // Staff salaries, monthly payroll runs and payslips (000296).
+  PERMISSIONS.PAYROLL_MANAGE,
   PERMISSIONS.REPORT_READ,
   PERMISSIONS.REPORT_EXPORT,
   PERMISSIONS.REPORT_VIEW_FINANCIAL,
