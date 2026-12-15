@@ -238,7 +238,16 @@ approved_flexible_columns(table_name, column_name) AS (
     -- 000288: the accounts and amounts of a school's posted opening Journal Entry, a write-once
     -- record of what was sent to ERPNext (which owns the ledger), validated by the API to balance
     -- and read whole with the entry, never joined or filtered on.
-    ('ledger_opening_entries', 'lines')
+    ('ledger_opening_entries', 'lines'),
+    -- 000291: a budget's optional monthly split, twelve amounts that are always read and written
+    -- with their budget row and checked by the API to sum to the yearly amount.
+    ('finance_budgets', 'monthly_amounts_minor'),
+    -- 000293: how one bank's statement export lays out its columns, saved per bank account so the
+    -- next upload is one click; read whole by the import screen, never joined or filtered on.
+    ('bank_accounts', 'statement_mapping'),
+    -- 000301: the government e-invoicing system's raw response, kept as received for the officer
+    -- and for audit; the fields Studafy acts on (status, UUID, QR) are separate columns.
+    ('einvoice_documents', 'response')
 ),
 relations AS (
   SELECT
