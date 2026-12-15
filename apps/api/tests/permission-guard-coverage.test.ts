@@ -368,6 +368,17 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  // Opening balances (000288): BILLING_UPDATE. Financial hold (000289): settings need
+  // ORGANIZATION_MANAGE_SETTINGS, overrides BILLING_UPDATE.
+  "POST /api/finance/opening-balances/imports",
+  "POST /api/finance/opening-balances/imports/{importId}/confirm",
+  "POST /api/finance/opening-balances/imports/{importId}/retry",
+  "POST /api/finance/opening-balances/students/{studentId}",
+  "POST /api/finance/opening-balances/ledger",
+  "POST /api/finance/opening-balances/ledger/{entryId}/reverse",
+  "PUT /api/finance/financial-hold/settings",
+  "POST /api/finance/financial-hold/students/{studentId}/override",
+  "DELETE /api/finance/financial-hold/students/{studentId}/override",
   "POST /api/finance/reports/export",
   // ST-046x. Audit explorer export queue, gated on AUDIT_LOG_EXPORT via requirePermission.
   "POST /api/audit/logs/export",

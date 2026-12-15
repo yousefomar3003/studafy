@@ -122,6 +122,9 @@ import {
   feeStructureStudentRoutes,
   financeInvoiceRoutes,
   financeReportRoutes,
+  financialHoldRoutes,
+  carryOverRoutes,
+  openingBalanceRoutes,
   installmentRoutes,
   onlineFeePaymentRoutes,
   paymentRoutes,
@@ -770,6 +773,9 @@ export function createApp({
     app.route("/", financeUnlinkedRoutes(database));
     // Receipts are rendered from the payment cache, so they need no ERPNext client either.
     app.route("/", receiptRoutes(database));
+    // The financial hold (000289) and the year-end carry-over (000290) read Studafy's own tables.
+    app.route("/", financialHoldRoutes(database));
+    app.route("/", carryOverRoutes(database));
   }
 
   if (database && erpnextFactory) {
@@ -778,6 +784,8 @@ export function createApp({
     app.route("/", financeInvoiceRoutes(database, redis ?? null));
     app.route("/", financeReportRoutes(database, erpnextFactory, redis ?? null, storage));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Opening balances (000288): student balances via the billing worker, the ledger's opening JE.
+    app.route("/", openingBalanceRoutes(database, erpnextFactory, redis ?? null));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their
     // invoices (through the payment forwarder above), reminders and statements to guardians.
