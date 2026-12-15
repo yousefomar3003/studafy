@@ -76,11 +76,14 @@ export const familyBalanceSchema = z
     outstanding_minor: z.number().int(),
     overdue: z.string(),
     overdue_minor: z.number().int(),
+    previous_years_outstanding: z.string(),
+    previous_years_outstanding_minor: z.number().int(),
   })
   .openapi("FinanceFamilyBalance", {
     description:
       "One currency's totals across the family's issued invoices (drafts and cancelled excluded). " +
-      "`overdue` is the outstanding amount past its due date.",
+      "`overdue` is the outstanding amount past its due date. `previous_years_outstanding` is the " +
+      "part of `outstanding` carried over from earlier academic years (opening balances included).",
   });
 
 export const financeFamilySchema = z
@@ -138,6 +141,14 @@ export const familyListQuerySchema = z
         description:
           "Only families with an unpaid invoice this far past due: `range1` 1–30 days, `range2` " +
           "31–60, `range3` 61–90, `range4` more than 90 (the aging report's buckets).",
+      }),
+    year_scope: z
+      .enum(["previous_years", "current_year"])
+      .optional()
+      .openapi({
+        description:
+          "Count only invoices carried over from earlier academic years (opening balances " +
+          "included), or only this year's, for `balance`, `overdue_bucket` and the sort.",
       }),
     sort: z
       .enum(["name", "outstanding", "overdue", "oldest_due"])

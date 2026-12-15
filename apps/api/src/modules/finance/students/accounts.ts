@@ -10,6 +10,7 @@
  * are not debt and are ignored, the same rule the family accounts follow.
  */
 
+import { previousYearSql, yearScopeFilter } from "../carry-over/scope";
 import { formatMinorUnits } from "../currency";
 import { phoneSearchPattern } from "../family-accounts/service";
 
@@ -26,6 +27,7 @@ export interface StudentAccountQuery {
   grade_level_id?: string;
   section_id?: string;
   balance?: "outstanding" | "overdue";
+  year_scope?: "previous_years" | "current_year";
   status?: StudentAccountStatus;
   sort: "name" | "outstanding";
   limit: number;
@@ -39,6 +41,8 @@ export interface StudentAccountBalance {
   outstanding_minor: number;
   overdue: string;
   overdue_minor: number;
+  previous_years_outstanding: string;
+  previous_years_outstanding_minor: number;
 }
 
 export interface StudentAccount {
@@ -210,6 +214,7 @@ function studentPage(
       JOIN app.currencies AS c ON c.id = ic.currency_id
       WHERE ic.school_id = ${schoolId}::uuid
         AND ${tx.unsafe(LIVE_INVOICE)} AND ic.outstanding_amount_minor > 0
+        ${yearScopeFilter(tx, query.year_scope)}
       GROUP BY ic.student_id
     )
     SELECT student.id, count(*) OVER ()::int AS total
@@ -282,12 +287,15 @@ async function hydrateStudentAccounts(
         minor_unit: number;
         outstanding: string;
         overdue: string;
+        previous_years: string;
       }[]
     >`
       SELECT ic.student_id, c.code AS currency, c.minor_unit,
              sum(ic.outstanding_amount_minor)::text AS outstanding,
              coalesce(sum(ic.outstanding_amount_minor)
-               FILTER (WHERE ic.due_date < app.school_today()), 0)::text AS overdue
+               FILTER (WHERE ic.due_date < app.school_today()), 0)::text AS overdue,
+             coalesce(sum(ic.outstanding_amount_minor)
+               FILTER (WHERE ${previousYearSql(tx)}), 0)::text AS previous_years
       FROM app.invoice_cache AS ic
       JOIN app.currencies AS c ON c.id = ic.currency_id
       WHERE ic.school_id = ${schoolId}::uuid AND ic.student_id = ANY(${studentIds}::uuid[])
@@ -322,6 +330,11 @@ async function hydrateStudentAccounts(
             outstanding_minor: Number(row.outstanding),
             overdue: formatMinorUnits(BigInt(row.overdue), row.minor_unit),
             overdue_minor: Number(row.overdue),
+            previous_years_outstanding: formatMinorUnits(
+              BigInt(row.previous_years),
+              row.minor_unit,
+            ),
+            previous_years_outstanding_minor: Number(row.previous_years),
           })),
         last_payment_date: paymentById.get(id) ?? null,
       },

@@ -25,6 +25,7 @@ import {
 import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
+import { previousYearSql, yearScopeFilter } from "../carry-over/scope";
 import { listFamilyCommunications } from "../communications/service";
 import { formatMinorUnits, getCurrencyByCode, toMinorUnits } from "../currency";
 import { createPayment } from "../payments/service";
@@ -65,6 +66,8 @@ export interface FinanceFamily {
     outstanding_minor: number;
     overdue: string;
     overdue_minor: number;
+    previous_years_outstanding: string;
+    previous_years_outstanding_minor: number;
   }[];
   overdue_invoice_count: number;
   oldest_overdue_due_date: string | null;
@@ -175,6 +178,7 @@ function familyPage(
       : query.balance === "outstanding"
         ? tx`AND coalesce(money.outstanding_major, 0) > 0`
         : tx``;
+  const scope = yearScopeFilter(tx, query.year_scope);
   const bucket = query.overdue_bucket ? OVERDUE_BUCKET_DAYS[query.overdue_bucket] : null;
   const bucketFilter = bucket
     ? tx`AND EXISTS (
@@ -184,6 +188,7 @@ function familyPage(
           ON ic.student_id = m.student_id AND ic.school_id = ${schoolId}::uuid
         WHERE m.family_id = family.id
           AND ${tx.unsafe(LIVE_INVOICE)} AND ic.outstanding_amount_minor > 0
+          ${scope}
           AND app.school_today() - ic.due_date >= ${bucket[0]}
           ${bucket[1] === null ? tx`` : tx`AND app.school_today() - ic.due_date <= ${bucket[1]}`}
       )`
@@ -219,6 +224,7 @@ function familyPage(
         ON ic.student_id = members.student_id AND ic.school_id = ${schoolId}::uuid
       JOIN app.currencies AS c ON c.id = ic.currency_id
       WHERE ${tx.unsafe(LIVE_INVOICE)} AND ic.outstanding_amount_minor > 0
+        ${scope}
       GROUP BY members.family_id
     )
     SELECT family.id, count(*) OVER ()::int AS total
@@ -335,6 +341,7 @@ async function hydrateFamilies(
         billed: string;
         outstanding: string;
         overdue: string;
+        previous_years: string;
         overdue_count: number;
         oldest_overdue: string | null;
         days_overdue: number | null;
@@ -350,6 +357,8 @@ async function hydrateFamilies(
              sum(ic.outstanding_amount_minor)::text AS outstanding,
              coalesce(sum(ic.outstanding_amount_minor)
                FILTER (WHERE ic.due_date < app.school_today()), 0)::text AS overdue,
+             coalesce(sum(ic.outstanding_amount_minor)
+               FILTER (WHERE ${previousYearSql(tx)}), 0)::text AS previous_years,
              (count(*) FILTER (
                WHERE ic.due_date < app.school_today() AND ic.outstanding_amount_minor > 0))::int
                AS overdue_count,
@@ -446,6 +455,7 @@ async function hydrateFamilies(
           const billed = BigInt(row.billed);
           const outstanding = BigInt(row.outstanding);
           const overdue = BigInt(row.overdue);
+          const previousYears = BigInt(row.previous_years);
           return {
             currency: row.currency,
             currency_minor_unit: row.minor_unit,
@@ -455,6 +465,8 @@ async function hydrateFamilies(
             outstanding_minor: Number(outstanding),
             overdue: formatMinorUnits(overdue, row.minor_unit),
             overdue_minor: Number(overdue),
+            previous_years_outstanding: formatMinorUnits(previousYears, row.minor_unit),
+            previous_years_outstanding_minor: Number(previousYears),
           };
         }),
         overdue_invoice_count: familyBalances.reduce((sum, row) => sum + row.overdue_count, 0),

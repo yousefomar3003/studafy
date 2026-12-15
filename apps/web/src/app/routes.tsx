@@ -130,7 +130,8 @@ const StudentsListPage = lazyWithCatalogs(
   () => import("../features/admin/students/StudentsListPage"),
 );
 const StudentProfilePage = lazyWithCatalogs(
-  [...ADMIN_CATALOGS, "records"],
+  // "finance": the financial hold badge (000289) for readers of the student's billing.
+  [...ADMIN_CATALOGS, "records", "finance"],
   () => import("../features/admin/students/StudentProfilePage"),
 );
 const AdminParentRecordsPage = lazyWithCatalogs(
@@ -568,6 +569,14 @@ const FinanceStudentsListPage = lazyWithCatalogs(
 const TaxSettingsPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/settings/TaxSettingsPage"),
+);
+const FinancialHoldSettingsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/settings/FinancialHoldSettingsPage"),
+);
+const OpeningBalancesPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/opening-balances/OpeningBalancesPage"),
 );
 const StudentAiEarningsPage = lazyWithCatalogs(
   [...FINANCE_CATALOGS, "schoolLicense"],
@@ -1725,6 +1734,26 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <TaxSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // The financial hold (000289): readable with `billing:read`; saving needs
+            // `organization:manageSettings`, which the page checks and the API enforces.
+            path: "finance/settings/financial-hold",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <FinancialHoldSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Opening balances (000288): students' balances from before Studafy and the ledger's
+            // opening entry. `billing:read` to see; importing and posting need `billing:update`.
+            path: "finance/opening-balances",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <OpeningBalancesPage />
               </RequirePermission>
             ),
           },

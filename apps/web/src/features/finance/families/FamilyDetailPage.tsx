@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { SummaryStrip } from "../../../components/home/SummaryStrip";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
 
@@ -108,6 +109,17 @@ export default function FamilyDetailPage() {
       attention: family.overdue_invoice_count > 0,
       status: "ready",
     },
+    ...(family.balances.some((balance) => balance.previous_years_outstanding_minor > 0)
+      ? [
+          {
+            key: "previousYears",
+            label: t("finance.carryOver.previousYearsBalance"),
+            value: moneyText(family.balances, "previous_years_outstanding"),
+            hint: t("finance.carryOver.previousYearsHint"),
+            status: "ready" as const,
+          },
+        ]
+      : []),
     {
       key: "billed",
       label: t("finance.families.detail.billed"),
@@ -236,7 +248,10 @@ function ChildSection({
       id: "number",
       header: t("finance.common.invoice"),
       renderCell: (row) => (
-        <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+        <>
+          <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+          <CarryOverTag invoice={row} />
+        </>
       ),
     },
     { id: "issued", header: t("finance.common.issued"), renderCell: (row) => row.issued_date },

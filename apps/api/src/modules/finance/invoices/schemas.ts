@@ -127,6 +127,16 @@ export const invoiceSchema = z
     issued_date: dateSchema,
     due_date: dateSchema.nullable(),
     last_synced_at: dateTimeSchema,
+    is_opening_balance: z.boolean().openapi({
+      description:
+        "What the family owed before the school moved to Studafy (an ERPNext opening invoice): " +
+        'shown as "Previous balance".',
+    }),
+    is_previous_year: z.boolean().openapi({
+      description:
+        "Carried over from an earlier academic year (opening balances included): part of the " +
+        '"Previous years\' balance".',
+    }),
   })
   .openapi("Invoice");
 

@@ -475,6 +475,61 @@ def ensure_banking_ledgers(company):
     frappe.db.commit()
 
 
+# The Fee Category (and so the Item) every opening balance invoice bills under
+# (apps/workers/src/queues/billing/opening-balance.ts OPENING_BALANCE_FEE_CATEGORY).
+OPENING_BALANCE_FEE_CATEGORY = "Opening Balance"
+
+
+def ensure_opening_balance_setup(company):
+    """What opening balances need (apps/workers opening-balance.ts): a Temporary account to credit
+    opening invoices to, and the "Opening Balance" fee category they bill under.
+
+    ERPNext's standard charts already hold "Temporary Opening" (account_type Temporary) under
+    "Temporary Accounts"; a company without one gets it. The fee category's Item is created by
+    education's Fee Category.after_insert. Never changes an account or category already there.
+    Idempotent.
+    """
+    if not frappe.db.exists(
+        "Account", {"company": company, "account_type": "Temporary", "is_group": 0, "disabled": 0}
+    ):
+        parent = frappe.db.get_value(
+            "Account",
+            {"company": company, "account_name": "Temporary Accounts", "is_group": 1},
+            "name",
+        ) or frappe.db.get_value(
+            "Account",
+            {"company": company, "root_type": "Asset", "is_group": 1, "parent_account": ["in", ("", None)]},
+            "name",
+        )
+        if not parent:
+            print(f"no asset account group in {company}; opening balances cannot be posted")
+        else:
+            account = frappe.get_doc(
+                {
+                    "doctype": "Account",
+                    "account_name": "Temporary Opening",
+                    "parent_account": parent,
+                    "company": company,
+                    "account_type": "Temporary",
+                    "account_currency": frappe.db.get_value("Company", company, "default_currency"),
+                    "is_group": 0,
+                }
+            ).insert(ignore_permissions=True)
+            print(f"temporary opening account created: {account.name}")
+    if frappe.db.exists("DocType", "Fee Category") and not frappe.db.exists(
+        "Fee Category", OPENING_BALANCE_FEE_CATEGORY
+    ):
+        frappe.get_doc(
+            {
+                "doctype": "Fee Category",
+                "category_name": OPENING_BALANCE_FEE_CATEGORY,
+                "description": "What a family owed before the school moved to Studafy",
+            }
+        ).insert(ignore_permissions=True)
+        print(f"fee category created: {OPENING_BALANCE_FEE_CATEGORY}")
+    frappe.db.commit()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m erpnext_seed.provision")
     parser.add_argument("site", help="the site hostname, e.g. <slug>.erpnext.studafy.com")
@@ -515,6 +570,7 @@ def main(argv=None):
             ensure_bank_mode_accounts(company)
             ensure_payroll_accounts(company)
             ensure_banking_ledgers(company)
+            ensure_opening_balance_setup(company)
             install_webhooks(args.school_id, args.api_url, webhook_secret)
             print(f"STUDAFY_COMPANY={company}")
         elif args.step == "fixtures":

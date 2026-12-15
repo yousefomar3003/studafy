@@ -47,6 +47,17 @@ export const generateBatchInvoicesSchema = z.object({
 
 export type GenerateBatchInvoicesJobData = z.infer<typeof generateBatchInvoicesSchema>;
 
+/** Post a confirmed opening balance import's pending rows to ERPNext (000288). */
+export const generateOpeningBalanceInvoicesSchema = z.object({
+  version: z.literal(1),
+  schoolId: z.string().uuid(),
+  importId: z.string().uuid(),
+});
+
+export type GenerateOpeningBalanceInvoicesJobData = z.infer<
+  typeof generateOpeningBalanceInvoicesSchema
+>;
+
 /**
  * Billing webhook retry (ST-132; `provider` added for Tap in ST-298).
  *
@@ -68,4 +79,7 @@ export const processBillingEventSchema = z.object({
 export type ProcessBillingEventJobData = z.infer<typeof processBillingEventSchema>;
 
 export type BillingJobData =
-  GenerateInvoiceJobData | GenerateBatchInvoicesJobData | ProcessBillingEventJobData;
+  | GenerateInvoiceJobData
+  | GenerateBatchInvoicesJobData
+  | GenerateOpeningBalanceInvoicesJobData
+  | ProcessBillingEventJobData;

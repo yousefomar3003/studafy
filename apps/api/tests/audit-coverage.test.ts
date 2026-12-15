@@ -468,6 +468,18 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/finance/petty-cash/boxes/{boxId}",
   "POST /api/finance/petty-cash/boxes/{boxId}/top-ups",
   "POST /api/finance/petty-cash/boxes/{boxId}/counts",
+  // Opening balances (000288): the staged preview, its confirm and retry, a balance entered by
+  // hand, the ledger's opening JE and its reversal; each writes its own emitAuditLog row.
+  "POST /api/finance/opening-balances/imports",
+  "POST /api/finance/opening-balances/imports/{importId}/confirm",
+  "POST /api/finance/opening-balances/imports/{importId}/retry",
+  "POST /api/finance/opening-balances/students/{studentId}",
+  "POST /api/finance/opening-balances/ledger",
+  "POST /api/finance/opening-balances/ledger/{entryId}/reverse",
+  // The financial hold (000289): settings, and a student's override and its revocation.
+  "PUT /api/finance/financial-hold/settings",
+  "POST /api/finance/financial-hold/students/{studentId}/override",
+  "DELETE /api/finance/financial-hold/students/{studentId}/override",
   "POST /api/finance/reports/export",
   // Audit explorer (ST-046x). Queues the async CSV export; auditAction("insert",
   // "audit_export_jobs") declares the intent, and like the finance/attendance export routes the

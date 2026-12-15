@@ -1,0 +1,75 @@
+/**
+ * Opening balances: the student balance import and the ledger's opening entry. Logical properties
+ * only, so the page mirrors in Arabic.
+ */
+
+.opening-balances,
+.opening-balances__panel,
+.opening-balances__preview {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.opening-balances__steps {
+  margin-block: var(--space-12);
+  padding-inline-start: var(--space-24);
+}
+
+.opening-balances__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.opening-balances__issue {
+  color: var(--color-danger-subtle-foreground);
+}
+
+.ledger-opening__form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.ledger-opening__lines {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger-opening__line {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(8rem, 1fr) minmax(8rem, 1fr) auto;
+  gap: var(--space-12);
+  align-items: end;
+}
+
+@media (max-width: 768px) {
+  .ledger-opening__line {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ledger-opening__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+  margin: 0;
+}
+
+.ledger-opening__totals dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ledger-opening__totals dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-opening__totals [data-balanced="no"] dd {
+  color: var(--color-danger-subtle-foreground);
+}

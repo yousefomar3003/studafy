@@ -175,6 +175,8 @@ describeDb("family financial view aggregation", () => {
         paid_amount_minor: 600000,
         outstanding_amount: "400.000",
         outstanding_amount_minor: 400000,
+        previous_years_outstanding: "0.000",
+        previous_years_outstanding_minor: 0,
       },
     ]);
 
@@ -200,6 +202,8 @@ describeDb("family financial view aggregation", () => {
         paid_amount_minor: 1100000,
         outstanding_amount: "400.000",
         outstanding_amount_minor: 400000,
+        previous_years_outstanding: "0.000",
+        previous_years_outstanding_minor: 0,
       },
     ]);
   });

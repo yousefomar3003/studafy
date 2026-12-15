@@ -12,6 +12,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { hasPermission, requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { studentsCarryOver } from "../carry-over/service";
 import { staffNames } from "../payments/service";
 import { withStudentIdentityTx } from "../students/service";
 
@@ -407,7 +408,8 @@ export function financeReportRoutes(
         locale,
         c.req.header("Accept-Language"),
       );
-      return { family, accountsReceivable, generalLedger };
+      const carryOver = await studentsCarryOver(tx, auth.schoolId, family.studentIds);
+      return { family, accountsReceivable, generalLedger, carryOver };
     });
     return c.json(
       {
@@ -417,6 +419,7 @@ export function financeReportRoutes(
         accounts_receivable: result.accountsReceivable,
         general_ledger: result.generalLedger,
         household_totals: result.accountsReceivable.report_summary,
+        carry_over: result.carryOver,
       },
       200,
     );

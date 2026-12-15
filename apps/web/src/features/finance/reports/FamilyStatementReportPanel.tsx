@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
+import { bucketLabel } from "./CarryOverReportPanel";
 import { reportSheet } from "./excel";
 import { ExportPanel } from "./ExportPanel";
 import { FamilyPickerField } from "./FamilyPickerField";
@@ -92,6 +93,29 @@ export default function FamilyStatementReportPanel() {
           </p>
         ) : (
           <>
+            {query.data.carry_over.some((line) => line.previous_years_outstanding_minor > 0) ? (
+              <section aria-label={t("finance.carryOver.previousYearsBalance")}>
+                <h3>{t("finance.carryOver.previousYearsBalance")}</h3>
+                {query.data.carry_over.map((line) => (
+                  <dl key={line.currency} className="reports-panel__carry-over">
+                    <div>
+                      <dt>{t("finance.carryOver.currentYear")}</dt>
+                      <dd>{`${line.current_year_outstanding} ${line.currency}`}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("finance.carryOver.previousYearsBalance")}</dt>
+                      <dd>{`${line.previous_years_outstanding} ${line.currency}`}</dd>
+                    </div>
+                    {line.previous_years.map((year) => (
+                      <div key={year.key}>
+                        <dt>{bucketLabel(year, t)}</dt>
+                        <dd>{`${year.amount} ${line.currency}`}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ))}
+              </section>
+            ) : null}
             <h3>{t("financeReports.reports.familyStatement.accountsReceivable")}</h3>
             <ReportTable
               hasRun

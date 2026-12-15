@@ -84,6 +84,8 @@ interface InvoiceCacheRow {
   academic_year_id: string | null;
   academic_year_name: string | null;
   academic_year_starts_on: string | null;
+  is_opening_balance: boolean;
+  is_previous_year: boolean;
 }
 
 interface InstallmentCacheRow {
@@ -125,6 +127,7 @@ interface TotalsEntry {
   total: bigint;
   paid: bigint;
   outstanding: bigint;
+  previousYears: bigint;
 }
 
 function toMinor(value: string | number): bigint {
@@ -159,6 +162,8 @@ function parseInvoiceRow(raw: Record<string, unknown>): InvoiceCacheRow {
     academic_year_id: toNullableString(raw.academic_year_id),
     academic_year_name: toNullableString(raw.academic_year_name),
     academic_year_starts_on: toNullableString(raw.academic_year_starts_on),
+    is_opening_balance: raw.is_opening_balance === true,
+    is_previous_year: raw.is_previous_year === true,
   };
 }
 
@@ -206,11 +211,19 @@ function addTotals(
   total: bigint,
   paid: bigint,
   outstanding: bigint,
+  previousYears: bigint,
 ): void {
-  const entry = acc.get(currency) ?? { minorUnit, total: 0n, paid: 0n, outstanding: 0n };
+  const entry = acc.get(currency) ?? {
+    minorUnit,
+    total: 0n,
+    paid: 0n,
+    outstanding: 0n,
+    previousYears: 0n,
+  };
   entry.total += total;
   entry.paid += paid;
   entry.outstanding += outstanding;
+  entry.previousYears += previousYears;
   acc.set(currency, entry);
 }
 
@@ -224,6 +237,8 @@ function toCurrencyTotal(currency: string, entry: TotalsEntry) {
     paid_amount_minor: Number(entry.paid),
     outstanding_amount: formatMinorUnits(entry.outstanding, entry.minorUnit),
     outstanding_amount_minor: Number(entry.outstanding),
+    previous_years_outstanding: formatMinorUnits(entry.previousYears, entry.minorUnit),
+    previous_years_outstanding_minor: Number(entry.previousYears),
   };
 }
 
@@ -243,7 +258,9 @@ function toTuitionInvoice(
   // or (with no year to go by) one issued before this year began.
   const yearStart = row.academic_year_starts_on ?? row.issued_date;
   const isPreviousBalance =
-    isOpeningInvoice(payload) || (currentYearStartsOn !== null && yearStart < currentYearStartsOn);
+    row.is_previous_year ||
+    isOpeningInvoice(payload) ||
+    (currentYearStartsOn !== null && yearStart < currentYearStartsOn);
   return {
     currency: row.currency,
     minorUnit,
@@ -284,6 +301,8 @@ function toInvoiceSummary(
     outstanding_amount_minor: Number(row.outstanding_amount_minor),
     currency: row.currency,
     currency_minor_unit: minorUnit,
+    is_opening_balance: row.is_opening_balance,
+    is_previous_year: tuition.isPreviousBalance,
     pay_online_url: hasOutstanding
       ? buildPayOnlineUrl(payRedirectBaseUrl, row.erpnext_docname, row.student_id)
       : null,
@@ -539,7 +558,10 @@ export async function aggregateFamilyFinancialView(
              ic.erpnext_payload ->> 'is_opening' AS is_opening,
              origin.period_title,
              year.id AS academic_year_id, year.name AS academic_year_name,
-             year.starts_on::text AS academic_year_starts_on
+             year.starts_on::text AS academic_year_starts_on,
+             coalesce(ic.erpnext_payload ->> 'is_opening', 'No') = 'Yes' AS is_opening_balance,
+             app.invoice_is_previous_year(ic.school_id, ic.academic_year_id, ic.issued_date,
+                                          ic.erpnext_payload) AS is_previous_year
       FROM app.invoice_cache AS ic
       JOIN app.currencies AS c ON c.id = ic.currency_id
       LEFT JOIN LATERAL (
@@ -561,6 +583,8 @@ export async function aggregateFamilyFinancialView(
         FROM app.academic_years AS y
         WHERE y.school_id = ic.school_id
           AND CASE
+                -- The year billing stamped on the invoice (000290), else its fee structure's.
+                WHEN ic.academic_year_id IS NOT NULL THEN y.id = ic.academic_year_id
                 WHEN origin.academic_year_id IS NOT NULL THEN y.id = origin.academic_year_id
                 ELSE ic.issued_date BETWEEN y.starts_on AND y.ends_on
               END
@@ -649,9 +673,21 @@ export async function aggregateFamilyFinancialView(
         row.total_amount_minor,
         row.total_amount_minor - row.outstanding_amount_minor,
         row.outstanding_amount_minor,
+        0n,
       );
       const plan = plansByInvoice.get(row.erpnext_docname) ?? [];
       const tuition = toTuitionInvoice(row, plan, currentYearStartsOn);
+      if (tuition.isPreviousBalance) {
+        addTotals(
+          studentTotals,
+          row.currency,
+          row.currency_minor_unit,
+          0n,
+          0n,
+          0n,
+          row.outstanding_amount_minor,
+        );
+      }
       studentTuition.push(tuition);
       invoiceSummaries.push(
         toInvoiceSummary(
@@ -671,6 +707,7 @@ export async function aggregateFamilyFinancialView(
         entry.total,
         entry.paid,
         entry.outstanding,
+        entry.previousYears,
       );
     }
     householdTuition.push(...studentTuition);

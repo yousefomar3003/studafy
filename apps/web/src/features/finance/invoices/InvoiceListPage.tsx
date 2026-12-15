@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../../lib/i18n";
 import { collectCursorPages, decimalCell, excelRows } from "../export/excel";
 import { ExcelExportButton } from "../export/ExcelExportButton";
+import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { todayIsoDate } from "../queries";
 
 import {
@@ -170,7 +171,10 @@ export default function InvoiceListPage() {
       id: "erpnext_docname",
       header: t("finance.invoices.list.invoiceNumber"),
       renderCell: (row) => (
-        <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+        <>
+          <Link to={`/portal/finance/invoices/${row.id}`}>{row.erpnext_docname}</Link>
+          <CarryOverTag invoice={row} />
+        </>
       ),
     },
     {
