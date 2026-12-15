@@ -2168,7 +2168,16 @@
       "empty": "No billing information yet.",
       "settled": "All fees settled.",
       "due": "{amount} outstanding",
-      "asOf": "As of {date}"
+      "asOf": "As of {date}",
+      "seeDetails": "See fees",
+      "nextDue": "Next payment {amount} on {date}",
+      "overdue": "{amount} overdue",
+      "household": {
+        "title": "Family fees",
+        "remaining": "{amount} left to pay",
+        "paidOf": "{paid} paid of {total}",
+        "settled": "All the family's fees are settled."
+      }
     },
     "notifications": {
       "title": "Notifications",
@@ -2291,7 +2300,19 @@
           "paid": "Paid",
           "due": "Due",
           "overdue": "Overdue",
-          "payOnline": "Pay online"
+          "payOnline": "Pay online",
+          "partlyPaid": "Partly paid",
+          "upcoming": "Not yet due",
+          "previousYears": "Previous years",
+          "opening": "Opening balance",
+          "details": "Fee details",
+          "discountLine": "Discount",
+          "viewInvoice": "View invoice",
+          "viewer": {
+            "title": "Invoice",
+            "downloadError": "Couldn't download this invoice. Check your connection and try again."
+          },
+          "total": "Total"
         },
         "installments": {
           "title": "Fee schedule",
@@ -2304,7 +2325,10 @@
             "partiallyPaid": "Partially paid",
             "paid": "Paid",
             "overdue": "Overdue"
-          }
+          },
+          "planTitle": "Payment plan",
+          "instalment": "Instalment {n} of {count}",
+          "paidOfTotal": "{paid} paid of {total}"
         },
         "receipts": {
           "title": "Receipts",
@@ -2315,15 +2339,53 @@
           "status": {
             "pending": "Pending",
             "confirmed": "Confirmed",
-            "failed": "Failed"
+            "failed": "Failed",
+            "reversed": "Reversed"
           },
           "viewer": {
             "title": "Receipt",
             "downloadError": "Couldn't download this receipt. Check your connection and try again.",
             "retry": "Retry"
-          }
+          },
+          "forInvoice": "For {invoice}"
+        },
+        "summary": {
+          "title": "This year's fees",
+          "titleYear": "{year} fees",
+          "progress": "{percent}% paid",
+          "gross": "Fees",
+          "discount": "Discounts",
+          "net": "After discounts",
+          "paid": "Paid",
+          "outstanding": "Left to pay this year",
+          "previousBalance": "Previous years' balance",
+          "totalOutstanding": "Total to pay",
+          "overdue": "Overdue",
+          "nextDue": "Next payment",
+          "nextDueValue": "{amount} on {date}"
+        },
+        "discounts": {
+          "sibling": "Sibling discount {percent}%",
+          "siblingPlain": "Sibling discount",
+          "scholarship": "{name} {percent}%",
+          "scholarshipAmount": "{name}: {amount}",
+          "scholarshipPlain": "Scholarship"
+        },
+        "breakdown": {
+          "title": "Fees by category"
         }
       }
+    },
+    "feesScreen": {
+      "familyTitle": "Family fees",
+      "childTitle": "Fees: {name}",
+      "childTitleFallback": "Fees",
+      "householdTotal": "Household total",
+      "children": "Children",
+      "childRemaining": "{amount} left to pay",
+      "childSettled": "Settled",
+      "error": "Couldn't load the fees. Pull down to try again.",
+      "empty": "No billing information yet."
     }
   },
   "viewer": {

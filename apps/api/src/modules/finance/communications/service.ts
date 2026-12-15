@@ -104,6 +104,17 @@ interface SendParams {
   /** Template variables in the guardian's locale. */
   vars: (locale: "en" | "ar") => Record<string, string>;
   metadata: Record<string, string | null>;
+  /** The app screen the notice opens (see `feesRoute`). */
+  route: string;
+}
+
+/**
+ * Where a fee notice opens in the parent app: the child's fees screen for a notice about one child
+ * (an invoice, a payment), the household's fees overview otherwise. Matches the catalog's
+ * `/parent/fees/{studentId}` and `/parent/fees` (packages/notification-templates registry.ts).
+ */
+export function feesRoute(studentId?: string | null): string {
+  return studentId ? `/parent/fees/${studentId}` : "/parent/fees";
 }
 
 /**
@@ -149,7 +160,7 @@ async function sendOne(
     VALUES (
       ${notificationId}::uuid, ${schoolId}::uuid, ${guardian.user_id}::uuid,
       ${type}::app.notification_type, ${title}, ${body},
-      ${tx.json({ ...params.metadata, route: "/" })}
+      ${tx.json({ ...params.metadata, route: params.route })}
     )
   `;
   return { delivered: true };
@@ -252,6 +263,7 @@ export async function notifyInvoiceIssued(
       sentBy: null,
       vars: () => ({ studentName: name, amount, dueDate: invoice.due_date ?? "—" }),
       metadata: { student_id: invoice.student_id, invoice_id: docname },
+      route: feesRoute(invoice.student_id),
     },
   );
 }
@@ -298,6 +310,7 @@ export async function notifyPaymentReceived(
       sentBy: null,
       vars: () => ({ studentName: name, amount, receiptNumber: docname }),
       metadata: { student_id: payment.student_id, payment_id: payment.id },
+      route: feesRoute(payment.student_id),
     },
   );
 }
@@ -533,6 +546,7 @@ export async function sendFamilyReminder(
       overdueCount: String(balance.overdueInvoiceCount),
     }),
     metadata: { family_id: familyId },
+    route: feesRoute(),
   });
   return { status: "sent", result };
 }
@@ -578,6 +592,7 @@ export async function sendFamilyStatement(
       childCount: String(balance.childCount),
     }),
     metadata: { family_id: familyId },
+    route: feesRoute(),
   });
   return { status: "sent", result };
 }

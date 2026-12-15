@@ -10,8 +10,9 @@ import { paymentIdParamSchema } from "../payments/schemas";
 import { refundIdParamSchema } from "../refunds/schemas";
 import { withStudentIdentityTx } from "../students/service";
 
-import { renderReceiptPdf, renderRefundReceiptPdf } from "./render";
-import { loadReceipt, loadRefundReceipt } from "./service";
+import { renderInvoicePdf, renderReceiptPdf, renderRefundReceiptPdf } from "./render";
+import { invoicePdfParamSchema } from "./schemas";
+import { loadInvoicePdf, loadReceipt, loadRefundReceipt } from "./service";
 
 import type { Database } from "../../../db/client";
 import type { SupportedLocale } from "../../../middleware/locale";
@@ -63,6 +64,30 @@ const refundReceiptRoute = createRoute({
   },
 });
 
+const invoicePdfRoute = createRoute({
+  method: "get",
+  path: "/api/finance/invoices/{invoiceId}/pdf",
+  tags: ["Finance"],
+  operationId: "getInvoicePdf",
+  summary: "Download an invoice as a PDF",
+  description:
+    "The invoice as a printable PDF in the caller's language (Accept-Language), rendered from the " +
+    "finance cache: its fees line by line, discounts and scholarships, tax, what is paid and still " +
+    "owed, and its payment plan. Finance staff (`billing:viewInvoices`) can download any invoice; " +
+    "a guardian only their own children's. Any other caller gets 404, as for an invoice that does " +
+    "not exist. `invoiceId` is the Studafy id or the ERPNext Sales Invoice name.",
+  security: [{ bearerAuth: [] }],
+  request: { params: invoicePdfParamSchema },
+  responses: {
+    ...standardResponses({}, [401, 403, 404, 500]),
+    200: {
+      description: "The invoice.",
+      headers: requestIdHeaders,
+      content: { "application/pdf": { schema: z.string().openapi({ format: "binary" }) } },
+    },
+  },
+});
+
 export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
@@ -83,6 +108,28 @@ export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
     );
     const pdf = await renderReceiptPdf(input);
     const filename = `receipt-${input.receiptNumber.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`;
+    c.header("Content-Disposition", `inline; filename="${filename}"`);
+    c.header("Cache-Control", "private, no-store");
+    return c.body(new Uint8Array(pdf), 200, { "Content-Type": "application/pdf" });
+  });
+
+  routes.openapi(invoicePdfRoute, async (c) => {
+    const auth = requireAuth(c);
+    const allowAll = hasPermission(auth.roles, PERMISSIONS.BILLING_VIEW_INVOICES);
+    if (!allowAll && !auth.roles.includes(ROLES.PARENT)) {
+      throw new CodedHttpException(
+        403,
+        ERROR_CODES.AUTHZ_FORBIDDEN,
+        "Not allowed to view invoices",
+      );
+    }
+    const { invoiceId } = c.req.valid("param");
+    const locale = (c.get("locale") ?? "en") as SupportedLocale;
+    const input = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      loadInvoicePdf(tx, auth.schoolId, invoiceId, { userId: auth.userId, allowAll }, locale),
+    );
+    const pdf = await renderInvoicePdf(input);
+    const filename = `invoice-${input.invoiceNumber.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`;
     c.header("Content-Disposition", `inline; filename="${filename}"`);
     c.header("Cache-Control", "private, no-store");
     return c.body(new Uint8Array(pdf), 200, { "Content-Type": "application/pdf" });

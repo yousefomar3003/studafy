@@ -1,0 +1,493 @@
+{
+  "family_id": "5f000000-0000-4000-8000-00000000fd01",
+  "students": [
+    {
+      "student_id": "5f000000-0000-4000-8000-00000000fa01",
+      "student_name": "Omar Haddad",
+      "customer_ids": [
+        "WSF-TEST-A1"
+      ],
+      "invoices": [
+        {
+          "id": "6e04c969-dc4c-4a97-98de-8b92921b5108",
+          "erpnext_docname": "ACC-SINV-2026-00012",
+          "erpnext_status": "submitted",
+          "issued_date": "2026-12-15",
+          "due_date": "2027-04-15",
+          "total_amount": "3045.750",
+          "total_amount_minor": 3045750,
+          "outstanding_amount": "1845.250",
+          "outstanding_amount_minor": 1845250,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "pay_online_url": null,
+          "synced_at": "2026-12-15T14:34:20.135Z",
+          "payment_status": "partly_paid",
+          "period_title": "2026-2027 full year (wsf-test plan)",
+          "academic_year_id": "d3bacd08-f650-4114-9798-14545a102aac",
+          "academic_year_name": "2026-2027",
+          "is_opening": false,
+          "is_previous_balance": false,
+          "gross_amount": "3045.750",
+          "gross_amount_minor": 3045750,
+          "discount_amount": "0.000",
+          "discount_amount_minor": 0,
+          "paid_amount": "1200.500",
+          "paid_amount_minor": 1200500,
+          "overdue_amount": "0.000",
+          "overdue_amount_minor": 0,
+          "lines": [
+            {
+              "item_code": "Tuition",
+              "item_name": "Tuition",
+              "category": "Tuition",
+              "description": null,
+              "qty": 1,
+              "amount": "2400.000",
+              "amount_minor": 2400000
+            },
+            {
+              "item_code": "Transport wsf-test",
+              "item_name": "Transport wsf-test",
+              "category": "Transport wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "450.500",
+              "amount_minor": 450500
+            },
+            {
+              "item_code": "Books wsf-test",
+              "item_name": "Books wsf-test",
+              "category": "Books wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "120.250",
+              "amount_minor": 120250
+            },
+            {
+              "item_code": "Uniform wsf-test",
+              "item_name": "Uniform wsf-test",
+              "category": "Uniform wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "75.000",
+              "amount_minor": 75000
+            }
+          ],
+          "installments": [
+            {
+              "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#1",
+              "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+              "due_date": "2026-12-20",
+              "total_amount": "1015.250",
+              "total_amount_minor": 1015250,
+              "paid_amount": "1015.250",
+              "paid_amount_minor": 1015250,
+              "outstanding_amount": "0.000",
+              "outstanding_amount_minor": 0,
+              "currency": "JOD",
+              "currency_minor_unit": 3,
+              "status": "paid",
+              "invoice_docname": "ACC-SINV-2026-00012",
+              "sequence": 1,
+              "synced_at": "2026-12-15T14:34:20.135Z"
+            },
+            {
+              "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#2",
+              "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+              "due_date": "2027-02-15",
+              "total_amount": "1015.250",
+              "total_amount_minor": 1015250,
+              "paid_amount": "185.250",
+              "paid_amount_minor": 185250,
+              "outstanding_amount": "830.000",
+              "outstanding_amount_minor": 830000,
+              "currency": "JOD",
+              "currency_minor_unit": 3,
+              "status": "partially_paid",
+              "invoice_docname": "ACC-SINV-2026-00012",
+              "sequence": 2,
+              "synced_at": "2026-12-15T14:34:20.135Z"
+            },
+            {
+              "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#3",
+              "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+              "due_date": "2027-04-15",
+              "total_amount": "1015.250",
+              "total_amount_minor": 1015250,
+              "paid_amount": "0.000",
+              "paid_amount_minor": 0,
+              "outstanding_amount": "1015.250",
+              "outstanding_amount_minor": 1015250,
+              "currency": "JOD",
+              "currency_minor_unit": 3,
+              "status": "pending",
+              "invoice_docname": "ACC-SINV-2026-00012",
+              "sequence": 3,
+              "synced_at": "2026-12-15T14:34:20.135Z"
+            }
+          ],
+          "pdf_url": "/api/finance/invoices/6e04c969-dc4c-4a97-98de-8b92921b5108/pdf"
+        }
+      ],
+      "installments": [
+        {
+          "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#1",
+          "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+          "due_date": "2026-12-20",
+          "total_amount": "1015.250",
+          "total_amount_minor": 1015250,
+          "paid_amount": "1015.250",
+          "paid_amount_minor": 1015250,
+          "outstanding_amount": "0.000",
+          "outstanding_amount_minor": 0,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "status": "paid",
+          "invoice_docname": "ACC-SINV-2026-00012",
+          "sequence": 1,
+          "synced_at": "2026-12-15T14:34:20.135Z"
+        },
+        {
+          "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#2",
+          "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+          "due_date": "2027-02-15",
+          "total_amount": "1015.250",
+          "total_amount_minor": 1015250,
+          "paid_amount": "185.250",
+          "paid_amount_minor": 185250,
+          "outstanding_amount": "830.000",
+          "outstanding_amount_minor": 830000,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "status": "partially_paid",
+          "invoice_docname": "ACC-SINV-2026-00012",
+          "sequence": 2,
+          "synced_at": "2026-12-15T14:34:20.135Z"
+        },
+        {
+          "erpnext_fee_schedule_id": "ACC-SINV-2026-00012#3",
+          "fee_structure_id": "f3563820-75ae-4e76-8a51-559d21692c4b",
+          "due_date": "2027-04-15",
+          "total_amount": "1015.250",
+          "total_amount_minor": 1015250,
+          "paid_amount": "0.000",
+          "paid_amount_minor": 0,
+          "outstanding_amount": "1015.250",
+          "outstanding_amount_minor": 1015250,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "status": "pending",
+          "invoice_docname": "ACC-SINV-2026-00012",
+          "sequence": 3,
+          "synced_at": "2026-12-15T14:34:20.135Z"
+        }
+      ],
+      "payments": [
+        {
+          "id": "73f28aff-018d-4e85-a000-9e54ad6aee76",
+          "erpnext_payment_entry_id": "ACC-PAY-2026-00010",
+          "erpnext_invoice_id": "ACC-SINV-2026-00012",
+          "amount": "1200.500",
+          "amount_minor": 1200500,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "payment_mode": "cash",
+          "status": "confirmed",
+          "erpnext_status": "submitted",
+          "receipt_url": "/api/finance/payments/73f28aff-018d-4e85-a000-9e54ad6aee76/receipt",
+          "payment_date": "2026-12-15",
+          "confirmed_at": "2026-12-15T14:34:20.076Z",
+          "last_synced_at": "2026-12-15T14:34:20.076Z"
+        }
+      ],
+      "totals": [
+        {
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "total_amount": "3045.750",
+          "total_amount_minor": 3045750,
+          "paid_amount": "1200.500",
+          "paid_amount_minor": 1200500,
+          "outstanding_amount": "1845.250",
+          "outstanding_amount_minor": 1845250
+        }
+      ],
+      "tuition_summary": [
+        {
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "gross_amount": "3045.750",
+          "gross_amount_minor": 3045750,
+          "discount_amount": "0.000",
+          "discount_amount_minor": 0,
+          "net_amount": "3045.750",
+          "net_amount_minor": 3045750,
+          "paid_amount": "1200.500",
+          "paid_amount_minor": 1200500,
+          "outstanding_amount": "1845.250",
+          "outstanding_amount_minor": 1845250,
+          "previous_balance_amount": "0.000",
+          "previous_balance_amount_minor": 0,
+          "total_outstanding_amount": "1845.250",
+          "total_outstanding_amount_minor": 1845250,
+          "overdue_amount": "0.000",
+          "overdue_amount_minor": 0,
+          "next_due_date": "2027-02-15",
+          "next_due_amount": "830.000",
+          "next_due_amount_minor": 830000
+        }
+      ],
+      "fee_breakdown": [
+        {
+          "category": "Tuition",
+          "label": "Tuition",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "2400.000",
+          "amount_minor": 2400000
+        },
+        {
+          "category": "Transport wsf-test",
+          "label": "Transport wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "450.500",
+          "amount_minor": 450500
+        },
+        {
+          "category": "Books wsf-test",
+          "label": "Books wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "120.250",
+          "amount_minor": 120250
+        },
+        {
+          "category": "Uniform wsf-test",
+          "label": "Uniform wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "75.000",
+          "amount_minor": 75000
+        }
+      ],
+      "discount_sources": [],
+      "student_ai_lines": []
+    },
+    {
+      "student_id": "5f000000-0000-4000-8000-00000000fb01",
+      "student_name": "Lina Haddad",
+      "customer_ids": [
+        "WSF-TEST-B1"
+      ],
+      "invoices": [
+        {
+          "id": "cb517862-b238-43b8-9db4-93b23c318a93",
+          "erpnext_docname": "ACC-SINV-2026-00013",
+          "erpnext_status": "submitted",
+          "issued_date": "2026-12-15",
+          "due_date": "2027-01-31",
+          "total_amount": "2741.175",
+          "total_amount_minor": 2741175,
+          "outstanding_amount": "2741.175",
+          "outstanding_amount_minor": 2741175,
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "pay_online_url": null,
+          "synced_at": "2026-12-15T14:33:46.316Z",
+          "payment_status": "upcoming",
+          "period_title": "2026-2027 full year (wsf-test single 2)",
+          "academic_year_id": "d3bacd08-f650-4114-9798-14545a102aac",
+          "academic_year_name": "2026-2027",
+          "is_opening": false,
+          "is_previous_balance": false,
+          "gross_amount": "3045.750",
+          "gross_amount_minor": 3045750,
+          "discount_amount": "304.575",
+          "discount_amount_minor": 304575,
+          "paid_amount": "0.000",
+          "paid_amount_minor": 0,
+          "overdue_amount": "0.000",
+          "overdue_amount_minor": 0,
+          "lines": [
+            {
+              "item_code": "Tuition",
+              "item_name": "Tuition",
+              "category": "Tuition",
+              "description": null,
+              "qty": 1,
+              "amount": "2400.000",
+              "amount_minor": 2400000
+            },
+            {
+              "item_code": "Transport wsf-test",
+              "item_name": "Transport wsf-test",
+              "category": "Transport wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "450.500",
+              "amount_minor": 450500
+            },
+            {
+              "item_code": "Books wsf-test",
+              "item_name": "Books wsf-test",
+              "category": "Books wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "120.250",
+              "amount_minor": 120250
+            },
+            {
+              "item_code": "Uniform wsf-test",
+              "item_name": "Uniform wsf-test",
+              "category": "Uniform wsf-test",
+              "description": null,
+              "qty": 1,
+              "amount": "75.000",
+              "amount_minor": 75000
+            }
+          ],
+          "installments": [],
+          "pdf_url": "/api/finance/invoices/cb517862-b238-43b8-9db4-93b23c318a93/pdf"
+        }
+      ],
+      "installments": [],
+      "payments": [],
+      "totals": [
+        {
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "total_amount": "2741.175",
+          "total_amount_minor": 2741175,
+          "paid_amount": "0.000",
+          "paid_amount_minor": 0,
+          "outstanding_amount": "2741.175",
+          "outstanding_amount_minor": 2741175
+        }
+      ],
+      "tuition_summary": [
+        {
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "gross_amount": "3045.750",
+          "gross_amount_minor": 3045750,
+          "discount_amount": "304.575",
+          "discount_amount_minor": 304575,
+          "net_amount": "2741.175",
+          "net_amount_minor": 2741175,
+          "paid_amount": "0.000",
+          "paid_amount_minor": 0,
+          "outstanding_amount": "2741.175",
+          "outstanding_amount_minor": 2741175,
+          "previous_balance_amount": "0.000",
+          "previous_balance_amount_minor": 0,
+          "total_outstanding_amount": "2741.175",
+          "total_outstanding_amount_minor": 2741175,
+          "overdue_amount": "0.000",
+          "overdue_amount_minor": 0,
+          "next_due_date": "2027-01-31",
+          "next_due_amount": "2741.175",
+          "next_due_amount_minor": 2741175
+        }
+      ],
+      "fee_breakdown": [
+        {
+          "category": "Tuition",
+          "label": "Tuition",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "2400.000",
+          "amount_minor": 2400000
+        },
+        {
+          "category": "Transport wsf-test",
+          "label": "Transport wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "450.500",
+          "amount_minor": 450500
+        },
+        {
+          "category": "Books wsf-test",
+          "label": "Books wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "120.250",
+          "amount_minor": 120250
+        },
+        {
+          "category": "Uniform wsf-test",
+          "label": "Uniform wsf-test",
+          "currency": "JOD",
+          "currency_minor_unit": 3,
+          "amount": "75.000",
+          "amount_minor": 75000
+        }
+      ],
+      "discount_sources": [
+        {
+          "kind": "sibling",
+          "name": "",
+          "percentage": "10.00",
+          "amount": null,
+          "currency": null,
+          "fee_category": null
+        }
+      ],
+      "student_ai_lines": []
+    }
+  ],
+  "household_totals": [
+    {
+      "currency": "JOD",
+      "currency_minor_unit": 3,
+      "total_amount": "5786.925",
+      "total_amount_minor": 5786925,
+      "paid_amount": "1200.500",
+      "paid_amount_minor": 1200500,
+      "outstanding_amount": "4586.425",
+      "outstanding_amount_minor": 4586425
+    }
+  ],
+  "household_tuition_summary": [
+    {
+      "currency": "JOD",
+      "currency_minor_unit": 3,
+      "gross_amount": "6091.500",
+      "gross_amount_minor": 6091500,
+      "discount_amount": "304.575",
+      "discount_amount_minor": 304575,
+      "net_amount": "5786.925",
+      "net_amount_minor": 5786925,
+      "paid_amount": "1200.500",
+      "paid_amount_minor": 1200500,
+      "outstanding_amount": "4586.425",
+      "outstanding_amount_minor": 4586425,
+      "previous_balance_amount": "0.000",
+      "previous_balance_amount_minor": 0,
+      "total_outstanding_amount": "4586.425",
+      "total_outstanding_amount_minor": 4586425,
+      "overdue_amount": "0.000",
+      "overdue_amount_minor": 0,
+      "next_due_date": "2027-01-31",
+      "next_due_amount": "2741.175",
+      "next_due_amount_minor": 2741175
+    }
+  ],
+  "current_academic_year": {
+    "id": "d3bacd08-f650-4114-9798-14545a102aac",
+    "name": "2026-2027",
+    "name_ar": null,
+    "starts_on": "2026-09-01",
+    "ends_on": "2027-08-31"
+  },
+  "data_as_of": "2026-12-15T14:34:20.135Z",
+  "reconciled_at": null,
+  "presentation": {
+    "locale": "en",
+    "direction": "ltr",
+    "currency": "JOD",
+    "currency_precision": 3
+  }
+}

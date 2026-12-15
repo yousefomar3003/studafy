@@ -118,30 +118,31 @@ export const NOTIFICATION_CATALOG = {
       route: "/messages/{conversationId}",
     },
   },
-  // Fee notices to guardians (000152), written by apps/api/src/modules/finance/communications. The
-  // parent app shows fees on its home screen, per child, so every one routes there.
+  // Fee notices to guardians (000152), written by apps/api/src/modules/finance/communications. A
+  // notice about one child (an invoice, a payment) opens that child's fees screen in the parent app;
+  // a family-wide one (a reminder, a statement) opens the household's fees overview.
   [NOTIFICATION_TYPES.FEE_INVOICE_ISSUED]: {
     channels: [NOTIFICATION_CHANNELS.IN_APP, NOTIFICATION_CHANNELS.PUSH],
     metadataDefaults: {
-      route: "/",
+      route: "/parent/fees/{studentId}",
     },
   },
   [NOTIFICATION_TYPES.FEE_PAYMENT_RECEIVED]: {
     channels: [NOTIFICATION_CHANNELS.IN_APP, NOTIFICATION_CHANNELS.PUSH],
     metadataDefaults: {
-      route: "/",
+      route: "/parent/fees/{studentId}",
     },
   },
   [NOTIFICATION_TYPES.FEE_PAYMENT_REMINDER]: {
     channels: [NOTIFICATION_CHANNELS.IN_APP, NOTIFICATION_CHANNELS.PUSH],
     metadataDefaults: {
-      route: "/",
+      route: "/parent/fees",
     },
   },
   [NOTIFICATION_TYPES.FEE_STATEMENT]: {
     channels: [NOTIFICATION_CHANNELS.IN_APP, NOTIFICATION_CHANNELS.PUSH],
     metadataDefaults: {
-      route: "/",
+      route: "/parent/fees",
     },
   },
   [NOTIFICATION_TYPES.LICENSE_SEAT_APPLE_RENEWAL]: {

@@ -7,25 +7,37 @@ import '../../../design/tokens/app_spacing_tokens.dart';
 import '../application/receipt_viewer_providers.dart';
 import '../domain/family_finance.dart';
 
-/// In-app PDF view of one payment receipt, downloaded fresh via [receiptFileProvider] — the same
-/// download-then-[PDFView] shape `MaterialViewerScreen` uses for course materials, without that
-/// screen's on-device cache: a receipt is opened rarely enough that persisting it isn't worth the
-/// machinery. See [FamilyReceipt.receiptUrl]'s doc comment for the one way this can legitimately
-/// fail to download.
+/// In-app PDF view of one payment receipt or invoice, downloaded fresh via [receiptFileProvider] —
+/// the same download-then-[PDFView] shape `MaterialViewerScreen` uses for course materials,
+/// without that screen's on-device cache: a receipt or invoice is opened rarely enough that
+/// persisting it isn't worth the machinery. See [FamilyReceipt.receiptUrl]'s and
+/// [FamilyInvoice.pdfUrl]'s doc comments: both are API paths answered only for the child's own
+/// guardian.
 class ReceiptViewerScreen extends ConsumerWidget {
-  const ReceiptViewerScreen({required this.receipt, super.key});
+  ReceiptViewerScreen({required FamilyReceipt receipt, super.key})
+      : url = receipt.receiptUrl,
+        titleKey = 'parent.childDetail.finance.receipts.viewer.title',
+        downloadErrorKey = 'parent.childDetail.finance.receipts.viewer.downloadError';
 
-  final FamilyReceipt receipt;
+  /// The printable invoice, in the app's language.
+  ReceiptViewerScreen.invoice({required FamilyInvoice invoice, super.key})
+      : url = invoice.pdfUrl,
+        titleKey = 'parent.childDetail.finance.invoices.viewer.title',
+        downloadErrorKey = 'parent.childDetail.finance.invoices.viewer.downloadError';
+
+  final String? url;
+  final String titleKey;
+  final String downloadErrorKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final url = receipt.receiptUrl;
+    final url = this.url;
 
     return Scaffold(
-      appBar: AppBar(title: Text('parent.childDetail.finance.receipts.viewer.title'.tr())),
+      appBar: AppBar(title: Text(titleKey.tr())),
       body: url == null
           ? const _ReceiptUnavailable()
-          : _ReceiptPdf(receiptUrl: url),
+          : _ReceiptPdf(receiptUrl: url, downloadErrorKey: downloadErrorKey),
     );
   }
 }
@@ -59,9 +71,10 @@ class _ReceiptUnavailable extends StatelessWidget {
 }
 
 class _ReceiptPdf extends ConsumerWidget {
-  const _ReceiptPdf({required this.receiptUrl});
+  const _ReceiptPdf({required this.receiptUrl, required this.downloadErrorKey});
 
   final String receiptUrl;
+  final String downloadErrorKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,7 +94,7 @@ class _ReceiptPdf extends ConsumerWidget {
               Icon(Icons.error_outline, size: 32, color: colorScheme.error),
               const SizedBox(height: AppSpacing.space8),
               Text(
-                'parent.childDetail.finance.receipts.viewer.downloadError'.tr(),
+                downloadErrorKey.tr(),
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium,
               ),
