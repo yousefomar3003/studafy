@@ -47,6 +47,8 @@ const FINANCE_LINK_GROUPS = [
       { key: "students", to: "/portal/finance/students", managementOnly: false },
       { key: "refunds", to: "/portal/finance/adjustments/refunds", managementOnly: false },
       { key: "scholarships", to: "/portal/finance/scholarships", managementOnly: false },
+      // What students owed before Studafy, and the ledger's opening entry (000288).
+      { key: "openingBalances", to: "/portal/finance/opening-balances", managementOnly: true },
     ],
   },
   {
@@ -66,6 +68,12 @@ const FINANCE_LINK_GROUPS = [
       { key: "tax", to: "/portal/finance/settings/tax", managementOnly: false },
       // The Student AI line on tuition (000238): finance reads it, billing:update switches it.
       { key: "studentAi", to: "/portal/finance/settings/student-ai", managementOnly: false },
+      // The financial hold (000289) is the school admin's to set, like VAT.
+      {
+        key: "financialHold",
+        to: "/portal/finance/settings/financial-hold",
+        managementOnly: false,
+      },
     ],
   },
 ] as const;
