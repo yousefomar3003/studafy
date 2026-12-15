@@ -11,6 +11,7 @@ import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 import { useOverdueFamiliesPreview } from "./overdue/queries";
 import { reportSummaryCards, useCollectionsVsDueQuery } from "./queries";
 import { AgingBucketsChartTile } from "./tiles/AgingBucketsChartTile";
+import { BudgetSpendTile } from "./tiles/BudgetSpendTile";
 import { OverdueInstallmentsListTile } from "./tiles/OverdueInstallmentsListTile";
 import { RecentPaymentsFeedTile } from "./tiles/RecentPaymentsFeedTile";
 
@@ -54,6 +55,7 @@ const FINANCE_LINK_GROUPS = [
     links: [
       { key: "reports", to: "/portal/finance/reports", managementOnly: false },
       { key: "expenses", to: "/portal/finance/expenses", managementOnly: true },
+      { key: "budgets", to: "/portal/finance/budgets", managementOnly: false },
       // What the school earns from Student AI and owes Studafy (aiRevenueShare:read, which every
       // role reaching this page holds).
       { key: "studentAiEarnings", to: "/portal/finance/student-ai", managementOnly: false },
@@ -155,6 +157,7 @@ export default function FinanceDashboardPage() {
         <OverdueInstallmentsListTile />
         <AgingBucketsChartTile />
         <RecentPaymentsFeedTile />
+        <BudgetSpendTile />
       </div>
     </>
   );

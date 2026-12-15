@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Trans, useTranslation } from "../../../lib/i18n";
+import { BudgetWarning } from "../budgets/BudgetWarning";
 
 import { AccountField } from "./AccountField";
 import { categoryFieldLabel, EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, vendorFieldLabel } from "./labels";
@@ -248,6 +249,12 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
             suffix={currency}
             placeholder="0.00"
             required
+          />
+          <BudgetWarning
+            account={category}
+            amount={amountInput}
+            date={expenseDate}
+            currency={currency}
           />
 
           <Input

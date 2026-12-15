@@ -618,6 +618,10 @@ const ReportsCenterPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/reports/ReportsCenterPage"),
 );
+const BudgetsPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/budgets/BudgetsPage"),
+);
 const ExpenseListPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseListPage"),
@@ -1717,6 +1721,16 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.REPORT_VIEW_FINANCIAL}>
                 <ReportsCenterPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Gated on `billing:read`, the budget API's read gate; adding and changing a budget
+            // needs `billing:update`, enforced by the API and reflected by the page's controls.
+            path: "finance/budgets",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <BudgetsPage />
               </RequirePermission>
             ),
           },
