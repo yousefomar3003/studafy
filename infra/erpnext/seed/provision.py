@@ -380,6 +380,57 @@ def ensure_bank_mode_accounts(company):
     frappe.db.commit()
 
 
+# The accounts a Studafy payroll run posts to (apps/api/src/modules/finance/payroll/ledger.ts,
+# PAYROLL_ACCOUNT_NAMES: keep the names in step). (account name, root type, parent groups to try in
+# order). None gets an account type: a Payable or Receivable account would need a party (an ERPNext
+# Employee) on every journal line, and Studafy keeps staff in Studafy, not in ERPNext (no HRMS app).
+PAYROLL_ACCOUNTS = (
+    ("Salaries and Wages", "Expense", ("Indirect Expenses", "Expenses")),
+    ("Employer Social Security", "Expense", ("Indirect Expenses", "Expenses")),
+    ("Payroll Payable", "Liability", ("Accounts Payable", "Current Liabilities")),
+    ("Social Security Payable", "Liability", ("Duties and Taxes", "Current Liabilities")),
+    ("Payroll Deductions Payable", "Liability", ("Accounts Payable", "Current Liabilities")),
+    ("Staff Salary Advances", "Asset", ("Loans and Advances (Assets)", "Current Assets")),
+)
+
+
+def ensure_payroll_accounts(company):
+    """The ledger accounts payroll journals post to, each created under the first of its parent groups
+    the company has. An account that already exists (the standard chart has a Payroll Payable) is
+    left exactly as it is. Idempotent."""
+    currency = frappe.db.get_value("Company", company, "default_currency")
+    for account_name, root_type, parents in PAYROLL_ACCOUNTS:
+        if frappe.db.exists(
+            "Account", {"company": company, "account_name": account_name, "is_group": 0}
+        ):
+            continue
+        parent = None
+        for group in parents:
+            parent = frappe.db.get_value(
+                "Account",
+                {"company": company, "account_name": group, "is_group": 1, "root_type": root_type},
+                "name",
+            )
+            if parent:
+                break
+        if not parent:
+            print(f"no {root_type} group for {account_name} in {company}; left for an accountant")
+            continue
+        name = frappe.get_doc(
+            {
+                "doctype": "Account",
+                "account_name": account_name,
+                "parent_account": parent,
+                "company": company,
+                "root_type": root_type,
+                "account_currency": currency,
+                "is_group": 0,
+            }
+        ).insert(ignore_permissions=True).name
+        print(f"payroll account created: {name}")
+    frappe.db.commit()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m erpnext_seed.provision")
     parser.add_argument("site", help="the site hostname, e.g. <slug>.erpnext.studafy.com")
@@ -418,6 +469,7 @@ def main(argv=None):
             ensure_scholarship_award_doctype()
             ensure_invoice_idempotency_field()
             ensure_bank_mode_accounts(company)
+            ensure_payroll_accounts(company)
             install_webhooks(args.school_id, args.api_url, webhook_secret)
             print(f"STUDAFY_COMPANY={company}")
         elif args.step == "fixtures":
