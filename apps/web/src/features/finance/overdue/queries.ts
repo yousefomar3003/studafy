@@ -24,10 +24,18 @@ export function isOverdueBucket(value: string | null | undefined): value is Over
   return OVERDUE_BUCKETS.includes(value as OverdueBucket);
 }
 
+/** Only what earlier years carried over (opening balances included), or only this year's (000290). */
+export type OverdueYearScope = "previous_years" | "current_year";
+
+export function isOverdueYearScope(value: string | null | undefined): value is OverdueYearScope {
+  return value === "previous_years" || value === "current_year";
+}
+
 export interface OverdueFilters {
   search: string;
   sort: OverdueSort;
   bucket: OverdueBucket | "";
+  yearScope?: OverdueYearScope | "";
 }
 
 export const OVERDUE_PAGE_SIZE = 20;
@@ -48,6 +56,7 @@ export async function fetchOverdueFamiliesPage(
         search: filters.search.trim() || undefined,
         sort: filters.sort,
         overdue_bucket: filters.bucket || undefined,
+        year_scope: filters.yearScope || undefined,
         limit,
         offset,
       },

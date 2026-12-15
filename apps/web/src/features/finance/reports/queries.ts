@@ -30,7 +30,11 @@ export interface FamilyStatementResponse {
   accounts_receivable: FinanceReportResponse;
   general_ledger: FinanceReportResponse;
   household_totals: unknown[];
+  /** Per currency, this year's charges apart from the previous years' balance (000290). */
+  carry_over: StudentsCarryOver[];
 }
+
+export type StudentsCarryOver = components["schemas"]["FinanceStudentsCarryOver"];
 
 function joinStudentIds(studentIds: string[] | undefined): string | undefined {
   return studentIds && studentIds.length > 0 ? studentIds.join(",") : undefined;
