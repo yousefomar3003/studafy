@@ -121,7 +121,9 @@ import {
   feeStructureRoutes,
   feeStructureStudentRoutes,
   financeInvoiceRoutes,
+  financeBudgetRoutes,
   financeReportRoutes,
+  financeStatementRoutes,
   installmentRoutes,
   onlineFeePaymentRoutes,
   paymentRoutes,
@@ -777,6 +779,9 @@ export function createApp({
     app.route("/", feeStructureStudentRoutes(database));
     app.route("/", financeInvoiceRoutes(database, redis ?? null));
     app.route("/", financeReportRoutes(database, erpnextFactory, redis ?? null, storage));
+    // Financial statements run by ERPNext's own reports, and budgets mirrored to ERPNext Budgets.
+    app.route("/", financeStatementRoutes(database, erpnextFactory));
+    app.route("/", financeBudgetRoutes(database, erpnextFactory));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their

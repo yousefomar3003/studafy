@@ -14,6 +14,8 @@ export { refundWebhookRoutes } from "./webhooks/refund-processed";
 export { installmentRoutes } from "./installments/routes";
 export { reconciliationRoutes } from "./jobs/reconciliation.routes";
 export { financeReportRoutes } from "./reports/routes";
+export { financeStatementRoutes } from "./statements/routes";
+export { financeBudgetRoutes } from "./budgets/routes";
 export { familyFinancialViewRoutes } from "./family/routes";
 export { familyAccountRoutes } from "./family-accounts/routes";
 export { siblingDiscountRoutes } from "./sibling-discount/routes";
