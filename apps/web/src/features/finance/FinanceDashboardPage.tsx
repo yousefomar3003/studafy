@@ -1,8 +1,8 @@
-import { ROLES } from "@studafy/constants";
+import { PERMISSIONS, ROLES } from "@studafy/constants";
 
 import { HomeHeader, useSummarySentence } from "../../components/home/HomeHeader";
 import { HomeShortcutGroups, SummaryStrip } from "../../components/home/SummaryStrip";
-import { useAuth } from "../../lib/auth";
+import { useAuth, usePermissions } from "../../lib/auth";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 import { helpPath } from "../help/content";
 import { HelpLink } from "../help/HelpLink";
@@ -11,6 +11,7 @@ import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 import { useOverdueFamiliesPreview } from "./overdue/queries";
 import { reportSummaryCards, useCollectionsVsDueQuery } from "./queries";
 import { AgingBucketsChartTile } from "./tiles/AgingBucketsChartTile";
+import { BudgetSpendTile } from "./tiles/BudgetSpendTile";
 import { OverdueInstallmentsListTile } from "./tiles/OverdueInstallmentsListTile";
 import { RecentPaymentsFeedTile } from "./tiles/RecentPaymentsFeedTile";
 
@@ -47,6 +48,8 @@ const FINANCE_LINK_GROUPS = [
       { key: "students", to: "/portal/finance/students", managementOnly: false },
       { key: "refunds", to: "/portal/finance/adjustments/refunds", managementOnly: false },
       { key: "scholarships", to: "/portal/finance/scholarships", managementOnly: false },
+      // What students owed before Studafy, and the ledger's opening entry (000288).
+      { key: "openingBalances", to: "/portal/finance/opening-balances", managementOnly: true },
     ],
   },
   {
@@ -54,9 +57,23 @@ const FINANCE_LINK_GROUPS = [
     links: [
       { key: "reports", to: "/portal/finance/reports", managementOnly: false },
       { key: "expenses", to: "/portal/finance/expenses", managementOnly: true },
+      { key: "budgets", to: "/portal/finance/budgets", managementOnly: false },
+      { key: "bankAccounts", to: "/portal/finance/banking", managementOnly: true },
+      { key: "pettyCash", to: "/portal/finance/petty-cash", managementOnly: true },
       // What the school earns from Student AI and owes Studafy (aiRevenueShare:read, which every
       // role reaching this page holds).
       { key: "studentAiEarnings", to: "/portal/finance/student-ai", managementOnly: false },
+      // Staff salaries: finance and the school admin (payroll:manage), not the principal.
+      {
+        key: "payroll",
+        to: "/portal/finance/payroll",
+        managementOnly: false,
+        permission: PERMISSIONS.PAYROLL_MANAGE,
+      },
+      // Tonight's late fees and the late fees charged (waiving is billing:update).
+      { key: "lateFees", to: "/portal/finance/late-fees", managementOnly: false },
+      // Government e-invoices, failed ones first.
+      { key: "einvoices", to: "/portal/finance/einvoices", managementOnly: false },
     ],
   },
   {
@@ -66,6 +83,15 @@ const FINANCE_LINK_GROUPS = [
       { key: "tax", to: "/portal/finance/settings/tax", managementOnly: false },
       // The Student AI line on tuition (000238): finance reads it, billing:update switches it.
       { key: "studentAi", to: "/portal/finance/settings/student-ai", managementOnly: false },
+      // The financial hold (000289) is the school admin's to set, like VAT.
+      {
+        key: "financialHold",
+        to: "/portal/finance/settings/financial-hold",
+        managementOnly: false,
+      },
+      // Late fees and e-invoicing are the school admin's to set, like VAT.
+      { key: "lateFeeSettings", to: "/portal/finance/settings/late-fees", managementOnly: false },
+      { key: "einvoicing", to: "/portal/finance/settings/einvoicing", managementOnly: false },
     ],
   },
 ] as const;
@@ -75,6 +101,7 @@ export default function FinanceDashboardPage() {
   const { formatNumber } = useFormatters();
   const { roles } = useAuth();
   const canManage = roles.includes(ROLES.FINANCE);
+  const permissions = usePermissions();
 
   const collections = useCollectionsVsDueQuery();
   const status = collections.isPending ? "pending" : collections.isError ? "error" : "ready";
@@ -141,6 +168,7 @@ export default function FinanceDashboardPage() {
           label: t(`finance.dashboard.groups.${group.key}`),
           links: group.links
             .filter((link) => canManage || !link.managementOnly)
+            .filter((link) => !("permission" in link) || permissions.has(link.permission))
             .map((link) => ({
               key: link.key,
               to: link.to,
@@ -155,6 +183,7 @@ export default function FinanceDashboardPage() {
         <OverdueInstallmentsListTile />
         <AgingBucketsChartTile />
         <RecentPaymentsFeedTile />
+        <BudgetSpendTile />
       </div>
     </>
   );

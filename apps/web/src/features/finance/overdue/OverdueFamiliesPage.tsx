@@ -14,6 +14,7 @@ import { useSendReminder } from "../families/queries";
 import {
   fetchOverdueFamiliesPage,
   isOverdueBucket,
+  isOverdueYearScope,
   OVERDUE_BUCKETS,
   OVERDUE_EXPORT_PAGE_SIZE,
   OVERDUE_KEY,
@@ -24,7 +25,13 @@ import {
 
 import "./overdue.css";
 
-import type { OverdueBucket, OverdueFamily, OverdueFilters, OverdueSort } from "./queries";
+import type {
+  OverdueBucket,
+  OverdueFamily,
+  OverdueFilters,
+  OverdueSort,
+  OverdueYearScope,
+} from "./queries";
 import type { ExcelColumn } from "../export/excel";
 import type { BulkReminderResult, FamilyBalance, FamilySendResult } from "../families/queries";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
@@ -106,6 +113,13 @@ function overdueExcelColumns(
         balance ? majorAmount(balance.outstanding_minor, balance.currency_minor_unit) : null,
     },
     {
+      header: t("finance.carryOver.previousYearsBalance"),
+      cell: ({ balance }) =>
+        balance
+          ? majorAmount(balance.previous_years_outstanding_minor, balance.currency_minor_unit)
+          : null,
+    },
+    {
       header: t("finance.overdue.columns.oldestDue"),
       cell: ({ family }) => family.oldest_overdue_due_date,
     },
@@ -135,6 +149,8 @@ export default function OverdueFamiliesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const bucketParam = searchParams.get("bucket");
   const bucket: OverdueBucket | "" = isOverdueBucket(bucketParam) ? bucketParam : "";
+  const yearsParam = searchParams.get("years");
+  const yearScope: OverdueYearScope | "" = isOverdueYearScope(yearsParam) ? yearsParam : "";
 
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -144,7 +160,7 @@ export default function OverdueFamiliesPage() {
   const [confirmAll, setConfirmAll] = useState(false);
   const [remindingId, setRemindingId] = useState<string | null>(null);
 
-  const filters: OverdueFilters = { search, sort, bucket };
+  const filters: OverdueFilters = { search, sort, bucket, yearScope };
   const query = useQuery({
     queryKey: [...OVERDUE_KEY, filters, offset],
     queryFn: () => fetchOverdueFamiliesPage(filters, offset),
@@ -158,6 +174,14 @@ export default function OverdueFamiliesPage() {
   function resetPage() {
     setOffset(0);
     setSelected(new Set());
+  }
+
+  function changeYearScope(next: OverdueYearScope | "") {
+    const params = new URLSearchParams(searchParams);
+    if (next) params.set("years", next);
+    else params.delete("years");
+    setSearchParams(params, { replace: true });
+    resetPage();
   }
 
   function changeBucket(next: OverdueBucket | "") {
@@ -212,6 +236,12 @@ export default function OverdueFamiliesPage() {
     ...OVERDUE_BUCKETS.map((value) => ({ value, label: t(`finance.overdue.buckets.${value}`) })),
   ];
 
+  const yearScopeOptions: SelectOption<OverdueYearScope | "">[] = [
+    { value: "", label: t("finance.carryOver.scope.all") },
+    { value: "previous_years", label: t("finance.carryOver.scope.previous_years") },
+    { value: "current_year", label: t("finance.carryOver.scope.current_year") },
+  ];
+
   const columns: DataGridColumn<OverdueFamily>[] = [
     {
       id: "family",
@@ -264,6 +294,14 @@ export default function OverdueFamiliesPage() {
         <span className="overdue-amount">
           <MoneyLines balances={row.balances} field="overdue" />
         </span>
+      ),
+    },
+    {
+      id: "previousYears",
+      header: t("finance.carryOver.previousYearsBalance"),
+      align: "end",
+      renderCell: (row) => (
+        <MoneyLines balances={row.balances} field="previous_years_outstanding" />
       ),
     },
     {
@@ -382,6 +420,12 @@ export default function OverdueFamiliesPage() {
           value={bucket}
           onChange={changeBucket}
         />
+        <Select
+          label={t("finance.carryOver.scope.label")}
+          options={yearScopeOptions}
+          value={yearScope}
+          onChange={changeYearScope}
+        />
       </form>
 
       <DataGrid
@@ -397,7 +441,7 @@ export default function OverdueFamiliesPage() {
         empty={
           query.isError
             ? t("finance.overdue.loadError")
-            : search || bucket
+            : search || bucket || yearScope
               ? t("finance.overdue.noMatches")
               : t("finance.overdue.empty")
         }

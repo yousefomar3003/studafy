@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { financeFileFormatSchema, financeReportTypeSchema } from "@studafy/finance-reporting";
 
+import { studentsCarryOverSchema } from "../carry-over/schemas";
+
 import { partyLabelSchema } from "./outstanding-by-class";
 
 const dateSchema = z
@@ -82,6 +84,11 @@ export const familyStatementResponseSchema = z
     accounts_receivable: financeReportResponseSchema,
     general_ledger: financeReportResponseSchema,
     household_totals: z.array(z.unknown()),
+    carry_over: z.array(studentsCarryOverSchema).openapi({
+      description:
+        "From Studafy's invoices: this year's charges and the previous years' balance (opening " +
+        "balances included), per currency, with what each earlier year carries.",
+    }),
   })
   .openapi("FamilyStatementResponse");
 

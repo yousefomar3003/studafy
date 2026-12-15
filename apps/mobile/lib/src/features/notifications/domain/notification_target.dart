@@ -38,15 +38,19 @@ final _assignmentRoute = RegExp(r'^/courses/[^/{}]+/assignments/[^/{}]+$');
 final _gradesRoute = RegExp(r'^/courses/[^/{}]+/grades$');
 final _classMaterialsRoute = RegExp(r'^/classes/[^/{}]+/materials$');
 final _studentMarksRoute = RegExp(r'^/students/[^/{}]+/marks$');
+final _childFeesRoute = RegExp(r'^/parent/fees/[^/{}]+$');
 
 /// Whether [route] is a deep link this app can open on its own: a filled-in assignment, grades,
-/// class materials or student marks path, the parent alert center, or the parent's Student AI.
+/// class materials or student marks path, the parent alert center, the parent's Student AI, or the
+/// family's or one child's fees.
 /// Server templates for other types point at web-only pages, or still hold `{placeholders}`, so
 /// anything else is not followed.
 bool isOpenableNotificationRoute(String? route) {
   if (route == null || route.isEmpty) return false;
   return route == RoutePaths.parentAlerts ||
       route == RoutePaths.parentStudentAi ||
+      route == RoutePaths.parentFees ||
+      _childFeesRoute.hasMatch(route) ||
       _assignmentRoute.hasMatch(route) ||
       _gradesRoute.hasMatch(route) ||
       _classMaterialsRoute.hasMatch(route) ||
@@ -84,8 +88,14 @@ NotificationTarget notificationTargetFor({
     case 'FEE_PAYMENT_RECEIVED':
     case 'FEE_PAYMENT_REMINDER':
     case 'FEE_STATEMENT':
+      // The child's fees when the notice names them (`/parent/fees/<id>`), else the family's —
+      // also for notices from servers that sent no fees route at all.
       if (role == ShellRole.parent) {
-        return const NotificationTarget.tab('shell.tabs.home');
+        return NotificationTarget.route(
+          openable != null && openable.startsWith(RoutePaths.parentFees)
+              ? openable
+              : _feesRouteFor(metadata),
+        );
       }
     case 'ASSIGNMENT_PUBLISHED':
     case 'ASSIGNMENT_GRADED':
@@ -134,4 +144,13 @@ NotificationTarget notificationTargetFor({
     return NotificationTarget.route(openable);
   }
   return const NotificationTarget.none();
+}
+
+/// The fees screen a fee notice without a usable route opens: its child's, when the notice's
+/// metadata names one, else the family's.
+String _feesRouteFor(Map<String, dynamic> metadata) {
+  final studentId = metadata['student_id'];
+  return studentId is String && studentId.isNotEmpty && !studentId.contains('/')
+      ? RoutePaths.parentChildFeesFor(studentId)
+      : RoutePaths.parentFees;
 }

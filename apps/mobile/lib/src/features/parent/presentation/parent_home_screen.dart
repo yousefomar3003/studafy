@@ -8,13 +8,15 @@ import '../application/student_ai_providers.dart';
 import 'widgets/child_summary.dart';
 import 'widgets/child_switcher.dart';
 import 'widgets/family_plus_coverage_card.dart';
+import 'widgets/household_fees_card.dart';
 import 'widgets/parent_notifications_card.dart';
 import 'widgets/parent_recent_grades_card.dart';
 import 'widgets/student_ai_home_card.dart';
 import '../../../design/layout/bottom_inset_padding.dart';
 
 /// The parent home tab: a switcher across the parent's linked children, the selected child's
-/// per-term summary (attendance, latest grades, fees due), the newest exam marks and assignment
+/// per-term summary (attendance, latest grades, fees due), the family's fees across all the
+/// children (when there are two or more), the newest exam marks and assignment
 /// grades across all the children, Student AI for the children the school offers it to, and the
 /// combined notifications feed.
 ///
@@ -43,6 +45,8 @@ class ParentHomeScreen extends ConsumerWidget {
           SizedBox(height: AppSpacing.space16),
           ChildSummary(),
           SizedBox(height: AppSpacing.space16),
+          // Only when two or more children have fees; brings its own gap below.
+          HouseholdFeesCard(),
           ParentRecentGradesCard(),
           SizedBox(height: AppSpacing.space16),
           // Only when the school offered Student AI to a child; brings its own gap below.

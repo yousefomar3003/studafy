@@ -24,6 +24,7 @@ import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
+import { heldStudents } from "../finance/financial-hold/service";
 
 import { placeStudentInSection } from "./section-service";
 
@@ -80,6 +81,8 @@ export interface PromotionPreviewStudent {
   done: "placed" | "graduated" | null;
   /** The target-year section the student is placed in already, if any. */
   placed_section_id: string | null;
+  /** The school's financial hold stops this student's placement (000289). */
+  financial_hold: boolean;
 }
 
 export interface PromotionPreview {
@@ -345,6 +348,11 @@ export async function previewPromotion(
   const sectionsByKey = new Map(
     targetSections.map((section) => [sectionKey(section.grade_level_id, section.name), section.id]),
   );
+  const held = await heldStudents(
+    tx,
+    rows.map((row) => row.student_id),
+    "promotion",
+  );
 
   return {
     source_year: source,
@@ -363,6 +371,7 @@ export async function previewPromotion(
       academic_status: row.academic_status,
       average_percentage: row.average_percentage === null ? null : Number(row.average_percentage),
       placed_section_id: row.placed_section_id,
+      financial_hold: held.has(row.student_id),
       ...proposeDestination(row, grades, sectionsByKey),
     })),
   };
@@ -394,6 +403,9 @@ export async function applyPromotion(
   const byStudent = new Map(rows.map((row) => [row.student_id, row]));
   const targetSections = await loadTargetSections(tx, schoolId, targetYearId);
   const sectionsById = new Map(targetSections.map((section) => [section.id, section]));
+  // The school's financial hold (000289): a student owing past its threshold is not placed in the
+  // next year until the fees are settled or finance overrides the hold for them.
+  const held = await heldStudents(tx, ids, "promotion");
 
   const outcomes: PromotionOutcome[] = [];
   for (const decision of decisions) {
@@ -483,6 +495,10 @@ export async function applyPromotion(
         section_id: section.id,
         error: null,
       });
+      continue;
+    }
+    if (held.has(row.student_id)) {
+      outcomes.push(fail("financial_hold"));
       continue;
     }
     await tx.savepoint((sp) =>

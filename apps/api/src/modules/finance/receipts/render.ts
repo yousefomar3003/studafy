@@ -18,6 +18,7 @@
 import notoSansArabic from "@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff" with { type: "file" };
 import * as fontkitModule from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { encode as encodeQr } from "uqr";
 
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 
@@ -44,6 +45,8 @@ export interface ReceiptInput {
   draweeBank: string | null;
   /** The staff member who recorded the payment (the cashier). */
   recordedBy: string | null;
+  /** The paid invoice's government e-invoice QR (000301), once the tax authority accepted it. */
+  einvoiceQr?: string | null;
   generatedAt: Date;
 }
 
@@ -81,6 +84,7 @@ const LABELS = {
     title: "Payment receipt",
     provisionalTitle: "Payment receipt (provisional)",
     taxRegistration: "Tax registration number",
+    einvoiceQr: "Invoice e-invoicing QR (JoFotara)",
     receiptNumber: "Receipt number",
     date: "Payment date",
     student: "Student",
@@ -114,6 +118,7 @@ const LABELS = {
     title: "إيصال دفع",
     provisionalTitle: "إيصال دفع مؤقت",
     taxRegistration: "الرقم الضريبي",
+    einvoiceQr: "رمز الفوترة الإلكترونية للفاتورة (جو فوترة)",
     receiptNumber: "رقم الإيصال",
     date: "تاريخ الدفع",
     student: "الطالب",
@@ -190,7 +195,7 @@ interface GlyphPath {
   scale(x: number, y: number): GlyphPath;
   toSVG(): string;
 }
-interface LayoutFont {
+export interface LayoutFont {
   unitsPerEm: number;
   layout(text: string): {
     glyphs: { path: GlyphPath }[];
@@ -204,7 +209,8 @@ const fontkit = ((fontkitModule as unknown as { default?: Fontkit }).default ??
   fontkitModule) as unknown as Fontkit;
 
 let arabicFont: Promise<LayoutFont> | null = null;
-function loadArabicFont(): Promise<LayoutFont> {
+/** Noto Sans Arabic, loaded once; shared with the payslip renderer (../payroll/payslip-render.ts). */
+export function loadArabicFont(): Promise<LayoutFont> {
   arabicFont ??= Bun.file(notoSansArabic)
     .arrayBuffer()
     .then((bytes) => fontkit.create(Buffer.from(bytes)));
@@ -261,13 +267,14 @@ function latinSafe(value: string): string {
   );
 }
 
-interface TextStyle {
+export interface TextStyle {
   size: number;
   bold?: boolean;
   color?: RGB;
 }
 
-class TextPainter {
+/** Draws mixed Arabic and Latin text; shared with the payslip renderer. */
+export class TextPainter {
   constructor(
     private readonly page: PDFPage,
     private readonly latin: PDFFont,
@@ -276,10 +283,27 @@ class TextPainter {
     private readonly rtl: boolean,
   ) {}
 
-  /** Runs in drawing (left-to-right) order: an RTL line reads its runs right to left. */
+  /**
+   * Runs in drawing (left-to-right) order: an RTL line reads its runs right to left. In an RTL line
+   * the spaces and punctuation at the edges of a Latin run belong to the right-to-left flow, so
+   * they are mirrored to the run's other side: "فاتورة INV-1" keeps its space between the two
+   * words, and a sentence's closing full stop lands at its (left) end.
+   */
   private visualRuns(text: string): Run[] {
     const runs = splitRuns(text);
-    return this.rtl ? runs.reverse() : runs;
+    // A line in one script reads as it is; only a mixed line has run edges to mirror.
+    if (!this.rtl || runs.length < 2) return runs;
+    return runs.reverse().map((run) => {
+      if (run.arabic) return run;
+      const match =
+        /^([\s.,:;!?\u00b7\-\u2013\u2014]*)([\s\S]*?)([\s.,:;!?\u00b7\-\u2013\u2014]*)$/.exec(
+          run.text,
+        );
+      if (!match) return run;
+      const [, leading = "", core = "", trailing = ""] = match;
+      const reverse = (value: string) => [...value].reverse().join("");
+      return { text: reverse(trailing) + core + reverse(leading), arabic: false };
+    });
   }
 
   private runWidth(run: Run, style: TextStyle): number {
@@ -328,6 +352,9 @@ class TextPainter {
   }
 }
 
+/** A label and its value, or a heading that starts a group of rows (an invoice's lines). */
+type LayoutRow = [string, string] | { heading: string };
+
 /** One receipt page: what every receipt shares, whatever it records. */
 interface ReceiptLayout {
   locale: "en" | "ar";
@@ -338,11 +365,13 @@ interface ReceiptLayout {
   amountLabel: string;
   amount: string;
   documentNumber: string;
-  rows: [string, string][];
+  rows: LayoutRow[];
   /** Lines to sign, each with its caption under it. */
   signatures: string[];
   footer: string;
   generatedAt: Date;
+  /** A QR code (the e-invoice's) with its caption, drawn under the rows. */
+  qr?: { value: string; caption: string } | null;
 }
 
 async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
@@ -353,14 +382,11 @@ async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
   document.setCreator("Studafy");
   document.setCreationDate(layout.generatedAt);
 
-  const page = document.addPage([595, 842]);
-  const painter = new TextPainter(
-    page,
-    await document.embedFont(StandardFonts.Helvetica),
-    await document.embedFont(StandardFonts.HelveticaBold),
-    await loadArabicFont(),
-    rtl,
-  );
+  const latin = await document.embedFont(StandardFonts.Helvetica);
+  const latinBold = await document.embedFont(StandardFonts.HelveticaBold);
+  const arabic = await loadArabicFont();
+  let page = document.addPage([595, 842]);
+  let painter = new TextPainter(page, latin, latinBold, arabic, rtl);
   const margin = 56;
   const right = page.getWidth() - margin;
   const muted = rgb(0.38, 0.43, 0.5);
@@ -393,10 +419,56 @@ async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
   line(layout.amount, y, { size: 24, bold: true });
   y -= 36;
 
-  for (const [label, value] of layout.rows) {
+  // A long invoice runs onto another page rather than off the bottom of this one.
+  const ensureRoom = (needed: number) => {
+    if (y - needed >= margin) return;
+    page = document.addPage([595, 842]);
+    painter = new TextPainter(page, latin, latinBold, arabic, rtl);
+    y = page.getHeight() - margin - 10;
+  };
+
+  for (const row of layout.rows) {
+    if (!Array.isArray(row)) {
+      ensureRoom(56);
+      y -= 6;
+      line(row.heading, y, { size: 11, bold: true, color: accent });
+      y -= 6;
+      rule(y);
+      y -= 18;
+      continue;
+    }
+    ensureRoom(24);
+    const [label, value] = row;
     line(label, y, { size: 10, color: muted });
     line(value, y, { size: 11, offset: 170 });
     y -= 24;
+  }
+  ensureRoom(40 + layout.signatures.length * 58);
+
+  if (layout.qr) {
+    // The tax authority's QR, as it must appear on the printed invoice: dark modules as squares,
+    // with the quiet zone uqr adds around them.
+    const matrix = encodeQr(layout.qr.value, { ecc: "M", border: 2 }).data;
+    const size = 120;
+    const cell = size / matrix.length;
+    y -= 6;
+    line(layout.qr.caption, y, { size: 9, color: muted });
+    y -= 8 + size;
+    const left = rtl ? right - size : margin;
+    matrix.forEach((row, r) =>
+      row.forEach((dark, c) => {
+        if (dark) {
+          page.drawRectangle({
+            x: left + c * cell,
+            y: y + size - (r + 1) * cell,
+            width: cell,
+            height: cell,
+            color: rgb(0, 0, 0),
+          });
+        }
+      }),
+    );
+    y -= 10;
   }
 
   for (const caption of layout.signatures) {
@@ -459,6 +531,7 @@ export async function renderReceiptPdf(input: ReceiptInput): Promise<Uint8Array>
     signatures: [],
     footer: labels.footer,
     generatedAt: input.generatedAt,
+    qr: input.einvoiceQr ? { value: input.einvoiceQr, caption: labels.einvoiceQr } : null,
   });
 }
 
@@ -496,6 +569,154 @@ export async function renderRefundReceiptPdf(input: RefundReceiptInput): Promise
     rows,
     signatures: [refund.receivedBy, refund.paidBy],
     footer: refund.footer,
+    generatedAt: input.generatedAt,
+  });
+}
+
+/** An invoice as the family reads it: what it bills, the discounts, the plan, what is owed. */
+export interface InvoicePdfInput {
+  locale: "en" | "ar";
+  schoolName: string;
+  taxRegistrationNumber: string | null;
+  invoiceNumber: string;
+  issuedDate: string;
+  dueDate: string | null;
+  periodTitle: string | null;
+  studentName: string;
+  admissionNumber: string;
+  familyName: string | null;
+  currency: string;
+  lines: { name: string; amount: string }[];
+  grossAmount: string;
+  discountAmount: string | null;
+  taxAmount: string | null;
+  totalAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  instalments: {
+    dueDate: string;
+    amount: string;
+    status: "pending" | "partially_paid" | "paid" | "overdue";
+  }[];
+  status: "paid" | "partly_paid" | "overdue" | "upcoming" | "cancelled";
+  generatedAt: Date;
+}
+
+const INVOICE_LABELS = {
+  en: {
+    title: "Invoice",
+    amount: "Amount due",
+    invoiceNumber: "Invoice number",
+    issued: "Issue date",
+    due: "Due date",
+    period: "Billing period",
+    lines: "Fees",
+    gross: "Fees total",
+    discount: "Discounts and scholarships",
+    tax: "Tax",
+    total: "Invoice total",
+    paid: "Paid so far",
+    outstanding: "Still owed",
+    plan: "Payment plan",
+    instalment: "Instalment due {date}",
+    status: "Status",
+    statuses: {
+      paid: "Paid",
+      partly_paid: "Partly paid",
+      overdue: "Overdue",
+      upcoming: "Not yet due",
+      cancelled: "Cancelled",
+    },
+    instalmentStatuses: {
+      pending: "Not yet due",
+      partially_paid: "Partly paid",
+      paid: "Paid",
+      overdue: "Overdue",
+    },
+    footer: "Issued by Studafy on {date}.",
+  },
+  ar: {
+    title: "فاتورة",
+    amount: "المبلغ المستحق",
+    invoiceNumber: "رقم الفاتورة",
+    issued: "تاريخ الإصدار",
+    due: "تاريخ الاستحقاق",
+    period: "فترة الفوترة",
+    lines: "الرسوم",
+    gross: "مجموع الرسوم",
+    discount: "الخصومات والمنح",
+    tax: "الضريبة",
+    total: "إجمالي الفاتورة",
+    paid: "المدفوع حتى الآن",
+    outstanding: "المتبقي",
+    plan: "خطة الدفع",
+    instalment: "قسط مستحق في {date}",
+    status: "الحالة",
+    statuses: {
+      paid: "مدفوعة",
+      partly_paid: "مدفوعة جزئيًا",
+      overdue: "متأخرة",
+      upcoming: "لم يحن موعدها",
+      cancelled: "ملغاة",
+    },
+    instalmentStatuses: {
+      pending: "لم يحن موعده",
+      partially_paid: "مدفوع جزئيًا",
+      paid: "مدفوع",
+      overdue: "متأخر",
+    },
+    footer: "صدرت عن Studafy بتاريخ {date}.",
+  },
+} as const;
+
+/** An invoice the family can keep or print: its fees line by line, discounts, plan and balance. */
+export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Uint8Array> {
+  const labels = INVOICE_LABELS[input.locale];
+  const money = (amount: string) => `${amount} ${input.currency}`;
+  const rows: LayoutRow[] = [
+    ...(input.taxRegistrationNumber
+      ? [[LABELS[input.locale].taxRegistration, input.taxRegistrationNumber] as [string, string]]
+      : []),
+    [labels.invoiceNumber, input.invoiceNumber],
+    [labels.issued, input.issuedDate],
+  ];
+  if (input.dueDate) rows.push([labels.due, input.dueDate]);
+  if (input.periodTitle) rows.push([labels.period, input.periodTitle]);
+  rows.push([LABELS[input.locale].student, input.studentName]);
+  rows.push([LABELS[input.locale].admission, input.admissionNumber]);
+  if (input.familyName) rows.push([LABELS[input.locale].family, input.familyName]);
+  rows.push([labels.status, labels.statuses[input.status]]);
+
+  rows.push({ heading: labels.lines });
+  for (const line of input.lines) rows.push([line.name, money(line.amount)]);
+  rows.push([labels.gross, money(input.grossAmount)]);
+  if (input.discountAmount) rows.push([labels.discount, `- ${money(input.discountAmount)}`]);
+  if (input.taxAmount) rows.push([labels.tax, money(input.taxAmount)]);
+  rows.push([labels.total, money(input.totalAmount)]);
+  rows.push([labels.paid, money(input.paidAmount)]);
+  rows.push([labels.outstanding, money(input.outstandingAmount)]);
+
+  if (input.instalments.length > 0) {
+    rows.push({ heading: labels.plan });
+    for (const instalment of input.instalments) {
+      rows.push([
+        labels.instalment.replace("{date}", instalment.dueDate),
+        `${money(instalment.amount)} \u00b7 ${labels.instalmentStatuses[instalment.status]}`,
+      ]);
+    }
+  }
+
+  return renderLayout({
+    locale: input.locale,
+    metadataTitle: INVOICE_LABELS.en.title,
+    schoolName: input.schoolName,
+    title: labels.title,
+    amountLabel: labels.amount,
+    amount: money(input.outstandingAmount),
+    documentNumber: input.invoiceNumber,
+    rows,
+    signatures: [],
+    footer: labels.footer,
     generatedAt: input.generatedAt,
   });
 }

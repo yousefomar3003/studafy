@@ -21,6 +21,7 @@ import {
   scheduleStorageQuotaReconciliationJob,
   scheduleStorageDuplicateResolverJob,
   scheduleFinanceReconciliationJob,
+  scheduleLateFeeAndEInvoiceJobs,
 } from "./queues/billing";
 import { startEntitlementInvalidator } from "./queues/entitlements";
 import { scheduleAbandonedImportSweepJob } from "./queues/imports";
@@ -296,6 +297,14 @@ void scheduleStorageDuplicateResolverJob(storageDuplicateResolverRedis).then(() 
 const financeReconciliationRedis = createRedisConnection(env);
 void scheduleFinanceReconciliationJob(financeReconciliationRedis).then(() =>
   financeReconciliationRedis.disconnect(),
+);
+
+// Late fees (000300, daily 01:30 UTC) and e-invoicing submissions (000301, every 5 minutes):
+// idempotently registered on the billing queue. Both do nothing for a school that has not turned
+// the feature on.
+const lateFeeAndEInvoiceRedis = createRedisConnection(env);
+void scheduleLateFeeAndEInvoiceJobs(lateFeeAndEInvoiceRedis).then(() =>
+  lateFeeAndEInvoiceRedis.disconnect(),
 );
 
 // Cost-report scheduler (ST-293): idempotently register the daily 06:15 cost-total log line and

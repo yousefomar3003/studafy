@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../design/layout/bottom_inset_padding.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../application/parent_providers.dart';
 import '../../domain/family_finance.dart';
@@ -9,11 +10,14 @@ import 'child_detail_placeholders.dart';
 import 'finance_installment_tile.dart';
 import 'finance_invoice_tile.dart';
 import 'finance_receipt_tile.dart';
+import 'fee_breakdown_card.dart';
 import 'finance_student_ai_tile.dart';
-import '../../../../design/layout/bottom_inset_padding.dart';
+import 'tuition_summary_card.dart';
 
-/// The Finance tab of `ChildDetailScreen`: the selected child's balance, Student AI line
-/// (when opted in), invoices, fee-schedule installments and payment receipts, drawn from the same
+/// The Finance tab of `ChildDetailScreen`, and the body of the child's fees screen: this year's
+/// tuition (what is left, how much is paid, discounts, overdue, next payment, previous years'
+/// balance), the fees by category, the payment-plan timeline, invoices with their lines, payment
+/// receipts and the Student AI line (when opted in), drawn from the same
 /// household [familyFinanceProvider] the parent home's `ChildFeesCard` watches — so a
 /// finance-service outage (the endpoint can 429/503) shows here with its own retry, never blanking
 /// the other tabs. Read-only per architecture: nothing on this tab writes anything back.
@@ -45,63 +49,108 @@ class ChildFinanceView extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.space16).withBottomInset(context),
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              _BalanceCard(totals: section.totals, dataAsOf: view.dataAsOf),
-              const SizedBox(height: AppSpacing.space16),
-              if (section.studentAiLines.isNotEmpty) ...[
-                _FinanceSection(
-                  titleKey: 'parent.childDetail.finance.studentAi.title',
-                  emptyKey: 'parent.childDetail.finance.studentAi.title',
-                  icon: Icons.auto_awesome_outlined,
-                  itemCount: section.studentAiLines.length,
-                  itemBuilder: (context, i) =>
-                      FinanceStudentAiTile(line: section.studentAiLines[i]),
-                ),
-                const SizedBox(height: AppSpacing.space16),
-              ],
-              _FinanceSection(
-                titleKey: 'parent.childDetail.finance.invoices.title',
-                emptyKey: 'parent.childDetail.finance.invoices.empty',
-                icon: Icons.receipt_outlined,
-                itemCount: section.invoices.length,
-                itemBuilder: (context, i) => FinanceInvoiceTile(invoice: section.invoices[i]),
-              ),
-              const SizedBox(height: AppSpacing.space16),
-              _FinanceSection(
-                titleKey: 'parent.childDetail.finance.installments.title',
-                emptyKey: 'parent.childDetail.finance.installments.empty',
-                icon: Icons.event_repeat_outlined,
-                itemCount: section.installments.length,
-                itemBuilder: (context, i) =>
-                    FinanceInstallmentTile(installment: section.installments[i]),
-              ),
-              const SizedBox(height: AppSpacing.space16),
-              _FinanceSection(
-                titleKey: 'parent.childDetail.finance.receipts.title',
-                emptyKey: 'parent.childDetail.finance.receipts.empty',
-                icon: Icons.payments_outlined,
-                itemCount: section.receipts.length,
-                itemBuilder: (context, i) => FinanceReceiptTile(receipt: section.receipts[i]),
-              ),
-            ],
+            children: _children(context, view, section),
           );
         },
       ),
     );
   }
+
+  List<Widget> _children(
+    BuildContext context,
+    FamilyFinanceView view,
+    FamilyStudentFinance section,
+  ) {
+    const gap = SizedBox(height: AppSpacing.space16);
+    final summaries = [
+      for (final summary in section.tuitionSummary)
+        if (summary.grossMinor != 0 || summary.paidMinor != 0 || summary.totalOutstandingMinor != 0)
+          summary,
+    ];
+    final timeline = section.timeline;
+    final planSizes = <String, int>{};
+    for (final row in timeline) {
+      if (row.invoiceDocname case final docname?) {
+        planSizes.update(docname, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    // This year's invoices first, then what is still carried from earlier years.
+    final invoices = [
+      ...section.invoices.where((invoice) => !invoice.isPreviousBalance),
+      ...section.invoices.where((invoice) => invoice.isPreviousBalance),
+    ];
+
+    return [
+      if (summaries.isEmpty)
+        _SettledCard(dataAsOf: view.dataAsOf)
+      else
+        for (final (index, summary) in summaries.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSpacing.space12),
+          TuitionSummaryCard(
+            summary: summary,
+            yearName: view.currentYear?.nameFor(context.locale.languageCode),
+            discountSources: index == 0 ? section.discountSources : const [],
+            dataAsOf: index == summaries.length - 1 ? view.dataAsOf : null,
+          ),
+        ],
+      gap,
+      if (section.feeBreakdown.isNotEmpty) ...[
+        FeeBreakdownCard(categories: section.feeBreakdown),
+        gap,
+      ],
+      _FinanceSection(
+        titleKey: 'parent.childDetail.finance.installments.planTitle',
+        emptyKey: 'parent.childDetail.finance.installments.empty',
+        icon: Icons.event_repeat_outlined,
+        itemCount: timeline.length,
+        divided: false,
+        itemBuilder: (context, i) => FinanceInstallmentTile(
+          installment: timeline[i],
+          planSize: planSizes[timeline[i].invoiceDocname],
+          isFirst: i == 0,
+          isLast: i == timeline.length - 1,
+        ),
+      ),
+      gap,
+      _FinanceSection(
+        titleKey: 'parent.childDetail.finance.invoices.title',
+        emptyKey: 'parent.childDetail.finance.invoices.empty',
+        icon: Icons.receipt_outlined,
+        itemCount: invoices.length,
+        itemBuilder: (context, i) => FinanceInvoiceTile(invoice: invoices[i]),
+      ),
+      gap,
+      _FinanceSection(
+        titleKey: 'parent.childDetail.finance.receipts.title',
+        emptyKey: 'parent.childDetail.finance.receipts.empty',
+        icon: Icons.payments_outlined,
+        itemCount: section.receipts.length,
+        itemBuilder: (context, i) => FinanceReceiptTile(receipt: section.receipts[i]),
+      ),
+      if (section.studentAiLines.isNotEmpty) ...[
+        gap,
+        _FinanceSection(
+          titleKey: 'parent.childDetail.finance.studentAi.title',
+          emptyKey: 'parent.childDetail.finance.studentAi.title',
+          icon: Icons.auto_awesome_outlined,
+          itemCount: section.studentAiLines.length,
+          itemBuilder: (context, i) => FinanceStudentAiTile(line: section.studentAiLines[i]),
+        ),
+      ],
+    ];
+  }
 }
 
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.totals, required this.dataAsOf});
+/// Shown in place of the tuition summary when the child has nothing billed or owed at all.
+class _SettledCard extends StatelessWidget {
+  const _SettledCard({required this.dataAsOf});
 
-  final List<MoneyTotal> totals;
   final DateTime? dataAsOf;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final due = [for (final total in totals) if (total.owesMoney) total];
 
     return Card(
       child: Padding(
@@ -117,20 +166,7 @@ class _BalanceCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.space12),
-            if (due.isEmpty)
-              Text(
-                'parent.childDetail.finance.balance.settled'.tr(),
-                style: textTheme.bodyMedium,
-              )
-            else
-              for (final total in due)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.space4),
-                  child: Text(
-                    'parent.childDetail.finance.balance.due'.tr(namedArgs: {'amount': total.label}),
-                    style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
+            Text('parent.childDetail.finance.balance.settled'.tr(), style: textTheme.bodyMedium),
             if (dataAsOf case final asOf?) ...[
               const SizedBox(height: AppSpacing.space4),
               Text(
@@ -154,6 +190,7 @@ class _FinanceSection extends StatelessWidget {
     required this.icon,
     required this.itemCount,
     required this.itemBuilder,
+    this.divided = true,
   });
 
   final String titleKey;
@@ -161,6 +198,9 @@ class _FinanceSection extends StatelessWidget {
   final IconData icon;
   final int itemCount;
   final Widget Function(BuildContext, int) itemBuilder;
+
+  /// Whether a divider separates the items (a timeline joins its own).
+  final bool divided;
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +228,7 @@ class _FinanceSection extends StatelessWidget {
               )
             else
               for (var i = 0; i < itemCount; i++) ...[
-                if (i > 0) const Divider(height: AppSpacing.space16),
+                if (i > 0 && divided) const Divider(height: AppSpacing.space16),
                 itemBuilder(context, i),
               ],
           ],

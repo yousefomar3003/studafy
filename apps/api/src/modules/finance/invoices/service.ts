@@ -51,6 +51,8 @@ export interface InvoiceRow {
   issued_date: string;
   due_date: string | null;
   last_synced_at: Date;
+  is_opening_balance: boolean;
+  is_previous_year: boolean;
 }
 
 export interface InvoiceLine {
@@ -153,7 +155,10 @@ const INVOICE_COLUMNS = `
   ic.issued_date::text AS issued_date,
   ic.due_date::text AS due_date,
   ic.last_synced_at,
-  ic.erpnext_payload
+  ic.erpnext_payload,
+  coalesce(ic.erpnext_payload ->> 'is_opening', 'No') = 'Yes' AS is_opening_balance,
+  app.invoice_is_previous_year(ic.school_id, ic.academic_year_id, ic.issued_date,
+                               ic.erpnext_payload) AS is_previous_year
 `;
 
 interface RawInvoiceRow {
@@ -173,6 +178,8 @@ interface RawInvoiceRow {
   due_date: string | null;
   last_synced_at: Date;
   erpnext_payload: unknown;
+  is_opening_balance?: boolean;
+  is_previous_year?: boolean;
 }
 
 function parseInvoiceRow(row: RawInvoiceRow): InvoiceRow {
@@ -197,6 +204,8 @@ function parseInvoiceRow(row: RawInvoiceRow): InvoiceRow {
     issued_date: row.issued_date,
     due_date: row.due_date,
     last_synced_at: row.last_synced_at,
+    is_opening_balance: row.is_opening_balance === true,
+    is_previous_year: row.is_previous_year === true,
   };
 }
 
@@ -501,11 +510,21 @@ export async function createInvoiceBatch(
   }
 
   const plan = [...(params.installment_due_dates ?? [])].sort();
-  if (plan.length > 0 && plan[0]! < (await schoolToday(tx))) {
+  const today = await schoolToday(tx);
+  if (plan.length > 0 && plan[0]! < today) {
     throw new CodedHttpException(
       400,
       ERROR_CODES.VALIDATION_FAILED,
       "Instalment due dates cannot be before today",
+    );
+  }
+  // ERPNext refuses an invoice due before its posting date (today), so a past due date would only
+  // fail every student's invoice one by one after the batch was accepted.
+  if (params.due_date && params.due_date < today) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "The due date cannot be before today",
     );
   }
   const dueDate = plan.at(-1) ?? params.due_date ?? null;

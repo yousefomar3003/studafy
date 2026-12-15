@@ -9,7 +9,9 @@ import { useTranslation } from "../../../lib/i18n";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
+import { InvoiceEInvoiceStatus } from "../einvoicing/InvoiceEInvoiceStatus";
 import { GuardianContact } from "../families/family-format";
+import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { fetchFinanceStudent, financeStudentQueryKey } from "../students/queries";
 
 import { invoiceStatusLabel, invoiceStatusTone } from "./labels";
@@ -96,7 +98,10 @@ export default function InvoiceDetailPage() {
     <div className="invoices-detail">
       <div className="invoices-detail__header">
         <div>
-          <h1>{t("finance.invoices.detail.title", { number: invoice.erpnext_docname })}</h1>
+          <h1>
+            {t("finance.invoices.detail.title", { number: invoice.erpnext_docname })}
+            <CarryOverTag invoice={invoice} />
+          </h1>
           <p>
             <Link to={`/portal/finance/students/${invoice.student_id}`}>
               {invoice.student_name}
@@ -211,6 +216,9 @@ export default function InvoiceDetailPage() {
           </dl>
         </Card.Body>
       </Card>
+
+      {/* The government e-invoice and its QR, which print with the invoice once accepted. */}
+      <InvoiceEInvoiceStatus erpnextDocname={invoice.erpnext_docname} />
 
       <section
         aria-label={t("finance.invoices.detail.linesLabel")}

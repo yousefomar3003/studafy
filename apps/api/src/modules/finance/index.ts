@@ -2,6 +2,9 @@ export { feeStructureRoutes } from "./fee-structures/routes";
 export { feeStructureStudentRoutes } from "./fee-structures/student-routes";
 export { financeInvoiceRoutes } from "./invoices/routes";
 export { expenseRoutes } from "./expenses/routes";
+export { payrollRoutes } from "./payroll/routes";
+export { bankingRoutes } from "./banking/routes";
+export { pettyCashRoutes } from "./petty-cash/routes";
 export { paymentRoutes } from "./payments/routes";
 export { onlineFeePaymentRoutes } from "./online-payments/routes";
 export { settleOnlineFeePayment } from "./online-payments/service";
@@ -14,10 +17,17 @@ export { refundWebhookRoutes } from "./webhooks/refund-processed";
 export { installmentRoutes } from "./installments/routes";
 export { reconciliationRoutes } from "./jobs/reconciliation.routes";
 export { financeReportRoutes } from "./reports/routes";
+export { financeStatementRoutes } from "./statements/routes";
+export { financeBudgetRoutes } from "./budgets/routes";
 export { familyFinancialViewRoutes } from "./family/routes";
 export { familyAccountRoutes } from "./family-accounts/routes";
+export { financialHoldRoutes } from "./financial-hold/routes";
+export { carryOverRoutes } from "./carry-over/routes";
+export { openingBalanceRoutes } from "./opening-balances/routes";
 export { siblingDiscountRoutes } from "./sibling-discount/routes";
 export { taxSettingsRoutes } from "./tax-settings/routes";
+export { lateFeeRoutes } from "./late-fees/routes";
+export { einvoicingRoutes } from "./einvoicing/routes";
 export { studentAiFinanceRoutes } from "./student-ai/routes";
 export {
   listStudentAiOptIns,

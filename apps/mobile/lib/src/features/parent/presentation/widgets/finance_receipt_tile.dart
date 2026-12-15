@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import '../../../../design/tokens/app_spacing_tokens.dart';
 import '../../domain/family_finance.dart';
 import '../receipt_viewer_screen.dart';
+import 'fee_format.dart';
 import 'receipt_status_pill.dart';
 
-/// One payment row in the Finance tab: the amount, the payment date, the [ReceiptStatusPill],
-/// and a "View receipt" action that pushes [ReceiptViewerScreen] to view it as a PDF — disabled
-/// when ERPNext supplied no receipt link, the same disabled-when-null convention
-/// `AttachmentDownloadTile` uses.
+/// One payment row on the fees screens: the amount, the payment date and the invoice it paid, the
+/// [ReceiptStatusPill], and a "View receipt" action that pushes [ReceiptViewerScreen] to view it
+/// as a PDF — disabled when ERPNext supplied no receipt link, the same disabled-when-null
+/// convention `AttachmentDownloadTile` uses.
 class FinanceReceiptTile extends StatelessWidget {
   const FinanceReceiptTile({required this.receipt, super.key});
 
@@ -19,8 +20,9 @@ class FinanceReceiptTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final dateFormat = DateFormat.yMMMd(context.locale.toString());
     final canView = receipt.receiptUrl != null;
+    final amountMinor = receipt.amountMinor;
+    final invoice = receipt.invoiceDocname;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.space8),
@@ -35,7 +37,11 @@ class FinanceReceiptTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        receipt.amountLabel,
+                        amountMinor == null
+                            ? receipt.amountLabel
+                            : context.formatFee(
+                                Money(amountMinor, receipt.currency, receipt.minorUnit),
+                              ),
                         style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -45,9 +51,17 @@ class FinanceReceiptTile extends StatelessWidget {
                 const SizedBox(height: AppSpacing.space4),
                 Text(
                   'parent.childDetail.finance.receipts.paidOn'
-                      .tr(namedArgs: {'date': dateFormat.format(receipt.paymentDate)}),
+                      .tr(namedArgs: {'date': context.formatFeeDate(receipt.paymentDate)}),
                   style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
+                if (invoice != null) ...[
+                  const SizedBox(height: AppSpacing.space4),
+                  Text(
+                    'parent.childDetail.finance.receipts.forInvoice'
+                        .tr(namedArgs: {'invoice': context.isolateFee(invoice)}),
+                    style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
               ],
             ),
           ),

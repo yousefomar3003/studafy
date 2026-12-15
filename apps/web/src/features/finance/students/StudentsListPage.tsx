@@ -6,6 +6,8 @@ import { Link } from "react-router-dom";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { buildXlsx, downloadXlsx } from "../../../lib/xlsx-write";
 import { GuardianContact } from "../families/family-format";
+import { FinancialHoldTag } from "../financial-hold/FinancialHoldBadge";
+import { useStudentHolds } from "../financial-hold/queries";
 
 import {
   fetchAllStudentAccounts,
@@ -95,6 +97,8 @@ export default function StudentsListPage() {
   });
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
+  // The school's financial hold (000289) for the students on this page; nothing while it is off.
+  const holds = useStudentHolds(items.map((item) => item.id));
 
   function update(next: Partial<StudentAccountFilters>) {
     setFilters((current) => ({ ...current, ...next }));
@@ -143,6 +147,7 @@ export default function StudentsListPage() {
       renderCell: (row) => (
         <div className="students-list__cell">
           <Link to={`/portal/finance/students/${row.id}`}>{row.name}</Link>
+          <FinancialHoldTag hold={holds.data?.holds.get(row.id)} />
           <span className="students-list__muted">
             {row.admission_number}
             {row.status !== "enrolled"

@@ -71,4 +71,19 @@ describe("renderReceiptPdf", () => {
       expect(document.getTitle()).toBe(`Payment receipt (provisional) ${input.receiptNumber}`);
     }
   });
+
+  test("draws the invoice's e-invoice QR once the tax authority accepted it, in both languages", async () => {
+    for (const locale of ["en", "ar"] as const) {
+      const plain = await renderReceiptPdf({ ...input, locale, studentName: "Adam Fares" });
+      const withQr = await renderReceiptPdf({
+        ...input,
+        locale,
+        studentName: "Adam Fares",
+        einvoiceQr: "AQ1Kb3JkYW4gQ29tcGFueQIJODAwMDUxNAMKMjAyMi0wOS0yNwQHMTMwLjY4MA==",
+      });
+      expect(new TextDecoder().decode(withQr.subarray(0, 5))).toBe("%PDF-");
+      // The QR's modules are drawn as vector squares: the page grows by hundreds of them.
+      expect(withQr.length).toBeGreaterThan(plain.length + 2_000);
+    }
+  });
 });

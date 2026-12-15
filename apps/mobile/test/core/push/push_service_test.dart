@@ -90,6 +90,27 @@ void main() {
       }
     });
 
+    test("a fee notice opens the child's fees, or the family's without a usable route", () {
+      expect(
+        resolveNotificationTapRoute({
+          'notification_type': 'FEE_INVOICE_ISSUED',
+          'route': '/parent/fees/s-1',
+        }),
+        '/parent/fees/s-1',
+      );
+      expect(
+        resolveNotificationTapRoute({'notification_type': 'FEE_PAYMENT_RECEIVED', 'route': '/'}),
+        '/parent/fees',
+      );
+      expect(
+        resolveNotificationTapRoute({
+          'notification_type': 'FEE_PAYMENT_REMINDER',
+          'route': '/parent/fees',
+        }),
+        '/parent/fees',
+      );
+    });
+
     test("the leadership's Student AI summary lands in the inbox", () {
       expect(
         resolveNotificationTapRoute({

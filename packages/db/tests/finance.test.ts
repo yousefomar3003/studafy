@@ -201,11 +201,18 @@ integrationTest(
       expect(policies).toHaveLength(FINANCE_TABLES.length);
       expect(policies.every((policy) => policy.name === "tenant_isolation")).toBe(true);
 
-      // No local ledger: no table in this migration's schema names an account, journal, or ledger.
+      // No local ledger: no table names an account, journal, or ledger, apart from these reviewed
+      // ones, which hold no postings or balances (ERPNext keeps the books):
+      // - ledger_opening_entries (000288): a write-once record of the opening Journal Entry sent to
+      //   ERPNext, so it is posted at most once per school.
+      // - bank_accounts (000293): a school's bank details (IBAN, statement column layout) and which
+      //   ERPNext ledger each maps to.
+      const REVIEWED_NON_LEDGER_TABLES = ["ledger_opening_entries", "bank_accounts"];
       const ledgerLike = await database.sql<{ name: string }[]>`
         SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'app' AND c.relkind = 'r'
           AND c.relname ~ '(ledger|journal|account|debit|credit)'
+          AND c.relname <> ALL(${REVIEWED_NON_LEDGER_TABLES})
       `;
       expect(ledgerLike).toHaveLength(0);
     } finally {

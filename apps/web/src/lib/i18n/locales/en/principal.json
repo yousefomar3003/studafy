@@ -1430,7 +1430,10 @@
       "alreadyDone_one": "{{count}} already done before",
       "alreadyDone_other": "{{count}} already done before",
       "failedCount_one": "{{count}} couldn't be moved (withdrawn, or the section is no longer there)",
-      "failedCount_other": "{{count}} couldn't be moved (withdrawn, or the section is no longer there)"
-    }
+      "failedCount_other": "{{count}} couldn't be moved (withdrawn, or the section is no longer there)",
+      "financialHold_one": "{{count}} not placed because of a financial hold",
+      "financialHold_other": "{{count}} not placed because of a financial hold"
+    },
+    "financialHold": "Financial hold: finance must clear the balance or lift the hold before this student can be placed."
   }
 }

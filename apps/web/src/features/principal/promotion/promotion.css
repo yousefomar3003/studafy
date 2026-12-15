@@ -44,3 +44,11 @@
 .promotion__footer p {
   margin: 0;
 }
+
+/* The school's financial hold stops this student's placement (000289). */
+.promotion__hold {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--color-danger-subtle-foreground);
+  font-size: var(--font-size-sm);
+}

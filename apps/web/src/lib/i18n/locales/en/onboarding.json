@@ -256,7 +256,8 @@
     "aiLink": "AI Study Assistant",
     "sessionsLink": "Devices & sessions",
     "deleteLink": "Delete account",
-    "staffRecordLink": "My staff record"
+    "staffRecordLink": "My staff record",
+    "payslipsLink": "My payslips"
   },
   "portal": {
     "title": "Portal",

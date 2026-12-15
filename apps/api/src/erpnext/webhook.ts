@@ -8,6 +8,7 @@ import {
   notifyInvoiceIssued,
   notifyPaymentReceived,
 } from "../modules/finance/communications/service";
+import { queueEInvoiceDocument } from "../modules/finance/einvoicing/service";
 import { projectFeeScheduleEntry } from "../modules/finance/fee-schedules/projection";
 import { projectInvoiceEntry } from "../modules/finance/invoices/projection";
 import {
@@ -145,6 +146,29 @@ async function notifyGuardians(
     }
   } catch (err) {
     logger.error({ err, school_id: schoolId, erpnext_docname: docname }, "fee notice failed");
+  }
+}
+
+/**
+ * Queue a submitted invoice or credit note for government e-invoicing (000301), when the school has
+ * it on; the worker sends it. Best-effort like the notices above: the worker's own sweep queues any
+ * invoice this misses, so a failure is logged, never answered to ERPNext.
+ */
+async function queueEInvoice(
+  db: Database,
+  schoolId: string,
+  eventName: string,
+  data: Record<string, unknown>,
+  logger: Logger,
+): Promise<void> {
+  if (eventName !== "erpnext.invoiceSubmitted" && eventName !== "erpnext.creditNoteIssued") return;
+  try {
+    await withTenantTx(db, { schoolId }, (tx) => queueEInvoiceDocument(tx, schoolId, data));
+  } catch (err) {
+    logger.error(
+      { err, school_id: schoolId, erpnext_docname: data.name },
+      "e-invoice queueing failed",
+    );
   }
 }
 
@@ -355,6 +379,7 @@ export function erpNextWebhookRoutes(
         await refreshInvoiceCreditedBy(db, erpnextFactory, schoolId, body.data, logger);
       }
       await notifyGuardians(db, schoolId, eventName, body.data as Record<string, unknown>, logger);
+      await queueEInvoice(db, schoolId, eventName, body.data as Record<string, unknown>, logger);
     } catch (err) {
       logger.error({ err, event_id: body.event_id }, "webhook ingestion failed");
       // Detail is withheld from the client by the 5xx arm of errorHandlerMiddleware; the cause is

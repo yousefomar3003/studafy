@@ -16,6 +16,8 @@ void main() {
         expect(isOpenableNotificationRoute('/parent/alerts'), isTrue);
         expect(isOpenableNotificationRoute('/classes/k-1/materials'), isTrue);
         expect(isOpenableNotificationRoute('/parent/student-ai'), isTrue);
+        expect(isOpenableNotificationRoute('/parent/fees'), isTrue);
+        expect(isOpenableNotificationRoute('/parent/fees/s-1'), isTrue);
       },
     );
 
@@ -29,6 +31,7 @@ void main() {
         isOpenableNotificationRoute('/classes/{classId}/materials'),
         isFalse,
       );
+      expect(isOpenableNotificationRoute('/parent/fees/{studentId}'), isFalse);
       expect(isOpenableNotificationRoute('/'), isFalse);
       expect(isOpenableNotificationRoute(''), isFalse);
       expect(isOpenableNotificationRoute(null), isFalse);
@@ -36,6 +39,46 @@ void main() {
   });
 
   group('notificationTargetFor', () {
+    test("a parent's invoice or payment notice opens that child's fees", () {
+      for (final type in ['FEE_INVOICE_ISSUED', 'FEE_PAYMENT_RECEIVED']) {
+        final target = notificationTargetFor(
+          type: type,
+          metadata: {'route': '/parent/fees/s-1', 'student_id': 's-1'},
+          role: ShellRole.parent,
+        );
+        expect(target.route, '/parent/fees/s-1', reason: type);
+      }
+    });
+
+    test('a fee notice from an older server still opens the fees', () {
+      expect(
+        notificationTargetFor(
+          type: 'FEE_INVOICE_ISSUED',
+          metadata: {'route': '/', 'student_id': 's-1'},
+          role: ShellRole.parent,
+        ).route,
+        '/parent/fees/s-1',
+      );
+      for (final type in ['FEE_PAYMENT_REMINDER', 'FEE_STATEMENT']) {
+        expect(
+          notificationTargetFor(type: type, metadata: const {}, role: ShellRole.parent).route,
+          '/parent/fees',
+          reason: type,
+        );
+      }
+    });
+
+    test('a fee notice opens nothing for a student', () {
+      expect(
+        notificationTargetFor(
+          type: 'FEE_INVOICE_ISSUED',
+          metadata: const {'route': '/'},
+          role: ShellRole.student,
+        ).isNone,
+        isTrue,
+      );
+    });
+
     test('a student opens a new assignment', () {
       final target = notificationTargetFor(
         type: 'ASSIGNMENT_PUBLISHED',

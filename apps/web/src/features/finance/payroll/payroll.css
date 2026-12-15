@@ -1,0 +1,172 @@
+/**
+ * Payroll screens (/portal/finance/payroll*, /account/payslips). Own stylesheet, loaded with the
+ * pages, as every finance feature. Logical properties only, so the layout mirrors in Arabic.
+ */
+
+.payroll {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.payroll h1,
+.payroll h2,
+.payroll h3,
+.payroll p {
+  margin: 0;
+}
+
+.payroll__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.payroll__header > div {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.payroll__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.payroll__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.payroll__form {
+  display: grid;
+  gap: var(--space-16);
+  max-inline-size: 720px;
+}
+
+.payroll__fieldset {
+  display: grid;
+  gap: var(--space-16);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.payroll__fieldset legend {
+  font-weight: var(--font-weight-medium);
+  margin-block-end: var(--space-8);
+  padding: 0;
+}
+
+.payroll__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-16);
+}
+
+.payroll__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+  gap: var(--space-12);
+  padding-block: var(--space-12);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.payroll__note {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.payroll__warning {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.payroll__month {
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-foreground);
+  background-color: var(--color-background);
+}
+
+.payroll__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+}
+
+.payroll__summary div {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.payroll__summary dt {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.payroll__summary dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+/* Amounts line up on the reading-end edge in either direction. */
+.payroll__amount {
+  display: block;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.payroll__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.payroll__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.payroll__table-wrap {
+  overflow-x: auto;
+}
+
+.payroll-status {
+  display: inline-block;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  background-color: var(--color-muted-bg, var(--color-surface));
+  color: var(--color-muted-foreground);
+}
+
+.payroll-status[data-tone="accent"] {
+  background-color: var(--color-accent-subtle-bg);
+  color: var(--color-accent-subtle-foreground);
+}
+
+.payroll-status[data-tone="success"] {
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.payroll-status[data-tone="danger"] {
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-danger-subtle-foreground);
+}

@@ -35,12 +35,16 @@ function makeInvoice(overrides: Record<string, unknown> = {}) {
 let invoice = makeInvoice();
 let student: Record<string, unknown> | undefined;
 let refunds: Record<string, unknown>[] = [];
+let einvoices: Record<string, unknown>[] = [];
 
 const getMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/invoices/{invoiceId}") return Promise.resolve({ data: invoice });
   if (path === "/api/finance/students/{studentId}") return Promise.resolve({ data: student });
   if (path === "/api/finance/refunds") {
     return Promise.resolve({ data: { refunds, total: refunds.length } });
+  }
+  if (path === "/api/finance/einvoicing/documents") {
+    return Promise.resolve({ data: { data: einvoices, total: einvoices.length, counts: [] } });
   }
   return Promise.resolve({ data: undefined });
 });
@@ -68,6 +72,7 @@ afterEach(() => {
   invoice = makeInvoice();
   student = undefined;
   refunds = [];
+  einvoices = [];
 });
 
 describe("InvoiceDetailPage", () => {
@@ -164,6 +169,45 @@ describe("InvoiceDetailPage", () => {
       within(section).getByRole("link", { name: "Invoice cancellation" }).getAttribute("href"),
     ).toBe("/portal/finance/adjustments/refunds/r-1");
     expect(within(section).queryByText(/10\.000/)).toBeNull();
+  });
+
+  test("an accepted government e-invoice shows its status and prints its QR code", async () => {
+    einvoices = [
+      {
+        id: "e-1",
+        erpnext_docname: "ACC-SINV-0001",
+        document_kind: "invoice",
+        original_docname: null,
+        student_id: "student-1",
+        student_name: "Omar Saleh",
+        status: "accepted",
+        invoice_number: "ACC-SINV-0001",
+        document_uuid: "8c4f7b07-1d1c-4b8e-9b55-3f8a3f1e2d10",
+        icv: 7,
+        attempts: 1,
+        next_attempt_at: null,
+        last_attempt_at: "2026-12-15T10:00:00Z",
+        last_error: null,
+        government_uuid: "gov-123",
+        qr_payload: "AQ1TdHVkYWZ5IFNjaG9vbA==",
+        accepted_at: "2026-12-15T10:00:00Z",
+        created_at: "2026-12-15T09:55:00Z",
+      },
+    ];
+    await renderPage();
+    const section = await screen.findByRole("region", { name: "Government e-invoice (JoFotara)" });
+    expect(within(section).getByText("Accepted")).toBeTruthy();
+    expect(within(section).getByText("gov-123")).toBeTruthy();
+    expect(within(section).getByRole("img", { name: "E-invoice QR code" })).toBeTruthy();
+    expect(
+      callTo(getMock.mock.calls, "/api/finance/einvoicing/documents")?.params?.query,
+    ).toMatchObject({ erpnext_docname: "ACC-SINV-0001" });
+  });
+
+  test("an invoice with no e-invoice shows nothing about it", async () => {
+    await renderPage();
+    await screen.findByRole("heading", { name: "Invoice ACC-SINV-0001" });
+    expect(screen.queryByRole("region", { name: "Government e-invoice (JoFotara)" })).toBeNull();
   });
 
   test("a read-only role sees no corrections", async () => {

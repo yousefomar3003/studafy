@@ -2182,7 +2182,16 @@
       "empty": "لا توجد معلومات فوترة بعد.",
       "settled": "تمّت تسوية جميع الرسوم.",
       "due": "{amount} مستحقّة",
-      "asOf": "حتى تاريخ {date}"
+      "asOf": "حتى تاريخ {date}",
+      "seeDetails": "عرض الرسوم",
+      "nextDue": "الدفعة القادمة {amount} في {date}",
+      "overdue": "{amount} متأخّرة",
+      "household": {
+        "title": "رسوم العائلة",
+        "remaining": "{amount} متبقّية للدفع",
+        "paidOf": "سُدِّد {paid} من أصل {total}",
+        "settled": "تمّت تسوية جميع رسوم العائلة."
+      }
     },
     "notifications": {
       "title": "الإشعارات",
@@ -2305,7 +2314,19 @@
           "paid": "مسدّدة",
           "due": "مستحقّة",
           "overdue": "متأخّرة",
-          "payOnline": "الدفع عبر الموقع"
+          "payOnline": "الدفع عبر الموقع",
+          "partlyPaid": "مسدّدة جزئيًا",
+          "upcoming": "لم تستحق بعد",
+          "previousYears": "سنوات سابقة",
+          "opening": "رصيد افتتاحي",
+          "details": "تفاصيل الرسوم",
+          "discountLine": "خصم",
+          "viewInvoice": "عرض الفاتورة",
+          "viewer": {
+            "title": "الفاتورة",
+            "downloadError": "تعذّر تنزيل هذه الفاتورة. تحقّق من اتصالك وحاول مرة أخرى."
+          },
+          "total": "الإجمالي"
         },
         "installments": {
           "title": "جدول الأقساط",
@@ -2318,7 +2339,10 @@
             "partiallyPaid": "مسدّد جزئيًا",
             "paid": "مسدّد",
             "overdue": "متأخّر"
-          }
+          },
+          "planTitle": "خطة الدفع",
+          "instalment": "القسط {n} من {count}",
+          "paidOfTotal": "سُدِّد {paid} من أصل {total}"
         },
         "receipts": {
           "title": "الإيصالات",
@@ -2329,15 +2353,53 @@
           "status": {
             "pending": "قيد الانتظار",
             "confirmed": "مؤكَّد",
-            "failed": "فشل"
+            "failed": "فشل",
+            "reversed": "مُلغى"
           },
           "viewer": {
             "title": "الإيصال",
             "downloadError": "تعذّر تنزيل هذا الإيصال. تحقّق من اتصالك وحاول مرة أخرى.",
             "retry": "إعادة المحاولة"
-          }
+          },
+          "forInvoice": "عن {invoice}"
+        },
+        "summary": {
+          "title": "رسوم هذا العام",
+          "titleYear": "رسوم {year}",
+          "progress": "سُدِّد {percent}%",
+          "gross": "الرسوم",
+          "discount": "الخصومات",
+          "net": "بعد الخصومات",
+          "paid": "المدفوع",
+          "outstanding": "المتبقّي لهذا العام",
+          "previousBalance": "رصيد السنوات السابقة",
+          "totalOutstanding": "الإجمالي المستحقّ",
+          "overdue": "متأخّر",
+          "nextDue": "الدفعة القادمة",
+          "nextDueValue": "{amount} في {date}"
+        },
+        "discounts": {
+          "sibling": "خصم الإخوة {percent}%",
+          "siblingPlain": "خصم الإخوة",
+          "scholarship": "{name} {percent}%",
+          "scholarshipAmount": "{name}: {amount}",
+          "scholarshipPlain": "منحة دراسية"
+        },
+        "breakdown": {
+          "title": "الرسوم حسب البند"
         }
       }
+    },
+    "feesScreen": {
+      "familyTitle": "رسوم العائلة",
+      "childTitle": "الرسوم: {name}",
+      "childTitleFallback": "الرسوم",
+      "householdTotal": "إجمالي العائلة",
+      "children": "الأبناء",
+      "childRemaining": "{amount} متبقّية للدفع",
+      "childSettled": "مسدّدة",
+      "error": "تعذّر تحميل الرسوم. اسحب للأسفل للمحاولة مجددًا.",
+      "empty": "لا توجد معلومات فوترة بعد."
     }
   },
   "viewer": {
@@ -2762,6 +2824,54 @@
       "openFailed": "تعذّر فتح الملف. تحقّق من اتصالك وحاول مرة أخرى.",
       "yes": "نعم",
       "no": "لا"
+    },
+    "payslips": {
+      "title": "قسائم راتبي",
+      "intro": "قسائم رواتبك من المدرسة، بعد أن يعتمد قسم المالية الشهر.",
+      "loadError": "تعذّر تحميل قسائمك.",
+      "empty": "لا توجد قسائم بعد. تظهر هنا بعد أن يعتمد قسم المالية رواتب الشهر.",
+      "status": {
+        "approved": "معتمدة",
+        "paid": "مدفوعة"
+      },
+      "paidOn": "دُفعت في {date}",
+      "netLine": "صافي الراتب {amount}",
+      "detail": {
+        "loadError": "تعذّر تحميل هذه القسيمة.",
+        "employeeNumber": "الرقم الوظيفي {number}",
+        "daysPaid": "الأيام المدفوعة: {days} من {of}",
+        "netPay": "صافي الراتب",
+        "earnings": "الاستحقاقات",
+        "grossPay": "إجمالي الراتب",
+        "deductions": "الاقتطاعات",
+        "noDeductions": "لا توجد اقتطاعات هذا الشهر.",
+        "totalDeductions": "مجموع الاقتطاعات",
+        "employer": "تدفعه المدرسة",
+        "employerNote": "مساهمات تدفعها المدرسة فوق راتبك، ولا تُقتطع منه.",
+        "employerTotal": "مجموع ما تدفعه المدرسة",
+        "viewPdf": "عرض ملف PDF"
+      },
+      "pdf": {
+        "title": "قسيمة الراتب",
+        "share": "مشاركة القسيمة",
+        "downloadError": "تعذّر تنزيل القسيمة. تحقّق من اتصالك وحاول مرة أخرى.",
+        "shareFailed": "تعذّرت مشاركة القسيمة."
+      },
+      "codes": {
+        "basic": "الراتب الأساسي",
+        "housing": "بدل سكن",
+        "transport": "بدل مواصلات",
+        "other": "بدل آخر",
+        "overtime": "عمل إضافي",
+        "bonus": "مكافأة",
+        "other_addition": "إضافة أخرى",
+        "income_tax": "ضريبة الدخل",
+        "recurring": "اقتطاع",
+        "absence": "غياب",
+        "advance_recovery": "استرداد سلفة راتب",
+        "other_deduction": "اقتطاع آخر",
+        "statutory": "الضمان الاجتماعي"
+      }
     }
   },
   "customLists": {
@@ -3104,6 +3214,11 @@
       },
       "predictedTitle": "المجموع المتوقع لدبلوم البكالوريا الدولية",
       "predictedHelp": "من الدرجات المتوقعة من معلميك. هذه ليست نتيجة."
+    },
+    "financialHold": {
+      "title": "بطاقات التقارير محجوبة مؤقتًا",
+      "message": "بطاقات التقارير محجوبة مؤقتًا. يُرجى التواصل مع قسم المالية في المدرسة.",
+      "viewFees": "عرض الرسوم"
     }
   },
   "features": {
