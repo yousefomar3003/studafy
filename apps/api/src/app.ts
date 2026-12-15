@@ -116,6 +116,7 @@ import { createFeatureService, featureRoutes, provideFeatures } from "./modules/
 import {
   EnvCredentialResolver,
   expenseRoutes,
+  payrollRoutes,
   familyAccountRoutes,
   familyFinancialViewRoutes,
   feeStructureRoutes,
@@ -778,6 +779,9 @@ export function createApp({
     app.route("/", financeInvoiceRoutes(database, redis ?? null));
     app.route("/", financeReportRoutes(database, erpnextFactory, redis ?? null, storage));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
+    // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
+    app.route("/", payrollRoutes(database, erpnextFactory));
     app.route("/", paymentRoutes(database, erpnextFactory));
     // Families as finance sees them: balances across children, one payment split across their
     // invoices (through the payment forwarder above), reminders and statements to guardians.
