@@ -127,6 +127,19 @@ const RECONCILIATION = {
       vouchers: [{ payment_doctype: "Payment Entry", payment_name: "PAY-11", amount: "300.000" }],
     },
   ],
+  matched_lines: [
+    {
+      bank_transaction: "BTN-0",
+      date: "2026-12-10",
+      description: "CHQ DEP 0999",
+      reference: "0999",
+      deposit: "120.000",
+      withdrawal: "0.000",
+      allocated: "120.000",
+      unallocated: "0.000",
+      vouchers: [{ payment_doctype: "Payment Entry", payment_name: "PAY-9", allocated: "120.000" }],
+    },
+  ],
   summary: {
     book_balance: "1050.000",
     uncleared_deposits: "750.000",
@@ -139,17 +152,61 @@ const RECONCILIATION = {
   },
 };
 
+const SAVINGS = {
+  ...ACCOUNT,
+  id: "33333333-3333-4333-8333-333333333333",
+  account_name: "Savings",
+  gl_account: "Arab Bank - Savings - STUD",
+  erpnext_bank_account: "Savings - Arab Bank",
+  last_import: null,
+};
+
 let account = { ...ACCOUNT };
+let accounts:
+  | (Omit<typeof ACCOUNT, "last_import"> & {
+      last_import: (typeof ACCOUNT)["last_import"] | null;
+    })[]
+  | null = null;
+
+const LEDGERS = {
+  company: "STUD",
+  currency: "JOD",
+  payment_mode_ledger: "Bank - STUD",
+  ledgers: [
+    {
+      name: "Bank - STUD",
+      account_name: "Bank",
+      account_currency: "JOD",
+      erpnext_bank_account: null,
+      in_use: false,
+    },
+  ],
+};
+
+const PAYMENT_MODES = {
+  company: "STUD",
+  modes: [
+    { mode_of_payment: "Cheque", default_account: ACCOUNT.gl_account, bank_account_id: ACCOUNT.id },
+    {
+      mode_of_payment: "Wire Transfer",
+      default_account: ACCOUNT.gl_account,
+      bank_account_id: ACCOUNT.id,
+    },
+  ],
+};
 
 const getMock = mock((path: string) => {
   if (path === "/api/finance/bank-accounts") {
-    return Promise.resolve({ data: { bank_accounts: [account] } });
+    return Promise.resolve({ data: { bank_accounts: accounts ?? [account] } });
+  }
+  if (path === "/api/finance/bank-accounts/payment-modes") {
+    return Promise.resolve({ data: PAYMENT_MODES });
   }
   if (path === "/api/finance/bank-accounts/{bankAccountId}/reconciliation") {
     return Promise.resolve({ data: RECONCILIATION });
   }
   if (path === "/api/finance/bank-accounts/ledgers") {
-    return Promise.resolve({ data: { company: "STUD", currency: "JOD", ledgers: [] } });
+    return Promise.resolve({ data: LEDGERS });
   }
   return Promise.resolve({ data: undefined });
 });
@@ -173,15 +230,39 @@ const postMock = mock((path: string, _init?: unknown) => {
   if (path === "/api/finance/bank-accounts/{bankAccountId}/reconciliation/matches") {
     return Promise.resolve({ data: { results: [{ bank_transaction: "BTN-1" }] } });
   }
+  if (path === "/api/finance/bank-accounts") {
+    return Promise.resolve({ data: { ...ACCOUNT, gl_account: "Bank - STUD" } });
+  }
+  if (path === "/api/finance/bank-accounts/{bankAccountId}/reconciliation/unmatch") {
+    return Promise.resolve({
+      data: {
+        bank_transaction: "BTN-0",
+        status: "Unreconciled",
+        allocated: "0.000",
+        unallocated: "120.000",
+        released: [
+          { payment_doctype: "Payment Entry", payment_name: "PAY-9", clearance_date: null },
+        ],
+      },
+    });
+  }
   return Promise.resolve({ data: undefined });
 });
-mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock, PUT: mock() } }));
+const putMock = mock((path: string, _init?: unknown) => {
+  if (path === "/api/finance/bank-accounts/payment-modes") {
+    return Promise.resolve({ data: PAYMENT_MODES });
+  }
+  return Promise.resolve({ data: undefined });
+});
+mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock, PUT: putMock } }));
 
 afterEach(() => {
   cleanup();
   getMock.mockClear();
   postMock.mockClear();
+  putMock.mockClear();
   account = { ...ACCOUNT };
+  accounts = null;
 });
 
 const STATEMENT_CSV = [
@@ -207,6 +288,69 @@ describe("BankAccountsPage", () => {
     );
     expect(screen.getByRole("link", { name: "Reconcile" }).getAttribute("href")).toBe(
       `/portal/finance/banking/${ACCOUNT.id}/reconcile`,
+    );
+  });
+
+  async function openAddForm() {
+    const { default: Page } = await import("./BankAccountsPage");
+    await renderFinance(<Page />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add bank account" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Bank", { exact: false, selector: "input" }), {
+      target: { value: "Arab Bank" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/^Account name/), {
+      target: { value: "Fees" },
+    });
+    return dialog;
+  }
+
+  test("a school's first account is offered the ledger fee payments are deposited into", async () => {
+    accounts = [];
+    const dialog = await openAddForm();
+    expect(
+      await within(dialog).findByText(
+        "Fee payments by transfer, cheque and card are recorded here.",
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("combobox", { name: "Ledger" }).textContent).toContain(
+      "Bank - STUD · fee payments",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add account" }));
+    await waitFor(() =>
+      expect(callTo(postMock.mock.calls, "/api/finance/bank-accounts")?.body).toMatchObject({
+        bank_name: "Arab Bank",
+        account_name: "Fees",
+        gl_account: "Bank - STUD",
+      }),
+    );
+  });
+
+  test("a further account gets a new ledger unless the officer picks one", async () => {
+    const dialog = await openAddForm();
+    await within(dialog).findByText(/A new ledger keeps this account apart/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add account" }));
+    await waitFor(() =>
+      expect(callTo(postMock.mock.calls, "/api/finance/bank-accounts")?.body).toEqual({
+        bank_name: "Arab Bank",
+        account_name: "Fees",
+      }),
+    );
+  });
+
+  test("a bank payment mode is pointed at another of the school's accounts", async () => {
+    accounts = [ACCOUNT, SAVINGS];
+    const { default: Page } = await import("./BankAccountsPage");
+    const page = await renderFinance(<Page />);
+    await screen.findByRole("combobox", { name: "Bank transfer" });
+    await expectNoA11yViolations(page.container);
+    fireEvent.click(screen.getByRole("combobox", { name: "Bank transfer" }));
+    fireEvent.click(screen.getByRole("option", { name: "Arab Bank · Savings" }));
+    await waitFor(() =>
+      expect(callTo(putMock.mock.calls, "/api/finance/bank-accounts/payment-modes")?.body).toEqual({
+        mode_of_payment: "Wire Transfer",
+        bank_account_id: SAVINGS.id,
+      }),
     );
   });
 });
@@ -329,6 +473,34 @@ describe("ReconciliationPage", () => {
             ],
           },
         ],
+      }),
+    );
+  });
+});
+
+describe("ReconciliationPage undo", () => {
+  test("a confirmed match is undone after confirming", async () => {
+    const { default: Page } = await import("./ReconciliationPage");
+    await renderFinance(<Page />, {
+      path: `/portal/finance/banking/${ACCOUNT.id}/reconcile`,
+      routePath: "/portal/finance/banking/:bankAccountId/reconcile",
+    });
+    const row = (await screen.findByText("CHQ DEP 0999")).closest("tr")!;
+    expect(within(row).getByText("PAY-9")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Undo match" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Undo this match?" });
+    expect(postMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Undo match" }));
+    await waitFor(() =>
+      expect(
+        callTo(
+          postMock.mock.calls,
+          "/api/finance/bank-accounts/{bankAccountId}/reconciliation/unmatch",
+        ),
+      ).toEqual({
+        params: { path: { bankAccountId: ACCOUNT.id } },
+        body: { bank_transaction: "BTN-0" },
       }),
     );
   });

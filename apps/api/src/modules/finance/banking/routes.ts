@@ -14,6 +14,7 @@ import {
   createQuickEntry,
   getReconciliation,
   listQuickEntryAccounts,
+  undoMatch,
 } from "./reconciliation";
 import {
   bankAccountIdParamSchema,
@@ -23,23 +24,29 @@ import {
   confirmMatchesBodySchema,
   confirmMatchesResultSchema,
   createBankAccountBodySchema,
+  paymentModeAccountsSchema,
   quickEntryAccountsSchema,
   quickEntryBodySchema,
   quickEntryResultSchema,
   reconciliationQuerySchema,
   reconciliationSchema,
+  setPaymentModeAccountBodySchema,
   statementImportResultSchema,
   statementMappingSchema,
   statementPreviewSchema,
   statementUploadBodySchema,
+  undoMatchBodySchema,
+  undoMatchResultSchema,
 } from "./schemas";
 import {
   createBankAccount,
   importStatement,
   listBankAccounts,
   listBankLedgerOptions,
+  listPaymentModeAccounts,
   previewStatement,
   saveStatementMapping,
+  setPaymentModeAccount,
 } from "./service";
 
 import type { StatementMapping } from "./statement-parse";
@@ -100,11 +107,45 @@ const ledgersDef = createRoute({
   summary: "Bank ledgers a bank account can use",
   description:
     "The company's bank ledgers in ERPNext, which of them already has an ERPNext Bank Account, " +
-    "and which a Studafy bank account already uses.",
+    "which a Studafy bank account already uses, and which the bank modes of payment deposit " +
+    "fee payments into.",
   security: [{ bearerAuth: [] }],
   responses: standardResponses(
     { 200: { description: "The ledgers.", schema: bankLedgerOptionsSchema } },
     [401, 403, 500, 503],
+  ),
+});
+
+const paymentModesDef = createRoute({
+  method: "get",
+  path: "/api/finance/bank-accounts/payment-modes",
+  tags: ["Finance"],
+  operationId: "listBankPaymentModes",
+  summary: "Where fee payments by transfer, cheque and card are deposited",
+  description:
+    "Each bank Mode of Payment (Cheque, Wire Transfer, Credit Card, Bank Draft) with the ledger " +
+    "it deposits into for the school's company, and the school's bank account on that ledger.",
+  security: [{ bearerAuth: [] }],
+  responses: standardResponses(
+    { 200: { description: "The modes of payment.", schema: paymentModeAccountsSchema } },
+    [401, 403, 500, 503],
+  ),
+});
+
+const setPaymentModeDef = createRoute({
+  method: "put",
+  path: "/api/finance/bank-accounts/payment-modes",
+  tags: ["Finance"],
+  operationId: "setBankPaymentModeAccount",
+  summary: "Choose the bank account a mode of payment deposits into",
+  description:
+    "Sets the Mode of Payment Account default for the school's company to the bank account's " +
+    "ledger. Payments recorded in that mode from now on are deposited there; earlier ones stay.",
+  security: [{ bearerAuth: [] }],
+  request: { body: json(setPaymentModeAccountBodySchema) },
+  responses: standardResponses(
+    { 200: { description: "The modes of payment.", schema: paymentModeAccountsSchema } },
+    [400, 401, 403, 404, 409, 500, 503],
   ),
 });
 
@@ -209,6 +250,24 @@ const matchesDef = createRoute({
   ),
 });
 
+const undoMatchDef = createRoute({
+  method: "post",
+  path: "/api/finance/bank-accounts/{bankAccountId}/reconciliation/unmatch",
+  tags: ["Finance"],
+  operationId: "undoBankMatch",
+  summary: "Undo a confirmed match",
+  description:
+    "Takes every voucher off the statement line through the Bank Transaction's own " +
+    "remove_payment_entries, which clears their clearance dates; the line is unmatched again. A " +
+    "quick entry's Journal Entry stays posted, uncleared.",
+  security: [{ bearerAuth: [] }],
+  request: { params: bankAccountIdParamSchema, body: json(undoMatchBodySchema) },
+  responses: standardResponses(
+    { 200: { description: "The line after undoing.", schema: undoMatchResultSchema } },
+    [400, 401, 403, 404, 409, 500, 502, 503],
+  ),
+});
+
 const quickEntryDef = createRoute({
   method: "post",
   path: "/api/finance/bank-accounts/{bankAccountId}/reconciliation/quick-entries",
@@ -247,6 +306,11 @@ export function bankingRoutes(
     writes,
   );
   routes.use(
+    "/api/finance/bank-accounts/payment-modes",
+    onlyMethods(["PUT"], auditAction("update", "bank_accounts")),
+    writes,
+  );
+  routes.use(
     "/api/finance/bank-accounts/:bankAccountId/statement-mapping",
     auditAction("update", "bank_accounts"),
     writes,
@@ -263,6 +327,11 @@ export function bankingRoutes(
   );
   routes.use(
     "/api/finance/bank-accounts/:bankAccountId/reconciliation/matches",
+    auditAction("update", "bank_statement_lines"),
+    writes,
+  );
+  routes.use(
+    "/api/finance/bank-accounts/:bankAccountId/reconciliation/unmatch",
     auditAction("update", "bank_statement_lines"),
     writes,
   );
@@ -288,6 +357,27 @@ export function bankingRoutes(
       return listBankLedgerOptions(tx, erpnext, schoolId, acceptLanguage);
     });
     return c.json(options, 200);
+  });
+
+  routes.openapi(paymentModesDef, async (c) => {
+    const { schoolId } = requireAuth(c);
+    const acceptLanguage = c.req.header("Accept-Language");
+    const modes = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, schoolId);
+      return listPaymentModeAccounts(tx, erpnext, schoolId, acceptLanguage);
+    });
+    return c.json(modes, 200);
+  });
+
+  routes.openapi(setPaymentModeDef, async (c) => {
+    const { schoolId } = requireAuth(c);
+    const acceptLanguage = c.req.header("Accept-Language");
+    const body = c.req.valid("json");
+    const modes = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, schoolId);
+      return setPaymentModeAccount(tx, erpnext, schoolId, body, acceptLanguage);
+    });
+    return c.json(modes, 200);
   });
 
   routes.openapi(quickEntryAccountsDef, async (c) => {
@@ -376,6 +466,18 @@ export function bankingRoutes(
       return confirmMatches(tx, erpnext, schoolId, bankAccountId, matches, acceptLanguage);
     });
     return c.json({ results }, 200);
+  });
+
+  routes.openapi(undoMatchDef, async (c) => {
+    const { schoolId } = requireAuth(c);
+    const { bankAccountId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+    const { bank_transaction } = c.req.valid("json");
+    const result = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, schoolId);
+      return undoMatch(tx, erpnext, schoolId, bankAccountId, bank_transaction, acceptLanguage);
+    });
+    return c.json(result, 200);
   });
 
   routes.openapi(quickEntryDef, async (c) => {

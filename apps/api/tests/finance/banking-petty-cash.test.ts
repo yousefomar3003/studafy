@@ -3,7 +3,8 @@
  * double that speaks the slice of Frappe's REST API and bank reconciliation tool they use: ledgers
  * are created under the right groups, a statement line imported twice is created once (also when an
  * earlier attempt created it in ERPNext and then rolled back), only the school's own lines can be
- * reconciled, and petty cash top-ups and counts post the right Journal Entries.
+ * reconciled, a confirmed match can be undone, the bank modes of payment can be pointed at another
+ * account, and petty cash top-ups and counts post the right Journal Entries.
  * Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL.
  *
  *   TEST_DATABASE_URL=postgres://... bun test tests/finance/banking-petty-cash.test.ts
@@ -18,11 +19,15 @@ import {
   confirmMatches,
   createQuickEntry,
   getReconciliation,
+  undoMatch,
 } from "../../src/modules/finance/banking/reconciliation";
 import {
   createBankAccount,
   importStatement,
+  listBankLedgerOptions,
+  listPaymentModeAccounts,
   previewStatement,
+  setPaymentModeAccount,
 } from "../../src/modules/finance/banking/service";
 import {
   createBox,
@@ -67,6 +72,8 @@ function matches(doc: Doc, [field, op, value]: Filter): boolean {
       return actual === value;
     case "in":
       return (value as unknown[]).includes(actual);
+    case ">":
+      return Number(actual) > Number(value);
     case "<=":
       return String(actual) <= String(value);
     case ">=":
@@ -116,6 +123,18 @@ function fakeSite() {
     root_type: "Expense",
     parent_account: "Indirect Expenses - STUD",
   });
+  // provision.py's ensure_bank_mode_accounts: the bank modes deposit into "Bank - STUD". Bank Draft
+  // is left out: a site without one of the modes lists the others.
+  for (const mode of ["Cheque", "Wire Transfer", "Credit Card"]) {
+    table("Mode of Payment").set(mode, {
+      name: mode,
+      type: "Bank",
+      accounts: [
+        { name: `${mode}-other`, company: "Other Co", default_account: "Bank - OTHER" },
+        { name: `${mode}-stud`, company: "Studafy", default_account: "Bank - STUD" },
+      ],
+    });
+  }
 
   let sequence = 0;
   const next = (prefix: string) => `${prefix}-${String((sequence += 1)).padStart(5, "0")}`;
@@ -199,6 +218,19 @@ function fakeSite() {
       const rows = [...table(doctype).values()].filter((doc) =>
         filters.every((filter) => matches(doc, filter)),
       );
+      // Frappe's child-table fields ("payment_entries.payment_entry"): one row per child row.
+      if (fields.some((field) => field.startsWith("payment_entries."))) {
+        return ok<T>({
+          data: rows.flatMap((doc) =>
+            ((doc.payment_entries ?? []) as Doc[]).map((entry) => ({
+              name: doc.name,
+              payment_document: entry.payment_document,
+              payment_entry: entry.payment_entry,
+              voucher_allocated: entry.allocated_amount,
+            })),
+          ),
+        });
+      }
       return ok<T>({ data: rows });
     },
     post<T>(path: string, body: Record<string, unknown>) {
@@ -221,12 +253,49 @@ function fakeSite() {
         }
         if (doctype === `${tool}reconcile_vouchers`) {
           const doc = table("Bank Transaction").get(String(body.bank_transaction_name))!;
+          const vouchers = JSON.parse(String(body.vouchers)) as {
+            payment_doctype: string;
+            payment_name: string;
+          }[];
+          let left = Number(doc.unallocated_amount);
+          const entries = vouchers.map((voucher) => {
+            const paid = table(voucher.payment_doctype).get(voucher.payment_name);
+            const amount = Math.min(left, Number(paid?.paid_amount ?? left));
+            left -= amount;
+            if (paid) paid.clearance_date = doc.date;
+            return {
+              payment_document: voucher.payment_doctype,
+              payment_entry: voucher.payment_name,
+              allocated_amount: amount,
+            };
+          });
           Object.assign(doc, {
-            allocated_amount: doc.unallocated_amount,
-            unallocated_amount: 0,
-            status: "Reconciled",
+            allocated_amount: Number(doc.unallocated_amount) - left,
+            unallocated_amount: left,
+            status: left === 0 ? "Reconciled" : "Unreconciled",
+            payment_entries: entries,
           });
           return ok<T>({ message: doc });
+        }
+        // Bank Transaction.remove_payment_entries as ERPNext 15 runs it: it removes rows from the
+        // list it is iterating, so each call releases every other voucher.
+        if (doctype === "run_doc_method" && body.method === "remove_payment_entries") {
+          const doc = table(String(body.dt)).get(String(body.dn))!;
+          const entries = [...((doc.payment_entries ?? []) as Doc[])];
+          const kept = entries.filter((_, index) => index % 2 === 1);
+          for (const entry of entries.filter((_, index) => index % 2 === 0)) {
+            const paid = table(String(entry.payment_document)).get(String(entry.payment_entry));
+            if (paid) paid.clearance_date = null;
+          }
+          const allocated = kept.reduce((sum, entry) => sum + Number(entry.allocated_amount), 0);
+          const amount = Number(doc.deposit ?? 0) + Number(doc.withdrawal ?? 0);
+          Object.assign(doc, {
+            payment_entries: kept,
+            allocated_amount: allocated,
+            unallocated_amount: amount - allocated,
+            status: allocated === amount ? "Reconciled" : "Unreconciled",
+          });
+          return ok<T>({ message: null });
         }
         if (doctype === `${tool}create_journal_entry_bts`) {
           const doc = table("Bank Transaction").get(String(body.bank_transaction_name))!;
@@ -259,8 +328,13 @@ function fakeSite() {
         return Promise.reject(error);
       }
     },
-    put() {
-      throw new Error("fake ERPNext: no PUT expected");
+    put<T>(path: string, body: Record<string, unknown>) {
+      const { doctype, name } = parse(path);
+      calls.push({ method: `PUT ${doctype}`, body });
+      const doc = table(doctype).get(name!);
+      if (!doc) return Promise.reject(new ErpNextError("Not found", 404, null));
+      Object.assign(doc, body);
+      return ok<T>({ data: doc });
     },
   } as unknown as TenantErpNext;
 
@@ -522,6 +596,265 @@ describeDb("bank accounts and statements", () => {
       entry_type: "Bank Entry",
       posting_date: "2026-12-02",
     });
+  });
+
+  test("an undone match clears the vouchers' clearance dates and the line is unmatched again", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = fakeSite();
+    const userId = fixture.users.ORG_ADMIN.id;
+    const account = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Arab Bank",
+        account_name: "Current",
+        gl_account: "Bank - STUD",
+      }),
+    );
+    await asFinance(fixture, (tx) =>
+      importStatement(tx, site.client, fixture.schoolId, userId, account.id, {
+        file_name: "dec.csv",
+        rows: ROWS,
+        mapping: MAPPING,
+      }),
+    );
+    // Two cheques deposited together: the 300.000 line.
+    for (const [name, amount] of [
+      ["ACC-PAY-A", 100],
+      ["ACC-PAY-B", 200],
+    ] as const) {
+      site.docs("Payment Entry").set(name, {
+        name,
+        docstatus: 1,
+        paid_to: "Bank - STUD",
+        paid_amount: amount,
+        clearance_date: null,
+      });
+    }
+    const before = await asFinance(fixture, (tx) =>
+      getReconciliation(tx, site.client, fixture.schoolId, account.id, { to_date: "2026-12-31" }),
+    );
+    expect(before.matched_lines).toEqual([]);
+    const deposit = before.statement_lines.find((line) => line.deposit === "300.000")!;
+
+    // Nothing is matched to it yet: nothing to undo.
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        undoMatch(tx, site.client, fixture.schoolId, account.id, deposit.bank_transaction),
+      ),
+      409,
+    );
+
+    await asFinance(fixture, (tx) =>
+      confirmMatches(tx, site.client, fixture.schoolId, account.id, [
+        {
+          bank_transaction: deposit.bank_transaction,
+          vouchers: [
+            { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-A" },
+            { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-B" },
+          ],
+        },
+      ]),
+    );
+    expect(site.docs("Payment Entry").get("ACC-PAY-A")!.clearance_date).toBe("2026-12-01");
+    const matched = await asFinance(fixture, (tx) =>
+      getReconciliation(tx, site.client, fixture.schoolId, account.id, { to_date: "2026-12-31" }),
+    );
+    expect(matched.statement_lines).toHaveLength(2);
+    expect(matched.matched_lines).toEqual([
+      {
+        bank_transaction: deposit.bank_transaction,
+        date: "2026-12-01",
+        description: "CHQ DEP",
+        reference: "1001",
+        deposit: "300.000",
+        withdrawal: "0.000",
+        allocated: "300.000",
+        unallocated: "0.000",
+        vouchers: [
+          { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-A", allocated: "100.000" },
+          { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-B", allocated: "200.000" },
+        ],
+      },
+    ]);
+
+    // Another account's line is not this account's to undo.
+    site.docs("Bank Transaction").set("ACC-BTN-OTHER", {
+      name: "ACC-BTN-OTHER",
+      bank_account: "Someone else - Bank",
+      docstatus: 1,
+      allocated_amount: 300,
+      payment_entries: [{ payment_document: "Payment Entry", payment_entry: "ACC-PAY-X" }],
+    });
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        undoMatch(tx, site.client, fixture.schoolId, account.id, "ACC-BTN-OTHER"),
+      ),
+      404,
+    );
+
+    const undone = await asFinance(fixture, (tx) =>
+      undoMatch(tx, site.client, fixture.schoolId, account.id, deposit.bank_transaction),
+    );
+    expect(undone).toEqual({
+      bank_transaction: deposit.bank_transaction,
+      status: "Unreconciled",
+      allocated: "0.000",
+      unallocated: "300.000",
+      released: [
+        { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-A", clearance_date: null },
+        { payment_doctype: "Payment Entry", payment_name: "ACC-PAY-B", clearance_date: null },
+      ],
+    });
+    // ERPNext released one voucher per call: it was called until none was left.
+    expect(site.calls.filter((call) => call.method === "run_doc_method")).toHaveLength(2);
+    expect(site.docs("Payment Entry").get("ACC-PAY-B")!.clearance_date).toBeNull();
+
+    const after = await asFinance(fixture, (tx) =>
+      getReconciliation(tx, site.client, fixture.schoolId, account.id, { to_date: "2026-12-31" }),
+    );
+    expect(after.statement_lines.map((line) => line.bank_transaction)).toContain(
+      deposit.bank_transaction,
+    );
+    expect(after.matched_lines).toEqual([]);
+
+    const [audit] = await asFinance(
+      fixture,
+      (tx) => tx<{ old_values: Record<string, unknown>; new_values: Record<string, unknown> }[]>`
+        SELECT old_values, new_values FROM app.audit_logs
+        WHERE target_table = 'bank_statement_lines' AND new_values->>'allocated' = '0.000'
+      `,
+    );
+    expect(audit!.old_values).toMatchObject({
+      bank_transaction: deposit.bank_transaction,
+      vouchers: ["Payment Entry ACC-PAY-A", "Payment Entry ACC-PAY-B"],
+    });
+  });
+});
+
+describeDb("where fee payments by bank are deposited", () => {
+  test("a new school is offered the ledger the bank modes of payment deposit into", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = fakeSite();
+    const options = await asFinance(fixture, (tx) =>
+      listBankLedgerOptions(tx, site.client, fixture.schoolId),
+    );
+    expect(options.payment_mode_ledger).toBe("Bank - STUD");
+    expect(options.ledgers.find((ledger) => ledger.name === "Bank - STUD")).toMatchObject({
+      in_use: false,
+    });
+  });
+
+  test("a bank mode of payment can be pointed at another of the school's accounts", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = fakeSite();
+    const userId = fixture.users.ORG_ADMIN.id;
+    const fees = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Arab Bank",
+        account_name: "Fees",
+        gl_account: "Bank - STUD",
+      }),
+    );
+    const current = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Housing Bank",
+        account_name: "Current",
+      }),
+    );
+    const dollars = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Housing Bank",
+        account_name: "Dollars",
+        currency: "USD",
+      }),
+    );
+
+    const listed = await asFinance(fixture, (tx) =>
+      listPaymentModeAccounts(tx, site.client, fixture.schoolId),
+    );
+    expect(listed.modes).toEqual([
+      { mode_of_payment: "Cheque", default_account: "Bank - STUD", bank_account_id: fees.id },
+      {
+        mode_of_payment: "Wire Transfer",
+        default_account: "Bank - STUD",
+        bank_account_id: fees.id,
+      },
+      { mode_of_payment: "Credit Card", default_account: "Bank - STUD", bank_account_id: fees.id },
+    ]);
+    // Taken, the ledger is still named as the bank modes' one, but no longer free.
+    const options = await asFinance(fixture, (tx) =>
+      listBankLedgerOptions(tx, site.client, fixture.schoolId),
+    );
+    expect(options.payment_mode_ledger).toBe("Bank - STUD");
+    expect(options.ledgers.find((ledger) => ledger.name === "Bank - STUD")?.in_use).toBe(true);
+
+    const changed = await asFinance(fixture, (tx) =>
+      setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+        mode_of_payment: "Wire Transfer",
+        bank_account_id: current.id,
+      }),
+    );
+    expect(changed.modes[1]).toEqual({
+      mode_of_payment: "Wire Transfer",
+      default_account: current.gl_account,
+      bank_account_id: current.id,
+    });
+    // Only this company's row changed; the other company's is sent back as it was.
+    expect(site.docs("Mode of Payment").get("Wire Transfer")!.accounts).toEqual([
+      { name: "Wire Transfer-other", company: "Other Co", default_account: "Bank - OTHER" },
+      { name: "Wire Transfer-stud", company: "Studafy", default_account: current.gl_account },
+    ]);
+    const [audit] = await asFinance(
+      fixture,
+      (tx) => tx<{ old_values: unknown; new_values: unknown }[]>`
+        SELECT old_values, new_values FROM app.audit_logs
+        WHERE target_table = 'bank_accounts' AND target_id = ${current.id}::uuid
+          AND action = 'update'
+      `,
+    );
+    expect(audit).toMatchObject({
+      old_values: { mode_of_payment: "Wire Transfer", default_account: "Bank - STUD" },
+      new_values: { mode_of_payment: "Wire Transfer", default_account: current.gl_account },
+    });
+
+    // Choosing the account it already deposits into writes nothing.
+    const puts = site.calls.filter((call) => call.method === "PUT Mode of Payment").length;
+    await asFinance(fixture, (tx) =>
+      setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+        mode_of_payment: "Wire Transfer",
+        bank_account_id: current.id,
+      }),
+    );
+    expect(site.calls.filter((call) => call.method === "PUT Mode of Payment")).toHaveLength(puts);
+
+    // Fee payments are in the company's currency; a dollar account cannot take them.
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+          mode_of_payment: "Cheque",
+          bank_account_id: dollars.id,
+        }),
+      ),
+      400,
+    );
+    // A mode the site does not have.
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+          mode_of_payment: "Bank Draft",
+          bank_account_id: current.id,
+        }),
+      ),
+      409,
+    );
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+          mode_of_payment: "Cheque",
+          bank_account_id: "00000000-0000-4000-8000-000000000000",
+        }),
+      ),
+      404,
+    );
   });
 });
 

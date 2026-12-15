@@ -17,6 +17,7 @@ import { emitAuditLog } from "../../../middleware/auditEmitter";
 import { formatMinorUnits, getCurrencyByCode } from "../currency";
 
 import {
+  BANK_PAYMENT_MODES,
   callMethod,
   companyCurrency,
   createLedger,
@@ -26,9 +27,11 @@ import {
   listDocs,
   listLedgers,
   resolveCompany,
+  updateDoc,
 } from "./erpnext";
 import { MAX_STATEMENT_ROWS, parseStatement } from "./statement-parse";
 
+import type { BankPaymentMode } from "./erpnext";
 import type { ParsedStatementLine, StatementError, StatementMapping } from "./statement-parse";
 import type { TenantErpNext } from "../client/tenant-client";
 import type { JSONValue, TransactionSql } from "postgres";
@@ -153,14 +156,25 @@ export interface BankLedgerOption {
   in_use: boolean;
 }
 
+export interface BankLedgerOptions {
+  company: string;
+  currency: string;
+  /**
+   * The ledger the bank modes of payment (transfer, cheque, card) deposit fee payments into, or
+   * null when none has one. A school's first bank account usually belongs on it.
+   */
+  payment_mode_ledger: string | null;
+  ledgers: BankLedgerOption[];
+}
+
 export async function listBankLedgerOptions(
   tx: TransactionSql,
   erpnext: TenantErpNext,
   schoolId: string,
   acceptLanguage?: string,
-): Promise<{ company: string; currency: string; ledgers: BankLedgerOption[] }> {
+): Promise<BankLedgerOptions> {
   const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
-  const [ledgers, bankAccounts, currency, used] = await Promise.all([
+  const [ledgers, bankAccounts, currency, used, modes] = await Promise.all([
     listLedgers(erpnext, company, [["account_type", "=", "Bank"]], acceptLanguage),
     listDocs<{ name: string; account: string | null }>(
       erpnext,
@@ -176,11 +190,13 @@ export async function listBankLedgerOptions(
     tx<{ gl_account: string }[]>`
       SELECT gl_account FROM app.bank_accounts WHERE school_id = ${schoolId}::uuid
     `,
+    bankModeAccounts(erpnext, company, acceptLanguage),
   ]);
   const usedLedgers = new Set(used.map((row) => row.gl_account));
   return {
     company,
     currency,
+    payment_mode_ledger: paymentModeLedger(modes),
     ledgers: ledgers.map((ledger) => ({
       name: ledger.name,
       account_name: ledger.account_name || ledger.name,
@@ -190,6 +206,136 @@ export async function listBankLedgerOptions(
       in_use: usedLedgers.has(ledger.name),
     })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Where the bank modes of payment deposit
+// ---------------------------------------------------------------------------
+
+interface ModeOfPaymentDoc {
+  name: string;
+  accounts?: { name?: string; company: string; default_account: string | null }[];
+}
+
+/** Each bank Mode of Payment the site has, with its default account for the company (or null). */
+async function bankModeAccounts(
+  erpnext: TenantErpNext,
+  company: string,
+  acceptLanguage?: string,
+): Promise<{ mode_of_payment: BankPaymentMode; default_account: string | null }[]> {
+  const docs = await Promise.all(
+    BANK_PAYMENT_MODES.map((mode) =>
+      getDoc<ModeOfPaymentDoc>(erpnext, "Mode of Payment", mode, acceptLanguage),
+    ),
+  );
+  return BANK_PAYMENT_MODES.flatMap((mode, index) => {
+    const doc = docs[index];
+    if (!doc) return [];
+    const row = (doc.accounts ?? []).find((account) => account.company === company);
+    return [{ mode_of_payment: mode, default_account: row?.default_account || null }];
+  });
+}
+
+/** The ledger most bank modes deposit into; on a tie, the first mode's (provision.py order). */
+function paymentModeLedger(modes: readonly { default_account: string | null }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const mode of modes) {
+    if (mode.default_account) {
+      counts.set(mode.default_account, (counts.get(mode.default_account) ?? 0) + 1);
+    }
+  }
+  let best: string | null = null;
+  for (const [ledger, count] of counts) {
+    if (best === null || count > counts.get(best)!) best = ledger;
+  }
+  return best;
+}
+
+export interface PaymentModeAccount {
+  mode_of_payment: BankPaymentMode;
+  /** The ERPNext ledger payments in this mode are deposited into; null when none is set. */
+  default_account: string | null;
+  /** The school's bank account on that ledger, if it has one. */
+  bank_account_id: string | null;
+}
+
+export async function listPaymentModeAccounts(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  acceptLanguage?: string,
+): Promise<{ company: string; modes: PaymentModeAccount[] }> {
+  const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
+  const [modes, accounts] = await Promise.all([
+    bankModeAccounts(erpnext, company, acceptLanguage),
+    tx<{ id: string; gl_account: string }[]>`
+      SELECT id, gl_account FROM app.bank_accounts WHERE school_id = ${schoolId}::uuid
+    `,
+  ]);
+  return {
+    company,
+    modes: modes.map((mode) => ({
+      ...mode,
+      bank_account_id:
+        accounts.find((account) => account.gl_account === mode.default_account)?.id ?? null,
+    })),
+  };
+}
+
+/**
+ * Point one bank Mode of Payment at one of the school's bank accounts: its Mode of Payment Account
+ * default for the company becomes that account's ledger, so payments recorded in the mode from now
+ * on are deposited there. Payments already recorded stay where they are.
+ */
+export async function setPaymentModeAccount(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  params: { mode_of_payment: BankPaymentMode; bank_account_id: string },
+  acceptLanguage?: string,
+): Promise<{ company: string; modes: PaymentModeAccount[] }> {
+  const account = await getBankAccount(tx, schoolId, params.bank_account_id);
+  const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
+  const currency = await companyCurrency(erpnext, company, acceptLanguage);
+  if (account.currency !== currency) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      `Fee payments are recorded in ${currency}; that bank account is kept in ${account.currency}`,
+    );
+  }
+  const mode = await getDoc<ModeOfPaymentDoc>(
+    erpnext,
+    "Mode of Payment",
+    params.mode_of_payment,
+    acceptLanguage,
+  );
+  if (!mode) {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.CONFLICT_STATE_MISMATCH,
+      `ERPNext has no ${params.mode_of_payment} mode of payment`,
+    );
+  }
+  const rows = mode.accounts ?? [];
+  const before = rows.find((row) => row.company === company)?.default_account || null;
+  if (before !== account.gl_account) {
+    // Every company's row is sent back: the table sent replaces the document's rows.
+    const accounts = rows.some((row) => row.company === company)
+      ? rows.map((row) =>
+          row.company === company ? { ...row, default_account: account.gl_account } : row,
+        )
+      : [...rows, { company, default_account: account.gl_account }];
+    await updateDoc(erpnext, "Mode of Payment", mode.name, { accounts }, acceptLanguage);
+    await emitAuditLog(tx, {
+      action: "update",
+      targetTable: "bank_accounts",
+      targetId: account.id,
+      oldValues: { mode_of_payment: params.mode_of_payment, default_account: before },
+      newValues: { mode_of_payment: params.mode_of_payment, default_account: account.gl_account },
+    });
+  }
+  return listPaymentModeAccounts(tx, erpnext, schoolId, acceptLanguage);
 }
 
 // ---------------------------------------------------------------------------

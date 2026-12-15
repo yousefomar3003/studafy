@@ -6,8 +6,10 @@
  * get_bank_transactions and the "Bank Reconciliation Statement" report); a confirmed match goes
  * through its reconcile_vouchers, which allocates the line to the vouchers and sets their clearance
  * dates; a quick entry (bank charges, interest) goes through its create_journal_entry_bts, which
- * posts the Journal Entry and reconciles it in one step. Studafy only suggests (./matching.ts),
- * checks that every document named belongs to this school's account, and audits.
+ * posts the Journal Entry and reconciles it in one step; undoing a match goes through the Bank
+ * Transaction's own remove_payment_entries (its "Unreconcile Transaction" button), which clears the
+ * vouchers' clearance dates. Studafy only suggests (./matching.ts), checks that every document named
+ * belongs to this school's account, and audits.
  */
 
 import { ERROR_CODES } from "@studafy/constants";
@@ -23,6 +25,7 @@ import {
   ensureBankingLedger,
   getAccount,
   getDoc,
+  listDocs,
   listLedgers,
   resolveCompany,
 } from "./erpnext";
@@ -90,6 +93,18 @@ export interface SuggestionView {
   vouchers: { payment_doctype: string; payment_name: string; amount: string }[];
 }
 
+export interface MatchedLineView {
+  bank_transaction: string;
+  date: string;
+  description: string;
+  reference: string | null;
+  deposit: string;
+  withdrawal: string;
+  allocated: string;
+  unallocated: string;
+  vouchers: { payment_doctype: string; payment_name: string; allocated: string }[];
+}
+
 export interface ReconciliationView {
   bank_account_id: string;
   gl_account: string;
@@ -100,6 +115,8 @@ export interface ReconciliationView {
   statement_lines: StatementLineView[];
   book_entries: BookEntryView[];
   suggestions: SuggestionView[];
+  /** Lines something is matched to (newest first, at most MATCHED_LINES_LIMIT), for undoing. */
+  matched_lines: MatchedLineView[];
   summary: {
     /** The ledger's balance on to_date, as ERPNext's books have it. */
     book_balance: string;
@@ -180,6 +197,82 @@ async function uncleared(
   return { entries, balance };
 }
 
+/** How many matched lines the reconciliation shows, newest first. */
+export const MATCHED_LINES_LIMIT = 100;
+
+/**
+ * The account's statement lines something is matched to, in the range, newest first, each with
+ * the vouchers matched to it (ERPNext's Bank Transaction Payments rows).
+ */
+async function matchedLines(
+  erpnext: TenantErpNext,
+  account: BankAccountRow,
+  fromDate: string | null,
+  toDate: string,
+  acceptLanguage?: string,
+): Promise<MatchedLineView[]> {
+  const lines = await listDocs<ErpBankTransaction & { allocated_amount: number }>(
+    erpnext,
+    "Bank Transaction",
+    [
+      "name",
+      "date",
+      "description",
+      "reference_number",
+      "deposit",
+      "withdrawal",
+      "allocated_amount",
+      "unallocated_amount",
+    ],
+    [
+      ["bank_account", "=", account.erpnext_bank_account],
+      ["docstatus", "=", 1],
+      ["allocated_amount", ">", 0],
+      ["date", "<=", toDate],
+      ...(fromDate ? [["date", ">=", fromDate]] : []),
+    ],
+    { orderBy: "date desc, name desc", limit: MATCHED_LINES_LIMIT, acceptLanguage },
+  );
+  if (lines.length === 0) return [];
+  const rows = await listDocs<{
+    name: string;
+    payment_document: string | null;
+    payment_entry: string | null;
+    voucher_allocated: number | null;
+  }>(
+    erpnext,
+    "Bank Transaction",
+    [
+      "name",
+      "payment_entries.payment_document",
+      "payment_entries.payment_entry",
+      "payment_entries.allocated_amount as voucher_allocated",
+    ],
+    [["name", "in", lines.map((line) => line.name)]],
+    { limit: 5000, acceptLanguage },
+  );
+  const minorUnit = account.currency_minor_unit;
+  const money = (value: number | null | undefined) =>
+    formatMinorUnits(minor(value, minorUnit), minorUnit);
+  return lines.map((line) => ({
+    bank_transaction: line.name,
+    date: line.date,
+    description: line.description ?? "",
+    reference: line.reference_number ?? null,
+    deposit: money(line.deposit),
+    withdrawal: money(line.withdrawal),
+    allocated: money(line.allocated_amount),
+    unallocated: money(line.unallocated_amount),
+    vouchers: rows
+      .filter((row) => row.name === line.name && row.payment_document && row.payment_entry)
+      .map((row) => ({
+        payment_doctype: row.payment_document!,
+        payment_name: row.payment_entry!,
+        allocated: money(row.voucher_allocated),
+      })),
+  }));
+}
+
 export async function getReconciliation(
   tx: TransactionSql,
   erpnext: TenantErpNext,
@@ -195,9 +288,10 @@ export async function getReconciliation(
   const fromDate = range.from_date ?? null;
   const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
 
-  const [transactions, book, [statement]] = await Promise.all([
+  const [transactions, book, matched, [statement]] = await Promise.all([
     unreconciledLines(erpnext, account, fromDate, toDate, acceptLanguage),
     uncleared(erpnext, company, account, toDate),
+    matchedLines(erpnext, account, fromDate, toDate, acceptLanguage),
     tx<{ balance_minor: string; line_date: string }[]>`
       SELECT balance_minor::text AS balance_minor, line_date::text AS line_date
       FROM app.bank_statement_lines
@@ -276,6 +370,7 @@ export async function getReconciliation(
         amount: money(voucher.amount_minor),
       })),
     })),
+    matched_lines: matched,
     summary: {
       book_balance: money(book.balance),
       uncleared_deposits: money(unclearedIn),
@@ -492,6 +587,108 @@ export async function confirmMatches(
     });
   }
   return results;
+}
+
+// ---------------------------------------------------------------------------
+// Undo a match
+// ---------------------------------------------------------------------------
+
+export interface UndoMatchResult {
+  bank_transaction: string;
+  status: string;
+  allocated: string;
+  unallocated: string;
+  /** What was matched to the line, each Payment or Journal Entry with its clearance date now. */
+  released: { payment_doctype: string; payment_name: string; clearance_date: string | null }[];
+}
+
+/**
+ * remove_payment_entries drops the rows of a list it is iterating, so one call releases only every
+ * other voucher of a line matched to several; it is called again until none is left.
+ */
+const MAX_UNRECONCILE_CALLS = 8;
+
+/**
+ * Undo a confirmed match (or a quick entry's): every voucher is taken off the statement line through
+ * the Bank Transaction's own remove_payment_entries, which clears each Payment and Journal Entry's
+ * clearance date and, for a returned cheque, releases the other statement line too. The line is
+ * back among the unmatched ones; a quick entry's Journal Entry stays posted, back among the
+ * uncleared book entries.
+ */
+export async function undoMatch(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  bankAccountId: string,
+  bankTransaction: string,
+  acceptLanguage?: string,
+): Promise<UndoMatchResult> {
+  const account = await getBankAccount(tx, schoolId, bankAccountId);
+  const line = await ownLine(erpnext, account, bankTransaction, acceptLanguage);
+  const vouchers = (line.payment_entries ?? []).map((row) => ({
+    payment_doctype: row.payment_document as VoucherDoctype,
+    payment_name: row.payment_entry,
+  }));
+  if (vouchers.length === 0) {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.CONFLICT_STATE_MISMATCH,
+      `Nothing is matched to statement line ${line.name}`,
+    );
+  }
+
+  let doc: ErpBankTransactionDoc = line;
+  for (let call = 0; (doc.payment_entries ?? []).length > 0; call += 1) {
+    if (call === MAX_UNRECONCILE_CALLS) {
+      throw new CodedHttpException(
+        502,
+        ERROR_CODES.ERPNEXT_UNAVAILABLE,
+        `ERPNext did not release every entry matched to statement line ${line.name}; try again`,
+      );
+    }
+    await callMethod(
+      erpnext,
+      "run_doc_method",
+      { dt: "Bank Transaction", dn: line.name, method: "remove_payment_entries" },
+      acceptLanguage,
+    );
+    doc = await ownLine(erpnext, account, line.name, acceptLanguage);
+  }
+
+  const cleared = await clearanceOf(erpnext, vouchers, acceptLanguage);
+  const released = vouchers.map(
+    (voucher) =>
+      cleared.find(
+        (row) =>
+          row.payment_doctype === voucher.payment_doctype &&
+          row.payment_name === voucher.payment_name,
+      ) ?? { ...voucher, clearance_date: null },
+  );
+  const result = resultOf(doc, account.currency_minor_unit, []);
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "bank_statement_lines",
+    targetId: await lineLocalId(tx, schoolId, bankAccountId, line.name),
+    oldValues: {
+      bank_transaction: line.name,
+      status: line.status,
+      allocated: formatMinorUnits(
+        minor(line.allocated_amount, account.currency_minor_unit),
+        account.currency_minor_unit,
+      ),
+      vouchers: vouchers.map((voucher) => `${voucher.payment_doctype} ${voucher.payment_name}`),
+    },
+    newValues: { bank_transaction: line.name, status: result.status, allocated: result.allocated },
+  });
+
+  return {
+    bank_transaction: result.bank_transaction,
+    status: result.status,
+    allocated: result.allocated,
+    unallocated: result.unallocated,
+    released,
+  };
 }
 
 // ---------------------------------------------------------------------------
