@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
 import { FinancePageHeader } from "../shared";
 
@@ -46,6 +47,7 @@ export default function PayrollStaffDetailPage() {
   return (
     <div className="payroll">
       <FinancePageHeader
+        helpTo={helpPath("payroll-setup")}
         title={profile.staff_name}
         description={`${profile.employee_number}${profile.email ? ` · ${profile.email}` : ""}`}
         backTo="/portal/finance/payroll/staff"

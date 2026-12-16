@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { useLocale, useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
 import { ExportExcelButton, FinancePageHeader, FinanceToolbar } from "../shared";
 
@@ -98,6 +99,7 @@ export default function PayrollRunPage() {
   return (
     <div className="payroll">
       <FinancePageHeader
+        helpTo={helpPath("run-payroll")}
         title={t("payroll.run.title", { month })}
         badge={
           <span className="payroll-status" data-tone={RUN_STATUS_TONE[run.status]}>

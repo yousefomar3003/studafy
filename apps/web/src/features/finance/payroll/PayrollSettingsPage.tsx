@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
 
 import { useSavePayrollSettings } from "./mutations";
@@ -160,6 +161,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
   return (
     <div className="payroll">
       <FinancePageHeader
+        helpTo={helpPath("payroll-setup")}
         title={t("payroll.settings.title")}
         description={t("payroll.settings.intro")}
         backTo="/portal/finance/payroll"

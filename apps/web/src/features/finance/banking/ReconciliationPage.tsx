@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
 import { FinancePageHeader, FinanceToolbar, useMoney } from "../shared";
 
@@ -83,6 +84,7 @@ export default function ReconciliationPage() {
   return (
     <div className="banking-page">
       <FinancePageHeader
+        helpTo={helpPath("bank-accounts")}
         title={
           account
             ? t("financeBanking.reconcile.titleFor", {

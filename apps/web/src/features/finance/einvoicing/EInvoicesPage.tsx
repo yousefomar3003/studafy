@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinanceDataGrid, FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
 
 import { einvoiceStatusTone } from "./InvoiceEInvoiceStatus";
@@ -161,6 +162,7 @@ export default function EInvoicesPage() {
   return (
     <>
       <FinancePageHeader
+        helpTo={helpPath("einvoicing-jofotara")}
         title={t("finance.einvoicing.documents.title")}
         description={t("finance.einvoicing.documents.intro")}
         links={[

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader, FinanceToolbar } from "../shared";
 
 import { useMoney } from "./labels";
@@ -51,6 +52,7 @@ export default function PayrollStaffPage() {
   return (
     <div className="payroll">
       <FinancePageHeader
+        helpTo={helpPath("payroll-setup")}
         title={t("payroll.staff.title")}
         description={t("payroll.staff.intro")}
         backTo="/portal/finance/payroll"

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
 
 import {
@@ -138,6 +139,7 @@ export default function EInvoicingSettingsPage() {
   return (
     <div className="einvoicing-settings">
       <FinancePageHeader
+        helpTo={helpPath("einvoicing-jofotara")}
         title={t("finance.einvoicing.settings.title")}
         description={t("finance.einvoicing.settings.intro")}
         links={[

@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import { apiErrorMessage } from "./errors";
@@ -100,6 +101,7 @@ export default function BankAccountsPage() {
   return (
     <div className="banking-page">
       <FinancePageHeader
+        helpTo={helpPath("bank-accounts")}
         title={t("financeBanking.accounts.title")}
         description={t("financeBanking.accounts.intro")}
         links={[

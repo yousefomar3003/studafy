@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 
 import { LinkButton } from "../../../components/LinkButton";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader, useMoney } from "../shared";
 
 import { isZero } from "./amounts";
@@ -61,6 +62,7 @@ export default function StatementImportPage() {
   return (
     <div className="banking-page">
       <FinancePageHeader
+        helpTo={helpPath("bank-accounts")}
         title={t("financeBanking.import.title")}
         description={
           account

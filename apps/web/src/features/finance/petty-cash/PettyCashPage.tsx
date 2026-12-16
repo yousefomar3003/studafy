@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { apiErrorMessage } from "../banking/errors";
 import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
@@ -87,6 +88,7 @@ export default function PettyCashPage() {
   return (
     <div className="banking-page">
       <FinancePageHeader
+        helpTo={helpPath("petty-cash")}
         title={t("financeBanking.pettyCash.title")}
         description={t("financeBanking.pettyCash.intro")}
         links={[

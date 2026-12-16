@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import {
   fetchFinancialHoldSettings,
   FINANCIAL_HOLD_SETTINGS_KEY,
@@ -88,6 +89,7 @@ export default function FinancialHoldSettingsPage() {
   return (
     <div className="financial-hold-settings">
       <FinancePageHeader
+        helpTo={helpPath("financial-hold")}
         title={t("finance.financialHold.title")}
         description={t("finance.financialHold.intro")}
       />

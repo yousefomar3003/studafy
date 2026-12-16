@@ -169,10 +169,12 @@ describe("SetupGuidePage", () => {
         name: 'Mark "Add the school\'s bank accounts" as not needed',
       }),
     ).toBeNull();
-    // A step whose help article is not written yet has no How to link.
+    // The money steps link their help articles too.
     expect(
-      within(finance).queryByRole("link", { name: "How to: Add the school's bank accounts" }),
-    ).toBeNull();
+      within(finance)
+        .getByRole("link", { name: "How to: Add the school's bank accounts" })
+        .getAttribute("href"),
+    ).toBe("/help/bank-accounts");
   });
 
   test("says Start when nothing is done yet", async () => {

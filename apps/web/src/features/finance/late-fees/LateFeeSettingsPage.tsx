@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FamilyPickerField } from "../reports/FamilyPickerField";
 import { FinancePageHeader } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
@@ -168,6 +169,7 @@ export default function LateFeeSettingsPage() {
   return (
     <div className="late-fee-settings">
       <FinancePageHeader
+        helpTo={helpPath("late-fees")}
         title={t("finance.lateFees.settings.title")}
         description={t("finance.lateFees.settings.intro")}
         links={[
