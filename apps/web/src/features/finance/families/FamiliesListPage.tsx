@@ -6,9 +6,8 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { fetchUnlinkedSummary, UNLINKED_KEY } from "../unlinked/queries";
+import { FinancePager, FinanceToolbar } from "../shared";
 
-import { familiesAreaPath } from "./area";
 import { FamiliesAreaTabs } from "./FamiliesAreaTabs";
 import { FamiliesExcelButton } from "./FamiliesExcelButton";
 import { childPositionLabel, GuardianContact, MoneyLines } from "./family-format";
@@ -37,8 +36,8 @@ const INITIAL_FILTERS: FamilyFilters = {
  * guardians, its children (eldest first, with the sibling discount each one's next invoice gets)
  * and what it owes across all of them. Finance (`billing:update`) can remind every family with an
  * overdue balance from here; a family's own page records one payment across its children's
- * invoices and sends reminders and statements to that family. Above the list, a count of the
- * students and parents no family reaches links to the Needs linking tab.
+ * invoices and sends reminders and statements to that family. The students and parents no family
+ * reaches are counted on the Needs linking tab itself, so this page doesn't repeat them.
  */
 export default function FamiliesListPage() {
   const { t } = useTranslation();
@@ -59,12 +58,6 @@ export default function FamiliesListPage() {
   });
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
-  // People no family reaches: shown here so the school notices them, fixed on the Needs linking tab.
-  const unlinked = useQuery({
-    queryKey: [...UNLINKED_KEY, "summary"],
-    queryFn: fetchUnlinkedSummary,
-  });
-  const unlinkedTotal = (unlinked.data?.students ?? 0) + (unlinked.data?.parents ?? 0);
 
   function update(next: Partial<FamilyFilters>) {
     setFilters((current) => ({ ...current, ...next }));
@@ -180,67 +173,49 @@ export default function FamiliesListPage() {
 
   return (
     <>
-      <FamiliesAreaTabs />
-      <div className="families-header">
-        <div>
-          <h2>{t("finance.families.list.title")}</h2>
-          <p>{t("finance.families.list.intro")}</p>
-        </div>
-        <div className="families-actions">
-          <FamiliesExcelButton filters={filters} />
-          {canManage ? (
-            <Button variant="secondary" onClick={() => setConfirmBulk(true)}>
-              {t("finance.families.bulk.button")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {unlinked.data && unlinkedTotal > 0 ? (
-        <div className="families-unlinked" role="status">
-          <p>
-            {t("finance.families.unlinked.summary", {
-              students: unlinked.data.students,
-              parents: unlinked.data.parents,
-            })}
-          </p>
-          <Link to={familiesAreaPath("unlinked")}>{t("finance.families.unlinked.review")}</Link>
-        </div>
-      ) : null}
+      <FamiliesAreaTabs
+        description={t("finance.families.list.intro")}
+        secondaryActions={
+          canManage
+            ? [{ label: t("finance.families.bulk.button"), onClick: () => setConfirmBulk(true) }]
+            : []
+        }
+      />
 
       <form
-        className="families-toolbar"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           update({ search: searchInput });
         }}
       >
-        <Input
-          label={t("finance.families.filters.search")}
-          type="search"
-          value={searchInput}
-          placeholder={t("finance.families.filters.searchPlaceholder")}
-          onChange={(event) => setSearchInput(event.target.value)}
-          onBlur={() => update({ search: searchInput })}
-        />
-        <Select
-          label={t("finance.families.filters.balance")}
-          options={balanceOptions}
-          value={filters.balance}
-          onChange={(balance) => update({ balance })}
-        />
-        <Select
-          label={t("finance.families.filters.sort")}
-          options={sortOptions}
-          value={filters.sort}
-          onChange={(sort) => update({ sort })}
-        />
-        <Checkbox
-          label={t("finance.families.filters.siblingsOnly")}
-          checked={filters.siblingsOnly}
-          onChange={(event) => update({ siblingsOnly: event.target.checked })}
-        />
+        <FinanceToolbar actions={<FamiliesExcelButton filters={filters} />}>
+          <Input
+            label={t("finance.families.filters.search")}
+            type="search"
+            value={searchInput}
+            placeholder={t("finance.families.filters.searchPlaceholder")}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onBlur={() => update({ search: searchInput })}
+          />
+          <Select
+            label={t("finance.families.filters.balance")}
+            options={balanceOptions}
+            value={filters.balance}
+            onChange={(balance) => update({ balance })}
+          />
+          <Select
+            label={t("finance.families.filters.sort")}
+            options={sortOptions}
+            value={filters.sort}
+            onChange={(sort) => update({ sort })}
+          />
+          <Checkbox
+            label={t("finance.families.filters.siblingsOnly")}
+            checked={filters.siblingsOnly}
+            onChange={(event) => update({ siblingsOnly: event.target.checked })}
+          />
+        </FinanceToolbar>
       </form>
 
       <DataGrid
@@ -255,22 +230,17 @@ export default function FamiliesListPage() {
         }
       />
 
-      <div className="families-pagination">
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => setOffset(Math.max(0, offset - FAMILIES_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={offset + items.length >= total}
-          onClick={() => setOffset(offset + FAMILIES_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={
+          total > 0
+            ? t("finance.common.range", { from: offset + 1, to: offset + items.length, total })
+            : null
+        }
+        hasPrevious={offset > 0}
+        hasNext={offset + items.length < total}
+        onPrevious={() => setOffset(Math.max(0, offset - FAMILIES_PAGE_SIZE))}
+        onNext={() => setOffset(offset + FAMILIES_PAGE_SIZE)}
+      />
 
       <Modal
         open={confirmBulk}

@@ -7,7 +7,7 @@ import { useLocale, useTranslation } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/i18n/format";
 import { fetchVariance, varianceQueryKey } from "../budgets/queries";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton } from "../shared";
 
 import { FISCAL_YEARS_QUERY_KEY, fetchFiscalYears, formatMinor } from "./statements";
 
@@ -223,7 +223,7 @@ export default function BudgetVsActualReportPanel() {
               <Button type="button" variant="secondary" onClick={() => window.print()}>
                 {t("financeReports.statements.print")}
               </Button>
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase={`budget-vs-actual-${report.fiscal_year}-${view}`}
                 sheetName={title.slice(0, 31)}
                 build={() => ({

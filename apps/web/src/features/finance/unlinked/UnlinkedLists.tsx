@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { FinancePager } from "../shared";
 
 import { LinkChildrenModal } from "./LinkChildrenModal";
 import {
@@ -218,22 +219,12 @@ function UnlinkedSection<T>({
         empty={query.isError ? t("finance.unlinked.loadError") : empty}
       />
 
-      <div className="families-pagination">
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => setOffset(Math.max(0, offset - UNLINKED_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={offset + items.length >= total}
-          onClick={() => setOffset(offset + UNLINKED_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={offset > 0}
+        hasNext={offset + items.length < total}
+        onPrevious={() => setOffset(Math.max(0, offset - UNLINKED_PAGE_SIZE))}
+        onNext={() => setOffset(offset + UNLINKED_PAGE_SIZE)}
+      />
     </section>
   );
 }

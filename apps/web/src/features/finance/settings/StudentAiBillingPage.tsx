@@ -6,7 +6,9 @@ import { Link } from "react-router-dom";
 
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import "./tax-settings.css";
 
@@ -31,7 +33,7 @@ const COLUMN_COUNT = 5;
 export default function StudentAiBillingPage() {
   const { t } = useTranslation();
   const { show } = useToast();
-  const { formatCurrency } = useFormatters();
+  const { minorMoney } = useMoney();
   const queryClient = useQueryClient();
   const permissions = usePermissions();
   const canEdit = permissions.has(PERMISSIONS.BILLING_UPDATE);
@@ -112,14 +114,15 @@ export default function StudentAiBillingPage() {
   if (settings.isError) return <p role="alert">{t("finance.studentAi.loadError")}</p>;
 
   const money = (minor: number, line: Line) =>
-    formatCurrency(minor / 10 ** line.currency_minor_unit, line.currency);
+    minorMoney(minor, line.currency_minor_unit, line.currency);
 
   return (
     <div className="tax-settings student-ai-billing">
-      <div>
-        <h1>{t("finance.studentAi.title")}</h1>
-        <p>{t("finance.studentAi.intro")}</p>
-      </div>
+      <FinancePageHeader
+        title={t("finance.studentAi.title")}
+        description={t("finance.studentAi.intro")}
+        helpTo={helpPath("student-ai-billing")}
+      />
 
       <Card as="section" aria-label={t("finance.studentAi.billingTitle")}>
         <Card.Body>

@@ -7,10 +7,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { collectOffsetPages, excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { MoneyLines } from "../families/family-format";
 import { useSendReminder } from "../families/queries";
+import { ExportExcelButton, FinancePager, FinanceToolbar } from "../shared";
 
 import {
   fetchOverdueFamiliesPage,
@@ -354,40 +354,20 @@ export default function OverdueFamiliesPage() {
 
   return (
     <>
-      <FamiliesAreaTabs />
-      <div className="overdue-header">
-        <div>
-          <h2>{t("finance.overdue.title")}</h2>
-          <p>{t("finance.overdue.intro")}</p>
-        </div>
-        <div className="overdue-actions">
-          <ExcelExportButton
-            filenameBase="overdue-families"
-            sheetName={t("finance.overdue.title")}
-            build={buildExcel}
-            disabled={total === 0}
-          />
-          {canManage ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={selected.size === 0}
-                loading={remindMany.isPending && !confirmAll}
-                onClick={() => remind([...selected])}
-              >
-                {t("finance.overdue.remindSelected", { selected: selected.size })}
-              </Button>
-              <Button type="button" onClick={() => setConfirmAll(true)} disabled={total === 0}>
-                {t("finance.families.bulk.button")}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </div>
+      <FamiliesAreaTabs
+        description={t("finance.overdue.intro")}
+        primaryAction={
+          canManage
+            ? {
+                label: t("finance.families.bulk.button"),
+                onClick: () => setConfirmAll(true),
+                disabled: total === 0,
+              }
+            : undefined
+        }
+      />
 
       <form
-        className="overdue-toolbar"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -395,40 +375,64 @@ export default function OverdueFamiliesPage() {
           resetPage();
         }}
       >
-        <Input
-          label={t("finance.overdue.search")}
-          type="search"
-          value={searchInput}
-          placeholder={t("finance.overdue.searchPlaceholder")}
-          onChange={(event) => setSearchInput(event.target.value)}
-          onBlur={() => {
-            if (searchInput !== search) {
-              setSearch(searchInput);
+        <FinanceToolbar
+          actions={
+            <>
+              {canManage ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={selected.size === 0}
+                  loading={remindMany.isPending && !confirmAll}
+                  onClick={() => remind([...selected])}
+                >
+                  {t("finance.overdue.remindSelected", { selected: selected.size })}
+                </Button>
+              ) : null}
+              <ExportExcelButton
+                filenameBase="overdue-families"
+                sheetName={t("finance.overdue.title")}
+                build={buildExcel}
+                disabled={total === 0}
+              />
+            </>
+          }
+        >
+          <Input
+            label={t("finance.overdue.search")}
+            type="search"
+            value={searchInput}
+            placeholder={t("finance.overdue.searchPlaceholder")}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onBlur={() => {
+              if (searchInput !== search) {
+                setSearch(searchInput);
+                resetPage();
+              }
+            }}
+          />
+          <Select
+            label={t("finance.overdue.sort.label")}
+            options={sortOptions}
+            value={sort}
+            onChange={(next) => {
+              setSort(next);
               resetPage();
-            }
-          }}
-        />
-        <Select
-          label={t("finance.overdue.sort.label")}
-          options={sortOptions}
-          value={sort}
-          onChange={(next) => {
-            setSort(next);
-            resetPage();
-          }}
-        />
-        <Select
-          label={t("finance.overdue.buckets.label")}
-          options={bucketOptions}
-          value={bucket}
-          onChange={changeBucket}
-        />
-        <Select
-          label={t("finance.carryOver.scope.label")}
-          options={yearScopeOptions}
-          value={yearScope}
-          onChange={changeYearScope}
-        />
+            }}
+          />
+          <Select
+            label={t("finance.overdue.buckets.label")}
+            options={bucketOptions}
+            value={bucket}
+            onChange={changeBucket}
+          />
+          <Select
+            label={t("finance.carryOver.scope.label")}
+            options={yearScopeOptions}
+            value={yearScope}
+            onChange={changeYearScope}
+          />
+        </FinanceToolbar>
       </form>
 
       <DataGrid
@@ -450,31 +454,19 @@ export default function OverdueFamiliesPage() {
         }
       />
 
-      <div className="overdue-pagination">
-        <p className="overdue-pagination__range" aria-live="polite">
-          {total > 0 ? t("finance.overdue.range", { from, to, total }) : null}
-        </p>
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => {
-            setOffset(Math.max(0, offset - OVERDUE_PAGE_SIZE));
-            setSelected(new Set());
-          }}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={offset + items.length >= total}
-          onClick={() => {
-            setOffset(offset + OVERDUE_PAGE_SIZE);
-            setSelected(new Set());
-          }}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={total > 0 ? t("finance.common.range", { from, to, total }) : null}
+        hasPrevious={offset > 0}
+        hasNext={offset + items.length < total}
+        onPrevious={() => {
+          setOffset(Math.max(0, offset - OVERDUE_PAGE_SIZE));
+          setSelected(new Set());
+        }}
+        onNext={() => {
+          setOffset(offset + OVERDUE_PAGE_SIZE);
+          setSelected(new Set());
+        }}
+      />
 
       <Modal
         open={confirmAll}

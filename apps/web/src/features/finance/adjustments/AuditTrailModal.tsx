@@ -1,11 +1,18 @@
 import { Modal } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { api } from "../../../lib/api";
-import { Trans, useFormatters, useTranslation } from "../../../lib/i18n";
-import { buildAuditDiff, formatAuditValue } from "../../admin/audit/diff";
+import { Trans, useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
+import { buildAuditDiff } from "../../admin/audit/diff";
+import { describeFinanceActivity } from "../activity/events";
+import {
+  activityFieldKind,
+  activityFieldLabel,
+  createActivityValueFormatter,
+} from "../activity/values";
 
-import type { AuditLogEntry } from "../../admin/audit/queries";
+import type { AuditLogEntry, AuditSchoolCurrency } from "../../admin/audit/queries";
 import type { TFunction } from "i18next";
 
 export interface AuditTrailTarget {
@@ -23,32 +30,60 @@ export interface AuditTrailModalProps {
   onClose: () => void;
 }
 
-// Same fields `Date#toLocaleString()` renders (numeric date plus time to the second), bound to the
-// app's active locale rather than the browser's.
+// The same date and time the finance activity log shows for an entry.
 const ENTRY_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",
-  month: "numeric",
+  month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  second: "2-digit",
 };
 
 function actorLabel(entry: AuditLogEntry, t: TFunction): string {
-  return (
-    entry.actor_name ?? entry.actor_email ?? t("financeReports.adjustments.auditTrailModal.system")
-  );
+  return entry.actor_name ?? entry.actor_email ?? t("finance.activity.automatic");
+}
+
+/** One changed field, in words: "Payout method: Cash → Bank transfer", or "Amount: 25.000 JOD". */
+export interface AuditTrailLine {
+  key: string;
+  label: string;
+  before: string | null;
+  after: string;
 }
 
 /**
- * Read-only history for one refund record — the "audit trail visible on records"
- * acceptance criterion. Reuses `buildAuditDiff`/`formatAuditValue` from `admin/audit/diff` (pure
- * functions, no CSS dependency) rather than re-deriving the same before/after reduction; the modal
- * markup itself stays local to `adjustments.css` rather than pulling in `admin/audit`'s stylesheet,
- * matching this codebase's per-feature stylesheet convention (see `payments.css`'s doc comment).
+ * What one entry changed, as the finance activity log reads it (`activity/values.ts`): field names
+ * in the reader's language, amounts stored in minor units as money, statuses and methods in the
+ * finance screens' own words, dates in the reader's language. Bookkeeping and technical fields
+ * (ids, the accounting system's document references, timestamps of the row) are left out: the
+ * trail is for the office, not for tracing a record. A field that was only added reads as its new
+ * value alone.
+ */
+export function auditTrailLines(
+  entry: AuditLogEntry,
+  formatValue: (key: string, value: unknown, entry: AuditLogEntry) => string,
+  t: TFunction,
+): AuditTrailLine[] {
+  return buildAuditDiff(entry.old_values, entry.new_values)
+    .filter((row) => activityFieldKind(row.key) === "shown")
+    .map((row) => ({
+      key: row.key,
+      label: activityFieldLabel(row.key, entry.target_table, t),
+      before: row.status === "added" ? null : formatValue(row.key, row.before, entry),
+      after: formatValue(row.key, row.after, entry),
+    }));
+}
+
+/**
+ * Read-only history for one refund record — the "audit trail visible on records" acceptance
+ * criterion. Worded exactly like the finance activity log (same sentences for what happened, same
+ * field names and values), so a change reads the same in both places; the modal markup itself stays
+ * local to `adjustments.css`, matching this codebase's per-feature stylesheet convention (see
+ * `payments.css`'s doc comment).
  */
 export function AuditTrailModal({ target, onClose }: AuditTrailModalProps) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const { formatDate } = useFormatters();
   const query = useQuery({
     queryKey: ["finance", "adjustments", "audit-trail", target?.targetTable, target?.targetId],
@@ -63,12 +98,21 @@ export function AuditTrailModal({ target, onClose }: AuditTrailModalProps) {
           },
         },
       });
-      return (data?.items ?? []) as AuditLogEntry[];
+      return {
+        entries: (data?.items ?? []) as AuditLogEntry[],
+        // Amounts that don't name their currency are in the school's own.
+        schoolCurrency: (data?.school_currency ?? null) as AuditSchoolCurrency | null,
+      };
     },
     enabled: target !== null,
   });
 
-  const entries = query.data ?? [];
+  const entries = query.data?.entries ?? [];
+  const schoolCurrency = query.data?.schoolCurrency ?? null;
+  const formatValue = useMemo(
+    () => createActivityValueFormatter({ t, locale, schoolCurrency }),
+    [t, locale, schoolCurrency],
+  );
 
   return (
     <Modal
@@ -87,7 +131,7 @@ export function AuditTrailModal({ target, onClose }: AuditTrailModalProps) {
         ) : (
           <ul className="adjustments-audit-trail">
             {[...entries].reverse().map((entry) => {
-              const rows = buildAuditDiff(entry.old_values, entry.new_values);
+              const lines = auditTrailLines(entry, formatValue, t);
               return (
                 <li key={entry.id} className="adjustments-audit-trail__entry">
                   <p className="adjustments-audit-trail__meta">
@@ -95,22 +139,35 @@ export function AuditTrailModal({ target, onClose }: AuditTrailModalProps) {
                       t={t}
                       i18nKey="financeReports.adjustments.auditTrailModal.entryMeta"
                       values={{
-                        action: entry.action,
+                        action: describeFinanceActivity(entry, t),
                         actor: actorLabel(entry, t),
                         date: formatDate(new Date(entry.created_at), ENTRY_DATE_OPTIONS),
                       }}
                       components={{ strong: <strong /> }}
                     />
                   </p>
-                  {rows.length > 0 ? (
-                    <ul className="adjustments-audit-trail__fields">
-                      {rows.map((row) => (
-                        <li key={row.key}>
-                          <code>{row.key}</code>: {formatAuditValue(row.before)} &rarr;{" "}
-                          {formatAuditValue(row.after)}
-                        </li>
+                  {lines.length > 0 ? (
+                    <dl className="adjustments-audit-trail__fields">
+                      {lines.map((line) => (
+                        <div key={line.key}>
+                          <dt>{line.label}</dt>
+                          <dd>
+                            {/* Each value takes its own direction, so "25.000 JOD" never reads
+                                "JOD 25.000" on an Arabic page. */}
+                            {line.before === null ? (
+                              <bdi>{line.after}</bdi>
+                            ) : (
+                              <Trans
+                                t={t}
+                                i18nKey="financeReports.adjustments.auditTrailModal.change"
+                                values={{ before: line.before, after: line.after }}
+                                components={{ before: <bdi />, after: <bdi /> }}
+                              />
+                            )}
+                          </dd>
+                        </div>
                       ))}
-                    </ul>
+                    </dl>
                   ) : null}
                 </li>
               );

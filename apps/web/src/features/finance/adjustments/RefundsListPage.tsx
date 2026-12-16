@@ -7,6 +7,8 @@ import { Link } from "react-router-dom";
 
 import { useAuth, usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader, FinancePager, FinanceToolbar, useMoney } from "../shared";
 
 import { AdjustmentConfirmDialog } from "./AdjustmentConfirmDialog";
 import { AuditTrailModal } from "./AuditTrailModal";
@@ -14,6 +16,7 @@ import {
   REASON_CODE_LABEL_KEYS,
   REFUND_KIND_EFFECT_KEYS,
   REFUND_KIND_LABEL_KEYS,
+  refundKindIsDestructive,
   REFUND_STATUS_LABEL_KEYS,
   refundStatusTone,
 } from "./labels";
@@ -46,6 +49,7 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 export default function RefundsListPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money } = useMoney();
   const { show } = useToast();
   const { userId } = useAuth();
   const permissions = usePermissions();
@@ -167,7 +171,7 @@ export default function RefundsListPage() {
       id: "amount",
       header: t("financeReports.adjustments.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "reason",
@@ -226,7 +230,7 @@ export default function RefundsListPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant="tertiary"
+                  variant="danger"
                   disabled={isOwnRequest}
                   title={
                     isOwnRequest ? t("financeReports.adjustments.refunds.ownRejectHint") : undefined
@@ -260,44 +264,45 @@ export default function RefundsListPage() {
 
   return (
     <>
-      <div className="adjustments-list__header">
-        <div>
-          <h1>{t("financeReports.adjustments.refunds.title")}</h1>
-          <p>{t("financeReports.adjustments.refunds.description")}</p>
-        </div>
-        <Link to="/portal/finance/adjustments/refunds/new">
-          <Button>{t("financeReports.adjustments.refunds.requestRefund")}</Button>
-        </Link>
-      </div>
+      <FinancePageHeader
+        title={t("financeReports.adjustments.refunds.title")}
+        description={t("financeReports.adjustments.refunds.description")}
+        helpTo={helpPath("issue-refund")}
+        primaryAction={{
+          label: t("financeReports.adjustments.refunds.requestRefund"),
+          to: "/portal/finance/adjustments/refunds/new",
+        }}
+      />
 
       <form
-        className="adjustments-list__toolbar"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           changeSearch(searchInput);
         }}
       >
-        <Input
-          label={t("financeReports.adjustments.refunds.search")}
-          type="search"
-          value={searchInput}
-          placeholder={t("financeReports.adjustments.refunds.searchPlaceholder")}
-          onChange={(event) => setSearchInput(event.target.value)}
-          onBlur={() => changeSearch(searchInput)}
-        />
-        <Select
-          label={t("financeReports.adjustments.common.status")}
-          options={statusOptions}
-          value={status}
-          onChange={changeStatus}
-        />
-        <Select
-          label={t("financeReports.adjustments.common.kind")}
-          options={kindOptions}
-          value={kind}
-          onChange={changeKind}
-        />
+        <FinanceToolbar>
+          <Input
+            label={t("financeReports.adjustments.refunds.search")}
+            type="search"
+            value={searchInput}
+            placeholder={t("financeReports.adjustments.refunds.searchPlaceholder")}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onBlur={() => changeSearch(searchInput)}
+          />
+          <Select
+            label={t("financeReports.adjustments.common.status")}
+            options={statusOptions}
+            value={status}
+            onChange={changeStatus}
+          />
+          <Select
+            label={t("financeReports.adjustments.common.kind")}
+            options={kindOptions}
+            value={kind}
+            onChange={changeKind}
+          />
+        </FinanceToolbar>
       </form>
 
       <DataGrid
@@ -316,28 +321,24 @@ export default function RefundsListPage() {
         }
       />
 
-      <div className="adjustments-list__pagination">
-        <Button
-          variant="secondary"
-          disabled={!hasPreviousPage}
-          onClick={() => setOffset(Math.max(0, offset - REFUNDS_PAGE_SIZE))}
-        >
-          {t("financeReports.adjustments.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!hasNextPage}
-          onClick={() => setOffset(offset + REFUNDS_PAGE_SIZE)}
-        >
-          {t("financeReports.adjustments.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={
+          total > 0
+            ? t("finance.common.range", { from: offset + 1, to: offset + items.length, total })
+            : null
+        }
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={() => setOffset(Math.max(0, offset - REFUNDS_PAGE_SIZE))}
+        onNext={() => setOffset(offset + REFUNDS_PAGE_SIZE)}
+      />
 
       <AdjustmentConfirmDialog
         open={approveTarget !== null}
         title={t("financeReports.adjustments.refunds.approveTitle")}
         description={t(REFUND_KIND_EFFECT_KEYS[approveTarget?.kind ?? "credit_note"])}
         confirmLabel={t("financeReports.adjustments.refunds.approveLabel")}
+        danger={approveTarget ? refundKindIsDestructive(approveTarget.kind) : false}
         loading={approveRefund.isPending}
         error={
           approveRefund.isError
@@ -366,9 +367,7 @@ export default function RefundsListPage() {
             </div>
             <div>
               <dt>{t("financeReports.adjustments.common.refundAmount")}</dt>
-              <dd>
-                {approveTarget.amount} {approveTarget.currency}
-              </dd>
+              <dd>{money(approveTarget.amount, approveTarget.currency)}</dd>
             </div>
             <div>
               <dt>{t("financeReports.adjustments.common.reason")}</dt>

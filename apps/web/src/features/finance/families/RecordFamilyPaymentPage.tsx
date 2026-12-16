@@ -2,12 +2,15 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Checkbox, DataGrid, Input, Radio, RadioGroup, Select } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { LinkButton } from "../../../components/LinkButton";
 import { usePortalBack } from "../../../layouts/portal/PortalBackLink";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { PAYMENT_MODE_LABEL_KEYS } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import { allocateOldestFirst, fromMinor, payingOrder, toMinor } from "./allocation";
 import {
@@ -91,7 +94,10 @@ export default function RecordFamilyPaymentPage() {
 
   return (
     <>
-      <h1>{t("finance.families.payment.title", { family: profile.data.display_name })}</h1>
+      <FinancePageHeader
+        title={t("finance.families.payment.title", { family: profile.data.display_name })}
+        helpTo={helpPath("record-payment")}
+      />
       {open.length === 0 ? (
         <p role="status">{t("finance.families.payment.nothingOwed")}</p>
       ) : (
@@ -112,6 +118,7 @@ function FamilyPaymentForm({
   names: Map<string, string>;
 }) {
   const { t } = useTranslation();
+  const { money, minorMoney, amount: figure } = useMoney();
   const record = useRecordFamilyPayment();
   const currencies = [...new Set(open.map((row) => row.currency))];
 
@@ -150,7 +157,10 @@ function FamilyPaymentForm({
   const problems: string[] = [];
   if (amountMinor !== null && amountMinor > owedMinor) {
     problems.push(
-      t("finance.families.payment.exceeds", { amount: fromMinor(owedMinor, minorUnit), currency }),
+      t("finance.families.payment.exceeds", {
+        amount: figure(fromMinor(owedMinor, minorUnit), currency, minorUnit),
+        currency,
+      }),
     );
   }
   if (manual) {
@@ -163,8 +173,8 @@ function FamilyPaymentForm({
     if (amountMinor !== null && allocatedMinor !== amountMinor) {
       problems.push(
         t("finance.families.payment.unbalanced", {
-          allocated: fromMinor(allocatedMinor, minorUnit),
-          amount: fromMinor(amountMinor, minorUnit),
+          allocated: figure(fromMinor(allocatedMinor, minorUnit), currency, minorUnit),
+          amount: figure(fromMinor(amountMinor, minorUnit), currency, minorUnit),
           currency,
         }),
       );
@@ -246,7 +256,7 @@ function FamilyPaymentForm({
       id: "owes",
       header: t("finance.common.outstanding"),
       align: "end",
-      renderCell: ({ row }) => `${row.outstanding} ${row.currency}`,
+      renderCell: ({ row }) => money(row.outstanding, row.currency),
     },
     {
       id: "share",
@@ -268,7 +278,7 @@ function FamilyPaymentForm({
             <span>{row.currency}</span>
           </span>
         ) : minor ? (
-          `${fromMinor(minor, minorUnit)} ${row.currency}`
+          minorMoney(minor, minorUnit, row.currency)
         ) : (
           "—"
         ),
@@ -305,7 +315,7 @@ function FamilyPaymentForm({
               onChange={(event) => setAmountInput(event.target.value)}
               suffix={currency}
               helperText={t("finance.families.payment.owes", {
-                amount: fromMinor(owedMinor, minorUnit),
+                amount: figure(fromMinor(owedMinor, minorUnit), currency, minorUnit),
                 currency,
               })}
               required
@@ -438,6 +448,7 @@ function PaymentOutcome({
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const queryClient = useQueryClient();
 
   // Each share is posted as "pending"; ERPNext confirms it by webhook a moment later, and only then
@@ -477,7 +488,7 @@ function PaymentOutcome({
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${result.currency}`,
+      renderCell: (row) => money(row.amount, result.currency),
     },
     {
       id: "status",
@@ -510,9 +521,10 @@ function PaymentOutcome({
         row.payment?.receipt_url ? <ReceiptButton paymentId={row.payment.id} /> : "—",
     },
     {
+      // Why a share failed. A recorded share needs nothing here: its receipt is beside it.
       id: "detail",
       header: t("finance.families.payment.detail"),
-      renderCell: (row) => row.error ?? row.payment?.erpnext_payment_entry_id ?? "—",
+      renderCell: (row) => row.error ?? "—",
     },
   ];
 
@@ -537,9 +549,9 @@ function PaymentOutcome({
               {t("finance.families.payment.retry")}
             </Button>
           ) : null}
-          <Link to={`/portal/finance/families/${familyId}`}>
+          <LinkButton href={`/portal/finance/families/${familyId}`} variant="secondary">
             {t("finance.families.payment.backToFamily")}
-          </Link>
+          </LinkButton>
         </div>
       </Card.Body>
     </Card>

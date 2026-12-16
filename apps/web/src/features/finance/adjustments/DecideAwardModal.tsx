@@ -3,6 +3,7 @@ import { Button, Modal, useToast } from "@studafy/ui";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { useMoney } from "../shared";
 
 import { discountSummary, useDecideAward } from "./scholarships-api";
 
@@ -17,11 +18,13 @@ export interface DecideAwardModalProps {
 
 /**
  * The school admin's decision on one award: approve, reject (a reason is required — the API's
- * `rejectAwardBodySchema` demands it, and finance sees it) or revoke. Remount with
+ * `rejectAwardBodySchema` demands it, and finance sees it) or revoke. Rejecting and revoking take
+ * a discount away from a student, so their confirm button is drawn in the danger style. Remount with
  * `key={award?.id ?? "closed"}` so notes typed for one award never carry over to the next.
  */
 export function DecideAwardModal({ award, decision, onClose }: DecideAwardModalProps) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { show } = useToast();
   const decide = useDecideAward();
   const [notes, setNotes] = useState("");
@@ -77,7 +80,7 @@ export function DecideAwardModal({ award, decision, onClose }: DecideAwardModalP
               </div>
               <div>
                 <dt>{t("financeReports.adjustments.scholarships.columns.discount")}</dt>
-                <dd>{discountSummary(t, award)}</dd>
+                <dd>{discountSummary(t, award, money)}</dd>
               </div>
               {award.notes ? (
                 <div>
@@ -124,7 +127,11 @@ export function DecideAwardModal({ award, decision, onClose }: DecideAwardModalP
           <Button type="button" variant="tertiary" onClick={onClose}>
             {t("financeReports.adjustments.common.cancel")}
           </Button>
-          <Button type="submit" variant="primary" loading={decide.isPending}>
+          <Button
+            type="submit"
+            variant={decision === "approve" ? "primary" : "danger"}
+            loading={decide.isPending}
+          >
             {t(`${keyPrefix}.confirm`)}
           </Button>
         </Modal.Footer>

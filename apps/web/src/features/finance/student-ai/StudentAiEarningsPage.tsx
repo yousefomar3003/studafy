@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import {
   EarningsSum,
@@ -16,7 +14,9 @@ import {
   useSchoolProgrammeQuery,
   useSchoolStatementsQuery,
 } from "../../ai-programme/queries";
+import { helpPath } from "../../help/content";
 import { useMoney } from "../../platform/licensing/format";
+import { FinancePageHeader } from "../shared";
 
 import type { StatItem } from "../../ai-programme/components";
 import type {
@@ -42,13 +42,12 @@ export default function StudentAiEarningsPage() {
 
   return (
     <div className="aip-stack">
-      <div>
-        <h1>{t(`${P}.title`)}</h1>
-        <p>{t(`${P}.intro`)}</p>
-        <p>
-          <Link to="/portal/finance/settings/student-ai">{t(`${P}.billingLink`)}</Link>
-        </p>
-      </div>
+      <FinancePageHeader
+        title={t(`${P}.title`)}
+        description={t(`${P}.intro`)}
+        helpTo={helpPath("student-ai-billing")}
+        links={[{ label: t(`${P}.billingLink`), to: "/portal/finance/settings/student-ai" }]}
+      />
       {summary.isPending ? <p role="status">{t("finance.common.loading")}</p> : null}
       {summary.isError ? <p role="alert">{t(`${P}.loadError`)}</p> : null}
       {summary.data ? (

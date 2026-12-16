@@ -11,6 +11,7 @@ import {
   FINANCIAL_HOLD_SETTINGS_KEY,
   useSaveFinancialHoldSettings,
 } from "../financial-hold/queries";
+import { FinancePageHeader } from "../shared";
 
 import "../financial-hold/financial-hold.css";
 
@@ -86,10 +87,10 @@ export default function FinancialHoldSettingsPage() {
 
   return (
     <div className="financial-hold-settings">
-      <div>
-        <h1>{t("finance.financialHold.title")}</h1>
-        <p>{t("finance.financialHold.intro")}</p>
-      </div>
+      <FinancePageHeader
+        title={t("finance.financialHold.title")}
+        description={t("finance.financialHold.intro")}
+      />
       {!canEdit ? <p role="note">{t("finance.financialHold.readOnly")}</p> : null}
 
       <Card as="section" aria-label={t("finance.financialHold.title")}>

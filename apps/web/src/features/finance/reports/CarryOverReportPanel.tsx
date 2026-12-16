@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton, useMoney } from "../shared";
 
 import type { ExcelColumn } from "../export/excel";
 import type { components } from "@studafy/api-client";
@@ -35,6 +35,7 @@ function amountIn(row: Pick<Row, "amounts">, key: string): { amount: string; min
  */
 export default function CarryOverReportPanel() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const query = useQuery({
     queryKey: ["finance", "reports", "carry-over"],
     queryFn: async () => {
@@ -66,14 +67,14 @@ export default function CarryOverReportPanel() {
       align: "end",
       renderCell: (row) => {
         const { amount, minor } = amountIn(row, bucket.key);
-        return minor > 0 ? `${amount} ${row.currency}` : "—";
+        return minor > 0 ? money(amount, row.currency) : "—";
       },
     })),
     {
       id: "total",
       header: t("finance.carryOver.total"),
       align: "end",
-      renderCell: (row) => <strong>{`${row.total} ${row.currency}`}</strong>,
+      renderCell: (row) => <strong>{money(row.total, row.currency)}</strong>,
     },
   ];
 
@@ -131,13 +132,13 @@ export default function CarryOverReportPanel() {
               {(report?.totals ?? []).map((total) => (
                 <li key={total.currency}>
                   {t("finance.carryOver.grandTotal", {
-                    amount: `${total.total} ${total.currency}`,
+                    amount: money(total.total, total.currency),
                   })}
                 </li>
               ))}
             </ul>
             <div className="reports-panel__downloads">
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase="previous-years-balance"
                 sheetName={t("financeReports.reports.center.tabs.carryOver")}
                 build={() => ({ rows: excelRows(excelColumns, rows), truncated: false })}

@@ -6,8 +6,8 @@ import { api } from "../../../lib/api";
 import { buildCsv, downloadCsv } from "../../../lib/csv";
 import { useTranslation } from "../../../lib/i18n";
 import { majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { PAYMENT_MODE_LABEL_KEYS } from "../labels";
+import { ExportExcelButton, useMoney } from "../shared";
 
 import type { components } from "@studafy/api-client";
 import type { DataGridColumn } from "@studafy/ui";
@@ -65,10 +65,6 @@ export function pivotCollections<Row extends AmountRow>(
   return [...pivot.values()];
 }
 
-function money(minor: number, unit: number, currency: string): string {
-  return `${(minor / 10 ** unit).toFixed(unit)} ${currency}`;
-}
-
 /**
  * Money received per day and payment method (`GET /api/finance/reports/collections-by-method`),
  * from Studafy's own confirmed payments, so it runs while ERPNext is down. Defaults to today: the
@@ -78,6 +74,7 @@ function money(minor: number, unit: number, currency: string): string {
  */
 export default function CollectionsByMethodReportPanel() {
   const { t } = useTranslation();
+  const { minorMoney: money } = useMoney();
   const [fromDate, setFromDate] = useState(today);
   const [toDate, setToDate] = useState(today);
   const [run, setRun] = useState<{ from: string; to: string } | null>(null);
@@ -257,7 +254,7 @@ export default function CollectionsByMethodReportPanel() {
               <Button type="button" variant="secondary" onClick={handleDownload}>
                 {t("financeReports.reports.collectionsByMethod.download")}
               </Button>
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase={`${view === "day" ? "collections" : "cash-up"}-${run.from}-${run.to}`}
                 undated
                 sheetName={t("financeReports.reports.center.tabs.collectionsByMethod")}
