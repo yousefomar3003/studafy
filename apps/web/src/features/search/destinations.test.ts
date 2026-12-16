@@ -33,6 +33,9 @@ import type { RouteObject } from "react-router-dom";
  */
 const EXEMPT: Readonly<Record<string, string>> = {
   "/portal/search": "the search results page itself",
+  // Temporary: the finance search change adds this page's entry with the rest of finance's.
+  "/portal/finance/activity":
+    "finance activity log; its search entry lands with the finance search update",
 };
 
 /** The ids help articles link to; renaming one breaks their "do it now" links. */

@@ -92,6 +92,13 @@ const FINANCE_LINK_GROUPS = [
       // Late fees and e-invoicing are the school admin's to set, like VAT.
       { key: "lateFeeSettings", to: "/portal/finance/settings/late-fees", managementOnly: false },
       { key: "einvoicing", to: "/portal/finance/settings/einvoicing", managementOnly: false },
+      // Who did what in finance (auditLog:read).
+      {
+        key: "activity",
+        to: "/portal/finance/activity",
+        managementOnly: false,
+        permission: PERMISSIONS.AUDIT_LOG_READ,
+      },
     ],
   },
 ] as const;

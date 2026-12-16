@@ -10,8 +10,11 @@ import {
   auditExportParametersSchema,
   auditLogCsvHeader,
   auditLogEntryToCsv,
+  auditTargetTables,
   decodeAuditCursor,
   encodeAuditCursor,
+  FINANCE_AUDIT_AREAS,
+  FINANCE_AUDIT_TABLES,
   resolveAuditLogFilter,
 } from "./index";
 
@@ -75,6 +78,28 @@ describe("resolveAuditLogFilter", () => {
     const resolved = resolveAuditLogFilter({ targetTable: "  students  " }, FIXED_NOW);
     expect(resolved.targetTable).toBe("students");
     expect(resolved.actorId).toBeUndefined();
+    expect(resolved.scope).toBeUndefined();
+    expect(auditTargetTables(resolved)).toBeNull();
+  });
+
+  test("the finance scope narrows to every finance table", () => {
+    const resolved = resolveAuditLogFilter({ scope: "finance" }, FIXED_NOW);
+    expect(resolved.scope).toBe("finance");
+    expect(resolved.area).toBeUndefined();
+    expect(new Set(auditTargetTables(resolved))).toEqual(new Set(FINANCE_AUDIT_TABLES));
+  });
+
+  test("a finance area narrows to its own tables and implies the finance scope", () => {
+    const resolved = resolveAuditLogFilter({ area: "payroll" }, FIXED_NOW);
+    expect(resolved).toMatchObject({ scope: "finance", area: "payroll" });
+    expect(auditTargetTables(resolved)).toEqual([...FINANCE_AUDIT_AREAS.payroll]);
+  });
+
+  test("rejects an unknown scope or area", () => {
+    expect(() => resolveAuditLogFilter({ scope: "grades" }, FIXED_NOW)).toThrow(
+      AuditLogFilterError,
+    );
+    expect(() => resolveAuditLogFilter({ area: "grades" }, FIXED_NOW)).toThrow(AuditLogFilterError);
   });
 });
 
@@ -181,6 +206,8 @@ describe("auditExportParametersSchema", () => {
       action: "read" as const,
       targetTable: "audit_logs",
       targetId: A_UUID,
+      scope: "finance" as const,
+      area: "payments" as const,
     };
     expect(auditExportParametersSchema.parse(parameters)).toEqual(parameters);
     expect(auditExportParametersSchema.safeParse({ ...parameters, extra: true }).success).toBe(
@@ -195,6 +222,9 @@ describe("auditExportParametersSchema", () => {
     });
     expect(
       auditExportParametersSchema.safeParse({ from: "a", to: "b", actorId: "nope" }).success,
+    ).toBe(false);
+    expect(
+      auditExportParametersSchema.safeParse({ from: "a", to: "b", area: "grades" }).success,
     ).toBe(false);
   });
 });

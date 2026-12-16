@@ -22,6 +22,12 @@ export interface AuditDiffModalProps {
    * at a stale entry. */
   entry: AuditLogEntry | null;
   onClose: () => void;
+  /** Defaults to "Audit entry diff"; the finance activity log says "What changed". */
+  title?: string;
+  /** Defaults to "<action> · <table>"; the finance activity log describes the change in words. */
+  description?: string;
+  /** How a changed field's name reads; defaults to the stored column name. */
+  formatField?: (key: string) => string;
 }
 
 /**
@@ -30,7 +36,13 @@ export interface AuditDiffModalProps {
  * fields) are unchanged noise in a diff. Redacted fields print their literal `"[REDACTED]"` marker
  * like any other string; the server already decided what this viewer is allowed to show.
  */
-export function AuditDiffModal({ entry, onClose }: AuditDiffModalProps) {
+export function AuditDiffModal({
+  entry,
+  onClose,
+  title,
+  description,
+  formatField,
+}: AuditDiffModalProps) {
   const { t } = useTranslation();
   const rows = useMemo(
     () => (entry ? buildAuditDiff(entry.old_values, entry.new_values) : []),
@@ -41,14 +53,15 @@ export function AuditDiffModal({ entry, onClose }: AuditDiffModalProps) {
     <Modal
       open={entry !== null}
       onClose={onClose}
-      title={t("adminSchool.audit.diff.title")}
+      title={title ?? t("adminSchool.audit.diff.title")}
       description={
-        entry
+        description ??
+        (entry
           ? t("adminSchool.audit.diff.description", {
               action: t(ACTION_LABEL_KEYS[entry.action]),
               table: entry.target_table,
             })
-          : undefined
+          : undefined)
       }
     >
       <Modal.Body>
@@ -66,7 +79,7 @@ export function AuditDiffModal({ entry, onClose }: AuditDiffModalProps) {
             <TableBody columnCount={3}>
               {rows.map((row) => (
                 <TableRow key={row.key}>
-                  <TableCell>{row.key}</TableCell>
+                  <TableCell>{formatField ? formatField(row.key) : row.key}</TableCell>
                   <TableCell>
                     <pre
                       className="audit-explorer__diff-value"
