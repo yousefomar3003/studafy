@@ -82,7 +82,7 @@ function fakeJwt(payload: unknown): string {
 /** `ORG_ADMIN` holds both `report:viewFinancial` (the route gate) and `report:export` (what
  * `ExportPanel` itself checks before rendering its download controls) — same role
  * `RefundsListPage.test.tsx` renders as for the same reason. */
-async function renderPage(Page: ComponentType) {
+async function renderPage(Page: ComponentType, path = "/portal/finance/reports") {
   const store = createSessionStore({
     refreshClient: {
       refresh: async (): Promise<SessionTokens> => ({
@@ -100,7 +100,7 @@ async function renderPage(Page: ComponentType) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>
             <Page />
           </MemoryRouter>
         </ToastProvider>
@@ -174,5 +174,16 @@ describe("ReportsCenterPage", () => {
     // The family statement tab has no usable "Run report" until a family is picked.
     const runButton = screen.getByRole("button", { name: "Run report" }) as HTMLButtonElement;
     expect(runButton.disabled).toBe(true);
+  });
+
+  test("?tab= opens that report directly, and an unknown tab falls back to aging", async () => {
+    await renderPage(await loadPage(), "/portal/finance/reports?tab=collections_by_method");
+    expect(
+      screen.getByRole("tab", { name: "Collections by method" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    cleanup();
+
+    await renderPage(await loadPage(), "/portal/finance/reports?tab=nope");
+    expect(screen.getByRole("tab", { name: "Aging" }).getAttribute("aria-selected")).toBe("true");
   });
 });

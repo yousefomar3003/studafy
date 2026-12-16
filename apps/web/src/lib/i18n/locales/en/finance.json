@@ -55,6 +55,9 @@
     "readGuide": "Read the guide",
     "groups": {
       "billing": "Billing",
+      "families": "Families & students",
+      "money": "Money in & out",
+      "payroll": "Payroll",
       "reports": "Reports",
       "settings": "Settings"
     },
@@ -81,7 +84,12 @@
       "einvoices": "E-invoices →",
       "lateFeeSettings": "Late fees",
       "einvoicing": "Government e-invoicing",
-      "activity": "Activity log"
+      "activity": "Activity log",
+      "invoiceBatches": "Invoice runs",
+      "overdue": "Overdue families",
+      "unlinked": "Unlinked records",
+      "payrollStaff": "Staff salaries",
+      "payrollSettings": "Payroll settings"
     }
   },
   "overdue": {
@@ -162,6 +170,62 @@
       "error": "Unable to load recent payments.",
       "empty": "No payments recorded yet.",
       "viewAll": "View all payments →"
+    },
+    "otherCurrencies": "Payments in {{currencies}} are in the report.",
+    "collectedByMonth": {
+      "title": "Collected each month",
+      "error": "Unable to load this year's collections.",
+      "empty": "No payments received in the last 12 months.",
+      "thisMonth": "This month",
+      "year": "Last 12 months",
+      "tableCaption": "Money collected each month, in {{currency}}",
+      "month": "Month",
+      "collected": "Collected",
+      "open": "Open the collections report →"
+    },
+    "methods": {
+      "title": "How families paid",
+      "error": "Unable to load payment methods.",
+      "empty": "No payments received in the last 12 months.",
+      "other": "Other",
+      "percent": "{{percent}}%",
+      "caption": "Last 12 months.",
+      "open": "See payments by method →"
+    },
+    "byClass": {
+      "title": "Unpaid by grade",
+      "error": "Unable to load unpaid amounts by grade.",
+      "empty": "Nothing is unpaid.",
+      "total": "{{amount}} unpaid in total",
+      "unplaced": "No class",
+      "more_one": "{{count}} more grade in the report.",
+      "more_other": "{{count}} more grades in the report.",
+      "open": "See every class →"
+    },
+    "banks": {
+      "title": "Bank balances",
+      "error": "Unable to load bank accounts.",
+      "empty": "No bank accounts added yet.",
+      "asOf": "balance on the statement to {{date}}",
+      "noStatement": "no statement imported yet",
+      "noBalance": "the statement to {{date}} shows no balance",
+      "open": "Bank accounts →"
+    },
+    "payroll": {
+      "title": "Payroll for {{month}}",
+      "error": "Unable to load payroll.",
+      "empty": "This month's payroll has not been started yet.",
+      "costHint": "Salaries plus the school's contributions",
+      "staff": "Staff",
+      "net": "Net pay",
+      "status": {
+        "draft": "Draft",
+        "approved": "Approved, not paid yet",
+        "paid": "Paid",
+        "cancelled": "Cancelled"
+      },
+      "open": "Open payroll →",
+      "openRun": "Open this month's payroll →"
     }
   },
   "invoices": {
@@ -555,11 +619,26 @@
     "stats": {
       "collections": "Collections",
       "thisTerm": "This term",
-      "overdueHint": "Families owing money past its due date"
+      "overdueHint": "Families owing money past its due date",
+      "collectedThisMonth": "Collected this month",
+      "collectedThisMonthHint": "Payments received since the 1st"
     },
     "summary": {
       "overdue_one": "{{count}} family has overdue fees",
       "overdue_other": "{{count}} families have overdue fees"
+    },
+    "sections": {
+      "moneyIn": "Money coming in",
+      "owed": "Money owed to the school",
+      "moneyOut": "Spending, banks and payroll"
+    },
+    "quickActions": {
+      "label": "Quick actions",
+      "recordPayment": "Record a payment",
+      "createInvoices": "Create invoices",
+      "recordExpense": "Record an expense",
+      "findStudent": "Find a student",
+      "findStudentHelp": "Pick a student to open their account."
     }
   },
   "studentPicker": {
