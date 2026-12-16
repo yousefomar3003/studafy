@@ -341,11 +341,11 @@ test("journey 3 — record a payment against an invoice, keyboard only", async (
     page.getByText("Partial payment — 500.000 JOD will remain outstanding."),
   ).toBeVisible();
 
-  const submit = page.getByRole("button", { name: "Record payment" });
+  const submit = page.getByRole("button", { name: "Record a payment", exact: true });
   await tabTo(page, submit);
   await page.keyboard.press("Enter");
 
-  await expect(page.getByText("Payment recorded — 500 JOD")).toBeVisible();
+  await expect(page.getByText("Payment recorded — 500.000 JOD")).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
