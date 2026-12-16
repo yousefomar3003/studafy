@@ -1,10 +1,12 @@
 import { FINANCE_AUDIT_TABLES } from "@studafy/audit-reporting";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
+import { i18next } from "../../../lib/i18n/i18next";
 import ar from "../../../lib/i18n/locales/ar/finance.json";
 import en from "../../../lib/i18n/locales/en/finance.json";
+import { localeStore } from "../../../lib/i18n/store";
 import { expectNoA11yViolations } from "../../../lib/test/axe";
 import { callTo, renderFinance } from "../test-utils";
 
@@ -43,6 +45,7 @@ const getMock = mock((path: string, _init?: unknown) => {
         items,
         next_cursor: null,
         has_more: false,
+        school_currency: { code: "JOD", minor_unit: 3 },
       },
     });
   }
@@ -66,8 +69,10 @@ const postMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data
 
 mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock } }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  localeStore.setLocale("en");
+  await act(() => i18next.changeLanguage("en"));
   getMock.mockClear();
   postMock.mockClear();
 });
@@ -124,8 +129,98 @@ describe("FinanceActivityPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "View changes" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("What changed")).toBeTruthy();
-    expect(within(dialog).getByText("Amount minor")).toBeTruthy();
-    expect(within(dialog).getByText("125000")).toBeTruthy();
+    expect(within(dialog).getByText("Amount")).toBeTruthy();
+    // No currency on the record: the school's, at its three decimals.
+    expect(within(dialog).getByText("125.000 JOD")).toBeTruthy();
+    expect(within(dialog).getByText("Payment method")).toBeTruthy();
+    expect(within(dialog).getByText("Cash")).toBeTruthy();
+    expect(within(dialog).queryByText("Amount minor")).toBeNull();
+    expect(within(dialog).queryByText("125000")).toBeNull();
+  });
+
+  test("hides bookkeeping fields and folds references under technical details", async () => {
+    items = [
+      entry({
+        new_values: {
+          amount_minor: 2500,
+          currency: "SAR",
+          status: "pending",
+          school_id: "00000000-0000-4000-8000-0000000000cc",
+          created_at: NOW,
+          erpnext_doctype: "Payment Entry",
+          erpnext_payment_entry_id: "ACC-PAY-2026-00012",
+          student_id: "00000000-0000-4000-8000-0000000000dd",
+          confirmed: true,
+        },
+      }),
+    ];
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View changes" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("25.00 SAR")).toBeTruthy();
+    expect(within(dialog).getByText("Pending")).toBeTruthy();
+    // Never named: the fallback is the stored name in words, the value Yes/No.
+    expect(within(dialog).getByText("Confirmed")).toBeTruthy();
+    expect(within(dialog).getByText("Yes")).toBeTruthy();
+    for (const hidden of [/School id/i, /Created at/i, /Erpnext doctype/i, "Payment Entry"]) {
+      expect(within(dialog).queryByText(hidden)).toBeNull();
+    }
+
+    const technical = within(dialog)
+      .getByText("Technical details", { selector: "summary" })
+      .closest("details")!;
+    expect(technical.open).toBe(false);
+    expect(within(technical).getByText("Payment reference")).toBeTruthy();
+    expect(within(technical).getByText("ACC-PAY-2026-00012")).toBeTruthy();
+    expect(within(technical).getByText("Student ID")).toBeTruthy();
+  });
+
+  test("shows what changed in Arabic", async () => {
+    localeStore.setLocale("ar");
+    await act(() => i18next.changeLanguage("ar"));
+    items = [
+      entry({
+        action: "update",
+        target_table: "payroll_runs",
+        old_values: { status: "draft" },
+        new_values: { status: "approved", period: "2026-11", employee_count: 12 },
+      }),
+    ];
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "عرض التغييرات" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("الحالة")).toBeTruthy();
+    expect(within(dialog).getByText("الشهر")).toBeTruthy();
+    expect(within(dialog).getByText("عدد الموظفين المدفوع لهم")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        new Intl.DateTimeFormat("ar", { year: "numeric", month: "long" }).format(
+          new Date(2026, 10, 1),
+        ),
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a change made only of references says so", async () => {
+    items = [
+      entry({
+        action: "update",
+        target_table: "expense_cache",
+        old_values: { attachment_storage_key: "a", erpnext_name: "ACC-PINV-1" },
+        new_values: { attachment_storage_key: "b", erpnext_name: "ACC-PINV-2" },
+      }),
+    ];
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View changes" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Only reference numbers changed/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Attachment storage key/i)).toBeNull();
   });
 
   test("says so when there is no finance activity in the period", async () => {

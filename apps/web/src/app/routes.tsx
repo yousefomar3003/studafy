@@ -704,9 +704,10 @@ const PayrollSettingsPage = lazyWithCatalogs(
   () => import("../features/finance/payroll/PayrollSettingsPage"),
 );
 // Finance activity: the school audit log narrowed to finance. It reuses the audit log's actor picker,
-// change viewer and export, whose strings are the school admin's.
+// change viewer and export, whose strings are the school admin's, and names payroll statuses in
+// payroll's own words.
 const FinanceActivityPage = lazyWithCatalogs(
-  [...FINANCE_CATALOGS, "adminSchool"],
+  [...FINANCE_CATALOGS, "adminSchool", "payroll"],
   () => import("../features/finance/activity/FinanceActivityPage"),
 );
 // A member of staff's own payslips, under /account.

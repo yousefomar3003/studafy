@@ -94,6 +94,17 @@ export const auditLogPageResponseSchema = z
     items: z.array(auditLogEntrySchema),
     next_cursor: z.string().nullable(),
     has_more: z.boolean(),
+    school_currency: z
+      .object({
+        code: z.string().openapi({ description: "ISO 4217 code.", example: "JOD" }),
+        minor_unit: z.number().int().openapi({ description: "Decimal places.", example: 3 }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The school's own currency, for reading the `*_minor` amounts in `old_values` and " +
+          "`new_values` that do not name their currency.",
+      }),
   })
   .openapi("AuditLogPage");
 

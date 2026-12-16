@@ -146,6 +146,21 @@ describeDb("finance activity log filter", () => {
     expect(body.filter).toMatchObject({ scope: "finance", area: "payments" });
   });
 
+  test("the page names the school's currency, for amounts that do not name theirs", async () => {
+    const [expected] = await database!.sql<{ code: string; minor_unit: number }[]>`
+      SELECT c.code, c.minor_unit
+      FROM app.schools AS s JOIN app.currencies AS c ON c.id = s.default_currency_id
+      WHERE s.id = ${tenant.schoolId}::uuid
+    `;
+    const response = await getAs(ROLES.FINANCE, "&scope=finance");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { school_currency: unknown };
+    expect(body.school_currency).toEqual({
+      code: expected!.code,
+      minor_unit: expected!.minor_unit,
+    });
+  });
+
   test("an unknown area is a 400", async () => {
     expect((await getAs(ROLES.FINANCE, "&area=grades")).status).toBe(400);
   });
