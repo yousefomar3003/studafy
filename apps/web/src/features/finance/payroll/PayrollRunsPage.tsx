@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader } from "../shared";
 
 import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
 import { useCreatePayrollRun } from "./mutations";
@@ -65,16 +66,14 @@ export default function PayrollRunsPage() {
 
   return (
     <div className="payroll">
-      <div className="payroll__header">
-        <div>
-          <h1>{t("payroll.runs.title")}</h1>
-          <p>{t("payroll.runs.intro")}</p>
-        </div>
-        <nav className="payroll__nav" aria-label={t("payroll.nav.label")}>
-          <Link to="/portal/finance/payroll/staff">{t("payroll.nav.staff")}</Link>
-          <Link to="/portal/finance/payroll/settings">{t("payroll.nav.settings")}</Link>
-        </nav>
-      </div>
+      <FinancePageHeader
+        title={t("payroll.runs.title")}
+        description={t("payroll.runs.intro")}
+        links={[
+          { label: t("payroll.nav.staff"), to: "/portal/finance/payroll/staff" },
+          { label: t("payroll.nav.settings"), to: "/portal/finance/payroll/settings" },
+        ]}
+      />
 
       {notConfigured ? (
         <NextStep
@@ -119,7 +118,7 @@ export default function PayrollRunsPage() {
         </Card.Body>
       </Card>
 
-      <div className="payroll__table-wrap">
+      <div className="finance-table">
         <Table caption={t("payroll.runs.listTitle")}>
           <Table.Header>
             <Table.Row>

@@ -95,6 +95,22 @@ export function formatMoney(
   return wrap(currency ? `${figure} ${currency}` : figure, locale);
 }
 
+/**
+ * An amount with its direction shown: "+123.450 JOD" in, "−35.750 JOD" out (a bank statement line,
+ * a petty cash movement). The sign sits inside the left-to-right isolate, so in Arabic it stays
+ * attached to the number instead of jumping to the other end of the amount.
+ */
+export function formatSignedMoney(
+  amount: number | string,
+  sign: "+" | "−",
+  currency: string,
+  locale: Locale,
+  digits?: number,
+): string {
+  const figure = formatAmountNumber(amount, currency, locale, digits);
+  return wrap(`${sign}${figure}${currency ? ` ${currency}` : ""}`, locale);
+}
+
 /** Integer minor units ("fils") at the currency's exponent, without float arithmetic. */
 export function formatMinorMoney(
   minor: number,
@@ -115,6 +131,8 @@ export interface MoneyFormatters {
   minorMoney: (minor: number, unit: number, currency: string) => string;
   /** The grouped figure alone ("1,800.750"), where the currency is already named nearby. */
   amount: (amount: number | string, currency: string, digits?: number) => string;
+  /** An amount with its direction: "+123.450 JOD" or "−35.750 JOD". */
+  signedMoney: (amount: number | string, sign: "+" | "−", currency: string) => string;
 }
 
 /** The finance money formatters bound to the reader's language. */
@@ -124,5 +142,6 @@ export function useMoney(): MoneyFormatters {
     money: (amount, currency, digits) => formatMoney(amount, currency, locale, digits),
     minorMoney: (minor, unit, currency) => formatMinorMoney(minor, unit, currency, locale),
     amount: (amount, currency, digits) => formatAmountNumber(amount, currency, locale, digits),
+    signedMoney: (amount, sign, currency) => formatSignedMoney(amount, sign, currency, locale),
   };
 }

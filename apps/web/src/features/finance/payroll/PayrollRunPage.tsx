@@ -2,11 +2,11 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Input, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { useLocale, useTranslation } from "../../../lib/i18n";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { todayIsoDate } from "../queries";
+import { ExportExcelButton, FinancePageHeader, FinanceToolbar } from "../shared";
 
 import { bankTransferTable, payrollReference, registerTable, socialSecurityTable } from "./exports";
 import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
@@ -97,51 +97,57 @@ export default function PayrollRunPage() {
 
   return (
     <div className="payroll">
-      <p>
-        <Link to="/portal/finance/payroll">{t("payroll.run.back")}</Link>
-      </p>
-      <div className="payroll__header">
-        <div>
-          <h1>{t("payroll.run.title", { month })}</h1>
+      <FinancePageHeader
+        title={t("payroll.run.title", { month })}
+        badge={
           <span className="payroll-status" data-tone={RUN_STATUS_TONE[run.status]}>
             {t(`payroll.status.${run.status}`)}
           </span>
-        </div>
-        <div className="payroll__actions">
-          {run.status === "draft" ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                loading={action.isPending && action.variables === "recalculate"}
-                onClick={() => runAction("recalculate")}
-              >
-                {t("payroll.run.recalculate")}
-              </Button>
-              <Button type="button" variant="tertiary" onClick={() => setConfirm("cancel")}>
-                {t("payroll.run.cancel")}
-              </Button>
-              <Button type="button" disabled={!hasLines} onClick={() => setConfirm("approve")}>
-                {t("payroll.run.approve")}
-              </Button>
-            </>
-          ) : null}
-          {run.status === "approved" ? (
-            <>
-              <Button type="button" variant="tertiary" onClick={() => setConfirm("unapprove")}>
-                {t("payroll.run.unapprove")}
-              </Button>
-              <Button type="button" onClick={() => setPaying(true)}>
-                {t("payroll.run.markPaid")}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </div>
-
-      {run.status === "draft" ? (
-        <p className="payroll__note">{t("payroll.run.draftHint")}</p>
-      ) : null}
+        }
+        description={run.status === "draft" ? t("payroll.run.draftHint") : undefined}
+        backTo="/portal/finance/payroll"
+        secondaryActions={
+          run.status === "draft"
+            ? [
+                {
+                  label: t("payroll.run.recalculate"),
+                  loading: action.isPending && action.variables === "recalculate",
+                  onClick: () => runAction("recalculate"),
+                },
+              ]
+            : []
+        }
+        moreActions={
+          run.status === "draft"
+            ? [
+                {
+                  label: t("payroll.run.cancel"),
+                  danger: true,
+                  onClick: () => setConfirm("cancel"),
+                },
+              ]
+            : run.status === "approved"
+              ? [
+                  {
+                    label: t("payroll.run.unapprove"),
+                    danger: true,
+                    onClick: () => setConfirm("unapprove"),
+                  },
+                ]
+              : []
+        }
+        primaryAction={
+          run.status === "draft"
+            ? {
+                label: t("payroll.run.approve"),
+                disabled: !hasLines,
+                onClick: () => setConfirm("approve"),
+              }
+            : run.status === "approved"
+              ? { label: t("payroll.run.markPaid"), onClick: () => setPaying(true) }
+              : undefined
+        }
+      />
 
       <Card as="section" aria-label={t("payroll.run.summary")}>
         <Card.Body>
@@ -204,91 +210,97 @@ export default function PayrollRunPage() {
         </Card.Body>
       </Card>
 
-      {run.status !== "cancelled" && hasLines ? (
-        <section className="payroll__actions" aria-label={t("payroll.run.downloads")}>
-          <PdfButton
-            label={t("payroll.run.allPayslips")}
-            fetchPdf={(locale) => fetchRunPayslipsPdf(run.id, locale)}
+      <div>
+        {/* The month's files, then printing every payslip: the list's actions, in the kit's order. */}
+        {run.status !== "cancelled" && hasLines ? (
+          <FinanceToolbar
+            actions={
+              <>
+                <ExportExcelButton
+                  filenameBase={`${excelBase}-register`}
+                  undated
+                  sheetName={t("payroll.excel.registerSheet")}
+                  label={t("payroll.run.registerExcel")}
+                  build={() => registerTable(run, t)}
+                />
+                <ExportExcelButton
+                  filenameBase={`${excelBase}-bank-transfer`}
+                  undated
+                  sheetName={t("payroll.excel.bankSheet")}
+                  label={t("payroll.run.bankExcel")}
+                  build={() => bankTransferTable(run, t)}
+                />
+                <ExportExcelButton
+                  filenameBase={`${excelBase}-social-security`}
+                  undated
+                  sheetName={t("payroll.excel.socialSecuritySheet")}
+                  label={t("payroll.run.socialSecurityExcel")}
+                  build={() => socialSecurityTable(run, t, locale)}
+                />
+                <PdfButton
+                  label={t("payroll.run.allPayslips")}
+                  fetchPdf={(locale) => fetchRunPayslipsPdf(run.id, locale)}
+                />
+              </>
+            }
           />
-          <ExcelExportButton
-            filenameBase={`${excelBase}-register`}
-            undated
-            sheetName={t("payroll.excel.registerSheet")}
-            label={t("payroll.run.registerExcel")}
-            build={() => registerTable(run, t)}
-          />
-          <ExcelExportButton
-            filenameBase={`${excelBase}-bank-transfer`}
-            undated
-            sheetName={t("payroll.excel.bankSheet")}
-            label={t("payroll.run.bankExcel")}
-            build={() => bankTransferTable(run, t)}
-          />
-          <ExcelExportButton
-            filenameBase={`${excelBase}-social-security`}
-            undated
-            sheetName={t("payroll.excel.socialSecuritySheet")}
-            label={t("payroll.run.socialSecurityExcel")}
-            build={() => socialSecurityTable(run, t, locale)}
-          />
-        </section>
-      ) : null}
-
-      <div className="payroll__table-wrap">
-        <Table caption={t("payroll.run.linesTitle")}>
-          <Table.Header>
-            <Table.Row>
-              <Table.HeaderCell>{t("payroll.columns.name")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.daysPaid")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.gross")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.deductions")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.net")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.employer")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.actions")}</Table.HeaderCell>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body columnCount={7} empty={t("payroll.run.noLines")}>
-            {run.lines.map((line) => (
-              <Table.Row key={line.id}>
-                <Table.Cell>
-                  {line.staff_name}
-                  <span className="payroll__note"> · {line.employee_number}</span>
-                </Table.Cell>
-                <Table.Cell>
-                  {t("payroll.line.daysOf", { days: line.days_paid, of: line.days_in_period })}
-                </Table.Cell>
-                <Table.Cell>
-                  <span className="payroll__amount">{format(line.gross_minor)}</span>
-                </Table.Cell>
-                <Table.Cell>
-                  <span className="payroll__amount">{format(line.deductions_minor)}</span>
-                </Table.Cell>
-                <Table.Cell>
-                  <span className="payroll__amount">{format(line.net_minor)}</span>
-                </Table.Cell>
-                <Table.Cell>
-                  <span className="payroll__amount">{format(line.employer_minor)}</span>
-                </Table.Cell>
-                <Table.Cell>
-                  <div className="payroll__actions">
-                    <Button type="button" variant="tertiary" onClick={() => setLineId(line.id)}>
-                      {run.status === "draft"
-                        ? t("payroll.run.editLine")
-                        : t("payroll.run.viewLine")}
-                    </Button>
-                    {run.status !== "cancelled" ? (
-                      <PdfButton
-                        variant="tertiary"
-                        label={t("payroll.run.payslip")}
-                        fetchPdf={(locale) => fetchRunPayslipsPdf(run.id, locale, line.id)}
-                      />
-                    ) : null}
-                  </div>
-                </Table.Cell>
+        ) : null}
+        <div className="finance-table">
+          <Table caption={t("payroll.run.linesTitle")}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t("payroll.columns.name")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.daysPaid")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.gross")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.deductions")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.net")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.employer")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.actions")}</Table.HeaderCell>
               </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+            </Table.Header>
+            <Table.Body columnCount={7} empty={t("payroll.run.noLines")}>
+              {run.lines.map((line) => (
+                <Table.Row key={line.id}>
+                  <Table.Cell>
+                    {line.staff_name}
+                    <span className="payroll__note"> · {line.employee_number}</span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    {t("payroll.line.daysOf", { days: line.days_paid, of: line.days_in_period })}
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span className="payroll__amount">{format(line.gross_minor)}</span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span className="payroll__amount">{format(line.deductions_minor)}</span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span className="payroll__amount">{format(line.net_minor)}</span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span className="payroll__amount">{format(line.employer_minor)}</span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <div className="payroll__actions">
+                      <Button type="button" variant="tertiary" onClick={() => setLineId(line.id)}>
+                        {run.status === "draft"
+                          ? t("payroll.run.editLine")
+                          : t("payroll.run.viewLine")}
+                      </Button>
+                      {run.status !== "cancelled" ? (
+                        <PdfButton
+                          variant="tertiary"
+                          label={t("payroll.run.payslip")}
+                          fetchPdf={(locale) => fetchRunPayslipsPdf(run.id, locale, line.id)}
+                        />
+                      ) : null}
+                    </div>
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table>
+        </div>
       </div>
 
       <JournalPreview run={run} format={format} />
@@ -314,7 +326,14 @@ export default function PayrollRunPage() {
             <Button type="button" variant="secondary" onClick={() => setConfirm(null)}>
               {t("payroll.common.back")}
             </Button>
-            <Button type="button" loading={action.isPending} onClick={() => runAction(confirm)}>
+            <Button
+              type="button"
+              // Cancelling or unapproving the month undoes work: the danger style, like the button
+              // that opened this dialog.
+              variant={confirm === "approve" ? "primary" : "danger"}
+              loading={action.isPending}
+              onClick={() => runAction(confirm)}
+            >
               {t(`payroll.run.confirm.${confirm}.action`)}
             </Button>
           </Modal.Footer>
@@ -347,7 +366,7 @@ function JournalPreview({
             : t("payroll.run.journalPreview")}
         </p>
       </div>
-      <div className="payroll__table-wrap">
+      <div className="finance-table">
         <Table caption={t("payroll.run.journalTitle")}>
           <Table.Header>
             <Table.Row>

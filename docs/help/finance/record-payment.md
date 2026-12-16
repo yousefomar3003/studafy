@@ -42,12 +42,12 @@ confirmed there.
 
 ## Open the payment form
 
-Open `Finance`, click `Payments →`, then `Record payment`.
+Open `Finance`, click `Payments →`, then `Record a payment`.
 
 ## Fill in the payment
 
 1. Under **Invoice**, search by student name or invoice number and pick the
-   invoice. Only submitted invoices with an outstanding balance are listed.
+   invoice. Only issued invoices with an outstanding balance are listed.
 2. Enter the **Amount**. The form tells you whether it is a full payment or a
    partial payment, and what will remain outstanding. If the amount is more
    than the outstanding balance, lower it: ERPNext rejects overpayments.
@@ -56,7 +56,7 @@ Open `Finance`, click `Payments →`, then `Record payment`.
    requires it for bank transfer and card payments.
 5. Optionally set the **Reference date**, the **Posting date** (defaults to
    today) and **Remarks**.
-6. Click `Record payment`.
+6. Click `Record a payment`.
 
 ## Get the receipt
 
@@ -71,6 +71,6 @@ see all payments.
 
 ## Avoid recording it twice
 
-Clicking `Record payment` twice records the payment only once. If Studafy says
+Clicking `Record a payment` twice records the payment only once. If Studafy says
 the submission may have already been recorded, check the payment history
 before you try again.

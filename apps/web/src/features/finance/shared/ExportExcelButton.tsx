@@ -22,6 +22,11 @@ export interface ExportExcelButtonProps {
   build: () => Promise<ExcelTable> | ExcelTable;
   disabled?: boolean;
   /**
+   * Formats every column as text, so a code such as an admission number "00123" keeps its leading
+   * zeros when the file is filled in and read back (an import template).
+   */
+  textColumns?: boolean;
+  /**
    * Only when one page offers several different files (payroll's register, bank file and social
    * security report): name the file. Everywhere else the button says "Export to Excel".
    */
@@ -42,6 +47,7 @@ export function ExportExcelButton({
   build,
   disabled,
   label,
+  textColumns,
 }: ExportExcelButtonProps) {
   const { t, i18n } = useTranslation();
   const { show } = useToast();
@@ -55,7 +61,12 @@ export function ExportExcelButton({
     try {
       const table = await build();
       downloadXlsx(
-        buildXlsx({ name: sheetName, rows: table.rows, rightToLeft: i18n.dir() === "rtl" }),
+        buildXlsx({
+          name: sheetName,
+          rows: table.rows,
+          rightToLeft: i18n.dir() === "rtl",
+          textColumns,
+        }),
         undated ? `${filenameBase}.xlsx` : excelFilename(filenameBase),
       );
       if (table.truncated) {

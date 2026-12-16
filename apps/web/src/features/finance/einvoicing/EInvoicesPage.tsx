@@ -1,13 +1,13 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Select, useToast } from "@studafy/ui";
+import { Button, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
 
 import { einvoiceStatusTone } from "./InvoiceEInvoiceStatus";
 import {
@@ -195,7 +195,7 @@ export default function EInvoicesPage() {
         />
       </FinanceToolbar>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.einvoicing.documents.title")}
         hideCaption
         columns={columns}

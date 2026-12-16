@@ -1,13 +1,5 @@
 /** The budgets page and its editor. */
 
-.fin-budgets__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-block-end: var(--space-16);
-}
-
 .fin-budgets__form {
   display: flex;
   flex-direction: column;

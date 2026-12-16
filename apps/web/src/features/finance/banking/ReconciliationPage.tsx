@@ -2,11 +2,12 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { todayIsoDate } from "../queries";
+import { FinancePageHeader, FinanceToolbar, useMoney } from "../shared";
 
 import { isZero, sumAmounts } from "./amounts";
 import { matchCandidates } from "./candidates";
@@ -36,6 +37,7 @@ import type {
   Reconciliation,
   StatementLine,
 } from "./queries";
+import type { MoneyFormatters } from "../shared";
 import type { SelectOption } from "@studafy/ui";
 
 const REASON_KEYS = {
@@ -51,10 +53,15 @@ const DOCTYPE_KEYS: Record<string, string> = {
   "Bank Transaction": "financeBanking.reconcile.doctype.statementLine",
 };
 
-function lineAmount(line: { deposit: string; withdrawal: string }, currency: string): string {
+/** A line's amount with its direction: "+123.450 JOD" in, "−35.750 JOD" out. */
+function lineAmount(
+  line: { deposit: string; withdrawal: string },
+  currency: string,
+  money: MoneyFormatters,
+): string {
   return isZero(line.withdrawal)
-    ? `+${line.deposit} ${currency}`
-    : `−${line.withdrawal} ${currency}`;
+    ? money.signedMoney(line.deposit, "+", currency)
+    : money.signedMoney(line.withdrawal, "−", currency);
 }
 
 /**
@@ -69,22 +76,33 @@ function lineAmount(line: { deposit: string; withdrawal: string }, currency: str
 export default function ReconciliationPage() {
   const { bankAccountId = "" } = useParams();
   const { t } = useTranslation();
+  const canManage = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const accounts = useQuery({ queryKey: BANK_ACCOUNTS_QUERY_KEY, queryFn: fetchBankAccounts });
   const account = accounts.data?.find((row) => row.id === bankAccountId);
 
   return (
     <div className="banking-page">
-      <p className="banking-back">
-        <Link to="/portal/finance/banking">{t("financeBanking.common.backToAccounts")}</Link>
-      </p>
-      <h1>
-        {account
-          ? t("financeBanking.reconcile.titleFor", {
-              bank: account.bank_name,
-              account: account.account_name,
-            })
-          : t("financeBanking.reconcile.title")}
-      </h1>
+      <FinancePageHeader
+        title={
+          account
+            ? t("financeBanking.reconcile.titleFor", {
+                bank: account.bank_name,
+                account: account.account_name,
+              })
+            : t("financeBanking.reconcile.title")
+        }
+        backTo="/portal/finance/banking"
+        links={
+          account && canManage
+            ? [
+                {
+                  label: t("financeBanking.accounts.importStatement"),
+                  to: `/portal/finance/banking/${account.id}/import`,
+                },
+              ]
+            : []
+        }
+      />
       {accounts.isPending ? (
         <p>{t("financeBanking.common.loading")}</p>
       ) : !account ? (
@@ -117,7 +135,7 @@ function ReconciliationView({ account }: { account: BankAccount }) {
 
   return (
     <>
-      <div className="banking-toolbar">
+      <FinanceToolbar>
         <Input
           label={t("financeBanking.common.fromDate")}
           type="date"
@@ -132,12 +150,7 @@ function ReconciliationView({ account }: { account: BankAccount }) {
           value={toDate}
           onChange={(event) => setToDate(event.target.value || todayIsoDate())}
         />
-        {canManage ? (
-          <Link to={`/portal/finance/banking/${account.id}/import`}>
-            {t("financeBanking.accounts.importStatement")}
-          </Link>
-        ) : null}
-      </div>
+      </FinanceToolbar>
 
       {reconciliation.isPending ? (
         <p>{t("financeBanking.common.loading")}</p>
@@ -182,8 +195,9 @@ function ReconciliationView({ account }: { account: BankAccount }) {
 
 function SummaryCard({ data }: { data: Reconciliation }) {
   const { t } = useTranslation();
+  const { money: formatMoney } = useMoney();
   const { summary, currency } = data;
-  const money = (value: string | null) => (value === null ? "—" : `${value} ${currency}`);
+  const money = (value: string | null) => formatMoney(value, currency);
   const balanced = summary.difference !== null && isZero(summary.difference);
 
   return (
@@ -281,6 +295,7 @@ function VoucherList({
 
 function SuggestionsCard({ data, canManage }: { data: Reconciliation; canManage: boolean }) {
   const { t } = useTranslation();
+  const money = useMoney();
   const lines = useMemo(
     () => new Map(data.statement_lines.map((line) => [line.bank_transaction, line])),
     [data.statement_lines],
@@ -368,7 +383,7 @@ function SuggestionsCard({ data, canManage }: { data: Reconciliation; canManage:
                           </span>
                         </td>
                         <td className="banking-num">
-                          {line ? lineAmount(line, data.currency) : ""}
+                          {line ? lineAmount(line, data.currency, money) : ""}
                         </td>
                         <td>
                           <VoucherList vouchers={suggestion.vouchers} />
@@ -414,6 +429,7 @@ interface StatementLinesCardProps {
 
 function StatementLinesCard({ data, canManage, onMatch, onQuickEntry }: StatementLinesCardProps) {
   const { t } = useTranslation();
+  const money = useMoney();
   const suggested = new Set(data.suggestions.map((row) => row.bank_transaction));
 
   return (
@@ -445,7 +461,7 @@ function StatementLinesCard({ data, canManage, onMatch, onQuickEntry }: Statemen
               <tbody>
                 {data.statement_lines.map((line) => (
                   <tr key={line.bank_transaction}>
-                    <td>{line.date}</td>
+                    <td className="banking-nowrap">{line.date}</td>
                     <td>
                       {line.description}
                       {suggested.has(line.bank_transaction) ? (
@@ -457,8 +473,8 @@ function StatementLinesCard({ data, canManage, onMatch, onQuickEntry }: Statemen
                     <td>
                       <bdi>{line.reference ?? ""}</bdi>
                     </td>
-                    <td className="banking-num">{lineAmount(line, data.currency)}</td>
-                    <td className="banking-num">{line.unallocated}</td>
+                    <td className="banking-num">{lineAmount(line, data.currency, money)}</td>
+                    <td className="banking-num">{money.amount(line.unallocated, data.currency)}</td>
                     {canManage ? (
                       <td>
                         <span className="banking-row-actions">
@@ -488,6 +504,7 @@ function StatementLinesCard({ data, canManage, onMatch, onQuickEntry }: Statemen
 
 function BookEntriesCard({ data }: { data: Reconciliation }) {
   const { t } = useTranslation();
+  const money = useMoney();
   return (
     <Card as="section" aria-label={t("financeBanking.reconcile.bookLabel")}>
       <Card.Body>
@@ -514,7 +531,7 @@ function BookEntriesCard({ data }: { data: Reconciliation }) {
               <tbody>
                 {data.book_entries.map((entry) => (
                   <tr key={`${entry.doctype}:${entry.name}`}>
-                    <td>{entry.posting_date}</td>
+                    <td className="banking-nowrap">{entry.posting_date}</td>
                     <td>
                       <VoucherList
                         vouchers={[{ payment_doctype: entry.doctype, payment_name: entry.name }]}
@@ -524,7 +541,7 @@ function BookEntriesCard({ data }: { data: Reconciliation }) {
                     <td>
                       <bdi>{entry.reference_no ?? ""}</bdi>
                     </td>
-                    <td className="banking-num">{lineAmount(entry, data.currency)}</td>
+                    <td className="banking-num">{lineAmount(entry, data.currency, money)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -546,6 +563,7 @@ function MatchedLinesCard({
   onUndo: (line: MatchedLine) => void;
 }) {
   const { t } = useTranslation();
+  const money = useMoney();
   return (
     <Card as="section" aria-label={t("financeBanking.reconcile.matchedLabel")}>
       <Card.Body>
@@ -574,20 +592,20 @@ function MatchedLinesCard({
                 <tbody>
                   {data.matched_lines.map((line) => (
                     <tr key={line.bank_transaction}>
-                      <td>{line.date}</td>
+                      <td className="banking-nowrap">{line.date}</td>
                       <td>
                         <span className="banking-stack">
                           <span>{line.description}</span>
                           {line.reference ? <bdi>{line.reference}</bdi> : null}
                         </span>
                       </td>
-                      <td className="banking-num">{lineAmount(line, data.currency)}</td>
+                      <td className="banking-num">{lineAmount(line, data.currency, money)}</td>
                       <td>
                         <VoucherList vouchers={line.vouchers} />
                       </td>
                       {canManage ? (
                         <td>
-                          <Button type="button" variant="tertiary" onClick={() => onUndo(line)}>
+                          <Button type="button" variant="danger" onClick={() => onUndo(line)}>
                             {t("financeBanking.reconcile.undo")}
                           </Button>
                         </td>
@@ -617,6 +635,7 @@ function UndoMatchModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const money = useMoney();
   const { show } = useToast();
   const queryClient = useQueryClient();
   const undo = useMutation({
@@ -641,7 +660,7 @@ function UndoMatchModal({
           {t("financeBanking.reconcile.undoBody", {
             date: line.date,
             description: line.description,
-            amount: lineAmount(line, currency),
+            amount: lineAmount(line, currency, money),
           })}
         </p>
         <VoucherList vouchers={line.vouchers} />
@@ -650,7 +669,12 @@ function UndoMatchModal({
         <Button type="button" variant="tertiary" onClick={onClose}>
           {t("financeBanking.common.cancel")}
         </Button>
-        <Button type="button" loading={undo.isPending} onClick={() => undo.mutate()}>
+        <Button
+          type="button"
+          variant="danger"
+          loading={undo.isPending}
+          onClick={() => undo.mutate()}
+        >
           {t("financeBanking.reconcile.undoConfirm")}
         </Button>
       </Modal.Footer>
@@ -668,6 +692,7 @@ function ManualMatchModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const money = useMoney();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const match = useMatchMutation(data.bank_account_id, onClose);
   const candidates = matchCandidates(data, line, (entry) =>
@@ -696,7 +721,7 @@ function ManualMatchModal({
       description={t("financeBanking.reconcile.matchDescription", {
         date: line.date,
         description: line.description,
-        amount: lineAmount(line, data.currency),
+        amount: lineAmount(line, data.currency, money),
       })}
     >
       <Modal.Body>
@@ -717,7 +742,7 @@ function ManualMatchModal({
                       "financeBanking.reconcile.doctype.other",
                   ),
                   label: candidate.label,
-                  amount: `${candidate.amount} ${data.currency}`,
+                  amount: money.money(candidate.amount, data.currency),
                 })}
                 checked={selected.has(candidate.key)}
                 onChange={(event) => toggle(candidate.key, event.target.checked)}
@@ -727,8 +752,8 @@ function ManualMatchModal({
         )}
         <p className="banking-hint" role="status">
           {t("financeBanking.reconcile.selectedTotal", {
-            total: `${total} ${data.currency}`,
-            unallocated: `${line.unallocated} ${data.currency}`,
+            total: money.money(total, data.currency),
+            unallocated: money.money(line.unallocated, data.currency),
           })}
         </p>
         {differs ? (
@@ -773,6 +798,7 @@ function QuickEntryModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const money = useMoney();
   const { show } = useToast();
   const queryClient = useQueryClient();
   const moneyIn = isZero(line.withdrawal);
@@ -840,7 +866,7 @@ function QuickEntryModal({
       description={t("financeBanking.reconcile.quickEntryDescription", {
         date: line.date,
         description: line.description,
-        amount: lineAmount(line, currency),
+        amount: lineAmount(line, currency, money),
       })}
     >
       <Modal.Body>

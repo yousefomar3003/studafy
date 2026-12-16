@@ -1,10 +1,10 @@
-import { DataGrid, useCursorPagination } from "@studafy/ui";
+import { useCursorPagination } from "@studafy/ui";
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
-import { FinancePageHeader, FinancePager } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, FinancePager } from "../shared";
 
 import { invoiceBatchStatusLabel, invoiceBatchStatusTone } from "./labels";
 import { fetchInvoiceBatchesPage } from "./queries";
@@ -83,7 +83,7 @@ export default function InvoiceBatchHistoryPage() {
         }}
       />
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.invoices.history.caption")}
         columns={columns}
         rows={items}

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader, FinanceToolbar } from "../shared";
 
 import { useMoney } from "./labels";
 import { useCreateStaffProfile } from "./mutations";
@@ -49,20 +50,20 @@ export default function PayrollStaffPage() {
 
   return (
     <div className="payroll">
-      <p>
-        <Link to="/portal/finance/payroll">{t("payroll.nav.runs")}</Link>
-      </p>
-      <div className="payroll__header">
-        <div>
-          <h1>{t("payroll.staff.title")}</h1>
-          <p>{t("payroll.staff.intro")}</p>
-        </div>
-        {!adding && settings.data ? (
-          <Button type="button" onClick={() => setAdding(true)}>
-            {t("payroll.staff.add")}
-          </Button>
-        ) : null}
-      </div>
+      <FinancePageHeader
+        title={t("payroll.staff.title")}
+        description={t("payroll.staff.intro")}
+        backTo="/portal/finance/payroll"
+        links={[
+          { label: t("payroll.nav.runs"), to: "/portal/finance/payroll" },
+          { label: t("payroll.nav.settings"), to: "/portal/finance/payroll/settings" },
+        ]}
+        primaryAction={
+          !adding && settings.data
+            ? { label: t("payroll.staff.add"), onClick: () => setAdding(true) }
+            : undefined
+        }
+      />
 
       {adding && settings.data ? (
         <AddStaffForm settings={settings.data} onDone={() => setAdding(false)} />
@@ -81,55 +82,59 @@ export default function PayrollStaffPage() {
         </NextStep>
       ) : null}
 
-      <Checkbox
-        label={t("payroll.staff.includeInactive")}
-        checked={includeInactive}
-        onChange={(event) => setIncludeInactive(event.target.checked)}
-      />
+      <div>
+        <FinanceToolbar>
+          <Checkbox
+            label={t("payroll.staff.includeInactive")}
+            checked={includeInactive}
+            onChange={(event) => setIncludeInactive(event.target.checked)}
+          />
+        </FinanceToolbar>
 
-      <div className="payroll__table-wrap">
-        <Table caption={t("payroll.staff.listTitle")}>
-          <Table.Header>
-            <Table.Row>
-              <Table.HeaderCell>{t("payroll.columns.name")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.employeeNumber")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.basic")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.startDate")}</Table.HeaderCell>
-              <Table.HeaderCell>{t("payroll.columns.status")}</Table.HeaderCell>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body
-            columnCount={5}
-            loading={profiles.isPending}
-            empty={profiles.isError ? t("payroll.staff.loadError") : t("payroll.staff.empty")}
-          >
-            {(profiles.data ?? []).map((profile) => (
-              <Table.Row key={profile.id}>
-                <Table.Cell>
-                  <Link to={`/portal/finance/payroll/staff/${profile.id}`}>
-                    {profile.staff_name}
-                  </Link>
-                </Table.Cell>
-                <Table.Cell>{profile.employee_number}</Table.Cell>
-                <Table.Cell>
-                  <span className="payroll__amount">
-                    {profile.current_salary
-                      ? money(
-                          profile.current_salary.basic_minor,
-                          profile.current_salary.currency,
-                          profile.current_salary.currency_minor_unit,
-                        )
-                      : "—"}
-                  </span>
-                </Table.Cell>
-                <Table.Cell>{profile.start_date}</Table.Cell>
-                <Table.Cell>
-                  {profile.is_active ? t("payroll.staff.active") : t("payroll.staff.inactive")}
-                </Table.Cell>
+        <div className="finance-table">
+          <Table caption={t("payroll.staff.listTitle")}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t("payroll.columns.name")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.employeeNumber")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.basic")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.startDate")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.status")}</Table.HeaderCell>
               </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+            </Table.Header>
+            <Table.Body
+              columnCount={5}
+              loading={profiles.isPending}
+              empty={profiles.isError ? t("payroll.staff.loadError") : t("payroll.staff.empty")}
+            >
+              {(profiles.data ?? []).map((profile) => (
+                <Table.Row key={profile.id}>
+                  <Table.Cell>
+                    <Link to={`/portal/finance/payroll/staff/${profile.id}`}>
+                      {profile.staff_name}
+                    </Link>
+                  </Table.Cell>
+                  <Table.Cell>{profile.employee_number}</Table.Cell>
+                  <Table.Cell>
+                    <span className="payroll__amount">
+                      {profile.current_salary
+                        ? money(
+                            profile.current_salary.basic_minor,
+                            profile.current_salary.currency,
+                            profile.current_salary.currency_minor_unit,
+                          )
+                        : "—"}
+                    </span>
+                  </Table.Cell>
+                  <Table.Cell>{profile.start_date}</Table.Cell>
+                  <Table.Cell>
+                    {profile.is_active ? t("payroll.staff.active") : t("payroll.staff.inactive")}
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table>
+        </div>
       </div>
     </div>
   );

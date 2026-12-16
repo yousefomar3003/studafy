@@ -2,16 +2,16 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { amountMinor, minorToNumber, typedMinor } from "../banking/amounts";
 import { apiErrorMessage } from "../banking/errors";
 import { BANK_ACCOUNTS_QUERY_KEY, fetchBankAccounts } from "../banking/queries";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { fromMinor } from "../families/allocation";
 import { todayIsoDate } from "../queries";
+import { ExportExcelButton, FinancePageHeader, FinanceToolbar, useMoney } from "../shared";
 
 import {
   boxQueryKey,
@@ -48,13 +48,16 @@ export default function PettyCashBoxPage() {
 
   return (
     <div className="banking-page">
-      <p className="banking-back">
-        <Link to="/portal/finance/petty-cash">{t("financeBanking.pettyCash.back")}</Link>
-      </p>
       {box.isPending ? (
         <p>{t("financeBanking.common.loading")}</p>
       ) : !box.data ? (
-        <p role="alert">{t("financeBanking.pettyCash.notFound")}</p>
+        <>
+          <FinancePageHeader
+            title={t("financeBanking.pettyCash.title")}
+            backTo="/portal/finance/petty-cash"
+          />
+          <p role="alert">{t("financeBanking.pettyCash.notFound")}</p>
+        </>
       ) : (
         <BoxView box={box.data} />
       )}
@@ -68,38 +71,40 @@ function BoxView({ box }: { box: PettyCashBox }) {
   const { t } = useTranslation();
   const canManage = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const money = (value: string | null) => (value === null ? "—" : `${value} ${box.currency}`);
+  const { money: formatMoney } = useMoney();
+  const money = (value: string | null) => formatMoney(value, box.currency);
+  const open = canManage && box.is_active;
 
   return (
     <>
-      <div className="banking-header">
-        <div>
-          <h1>{box.name}</h1>
-          <p className="banking-hint">
-            <bdi>{box.gl_account}</bdi>
-          </p>
-        </div>
-        {canManage && box.is_active ? (
-          <div className="banking-header__actions">
-            <Button onClick={() => setDialog("topUp")}>{t("financeBanking.box.topUp")}</Button>
-            <Link
-              to={`/portal/finance/expenses/new?paid_from=${encodeURIComponent(box.gl_account)}`}
-            >
-              {t("financeBanking.box.recordExpense")}
-            </Link>
-            <Button variant="secondary" onClick={() => setDialog("count")}>
-              {t("financeBanking.box.count")}
-            </Button>
-            <Button variant="tertiary" onClick={() => setDialog("edit")}>
-              {t("financeBanking.box.edit")}
-            </Button>
-          </div>
-        ) : canManage ? (
-          <Button variant="tertiary" onClick={() => setDialog("edit")}>
-            {t("financeBanking.box.edit")}
-          </Button>
-        ) : null}
-      </div>
+      {/* The box's ledger ("Petty Cash - <name> - ABC") is not shown: it only repeats the name. */}
+      <FinancePageHeader
+        title={box.name}
+        backTo="/portal/finance/petty-cash"
+        links={
+          open
+            ? [
+                {
+                  label: t("financeBanking.box.recordExpense"),
+                  to: `/portal/finance/expenses/new?paid_from=${encodeURIComponent(box.gl_account)}`,
+                },
+              ]
+            : []
+        }
+        secondaryActions={[
+          ...(open
+            ? [{ label: t("financeBanking.box.count"), onClick: () => setDialog("count") }]
+            : []),
+          ...(canManage
+            ? [{ label: t("financeBanking.box.edit"), onClick: () => setDialog("edit") }]
+            : []),
+        ]}
+        primaryAction={
+          open
+            ? { label: t("financeBanking.box.topUp"), onClick: () => setDialog("topUp") }
+            : undefined
+        }
+      />
 
       <Card as="section" aria-label={t("financeBanking.box.detailsLabel")}>
         <Card.Body>
@@ -122,8 +127,7 @@ function BoxView({ box }: { box: PettyCashBox }) {
                 {box.last_count
                   ? t("financeBanking.pettyCash.lastCountValue", {
                       date: box.last_count.count_date,
-                      difference: box.last_count.difference,
-                      currency: box.currency,
+                      difference: money(box.last_count.difference),
                     })
                   : t("financeBanking.pettyCash.neverCounted")}
               </dd>
@@ -159,23 +163,26 @@ function StatementCard({ box }: { box: PettyCashBox }) {
     queryFn: () => fetchBoxStatement(box.id, fromDate, toDate),
   });
   const data = statement.data;
-  const money = (value: string) => (Number(value) === 0 ? "" : value);
+  const { amount } = useMoney();
+  const figure = (value: string) => amount(value, box.currency);
+  const money = (value: string) => (Number(value) === 0 ? "" : figure(value));
 
   return (
     <Card as="section" aria-label={t("financeBanking.box.statementLabel")}>
       <Card.Body>
-        <div className="banking-header">
-          <h2>{t("financeBanking.box.statementTitle")}</h2>
-          {data ? (
-            <ExcelExportButton
-              filenameBase={`petty-cash-${data.from_date}-${data.to_date}`}
-              undated
-              sheetName={t("financeBanking.box.statementSheet")}
-              build={() => ({ rows: statementExcelRows(data, t), truncated: false })}
-            />
-          ) : null}
-        </div>
-        <div className="banking-toolbar">
+        <h2>{t("financeBanking.box.statementTitle")}</h2>
+        <FinanceToolbar
+          actions={
+            data ? (
+              <ExportExcelButton
+                filenameBase={`petty-cash-${data.from_date}-${data.to_date}`}
+                undated
+                sheetName={t("financeBanking.box.statementSheet")}
+                build={() => ({ rows: statementExcelRows(data, t), truncated: false })}
+              />
+            ) : null
+          }
+        >
           <Input
             label={t("financeBanking.common.fromDate")}
             type="date"
@@ -189,7 +196,7 @@ function StatementCard({ box }: { box: PettyCashBox }) {
             value={toDate}
             onChange={(event) => setToDate(event.target.value || todayIsoDate())}
           />
-        </div>
+        </FinanceToolbar>
         {statement.isPending ? (
           <p>{t("financeBanking.common.loading")}</p>
         ) : !data ? (
@@ -221,23 +228,23 @@ function StatementCard({ box }: { box: PettyCashBox }) {
               </thead>
               <tbody>
                 <tr>
-                  <td>{data.from_date}</td>
+                  <td className="banking-nowrap">{data.from_date}</td>
                   <td />
                   <td>{t("financeBanking.box.opening")}</td>
                   <td />
                   <td />
-                  <td className="banking-num">{data.opening_balance}</td>
+                  <td className="banking-num">{figure(data.opening_balance)}</td>
                 </tr>
                 {data.rows.map((row, index) => (
                   <tr key={`${row.voucher_no}-${index}`}>
-                    <td>{row.posting_date}</td>
-                    <td>
+                    <td className="banking-nowrap">{row.posting_date}</td>
+                    <td className="banking-nowrap">
                       <bdi>{row.voucher_no}</bdi>
                     </td>
                     <td>{row.description}</td>
                     <td className="banking-num">{money(row.money_in)}</td>
                     <td className="banking-num">{money(row.money_out)}</td>
-                    <td className="banking-num">{row.balance}</td>
+                    <td className="banking-num">{figure(row.balance)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -246,9 +253,9 @@ function StatementCard({ box }: { box: PettyCashBox }) {
                   <th scope="row" colSpan={3}>
                     {t("financeBanking.box.closing", { currency: data.currency })}
                   </th>
-                  <td className="banking-num">{data.total_in}</td>
-                  <td className="banking-num">{data.total_out}</td>
-                  <td className="banking-num">{data.closing_balance}</td>
+                  <td className="banking-num">{figure(data.total_in)}</td>
+                  <td className="banking-num">{figure(data.total_out)}</td>
+                  <td className="banking-num">{figure(data.closing_balance)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -264,6 +271,7 @@ function StatementCard({ box }: { box: PettyCashBox }) {
 
 function CountsCard({ box }: { box: PettyCashBox }) {
   const { t } = useTranslation();
+  const { amount } = useMoney();
   const counts = useQuery({
     queryKey: [...boxQueryKey(box.id), "counts"],
     queryFn: () => fetchCounts(box.id),
@@ -307,9 +315,9 @@ function CountsCard({ box }: { box: PettyCashBox }) {
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td>{row.count_date}</td>
-                    <td className="banking-num">{row.counted}</td>
-                    <td className="banking-num">{row.book}</td>
-                    <td className="banking-num">{row.difference}</td>
+                    <td className="banking-num">{amount(row.counted, box.currency)}</td>
+                    <td className="banking-num">{amount(row.book, box.currency)}</td>
+                    <td className="banking-num">{amount(row.difference, box.currency)}</td>
                     <td>{row.reason ?? ""}</td>
                     <td>
                       <bdi>{row.journal_entry ?? ""}</bdi>
@@ -354,6 +362,7 @@ function useBoxMutation<T>(
 
 function TopUpModal({ box, onClose }: { box: PettyCashBox; onClose: () => void }) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const unit = box.currency_minor_unit;
   const banks = useQuery({ queryKey: BANK_ACCOUNTS_QUERY_KEY, queryFn: fetchBankAccounts });
   const sameCurrency = (banks.data ?? []).filter((bank) => bank.currency === box.currency);
@@ -426,7 +435,7 @@ function TopUpModal({ box, onClose }: { box: PettyCashBox; onClose: () => void }
               helperText={
                 room === null
                   ? undefined
-                  : t("financeBanking.box.room", { room, currency: box.currency })
+                  : t("financeBanking.box.room", { room: money(room, box.currency) })
               }
               error={
                 amountInput.trim() !== "" && amount === null
@@ -471,6 +480,7 @@ function TopUpModal({ box, onClose }: { box: PettyCashBox; onClose: () => void }
 
 function CountModal({ box, onClose }: { box: PettyCashBox; onClose: () => void }) {
   const { t } = useTranslation();
+  const { money, minorMoney } = useMoney();
   const unit = box.currency_minor_unit;
   const [countedInput, setCountedInput] = useState("");
   const [date, setDate] = useState("");
@@ -536,16 +546,12 @@ function CountModal({ box, onClose }: { box: PettyCashBox; onClose: () => void }
             <p className="banking-hint" role="status">
               {difference === null
                 ? isToday
-                  ? t("financeBanking.box.bookToday", {
-                      book: box.balance ?? "—",
-                      currency: box.currency,
-                    })
+                  ? t("financeBanking.box.bookToday", { book: money(box.balance, box.currency) })
                   : t("financeBanking.box.bookOnSave")
                 : difference === 0
                   ? t("financeBanking.box.countMatches")
                   : t(difference < 0 ? "financeBanking.box.short" : "financeBanking.box.over", {
-                      amount: fromMinor(Math.abs(difference), unit),
-                      currency: box.currency,
+                      amount: minorMoney(Math.abs(difference), unit, box.currency),
                     })}
             </p>
             <Input

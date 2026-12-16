@@ -324,8 +324,8 @@
   },
   "budgets": {
     "title": "Budgets",
-    "description": "Set each year's budget per expense account, and optionally a target per income account, spread evenly or month by month. Budgets are saved to ERPNext too.",
-    "seeReport": "See budget vs actual in Reports.",
+    "description": "Set each year's budget per expense account, and optionally a target per income account, spread evenly or month by month.",
+    "seeReport": "Budget vs actual",
     "fiscalYear": "Fiscal year",
     "add": "Add budget",
     "edit": "Edit",
@@ -349,11 +349,10 @@
     "table": {
       "caption": "Budgets for {{year}}",
       "account": "Account",
-      "erpnextAccount": "ERPNext account",
+      "erpnextAccount": "Ledger account",
       "type": "Type",
       "annual": "Year's budget",
       "split": "Monthly split",
-      "erpnext": "ERPNext budget",
       "actions": "Actions"
     },
     "form": {
@@ -380,7 +379,7 @@
     "remove": {
       "action": "Remove",
       "title": "Remove this budget?",
-      "description": "The budget for {{account}} in {{year}} will be removed here and cancelled in ERPNext. Postings are not affected.",
+      "description": "The budget for {{account}} in {{year}} will be removed from the books. Postings already made are not affected.",
       "confirm": "Remove budget",
       "done": "Budget removed",
       "error": "The budget was not removed"

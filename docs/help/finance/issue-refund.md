@@ -44,7 +44,7 @@ them.
 
 1. Open `Finance`, click `Refunds →`, then `Request refund`.
 2. Under **Invoice**, search by student name or invoice number and pick the
-   invoice. Only submitted invoices with a paid amount are listed. The form
+   invoice. Only issued invoices with a paid amount are listed. The form
    shows what has been paid to date.
 3. Pick the **Reason**: `Overpayment`, `Withdrawal`, `Discount adjustment`,
    `Error correction` or `Write-off`. Add **Notes** if they help the approver.

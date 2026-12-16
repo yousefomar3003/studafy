@@ -1,7 +1,13 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
-import { currencyDigits, formatAmountNumber, formatMinorMoney, formatMoney } from "./money";
+import {
+  currencyDigits,
+  formatAmountNumber,
+  formatMinorMoney,
+  formatMoney,
+  formatSignedMoney,
+} from "./money";
 
 const LRI = String.fromCharCode(0x2066);
 const PDI = String.fromCharCode(0x2069);
@@ -47,6 +53,14 @@ describe("formatMinorMoney", () => {
     expect(formatMinorMoney(5, 3, "JOD", "en")).toBe(`0.005 JOD`);
     expect(formatMinorMoney(-12_345, 2, "SAR", "en")).toBe(`-123.45 SAR`);
     expect(formatMinorMoney(300_000, 3, "JOD", "ar")).toBe(`${LRI}300.000 JOD${PDI}`);
+  });
+});
+
+describe("formatSignedMoney", () => {
+  test("shows the direction, with the sign kept on the number in Arabic", () => {
+    expect(formatSignedMoney("1234.5", "+", "JOD", "en")).toBe("+1,234.500 JOD");
+    expect(formatSignedMoney("35.75", "−", "JOD", "en")).toBe("−35.750 JOD");
+    expect(formatSignedMoney("35.75", "−", "JOD", "ar")).toBe(`${LRI}−35.750 JOD${PDI}`);
   });
 });
 
