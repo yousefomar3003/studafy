@@ -429,6 +429,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "PATCH /api/messaging/reports/{reportId}",
   // Publishing a fee structure (submitting it in ERPNext): BILLING_UPDATE via requirePermission.
   "POST /api/finance/fee-structures/{feeStructureId}/publish",
+  // Deleting a draft / cancelling a published fee structure: BILLING_UPDATE via requirePermission.
+  "DELETE /api/finance/fee-structures/{feeStructureId}",
+  "POST /api/finance/fee-structures/{feeStructureId}/cancel",
   // ST-122. Internal API-key-authenticated reconciliation job; listed here for inventory accuracy
   // but added to GUARD_EXEMPT_ROUTES below because there is no bearer token to check.
   "POST /api/finance/reconciliation/run",

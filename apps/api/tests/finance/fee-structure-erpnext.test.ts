@@ -14,7 +14,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CodedHttpException } from "../../src/coded-http-exception";
 import { ErpNextError } from "../../src/erpnext/client";
 import {
+  cancelFeeStructure,
   createFeeStructure,
+  deleteFeeStructure,
+  listFeeStructures,
   publishFeeStructure,
   updateFeeStructure,
 } from "../../src/modules/finance/fee-structures/service";
@@ -121,7 +124,8 @@ function bareSite() {
       writes.push({ method: "PUT", doctype, body });
       const doc = table(doctype).get(name!);
       if (!doc) return Promise.reject(new ErpNextError("Not found", 404, null));
-      if (doc.docstatus === 1) {
+      // Frappe lets a PUT move a submitted document only to cancelled (docstatus 2).
+      if (doc.docstatus === 1 && body.docstatus !== 2) {
         return Promise.reject(new ErpNextError("Cannot edit a submitted document", 417, null));
       }
       Object.assign(doc, body);
@@ -132,6 +136,18 @@ function bareSite() {
         );
       }
       return ok<T>(doc);
+    },
+    delete<T>(path: string) {
+      const { doctype, name } = parse(path);
+      writes.push({ method: "DELETE", doctype, body: {} });
+      const doc = table(doctype).get(name!);
+      if (!doc) return Promise.reject(new ErpNextError("Not found", 404, null));
+      // Frappe deletes only a draft or a cancelled document.
+      if (doc.docstatus === 1) {
+        return Promise.reject(new ErpNextError("Cannot delete a submitted document", 417, null));
+      }
+      table(doctype).delete(name!);
+      return ok<T>("ok");
     },
   } as unknown as TenantErpNext;
 
@@ -284,5 +300,111 @@ describeDb("fee structures on a bare ERPNext site", () => {
       publishFeeStructure(tx, site.client, fixture.schoolId, "EDU-FST-NOPE"),
     ).catch((e: unknown) => e);
     expect((error as CodedHttpException).status).toBe(404);
+  });
+
+  test("deleting a draft removes it from ERPNext and from the list; a published one is refused", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = bareSite();
+    const create = (title: string) =>
+      asFinance(fixture, (tx) =>
+        createFeeStructure(tx, site.client, fixture.schoolId, {
+          title,
+          components: [{ fee_category: "Tuition", amount: 900 }],
+        }),
+      );
+    const draft = await create("Draft");
+    const published = await create("Published");
+    await asFinance(fixture, (tx) =>
+      publishFeeStructure(tx, site.client, fixture.schoolId, published.erpnext_name),
+    );
+
+    await asFinance(fixture, (tx) =>
+      deleteFeeStructure(tx, site.client, fixture.schoolId, draft.erpnext_name),
+    );
+    expect(site.docs("Fee Structure").has(draft.erpnext_name)).toBe(false);
+    const listed = await asFinance(fixture, (tx) =>
+      listFeeStructures(tx, fixture.schoolId, { limit: 50, offset: 0 }),
+    );
+    expect(listed.rows.map((row) => row.title)).toEqual(["Published"]);
+    expect(listed.total).toBe(1);
+
+    // Gone: deleting or publishing it again is a 404.
+    const gone = (action: Promise<unknown>) =>
+      action.then(
+        () => null,
+        (e: unknown) => (e as CodedHttpException).status,
+      );
+    expect(
+      await gone(
+        asFinance(fixture, (tx) =>
+          deleteFeeStructure(tx, site.client, fixture.schoolId, draft.erpnext_name),
+        ),
+      ),
+    ).toBe(404);
+    expect(
+      await gone(
+        asFinance(fixture, (tx) =>
+          publishFeeStructure(tx, site.client, fixture.schoolId, draft.erpnext_name),
+        ),
+      ),
+    ).toBe(404);
+
+    const refused = await asFinance(fixture, (tx) =>
+      deleteFeeStructure(tx, site.client, fixture.schoolId, published.erpnext_name),
+    ).catch((e: unknown) => e);
+    expect((refused as CodedHttpException).status).toBe(409);
+    expect(site.docs("Fee Structure").has(published.erpnext_name)).toBe(true);
+  });
+
+  test("a draft ERPNext no longer has is still deleted locally", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = bareSite();
+    const draft = await asFinance(fixture, (tx) =>
+      createFeeStructure(tx, site.client, fixture.schoolId, {
+        title: "Removed in ERPNext",
+        components: [{ fee_category: "Tuition", amount: 100 }],
+      }),
+    );
+    site.docs("Fee Structure").delete(draft.erpnext_name);
+
+    await asFinance(fixture, (tx) =>
+      deleteFeeStructure(tx, site.client, fixture.schoolId, draft.erpnext_name),
+    );
+    const listed = await asFinance(fixture, (tx) =>
+      listFeeStructures(tx, fixture.schoolId, { limit: 50, offset: 0 }),
+    );
+    expect(listed.total).toBe(0);
+  });
+
+  test("cancelling a published structure cancels it once; a draft is refused", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = bareSite();
+    const created = await asFinance(fixture, (tx) =>
+      createFeeStructure(tx, site.client, fixture.schoolId, {
+        title: "Tuition",
+        components: [{ fee_category: "Tuition", amount: 900 }],
+      }),
+    );
+
+    const refused = await asFinance(fixture, (tx) =>
+      cancelFeeStructure(tx, site.client, fixture.schoolId, created.erpnext_name),
+    ).catch((e: unknown) => e);
+    expect((refused as CodedHttpException).status).toBe(409);
+
+    await asFinance(fixture, (tx) =>
+      publishFeeStructure(tx, site.client, fixture.schoolId, created.erpnext_name),
+    );
+    const cancelled = await asFinance(fixture, (tx) =>
+      cancelFeeStructure(tx, site.client, fixture.schoolId, created.erpnext_name),
+    );
+    expect(cancelled.erpnext_status).toBe("cancelled");
+    expect(site.docs("Fee Structure").get(created.erpnext_name)?.docstatus).toBe(2);
+
+    const writesBefore = site.writes.length;
+    const again = await asFinance(fixture, (tx) =>
+      cancelFeeStructure(tx, site.client, fixture.schoolId, created.erpnext_name),
+    );
+    expect(again.erpnext_status).toBe("cancelled");
+    expect(site.writes.length).toBe(writesBefore);
   });
 });

@@ -318,6 +318,7 @@ const EXPECTED_PATHS = [
   "/api/finance/fee-structures",
   "/api/finance/fee-structures/{feeStructureId}",
   "/api/finance/fee-structures/{feeStructureId}/publish",
+  "/api/finance/fee-structures/{feeStructureId}/cancel",
   "/api/finance/fee-structures/{feeStructureId}/students",
   "/api/finance/fee-categories",
   "/api/finance/invoices",

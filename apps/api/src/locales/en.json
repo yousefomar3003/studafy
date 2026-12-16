@@ -63,6 +63,7 @@
   "ERPNEXT_TIMEOUT": "The finance system did not respond in time; please try again",
   "ERPNEXT_CIRCUIT_OPEN": "The finance system is currently unreachable; requests are paused briefly to let it recover",
   "FEE_STRUCTURE_NOT_FOUND": "Fee structure not found",
+  "FEE_STRUCTURE_INVALID_STATE": "Only a draft fee structure can be deleted, and only a published one can be cancelled",
   "FEE_SCHEDULE_NOT_FOUND": "Fee schedule not found",
   "INVOICE_ALREADY_EXISTS": "Invoice already exists",
   "INVOICE_GENERATION_FAILED": "Failed to generate invoice",
