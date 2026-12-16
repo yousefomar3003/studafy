@@ -36,9 +36,24 @@
       "keywords": "teachers, staff, add teacher, employees, teacher accounts, teacher role, hire, setup step"
     },
     "setup-step-finance-access": {
-      "title": "Give someone the finance role",
+      "title": "Give the finance role to whoever does the finance",
       "where": "Setup guide › School admin",
-      "keywords": "finance role, accountant, finance officer, finance access, bursar, give access, staff role, setup step"
+      "keywords": "finance role, accountant, finance officer, finance access, bursar, give access, staff role, do the finance yourself, setup step"
+    },
+    "setup-step-einvoicing": {
+      "title": "Connect to the national e-invoicing system (JoFotara)",
+      "where": "Setup guide › School admin",
+      "keywords": "e-invoicing, einvoicing, jofotara, tax authority, istd, electronic invoices, qr code, sales tax, jordan, setup step"
+    },
+    "setup-step-late-fee-rule": {
+      "title": "Decide on late fees",
+      "where": "Setup guide › School admin",
+      "keywords": "late fee, late fees, late payment, penalty, overdue fees, grace days, fine, setup step"
+    },
+    "setup-step-financial-hold": {
+      "title": "Decide on the financial hold",
+      "where": "Setup guide › School admin",
+      "keywords": "financial hold, hold report cards, hold promotion, unpaid fees, outstanding balance, block, setup step"
     },
     "setup-step-records": {
       "title": "Publish a record template",
@@ -129,6 +144,26 @@
       "title": "Generate the first invoices",
       "where": "Setup guide › Finance",
       "keywords": "first invoices, generate invoices, invoice batch, bill students, issue invoices, billing run, setup step"
+    },
+    "setup-step-opening-balances": {
+      "title": "Carry over balances from before Studafy",
+      "where": "Setup guide › Finance",
+      "keywords": "opening balances, carry over, previous balances, old debts, starting balance, moving to studafy, mid-year, setup step"
+    },
+    "setup-step-bank-accounts": {
+      "title": "Add the school's bank accounts",
+      "where": "Setup guide › Finance",
+      "keywords": "bank account, bank accounts, iban, bank, reconciliation, bank statement, transfers, cheques, setup step"
+    },
+    "setup-step-payroll-setup": {
+      "title": "Set up payroll",
+      "where": "Setup guide › Finance",
+      "keywords": "payroll, salaries, staff salaries, social security, gosi, payslips, payroll settings, setup step"
+    },
+    "setup-step-budgets": {
+      "title": "Plan this year's budget",
+      "where": "Setup guide › Finance",
+      "keywords": "budget, budgets, spending plan, budget vs actual, expenses, annual budget, setup step"
     },
     "home": {
       "title": "Home",

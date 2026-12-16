@@ -5,7 +5,10 @@
  *      no settings row means on), when it is older than SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS, when it
  *      is suspended or archived, or when it is the platform or an app-review tenant.
  *   2. Read once which steps the school's data shows done (app.school_setup_done_steps()), which do
- *      not apply (app.school_setup_not_applicable_steps()) and which it skipped.
+ *      not apply (app.school_setup_not_applicable_steps()) and which it skipped. Steps added to the
+ *      checklist after the school was created (@studafy/setup-guide `stepsAddedAfter`) are left
+ *      out too: a school that finished the checklist it started with is not emailed again because
+ *      a step was added. They still show in the app's setup guide.
  *   3. For every active, not archived person with an email holding ORG_ADMIN, PRINCIPAL or FINANCE:
  *      their progress across all their checklists (@studafy/setup-guide `summarize` + `totals`), so
  *      a person with two roles gets one email covering both.
@@ -25,7 +28,7 @@
  */
 
 import { DOMAIN_EVENTS } from "@studafy/constants";
-import { SETUP_ROLES, summarize, totals } from "@studafy/setup-guide";
+import { SETUP_ROLES, stepsAddedAfter, summarize, totals } from "@studafy/setup-guide";
 
 import { withSystemTenantTx } from "../../db/tenant-tx";
 
@@ -270,7 +273,7 @@ export async function runSetupReminders(
         `;
         const facts = {
           done: steps?.done ?? [],
-          notApplicable: steps?.not_applicable ?? [],
+          notApplicable: [...(steps?.not_applicable ?? []), ...stepsAddedAfter(school.created_at)],
           skips: skips.map((row) => row.step_id),
         };
 

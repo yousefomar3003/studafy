@@ -130,7 +130,10 @@ describeDb("GET /api/setup/progress", () => {
     const body = await progress(admin);
     expect(body.sections.map((section) => section.role)).toEqual(["ORG_ADMIN"]);
     const [section] = body.sections;
-    const expected = SETUP_STEPS.filter((step) => step.role === "ORG_ADMIN");
+    // The test school is not in Jordan, so e-invoicing (JoFotara) is left off.
+    const expected = SETUP_STEPS.filter(
+      (step) => step.role === "ORG_ADMIN" && step.id !== "einvoicing",
+    );
     expect(section!.steps.map((step) => step.id)).toEqual(expected.map((step) => step.id));
     expect(section!.total).toBe(expected.length);
     expect(section!.done).toBe(0);
