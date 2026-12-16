@@ -16,6 +16,25 @@ export interface AuditExportJobRow {
   completed_at: Date | null;
 }
 
+/** The school's own currency: what an audited `*_minor` amount that names no currency is in. */
+export interface SchoolCurrency {
+  code: string;
+  minor_unit: number;
+}
+
+export async function getSchoolCurrency(
+  tx: TransactionSql,
+  schoolId: string,
+): Promise<SchoolCurrency | null> {
+  const [row] = await tx<SchoolCurrency[]>`
+    SELECT c.code, c.minor_unit
+    FROM app.schools AS s
+    JOIN app.currencies AS c ON c.id = s.default_currency_id
+    WHERE s.id = ${schoolId}::uuid
+  `;
+  return row ?? null;
+}
+
 const JOB_COLUMNS = `
   id, school_id, requested_by_user_id, file_format::text AS file_format,
   status::text AS status, parameters, storage_key, failure_message, created_at, completed_at

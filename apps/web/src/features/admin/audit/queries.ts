@@ -6,6 +6,10 @@ import type { CursorPage, DateRangeValue } from "@studafy/ui";
 export type AuditLogEntry = components["schemas"]["AuditLogEntry"];
 export type AuditExportJob = components["schemas"]["AuditExportJob"];
 export type UserWithRoles = components["schemas"]["UserWithRoles"];
+/** The school's own currency, sent with every page (`school_currency`). */
+export type AuditSchoolCurrency = NonNullable<
+  components["schemas"]["AuditLogPage"]["school_currency"]
+>;
 /** One area of the finance activity log (`area` on `GET /api/audit/logs`). */
 export type FinanceAuditArea = NonNullable<components["schemas"]["AuditLogFilter"]["area"]>;
 
@@ -61,13 +65,14 @@ const PAGE_SIZE = 100;
 export async function fetchAuditLogPage(
   filters: AuditLogFilters,
   cursor: string | undefined,
-): Promise<CursorPage<AuditLogEntry>> {
+): Promise<CursorPage<AuditLogEntry> & { schoolCurrency: AuditSchoolCurrency | null }> {
   const { data } = await api.GET("/api/audit/logs", {
     params: { query: { limit: PAGE_SIZE, cursor, ...auditFilterQuery(filters) } },
   });
   return {
     items: (data?.items ?? []) as AuditLogEntry[],
     nextCursor: data?.next_cursor ?? undefined,
+    schoolCurrency: data?.school_currency ?? null,
   };
 }
 

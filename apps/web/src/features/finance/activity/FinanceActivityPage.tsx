@@ -1,9 +1,9 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { Button, DataGrid, DateFilterInput, Select, useCursorPagination } from "@studafy/ui";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
 import { ActorFilterField } from "../../admin/audit/ActorFilterField";
 import { AuditDiffModal } from "../../admin/audit/AuditDiffModal";
 import { fetchAuditLogPage } from "../../admin/audit/queries";
@@ -13,14 +13,15 @@ import {
   describeFinanceActivity,
   FINANCE_ACTIVITY_AREA_LABEL_KEYS,
   FINANCE_ACTIVITY_AREAS,
-  fieldLabel,
 } from "./events";
+import { activityFieldKind, activityFieldLabel, createActivityValueFormatter } from "./values";
 
 import "../../admin/audit/audit.css";
 
 import type {
   AuditLogEntry,
   AuditLogFilters,
+  AuditSchoolCurrency,
   FinanceAuditArea,
   UserWithRoles,
 } from "../../admin/audit/queries";
@@ -49,6 +50,7 @@ function hasChanges(entry: AuditLogEntry): boolean {
 export default function FinanceActivityPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { locale } = useLocale();
   const permissions = usePermissions();
   const canExport = permissions.has(PERMISSIONS.AUDIT_LOG_EXPORT);
 
@@ -57,6 +59,8 @@ export default function FinanceActivityPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
+  // Amounts that don't name their currency are in the school's; every page of the log says which.
+  const [schoolCurrency, setSchoolCurrency] = useState<AuditSchoolCurrency | null>(null);
 
   const filters: AuditLogFilters = {
     actorId: actor?.id ?? "",
@@ -71,11 +75,23 @@ export default function FinanceActivityPage() {
   // `fetchPage`'s identity is `useCursorPagination`'s reset signal: it changes exactly when a filter
   // does.
   const fetchPage = useCallback(
-    (cursor: string | undefined) => fetchAuditLogPage(filters, cursor),
+    async (cursor: string | undefined) => {
+      const page = await fetchAuditLogPage(filters, cursor);
+      if (page.schoolCurrency) setSchoolCurrency(page.schoolCurrency);
+      return page;
+    },
     [filters.actorId, filters.area, filters.dateRange.from, filters.dateRange.to],
   );
   const pagination = useCursorPagination(fetchPage);
   const auditExport = useAuditExport();
+  const formatValue = useMemo(
+    () => createActivityValueFormatter({ t, locale, schoolCurrency }),
+    [t, locale, schoolCurrency],
+  );
+  const formatField = useCallback(
+    (key: string, entry: AuditLogEntry) => activityFieldLabel(key, entry.target_table, t),
+    [t],
+  );
 
   function clearFilters() {
     setActor(null);
@@ -238,7 +254,9 @@ export default function FinanceActivityPage() {
               })
             : undefined
         }
-        formatField={fieldLabel}
+        formatField={formatField}
+        formatValue={formatValue}
+        fieldKind={activityFieldKind}
       />
     </>
   );

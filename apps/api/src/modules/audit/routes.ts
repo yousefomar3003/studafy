@@ -25,7 +25,12 @@ import {
   auditLogPageResponseSchema,
   auditLogQuerySchema,
 } from "./schemas";
-import { createAuditExportJob, failAuditExportJob, getAuditExportJob } from "./service";
+import {
+  createAuditExportJob,
+  failAuditExportJob,
+  getAuditExportJob,
+  getSchoolCurrency,
+} from "./service";
 
 import type { AuditExportJobRow } from "./service";
 import type { Database } from "../../db/client";
@@ -187,7 +192,7 @@ export function auditRoutes(
           clientIp: clientIpFrom(c),
           userAgent: c.req.header("user-agent"),
         });
-        return { resolved, page };
+        return { resolved, page, currency: await getSchoolCurrency(tx, auth.schoolId) };
       });
       return c.json(
         {
@@ -198,6 +203,7 @@ export function auditRoutes(
           items: result.page.items.map((item) => scopeAuditEntry(item, auth.roles)),
           next_cursor: result.page.nextCursor,
           has_more: result.page.hasMore,
+          school_currency: result.currency,
         },
         200,
       );

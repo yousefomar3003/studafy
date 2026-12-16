@@ -503,7 +503,9 @@
       "field": "Field",
       "before": "Before",
       "after": "After",
-      "close": "Close"
+      "close": "Close",
+      "technical": "Technical details",
+      "onlyTechnical": "Only reference numbers changed. Open Technical details to see them."
     }
   },
   "privacy": {
