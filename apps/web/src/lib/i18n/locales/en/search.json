@@ -402,7 +402,7 @@
     },
     "link-parent": {
       "title": "Link a parent to a student",
-      "where": "Finance › Unlinked",
+      "where": "Finance › Families & students › Needs linking",
       "keywords": "guardian, link parent, connect parent, mother, father, family, link child, parent link, unlinked parents"
     },
     "principal-dashboard": {
@@ -646,14 +646,14 @@
       "keywords": "storage, more storage, upgrade storage, storage full, space, 100 GB, 1 TB, files"
     },
     "finance-dashboard": {
-      "title": "Finance dashboard",
+      "title": "Finance overview",
       "where": "Finance",
-      "keywords": "finance, accounts, money, collections, revenue, finance overview, outstanding fees"
+      "keywords": "finance, finance home, finance dashboard, overview, charts, statistics, collections, revenue, money, outstanding fees, accounts"
     },
     "finance-overdue": {
-      "title": "Overdue installments",
-      "where": "Finance › Overdue",
-      "keywords": "overdue, late payments, arrears, unpaid fees, debtors, outstanding installments, defaulters, late installment"
+      "title": "Overdue families",
+      "where": "Finance › Families & students › Overdue",
+      "keywords": "overdue, overdue fees, late payments, arrears, unpaid fees, debtors, outstanding installments, defaulters, late installment, who owes"
     },
     "add-fee-structure": {
       "title": "Add a fee structure",
@@ -663,32 +663,32 @@
     "invoices": {
       "title": "Invoices",
       "where": "Finance › Invoices",
-      "keywords": "invoices, bills, fee invoices, statements, invoice list, unpaid invoices"
+      "keywords": "invoices, invoice, bills, bill, fee invoices, tax invoice, invoice list, unpaid invoices, print invoice"
     },
     "create-invoice-batch": {
-      "title": "Create an invoice batch",
-      "where": "Finance › Invoices › New batch",
-      "keywords": "invoice batch, invoice run, bill, fees, charge, generate invoices, bulk invoices, term billing"
+      "title": "Create invoices",
+      "where": "Finance › Invoices › Create invoices",
+      "keywords": "create invoices, generate invoices, invoice batch, invoice run, bill, fees, charge, bulk invoices, term billing, issue invoices"
     },
     "families": {
-      "title": "Families",
-      "where": "Finance › Families",
-      "keywords": "families, family accounts, siblings, household, family statement, family balance"
+      "title": "Families & students",
+      "where": "Finance › Families & students",
+      "keywords": "families, family accounts, family balance, siblings, household, parents' accounts, family members, who owes what, family payment, family list"
     },
     "unlinked": {
-      "title": "Unlinked students & parents",
-      "where": "Finance › Unlinked",
-      "keywords": "unlinked, no guardian, no family, orphan accounts, missing parent, parents without children"
+      "title": "Needs linking",
+      "where": "Finance › Families & students › Needs linking",
+      "keywords": "needs linking, unlinked, students without a family, parents without children, no guardian, no family, missing parent, link family"
     },
     "payments": {
       "title": "Payments",
       "where": "Finance › Payments",
-      "keywords": "payments, receipts, received payments, transactions, collections, payment history, receipt vouchers"
+      "keywords": "payments, receipts, received payments, transactions, collections, payment history, receipt vouchers, payment list"
     },
     "record-payment": {
       "title": "Record a payment",
-      "where": "Finance › Payments › New",
-      "keywords": "record payment, receive payment, cash payment, bank transfer, receipt, collect fees, pay invoice, receipt voucher, payment slip, installment payment"
+      "where": "Finance › Payments › Record a payment",
+      "keywords": "record payment, receive payment, cash payment, bank transfer, cheque, receipt, collect fees, pay invoice, receipt voucher, payment slip, installment payment, take payment"
     },
     "refunds": {
       "title": "Refunds and corrections",
@@ -696,7 +696,7 @@
       "keywords": "refunds, refund list, pending refunds, approve refund, refund status, money returned, cancel invoice, void invoice, write off, bad debt, reverse payment, undo payment, corrections, cash refund, refund receipt"
     },
     "issue-refund": {
-      "title": "Issue a refund",
+      "title": "Request a refund or credit note",
       "where": "Finance › Refunds › New",
       "keywords": "issue refund, refund parent, give money back, return payment, overpayment, credit note, reimburse, cash refund, bank refund"
     },
@@ -718,7 +718,67 @@
     "finance-reports": {
       "title": "Finance reports",
       "where": "Finance › Reports",
-      "keywords": "finance reports, export, collections report, aging report, revenue report, statements, download report"
+      "keywords": "finance reports, reports, export, download report, financial statements, accounting reports, excel, report center"
+    },
+    "report-aging": {
+      "title": "Aging report",
+      "where": "Finance › Reports › Aging",
+      "keywords": "aging, aging report, ageing, receivables aging, overdue by age, days overdue, 30 60 90, debtors aging, accounts receivable"
+    },
+    "report-collections": {
+      "title": "Collections report",
+      "where": "Finance › Reports › Collections",
+      "keywords": "collections, collected vs due, collection rate, amount collected, due vs paid, collections report, what was collected"
+    },
+    "report-collections-by-method": {
+      "title": "Collections by method",
+      "where": "Finance › Reports › Collections by method",
+      "keywords": "collections by method, payment methods, cash vs bank, cash, cheque, card, bank transfer, how parents paid"
+    },
+    "report-outstanding-by-class": {
+      "title": "Outstanding by class",
+      "where": "Finance › Reports › Outstanding by class",
+      "keywords": "outstanding by class, unpaid by class, unpaid by grade, balance per section, owed per class, class balances, outstanding by grade"
+    },
+    "report-general-ledger": {
+      "title": "General ledger",
+      "where": "Finance › Reports › General ledger",
+      "keywords": "general ledger, ledger, journal, journal entries, account entries, gl, account history, transactions"
+    },
+    "report-family-statement": {
+      "title": "Family statement",
+      "where": "Finance › Reports › Family statement",
+      "keywords": "family statement, statement of account, account statement, parent statement, statement, print statement, soa, family balance history"
+    },
+    "report-trial-balance": {
+      "title": "Trial balance",
+      "where": "Finance › Reports › Trial balance",
+      "keywords": "trial balance, tb, account balances, debits and credits, balances check, year end"
+    },
+    "report-income-statement": {
+      "title": "Income statement",
+      "where": "Finance › Reports › Income statement",
+      "keywords": "income statement, profit and loss, p&l, pnl, profit, loss, revenue and expenses, net income"
+    },
+    "report-balance-sheet": {
+      "title": "Balance sheet",
+      "where": "Finance › Reports › Balance sheet",
+      "keywords": "balance sheet, assets, liabilities, equity, financial position, statement of financial position"
+    },
+    "report-cash-flow": {
+      "title": "Cash flow",
+      "where": "Finance › Reports › Cash flow",
+      "keywords": "cash flow, cash flow statement, cash in and out, cash movement, liquidity, cash position"
+    },
+    "report-budget-vs-actual": {
+      "title": "Budget vs actual",
+      "where": "Finance › Reports › Budget vs actual",
+      "keywords": "budget vs actual, budget variance, over budget, actual spending, variance, budget report, spending against budget"
+    },
+    "report-carry-over": {
+      "title": "Year-end carry-over",
+      "where": "Finance › Reports › Year-end carry-over",
+      "keywords": "carry over, carry-over, carry forward, previous years owed, year end, old balances, prior year debt, arrears from last year"
     },
     "expenses": {
       "title": "Expenses",
@@ -733,22 +793,37 @@
     "budgets": {
       "title": "Budgets",
       "where": "Finance › Budgets",
-      "keywords": "budget, budgets, budget vs actual, spending limit, expense budget, variance, monthly budget, financial statements"
+      "keywords": "budget, budgets, set a budget, spending limit, expense budget, monthly budget, annual budget, budget per account"
     },
     "payroll": {
       "title": "Payroll",
       "where": "Finance › Payroll",
-      "keywords": "payroll, salaries, salary, wages, pay staff, monthly payroll, payslips, bank transfer file, social security, ssc, gosi"
+      "keywords": "payroll, salaries, salary, wages, pay staff, monthly payroll, payroll months, payslips, bank transfer file, social security, ssc, gosi"
+    },
+    "prepare-payroll": {
+      "title": "Prepare a month's payroll",
+      "where": "Finance › Payroll",
+      "keywords": "prepare payroll, run payroll, monthly payroll, pay salaries, salary run, process payroll, pay staff, month-end salaries"
     },
     "payroll-staff": {
-      "title": "Staff salaries",
+      "title": "Staff and salaries",
       "where": "Finance › Payroll › Staff and salaries",
       "keywords": "staff salaries, salary, basic salary, allowances, housing allowance, transport allowance, iban, employee number, raise, salary change"
+    },
+    "add-staff-to-payroll": {
+      "title": "Add staff to payroll",
+      "where": "Finance › Payroll › Staff and salaries",
+      "keywords": "add staff to payroll, add employee, new employee, add salary, put on payroll, new staff member, set salary, hire"
     },
     "payroll-settings": {
       "title": "Payroll settings",
       "where": "Finance › Payroll › Settings",
-      "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account, payslip settings, payslip language, bilingual payslip, year to date, show payslips to staff"
+      "keywords": "payroll settings, set up payroll, payroll setup, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
+    },
+    "payslip-settings": {
+      "title": "Payslip settings",
+      "where": "Finance › Payroll › Settings › Payslips",
+      "keywords": "payslip settings, payslips, payslip, salary slip, payslip language, bilingual payslip, when staff see payslips, hide payslips, year to date, payslip footer, iban on payslip"
     },
     "bank-accounts": {
       "title": "Bank accounts",
@@ -758,17 +833,17 @@
     "reconcile-bank": {
       "title": "Reconcile a bank statement",
       "where": "Finance › Bank accounts",
-      "keywords": "reconcile, bank reconciliation, match payments, statement, cleared cheques, bounced cheque, bank charges"
+      "keywords": "reconcile, bank reconciliation, bank matching, match payments, statement, cleared cheques, bounced cheque, bank charges"
     },
     "petty-cash": {
       "title": "Petty cash",
       "where": "Finance › Petty cash",
-      "keywords": "petty cash, cash box, float, top up, cash count, custodian, cash over and short"
+      "keywords": "petty cash, cash box, petty cash box, float, imprest, top up, cash count, custodian, cash over and short"
     },
     "invoice-batches": {
       "title": "Invoice batch history",
       "where": "Finance › Invoices › Batches",
-      "keywords": "batch history, past batches, invoice runs, failed invoices, billing run, generated invoices, batch results"
+      "keywords": "invoice runs, batch history, past batches, failed invoices, billing run, generated invoices, batch results, invoices created"
     },
     "tax-settings": {
       "title": "Sales tax (VAT) settings",
@@ -838,7 +913,7 @@
     "family-links": {
       "title": "Family links",
       "where": "Admin › Family links",
-      "keywords": "family links, unlinked, no guardian, students without parents, parents without children, missing parent"
+      "keywords": "family links, needs linking, unlinked, no guardian, students without parents, parents without children, missing parent"
     },
     "custom-lists": {
       "title": "Lists",
@@ -920,6 +995,11 @@
       "where": "Finance › Student AI earnings",
       "keywords": "student ai, monthly statement, statements, revenue share, months collected, owed to studafy, approved statement, ai statement"
     },
+    "finance-activity": {
+      "title": "Finance activity log",
+      "where": "Finance › Activity log",
+      "keywords": "activity log, finance activity, finance log, logs, history, who did what, who changed, changes, audit trail, who recorded, who deleted, export activity"
+    },
     "academic-coordinators": {
       "title": "Subject coordinators",
       "where": "Principal › Academic setup › Coordinators",
@@ -946,9 +1026,9 @@
       "keywords": "multi-year results, two-year high school exam, grade 11 and grade 12, weighted result, cumulative result, years weighting, high school exam average"
     },
     "finance-students": {
-      "title": "Students (finance)",
-      "where": "Finance › Students",
-      "keywords": "students, student list, student balances, outstanding, overdue, guardian phone, parent phone, admission number, class, export students"
+      "title": "Students",
+      "where": "Finance › Families & students › Students",
+      "keywords": "students, student list, student balances, student account, outstanding, guardian phone, parent phone, admission number, class, export students, find a student"
     },
     "late-fee-settings": {
       "title": "Late fee settings",
@@ -958,7 +1038,12 @@
     "late-fees": {
       "title": "Late fees",
       "where": "Finance › Late fees",
-      "keywords": "late fees, tonight's charges, late fee report, waive late fee, penalty, fine, overdue charge"
+      "keywords": "late fees, tonight's charges, late fee report, penalty, fine, overdue charge, late fees charged"
+    },
+    "waive-late-fee": {
+      "title": "Waive a late fee",
+      "where": "Finance › Late fees",
+      "keywords": "waive late fee, cancel late fee, remove penalty, forgive fine, late fee waiver, exempt from late fee, reverse late fee"
     },
     "einvoicing-settings": {
       "title": "Government e-invoicing settings",
