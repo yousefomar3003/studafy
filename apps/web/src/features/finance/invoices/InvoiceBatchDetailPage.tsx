@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader } from "../shared";
 
 import { BatchProgress } from "./InvoiceBatchPage";
 
@@ -16,7 +17,7 @@ export default function InvoiceBatchDetailPage() {
   const { batchId = "" } = useParams<{ batchId: string }>();
   return (
     <>
-      <h1>{t("finance.invoices.history.detailTitle")}</h1>
+      <FinancePageHeader title={t("finance.invoices.history.detailTitle")} />
       <BatchProgress batchId={batchId} />
     </>
   );

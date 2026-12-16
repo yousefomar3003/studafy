@@ -8,6 +8,11 @@
   max-width: 640px;
 }
 
+/* The page's own gap already separates the header from what follows. */
+.tax-settings > .finance-page-header {
+  margin-block-end: 0;
+}
+
 .tax-settings__form,
 .tax-settings__fieldset {
   display: grid;

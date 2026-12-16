@@ -5,6 +5,8 @@
 
 .payroll {
   display: grid;
+  /* One column no wider than the screen, so the page header wraps its actions on a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-24);
 }
 
@@ -15,17 +17,14 @@
   margin: 0;
 }
 
-.payroll__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
+/* The page's grid already spaces its sections; the kit's header keeps its own inner spacing. */
+.payroll > .finance-page-header {
+  margin-block-end: 0;
 }
 
-.payroll__header > div {
-  display: grid;
-  gap: var(--space-8);
+.payroll .finance-page-header__description,
+.payroll .finance-page-header__help {
+  margin-block-start: var(--space-8);
 }
 
 .payroll__actions {
@@ -33,12 +32,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12);
-}
-
-.payroll__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-16);
 }
 
 .payroll__form {
@@ -169,4 +162,31 @@
 .payroll-status[data-tone="danger"] {
   background-color: var(--color-danger-subtle-bg);
   color: var(--color-danger-subtle-foreground);
+}
+
+/* An empty or not-yet-set-up state: what to do next, and the step as a button. */
+.payroll__next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-16) var(--space-20);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.payroll__next-step > div {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 60ch;
+}
+
+.payroll__next-step h2 {
+  font-size: var(--font-size-lg);
+}
+
+.payroll__next-step p {
+  color: var(--color-muted-foreground);
 }

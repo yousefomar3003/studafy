@@ -68,14 +68,14 @@ describe("SetupGuidePage", () => {
     await renderPage(["ORG_ADMIN", "PRINCIPAL"]);
 
     const admin = await screen.findByRole("region", { name: "School admin" });
-    expect(admin.textContent).toContain("4 of 11 done");
+    expect(admin.textContent).toContain("4 of 14 done");
     const principal = section("Principal");
     expect(principal.textContent).toContain("1 of 9 done");
-    expect(section("Overall progress").textContent).toContain("5 of 20 done");
+    expect(section("Overall progress").textContent).toContain("5 of 23 done");
 
     const bar = within(admin).getByRole("progressbar");
     expect(bar.getAttribute("aria-valuenow")).toBe("4");
-    expect(bar.getAttribute("aria-valuemax")).toBe("11");
+    expect(bar.getAttribute("aria-valuemax")).toBe("14");
   });
 
   test("puts the next step first, with a Continue button to its page", async () => {
@@ -127,6 +127,56 @@ describe("SetupGuidePage", () => {
     expect(howTo.getAttribute("href")).toBe("/help/import-students");
   });
 
+  test("finance: the money steps in order, opening balances before the first invoices", async () => {
+    current = progressFixture(["FINANCE"], {
+      fee_structure: "done",
+      instalments: "done",
+      discounts: "skipped",
+      student_ai_billing: "done",
+    });
+    await renderPage(["FINANCE"]);
+
+    const finance = await screen.findByRole("region", { name: "Finance" });
+    const titles = within(finance)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent?.replace(/\s*(To do|Done|Not needed)$/, ""));
+    expect(titles).toEqual([
+      "Set this year's tuition fees",
+      "Create a payment schedule",
+      "Set sibling discounts and scholarships",
+      "Decide how Student AI is billed",
+      "Carry over balances from before Studafy",
+      "Generate the first invoices",
+      "Add the school's bank accounts",
+      "Set up payroll",
+      "Plan this year's budget",
+    ]);
+    // Opening balances is next, opens its page, and can be marked not needed by a new school.
+    const next = await screen.findByRole("region", {
+      name: "Carry over balances from before Studafy",
+    });
+    expect(within(next).getByRole("link", { name: "Continue" }).getAttribute("href")).toBe(
+      "/portal/finance/opening-balances",
+    );
+    expect(
+      within(finance).getByRole("button", {
+        name: 'Mark "Carry over balances from before Studafy" as not needed',
+      }),
+    ).toBeTruthy();
+    // Every school has a bank account: no Not needed.
+    expect(
+      within(finance).queryByRole("button", {
+        name: 'Mark "Add the school\'s bank accounts" as not needed',
+      }),
+    ).toBeNull();
+    // The money steps link their help articles too.
+    expect(
+      within(finance)
+        .getByRole("link", { name: "How to: Add the school's bank accounts" })
+        .getAttribute("href"),
+    ).toBe("/help/bank-accounts");
+  });
+
   test("says Start when nothing is done yet", async () => {
     await renderPage();
 
@@ -162,7 +212,10 @@ describe("SetupGuidePage", () => {
       "Publish a record template",
       "Import students and link their parents",
       "Publish the timetable",
-      "Give someone the finance role",
+      "Give the finance role to whoever does the finance",
+      "Connect to the national e-invoicing system (JoFotara)",
+      "Decide on late fees",
+      "Decide on the financial hold",
       "Hand out login slips",
       "Send your first announcement",
     ]);
@@ -238,7 +291,7 @@ describe("SetupGuidePage", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Mark "Give someone the finance role" as not needed',
+        name: 'Mark "Give the finance role to whoever does the finance" as not needed',
       }),
     );
 
@@ -249,7 +302,7 @@ describe("SetupGuidePage", () => {
       });
     });
     expect((await screen.findByRole("region", { name: "School admin" })).textContent).toContain(
-      "1 of 11 done",
+      "1 of 14 done",
     );
     // A required step has no skip button.
     expect(
@@ -259,7 +312,7 @@ describe("SetupGuidePage", () => {
     putMock.mockImplementationOnce(() => Promise.resolve({ data: progressFixture(["ORG_ADMIN"]) }));
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Put "Give someone the finance role" back on the list',
+        name: 'Put "Give the finance role to whoever does the finance" back on the list',
       }),
     );
     await waitFor(() => {
@@ -269,7 +322,7 @@ describe("SetupGuidePage", () => {
       });
     });
     await waitFor(() => {
-      expect(section("School admin").textContent).toContain("0 of 11 done");
+      expect(section("School admin").textContent).toContain("0 of 14 done");
     });
   });
 
@@ -279,7 +332,7 @@ describe("SetupGuidePage", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Mark "Give someone the finance role" as not needed',
+        name: 'Mark "Give the finance role to whoever does the finance" as not needed',
       }),
     );
 
@@ -329,7 +382,7 @@ describe("SetupGuidePage", () => {
     expect(
       screen.queryByRole("switch", { name: "Send setup reminders to this school's staff" }),
     ).toBeNull();
-    expect(section("Finance").textContent).toContain("0 of 5 done");
+    expect(section("Finance").textContent).toContain("0 of 9 done");
   });
 
   test("points the school admin to Import data while its steps are to do", async () => {
@@ -355,7 +408,7 @@ describe("SetupGuidePage", () => {
     expect(await screen.findByRole("heading", { name: "Your school is set up" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Every step is done");
     expect(screen.queryByRole("link", { name: /^(Start|Continue)$/ })).toBeNull();
-    expect(section("Overall progress").textContent).toContain("11 of 11 done");
+    expect(section("Overall progress").textContent).toContain("14 of 14 done");
   });
 
   test("shows the steps in Arabic when the interface is in Arabic", async () => {

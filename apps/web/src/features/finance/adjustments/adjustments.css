@@ -42,21 +42,6 @@
   margin-bottom: var(--space-16);
 }
 
-.adjustments-list__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.adjustments-list__pagination {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
-}
-
 .adjustments-list__row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -237,14 +222,31 @@
 }
 
 .adjustments-audit-trail__fields {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  margin: 0;
   font-size: var(--font-size-sm);
+}
+
+.adjustments-audit-trail__fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-8);
+}
+
+.adjustments-audit-trail__fields dt {
   color: var(--color-muted-foreground);
+}
+
+.adjustments-audit-trail__fields dt::after {
+  content: ":";
+}
+
+/* A list value (a payroll run's lines) prints one item per line. */
+.adjustments-audit-trail__fields dd {
+  margin: 0;
+  white-space: pre-line;
 }
 
 /* --- Sibling discount (SiblingDiscountPanel) --- */
@@ -303,12 +305,14 @@
   max-width: 720px;
 }
 
-.adjustments-detail__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
+/* The page's own gap already separates the header from the request. */
+.adjustments-detail > .finance-page-header {
+  margin-block-end: 0;
 }
 
-.adjustments-detail__receipt {
-  margin-block-start: var(--space-12);
+/* Why Approve and Reject are greyed out: the maker can't be the checker. */
+.adjustments-detail__own {
+  margin: var(--space-8) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
 }

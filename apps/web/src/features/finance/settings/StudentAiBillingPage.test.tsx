@@ -77,7 +77,7 @@ describe("StudentAiBillingPage", () => {
     await renderFinance(<Page />, { roles: ["FINANCE"] });
 
     expect(await screen.findByText("Lina Haddad (ADM-7)")).toBeTruthy();
-    expect(screen.getByText("$6.00/month × 5 months = $30.00")).toBeTruthy();
+    expect(screen.getByText("6.00 USD/month × 5 months = 30.00 USD")).toBeTruthy();
     expect(screen.getByText("2027-02 to 2027-06")).toBeTruthy();
 
     const toggle = screen.getByLabelText("Add Student AI to the fee schedule") as HTMLInputElement;

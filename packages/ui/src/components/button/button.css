@@ -106,6 +106,19 @@
   color: var(--color-muted-foreground);
 }
 
+.sf-button--danger {
+  background-color: var(--color-background);
+  color: var(--color-danger-subtle-foreground);
+  border-color: currentcolor;
+}
+
+.sf-button--danger:hover:not(:disabled),
+.sf-button--danger:active:not(:disabled) {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-danger-foreground);
+}
+
 /* Loading */
 .sf-button__spinner {
   width: var(--space-16);

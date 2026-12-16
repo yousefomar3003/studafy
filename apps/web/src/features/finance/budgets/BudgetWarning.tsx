@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { useLocale, useTranslation } from "../../../lib/i18n";
-import { formatMinor } from "../reports/statements";
+import { useTranslation } from "../../../lib/i18n";
+import { useMoney } from "../shared";
 
 import { BUDGETS_QUERY_KEY, fetchBudgetCheck } from "./queries";
 
@@ -38,7 +38,7 @@ function useSettled<T>(value: T, ms = 400): T {
  */
 export function BudgetWarning({ account, amount, date, currency }: BudgetWarningProps) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
+  const { minorMoney } = useMoney();
   const settled = useSettled({ account, amount: amount.trim(), date, currency });
   const ready = settled.account !== "" && AMOUNT.test(settled.amount) && Number(settled.amount) > 0;
 
@@ -60,8 +60,7 @@ export function BudgetWarning({ account, amount, date, currency }: BudgetWarning
   if (!ready || !result?.budgeted) return null;
   if (!result.would_exceed && !result.would_exceed_to_month) return null;
 
-  const money = (minor: number) =>
-    `${formatMinor(minor, result.currency_minor_unit, locale)} ${result.currency}`;
+  const money = (minor: number) => minorMoney(minor, result.currency_minor_unit, result.currency);
   return (
     <p className="fin-budget-warning" role="status">
       {result.would_exceed

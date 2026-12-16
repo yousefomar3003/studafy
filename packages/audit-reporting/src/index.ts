@@ -13,9 +13,11 @@
  * transaction handle.
  */
 
+import { PERMISSIONS, ROLE_PERMISSIONS } from "@studafy/constants";
 import { csvCell } from "@studafy/sanitize";
 import { z } from "zod";
 
+import type { Permission } from "@studafy/constants";
 import type { TransactionSql } from "postgres";
 
 // ---------------------------------------------------------------------------
@@ -54,7 +56,15 @@ export interface AuditLogFilterInput {
   action?: string;
   targetTable?: string;
   targetId?: string;
+  /** "finance": only the finance activity log's tables (FINANCE_AUDIT_AREAS). */
+  scope?: string;
+  /** One finance area; implies the finance scope. */
+  area?: string;
 }
+
+/** The audit log scopes a reader can narrow to. */
+export const AUDIT_LOG_SCOPES = ["finance"] as const;
+export type AuditLogScope = (typeof AUDIT_LOG_SCOPES)[number];
 
 /** A filter with a fully resolved, bounded created_at range, ready to become WHERE clauses. */
 export interface ResolvedAuditLogFilter {
@@ -64,6 +74,8 @@ export interface ResolvedAuditLogFilter {
   action?: AuditAction;
   targetTable?: string;
   targetId?: string;
+  scope?: AuditLogScope;
+  area?: FinanceAuditArea;
 }
 
 /**
@@ -141,6 +153,23 @@ export function resolveAuditLogFilter(
     if (targetTable.length > 63) throw new AuditLogFilterError("target_table is too long");
   }
 
+  let area: FinanceAuditArea | undefined;
+  if (value.area !== undefined) {
+    if (!(FINANCE_AUDIT_AREA_KEYS as readonly string[]).includes(value.area)) {
+      throw new AuditLogFilterError("area is not a known finance area");
+    }
+    area = value.area as FinanceAuditArea;
+  }
+  let scope: AuditLogScope | undefined;
+  if (value.scope !== undefined) {
+    if (!(AUDIT_LOG_SCOPES as readonly string[]).includes(value.scope)) {
+      throw new AuditLogFilterError("scope is not a known audit scope");
+    }
+    scope = value.scope as AuditLogScope;
+  }
+  // A finance area is part of the finance scope, so naming one narrows to finance either way.
+  if (area !== undefined) scope = "finance";
+
   return {
     from: from.toISOString(),
     to: to.toISOString(),
@@ -150,7 +179,22 @@ export function resolveAuditLogFilter(
     ...(value.targetId !== undefined
       ? { targetId: optionalUuid(value.targetId, "target_id") }
       : {}),
+    ...(scope !== undefined ? { scope } : {}),
+    ...(area !== undefined ? { area } : {}),
   };
+}
+
+/**
+ * The target tables a scoped filter is limited to, or null when it names no scope. The list is
+ * worked out when the query runs, not stored with an export, so an export queued before a table
+ * joined an area still covers it.
+ */
+export function auditTargetTables(
+  filter: Pick<ResolvedAuditLogFilter, "scope" | "area">,
+): string[] | null {
+  if (filter.area !== undefined) return [...FINANCE_AUDIT_AREAS[filter.area]];
+  if (filter.scope === "finance") return [...FINANCE_AUDIT_TABLES];
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -217,47 +261,128 @@ const AUDIT_LOG_SELECT = `
 `;
 
 /**
- * Audited tables whose values FINANCE may read (QA-040): money owed, paid, discounted and billed.
+ * The finance activity log's areas (the finance officer's "what kind of change" filter), each the
+ * audited tables that make it up. Every table here is one whose values FINANCE may read (QA-040):
+ * money owed, paid, discounted and billed, the school's finance settings, and payroll.
+ *
+ * A table is in exactly one area. A finance route that audits a new table must add it here, or to
+ * FINANCE_HIDDEN_AUDIT_TABLES below, or apps/api/tests/audit/finance-audit-tables.test.ts fails:
+ * a table left out silently shows FINANCE an empty before/after and drops out of the activity log.
+ */
+export const FINANCE_AUDIT_AREAS = {
+  invoices: [
+    "einvoice_documents",
+    "finance_communications",
+    "installment_cache",
+    "invoice_batches",
+    "ledger_opening_entries",
+    "opening_balance_imports",
+  ],
+  payments: ["online_fee_payments", "payment_cache"],
+  refunds: ["refund_requests"],
+  fees: [
+    "fee_structure_cache",
+    "fee_structure_students",
+    "financial_hold_overrides",
+    "late_fee_charges",
+    "late_fee_exclusions",
+    "scholarship_awards",
+    "scholarships",
+    "student_ai_fee_items",
+  ],
+  payroll: [
+    "payroll_run_lines",
+    "payroll_runs",
+    "payroll_payslip_settings",
+    "payroll_salary_versions",
+    "payroll_settings",
+    "payroll_staff_profiles",
+  ],
+  bank: [
+    "bank_accounts",
+    "bank_statement_imports",
+    "bank_statement_lines",
+    "finance_reconciliation_logs",
+    "petty_cash_boxes",
+    "petty_cash_counts",
+  ],
+  expenses: ["expense_cache", "finance_budgets"],
+  reports: ["finance_report_jobs"],
+  settings: [
+    "financial_hold_settings",
+    "school_einvoicing_settings",
+    "school_late_fee_settings",
+    "school_tax_settings",
+    "sibling_discount_settings",
+    "student_ai_billing_settings",
+  ],
+  subscription: [
+    "license_change_requests",
+    "license_invoice_instalments",
+    "license_invoices",
+    "license_payment_receipts",
+    "license_payments",
+    "license_price_settings",
+    "license_quotes",
+    "plan_prices",
+    "storage_billing_incidents",
+    "storage_subscriptions",
+    "subscription_refund_requests",
+    "subscriptions",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+export type FinanceAuditArea = keyof typeof FINANCE_AUDIT_AREAS;
+
+export const FINANCE_AUDIT_AREA_KEYS = Object.keys(FINANCE_AUDIT_AREAS) as [
+  FinanceAuditArea,
+  ...FinanceAuditArea[],
+];
+
+/**
+ * Audited tables whose values FINANCE may read (QA-040): every table of every finance area.
  * Everything else (grades, discipline, records, people) is not FINANCE's to read, and the audit
  * trail of a change must not become a second way to read it.
  */
-export const FINANCE_AUDIT_TABLES: ReadonlySet<string> = new Set([
-  "expense_cache",
-  "fee_structure_cache",
-  "fee_structure_students",
-  "finance_communications",
-  "finance_reconciliation_logs",
-  "finance_report_jobs",
-  "installment_cache",
-  "invoice_batches",
-  "license_change_requests",
-  "license_invoice_instalments",
-  "license_invoices",
-  "license_payment_receipts",
-  "license_payments",
-  "license_price_settings",
-  "license_quotes",
-  "online_fee_payments",
-  "payment_cache",
-  "plan_prices",
-  "refund_requests",
-  "scholarship_awards",
-  "scholarships",
-  "school_tax_settings",
-  "sibling_discount_settings",
-  "storage_billing_incidents",
-  "storage_subscriptions",
-  "subscription_refund_requests",
-  "subscriptions",
-]);
+export const FINANCE_AUDIT_TABLES: ReadonlySet<string> = new Set(
+  Object.values(FINANCE_AUDIT_AREAS).flat(),
+);
 
-/** Roles that may read the recorded values of every audited table. */
+/**
+ * Tables finance code audits that stay out of the finance activity log, and whose values FINANCE
+ * does not read. `erpnext_site_configs` is the accounting site's own provisioning state, run by the
+ * platform: it is not finance activity, and the table holds the site's credentials.
+ */
+export const FINANCE_HIDDEN_AUDIT_TABLES: ReadonlySet<string> = new Set(["erpnext_site_configs"]);
+
+/**
+ * Payroll tables: staff salaries. Their values are shown only to a reader whose role holds
+ * `payroll:manage` (FINANCE and the school admin today), never on the strength of reading the audit
+ * log alone.
+ */
+const PAYROLL_AUDIT_TABLES: ReadonlySet<string> = new Set(FINANCE_AUDIT_AREAS.payroll);
+
+/** Roles that may read the recorded values of every audited table (payroll aside, see above). */
 const AUDIT_VALUE_READERS: ReadonlySet<string> = new Set(["SUPER_ADMIN", "ORG_ADMIN"]);
+
+const PERMISSIONS_BY_ROLE: ReadonlyMap<string, readonly Permission[]> = new Map(
+  Object.entries(ROLE_PERMISSIONS),
+);
+
+function roleHoldsPermission(role: string, permission: Permission): boolean {
+  return PERMISSIONS_BY_ROLE.get(role)?.includes(permission) ?? false;
+}
 
 /** Whether a reader holding `roles` may see the recorded values of a `targetTable` row (QA-040). */
 export function auditValuesVisibleTo(roles: readonly string[], targetTable: string): boolean {
-  if (roles.some((role) => AUDIT_VALUE_READERS.has(role))) return true;
-  return roles.includes("FINANCE") && FINANCE_AUDIT_TABLES.has(targetTable);
+  const reader =
+    roles.some((role) => AUDIT_VALUE_READERS.has(role)) ||
+    (roles.includes("FINANCE") && FINANCE_AUDIT_TABLES.has(targetTable));
+  if (!reader) return false;
+  if (PAYROLL_AUDIT_TABLES.has(targetTable)) {
+    return roles.some((role) => roleHoldsPermission(role, PERMISSIONS.PAYROLL_MANAGE));
+  }
+  return true;
 }
 
 /**
@@ -289,6 +414,7 @@ export async function queryAuditLogPage(
   options: { limit: number; cursor?: string },
 ): Promise<AuditLogPage> {
   const position = options.cursor !== undefined ? decodeAuditCursor(options.cursor) : null;
+  const targetTables = auditTargetTables(filter);
   const rows = await tx<AuditLogEntry[]>`
     SELECT ${tx.unsafe(AUDIT_LOG_SELECT)}
     FROM app.audit_logs AS l
@@ -302,6 +428,7 @@ export async function queryAuditLogPage(
       AND (${filter.actorId ?? null}::uuid IS NULL OR l.actor_id = ${filter.actorId ?? null}::uuid)
       AND (${filter.action ?? null}::text IS NULL OR l.action::text = ${filter.action ?? null}::text)
       AND (${filter.targetTable ?? null}::text IS NULL OR l.target_table = ${filter.targetTable ?? null}::text)
+      AND (${targetTables}::text[] IS NULL OR l.target_table = ANY(${targetTables}::text[]))
       AND (${filter.targetId ?? null}::uuid IS NULL OR l.target_id = ${filter.targetId ?? null}::uuid)
     ORDER BY l.created_at DESC, l.id DESC
     LIMIT ${options.limit + 1}
@@ -330,6 +457,7 @@ export async function* queryAuditLogExportRows(
 ): AsyncGenerator<AuditLogEntry> {
   let afterCreated: Date | null = null;
   let afterId: string | null = null;
+  const targetTables = auditTargetTables(filter);
   for (;;) {
     const rows: AuditLogEntry[] = await tx<AuditLogEntry[]>`
       SELECT ${tx.unsafe(AUDIT_LOG_SELECT)}
@@ -344,6 +472,7 @@ export async function* queryAuditLogExportRows(
         AND (${filter.actorId ?? null}::uuid IS NULL OR l.actor_id = ${filter.actorId ?? null}::uuid)
         AND (${filter.action ?? null}::text IS NULL OR l.action::text = ${filter.action ?? null}::text)
         AND (${filter.targetTable ?? null}::text IS NULL OR l.target_table = ${filter.targetTable ?? null}::text)
+        AND (${targetTables}::text[] IS NULL OR l.target_table = ANY(${targetTables}::text[]))
         AND (${filter.targetId ?? null}::uuid IS NULL OR l.target_id = ${filter.targetId ?? null}::uuid)
       ORDER BY l.created_at ASC, l.id ASC
       LIMIT ${batchSize}
@@ -417,6 +546,8 @@ export const auditExportParametersSchema = z
     action: auditActionSchema.optional(),
     targetTable: z.string().max(63).optional(),
     targetId: z.string().uuid().optional(),
+    scope: z.enum(AUDIT_LOG_SCOPES).optional(),
+    area: z.enum(FINANCE_AUDIT_AREA_KEYS).optional(),
   })
   .strict();
 

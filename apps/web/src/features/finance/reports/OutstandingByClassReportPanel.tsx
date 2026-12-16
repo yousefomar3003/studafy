@@ -1,10 +1,10 @@
-import { Card, DataGrid } from "@studafy/ui";
+import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton, FinanceDataGrid, useMoney } from "../shared";
 
 import type { ExcelColumn } from "../export/excel";
 import type { components } from "@studafy/api-client";
@@ -23,10 +23,6 @@ interface ClassLine {
   outstandingMinor: number;
   overdueMinor: number;
   isTotal: boolean;
-}
-
-function money(minor: number, unit: number, currency: string): string {
-  return `${(minor / 10 ** unit).toFixed(unit)} ${currency}`;
 }
 
 /** The API's rows as lines, then one total line per currency (never summed across currencies). */
@@ -77,6 +73,7 @@ export function outstandingLines(
  */
 export default function OutstandingByClassReportPanel() {
   const { t, i18n } = useTranslation();
+  const { minorMoney: money } = useMoney();
   const query = useQuery({
     queryKey: ["finance", "reports", "outstanding-by-class"],
     queryFn: async () => {
@@ -170,7 +167,7 @@ export default function OutstandingByClassReportPanel() {
           </p>
         ) : (
           <div className="reports-panel__results">
-            <DataGrid
+            <FinanceDataGrid
               caption={t("financeReports.reports.outstandingByClass.caption")}
               columns={columns}
               rows={lines}
@@ -179,7 +176,7 @@ export default function OutstandingByClassReportPanel() {
               empty={t("financeReports.reports.outstandingByClass.empty")}
             />
             <div className="reports-panel__downloads">
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase="outstanding-by-class"
                 sheetName={t("financeReports.reports.center.tabs.outstandingByClass")}
                 build={() => ({ rows: excelRows(excelColumns, lines), truncated: false })}

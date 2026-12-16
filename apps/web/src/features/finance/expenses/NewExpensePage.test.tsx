@@ -182,7 +182,9 @@ describe("NewExpensePage", () => {
     await screen.findByRole("heading", { name: "Record an expense" });
 
     pickDocumentType("Supplier bill (pay later)");
-    expect(await screen.findByText(/The accounts could not be loaded from ERPNext/)).toBeTruthy();
+    expect(
+      await screen.findByText(/The accounts could not be loaded\. Type the account/),
+    ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Expense account", { exact: false }), {
       target: { value: "Office Supplies - STUD" },
     });

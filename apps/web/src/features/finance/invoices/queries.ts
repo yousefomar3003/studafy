@@ -89,10 +89,25 @@ export async function fetchInvoicesPage(
 
 export const CLASS_OPTIONS_KEY = ["finance", "class-options"] as const;
 
-/** This school year's grades and sections, for the list's grade and section filters. */
+/**
+ * This school year's grades and sections, for the list's grade and section filters and the
+ * grades and sections an invoice batch bills.
+ */
 export async function fetchClassOptions(): Promise<ClassOptionGrade[]> {
   const { data } = await api.GET("/api/finance/class-options");
   return (data?.grades ?? []) as ClassOptionGrade[];
+}
+
+/**
+ * Who a batch with this target would bill (the batch's own preflight), read as a query so the
+ * grade and section picker can say how many students its choice bills before the batch starts.
+ */
+export async function previewInvoiceBatch(
+  target: InvoiceBatchPreflightBody,
+): Promise<InvoiceBatchPreflight> {
+  const { data } = await api.POST("/api/finance/invoices/batches/preflight", { body: target });
+  if (!data) throw new Error("Invoice batch preview returned no data.");
+  return data as InvoiceBatchPreflight;
 }
 
 export function invoiceQueryKey(invoiceId: string) {

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useTranslation } from "../../../lib/i18n";
+import { useMoney } from "../shared/money";
 
 import { buildInvoicePreview, scholarshipDiscount } from "./preview";
 
@@ -22,16 +23,10 @@ export interface InvoicePreviewPanelProps {
  * preview endpoint — none exists). For a structure with a student, that student's approved awards of
  * active scholarships come off it, exactly as the billing worker will take them off the real one.
  */
-/** Three fixed decimals, ungrouped — the same `toFixed(3)` shape ERPNext amounts use. */
-const AMOUNT_FORMAT: Intl.NumberFormatOptions = {
-  minimumFractionDigits: 3,
-  maximumFractionDigits: 3,
-  useGrouping: false,
-};
-
 export function InvoicePreviewPanel({ components, currency, student }: InvoicePreviewPanelProps) {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
+  // The one finance money format, at the currency's own decimals (JOD 3, SAR 2).
+  const { money } = useMoney();
   const validComponents = components.filter(
     (component) => component.fee_category.trim() !== "" && Number.isFinite(component.amount),
   );
@@ -73,18 +68,14 @@ export function InvoicePreviewPanel({ components, currency, student }: InvoicePr
               {preview.lineItems.map((line, index) => (
                 <tr key={`${line.feeCategory}-${index}`}>
                   <td>{line.feeCategory}</td>
-                  <td>
-                    {formatNumber(line.amount, AMOUNT_FORMAT)} {currency}
-                  </td>
+                  <td>{money(line.amount, currency)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="fee-builder__preview-total">
                 <th scope="row">{t("finance.common.total")}</th>
-                <td>
-                  {formatNumber(preview.total, AMOUNT_FORMAT)} {currency}
-                </td>
+                <td>{money(preview.total, currency)}</td>
               </tr>
               {student && awards.data ? (
                 <>
@@ -96,17 +87,13 @@ export function InvoicePreviewPanel({ components, currency, student }: InvoicePr
                           })
                         : t("finance.fees.preview.noScholarships")}
                     </th>
-                    <td>
-                      −{formatNumber(discount, AMOUNT_FORMAT)} {currency}
-                    </td>
+                    <td>−{money(discount, currency)}</td>
                   </tr>
                   <tr className="fee-builder__preview-total">
                     <th scope="row">
                       {t("finance.fees.preview.studentTotal", { name: student.name })}
                     </th>
-                    <td>
-                      {formatNumber(preview.total - discount, AMOUNT_FORMAT)} {currency}
-                    </td>
+                    <td>{money(preview.total - discount, currency)}</td>
                   </tr>
                 </>
               ) : null}

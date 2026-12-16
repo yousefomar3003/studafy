@@ -12,7 +12,7 @@
       "created": "Created",
       "status": "Status",
       "actions": "Actions",
-      "auditTrail": "Audit trail",
+      "auditTrail": "History",
       "allStatuses": "All statuses",
       "previous": "Previous",
       "next": "Next",
@@ -24,7 +24,7 @@
       "pending_approval": "Pending approval",
       "approved": "Approved",
       "rejected": "Rejected",
-      "submitted_to_erpnext": "Submitted to ERPNext",
+      "submitted_to_erpnext": "Being recorded",
       "completed": "Completed",
       "failed": "Failed"
     },
@@ -37,13 +37,13 @@
       "bounced_cheque": "Bounced cheque"
     },
     "auditTrailModal": {
-      "title": "Audit trail",
-      "description": "Every recorded change to this record, oldest first.",
+      "title": "History",
+      "description": "Every change to this request, oldest first.",
       "loading": "Loading…",
-      "loadError": "Couldn't load the audit trail.",
-      "empty": "No audit entries recorded yet.",
-      "system": "System",
-      "entryMeta": "<strong>{{action}}</strong> by {{actor}} · {{date}}"
+      "loadError": "Couldn't load the history.",
+      "empty": "No changes recorded yet.",
+      "entryMeta": "<strong>{{action}}</strong> by {{actor}} · {{date}}",
+      "change": "<before>{{before}}</before> → <after>{{after}}</after>"
     },
     "invoicePicker": {
       "paidToDate": "Paid to date: {{amount}} {{currency}}",
@@ -63,9 +63,10 @@
       "reject": "Reject",
       "ownApproveHint": "A different user must approve this refund.",
       "ownRejectHint": "A different user must reject this refund.",
+      "ownDecideHint": "You asked for this one, so someone else must approve or reject it.",
       "approvedToast": "Refund approved",
       "approveTitle": "Approve refund?",
-      "approveDescription": "This records the refund in ERPNext. What the invoice still owes is credited first; any rest is handed back as the request says, or kept as credit. It cannot be undone from here.",
+      "approveDescription": "This records the refund in the school's accounts. What the invoice still owes is credited first; any rest is handed back as the request says, or kept as credit. It cannot be undone from here.",
       "approveLabel": "Approve refund",
       "approveError": "The refund could not be approved.",
       "requestedBy": "Requested by",
@@ -86,13 +87,13 @@
       "notesOptional": "Notes (optional)",
       "reviewRefund": "Review refund",
       "confirmTitle": "Request refund?",
-      "confirmDescription": "This creates a pending refund. A different user with refund approval rights must approve it before ERPNext issues the credit note.",
+      "confirmDescription": "This creates a pending refund. A different user with refund approval rights must approve it before the credit note is issued.",
       "confirmLabel": "Request refund",
       "requestError": "The refund could not be requested.",
       "conflictError": "This submission may have already been recorded with different details. Check the refund history before retrying.",
       "createdLabel": "Refund requested",
       "createdHeadline": "Refund requested — {{amount}} {{currency}}",
-      "createdBody": "Pending approval from a different user with refund approval rights. ERPNext will not issue the credit note until then.",
+      "createdBody": "Pending approval from a different user with refund approval rights. No credit note is issued until then.",
       "requestAnother": "Request another refund",
       "viewRefunds": "View refunds",
       "upToOutstanding": "Up to {{amount}} {{currency}} is still owed and can be written off.",
@@ -279,18 +280,18 @@
     "corrections": {
       "reason": "Why",
       "reasonRequired": "Say why, for the approver and the audit trail.",
-      "approveCancellation": "This cancels the invoice in ERPNext. The family no longer owes it. It cannot be undone from here.",
-      "approveReversal": "This cancels the payment in ERPNext. Its invoice is owed again. It cannot be undone from here.",
+      "approveCancellation": "This cancels the invoice in the school's accounts. The family no longer owes it. It cannot be undone from here.",
+      "approveReversal": "This cancels the payment in the school's accounts. Its invoice is owed again. It cannot be undone from here.",
       "cancelInvoice": {
         "title": "Ask to cancel this invoice?",
-        "description": "{{summary}}. A school admin approves the cancellation before ERPNext cancels it. Nothing changes until then.",
+        "description": "{{summary}}. A school admin approves the cancellation before the invoice is cancelled in the school's accounts. Nothing changes until then.",
         "submit": "Ask to cancel",
         "requestedToast": "Cancellation sent for approval",
         "error": "The cancellation could not be requested."
       },
       "reversePayment": {
         "title": "Ask to reverse this payment?",
-        "description": "{{summary}}. A school admin approves the reversal before ERPNext cancels the payment; its invoice is then owed again.",
+        "description": "{{summary}}. A school admin approves the reversal before the payment is cancelled in the school's accounts; its invoice is then owed again.",
         "submit": "Ask to reverse",
         "requestedToast": "Reversal sent for approval",
         "error": "The reversal could not be requested."
@@ -324,8 +325,8 @@
   },
   "budgets": {
     "title": "Budgets",
-    "description": "Set each year's budget per expense account, and optionally a target per income account, spread evenly or month by month. Budgets are saved to ERPNext too.",
-    "seeReport": "See budget vs actual in Reports.",
+    "description": "Set each year's budget per expense account, and optionally a target per income account, spread evenly or month by month.",
+    "seeReport": "Budget vs actual",
     "fiscalYear": "Fiscal year",
     "add": "Add budget",
     "edit": "Edit",
@@ -349,11 +350,10 @@
     "table": {
       "caption": "Budgets for {{year}}",
       "account": "Account",
-      "erpnextAccount": "ERPNext account",
+      "erpnextAccount": "Ledger account",
       "type": "Type",
       "annual": "Year's budget",
       "split": "Monthly split",
-      "erpnext": "ERPNext budget",
       "actions": "Actions"
     },
     "form": {
@@ -380,7 +380,7 @@
     "remove": {
       "action": "Remove",
       "title": "Remove this budget?",
-      "description": "The budget for {{account}} in {{year}} will be removed here and cancelled in ERPNext. Postings are not affected.",
+      "description": "The budget for {{account}} in {{year}} will be removed from the books. Postings already made are not affected.",
       "confirm": "Remove budget",
       "done": "Budget removed",
       "error": "The budget was not removed"
@@ -388,7 +388,7 @@
     "report": {
       "tab": "Budget vs actual",
       "title": "Budget vs actual",
-      "description": "Each budgeted account's budget, what was actually posted in ERPNext, the variance and the share used. Expenses over budget are in red.",
+      "description": "Each budgeted account's budget, what was actually spent or received, the variance and the share used. Expenses over budget are in red.",
       "manage": "Set budgets",
       "month": "Up to month",
       "currentMonth": "This month",
@@ -441,10 +441,10 @@
       "cash_flow": "Cash flow statement"
     },
     "descriptions": {
-      "trial_balance": "Every account's opening balance, the period's debits and credits, and its closing balance, from ERPNext's books. One fiscal year at a time.",
-      "income_statement": "Income less expenses for the period, by account, from ERPNext's books. Choose monthly, quarterly or yearly columns.",
-      "balance_sheet": "What the school owns and owes, and its equity, at the end of each period, from ERPNext's books.",
-      "cash_flow": "Where cash came from and went: operations, investing and financing, from ERPNext's books."
+      "trial_balance": "Every account's opening balance, the period's debits and credits, and its closing balance, from the school's books. One fiscal year at a time.",
+      "income_statement": "Income less expenses for the period, by account, from the school's books. Choose monthly, quarterly or yearly columns.",
+      "balance_sheet": "What the school owns and owes, and its equity, at the end of each period, from the school's books.",
+      "cash_flow": "Where cash came from and went: operations, investing and financing, from the school's books."
     },
     "period": {
       "label": "Period",
@@ -475,7 +475,7 @@
         "balance_sheet": "Ties out: assets equal liabilities plus equity plus the profit not yet closed.",
         "cash_flow": "Ties out: the net change in cash matches the cash and bank accounts."
       },
-      "unbalanced": "Does not tie out: off by {{difference}}. Check the books in ERPNext with your accountant before relying on this statement.",
+      "unbalanced": "Does not tie out: off by {{difference}}. Check the books with your accountant before relying on this statement.",
       "items": {
         "opening_debit": "Opening debit",
         "opening_credit": "Opening credit",
@@ -594,7 +594,7 @@
       "disabledReason": "Pick a family to enable export."
     },
     "collectionsByMethod": {
-      "description": "Money received per day and payment method, and per cashier for the cash-up, from confirmed payments. Runs even while ERPNext is unavailable.",
+      "description": "Money received per day and payment method, and per cashier for the cash-up, from confirmed payments. Works even when the accounting system is offline.",
       "idle": "Pick a date range and run the report. It starts on today: the daily cash-up.",
       "error": "The report could not be run.",
       "empty": "No confirmed payments in this range.",
@@ -611,7 +611,7 @@
       "cashierCaption": "Collections by cashier and payment method"
     },
     "outstandingByClass": {
-      "description": "What issued invoices still owe, per grade and section this school year, with the part past due. From Studafy's own invoice records, so it runs even while ERPNext is unavailable.",
+      "description": "What issued invoices still owe, per grade and section this school year, with the part past due. Works even when the accounting system is offline.",
       "caption": "Outstanding by grade and section",
       "grade": "Grade",
       "section": "Section",

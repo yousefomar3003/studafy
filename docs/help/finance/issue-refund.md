@@ -36,15 +36,15 @@ order: 4
 # Issue a refund
 
 Every refund needs two people. One requests it, and a **different** user with
-refund approval rights approves it. Only then does ERPNext issue the credit
-note. Finance staff request refunds; the school admin approves or rejects
+refund approval rights approves it. Only then is the credit note recorded in
+the school's books. Finance staff request refunds; the school admin approves or rejects
 them.
 
 ## Request a refund
 
 1. Open `Finance`, click `Refunds →`, then `Request refund`.
 2. Under **Invoice**, search by student name or invoice number and pick the
-   invoice. Only submitted invoices with a paid amount are listed. The form
+   invoice. Only issued invoices with a paid amount are listed. The form
    shows what has been paid to date.
 3. Pick the **Reason**: `Overpayment`, `Withdrawal`, `Discount adjustment`,
    `Error correction` or `Write-off`. Add **Notes** if they help the approver.
@@ -61,8 +61,8 @@ The approver opens `Finance`, then `Refunds →`. Refunds waiting for a decision
 show `Approve` and `Reject` on their row.
 
 - **Approve:** click `Approve`, check the invoice, amount and reason, then
-  click `Approve refund`. The refund goes to ERPNext as a credit note. This
-  cannot be undone from Studafy.
+  click `Approve refund`. The refund is recorded in the school's books as a
+  credit note. This cannot be undone from Studafy.
 - **Reject:** click `Reject`, enter the **Reason** (required), then click
   `Reject`.
 
@@ -71,9 +71,10 @@ are disabled on your own requests.
 
 ## Refund statuses
 
-| Status                 | Meaning                                            |
-| ---------------------- | -------------------------------------------------- |
-| `Pending approval`     | Requested, waiting for a different user to decide. |
-| `Submitted to ERPNext` | Approved and sent to ERPNext as a credit note.     |
-| `Completed`            | ERPNext has issued the credit note.                |
-| `Rejected`             | The approver turned it down, with a reason.        |
+| Status             | Meaning                                            |
+| ------------------ | -------------------------------------------------- |
+| `Pending approval` | Requested, waiting for a different user to decide. |
+| `Being recorded`   | Approved; the credit note is being recorded.       |
+| `Completed`        | The credit note is in the school's books.          |
+| `Rejected`         | The approver turned it down, with a reason.        |
+| `Failed`           | The credit note could not be recorded.             |

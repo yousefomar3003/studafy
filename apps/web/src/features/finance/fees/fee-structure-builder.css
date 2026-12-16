@@ -4,22 +4,10 @@
  * stylesheet rather than a shared one).
  */
 
-.fee-builder__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.fee-builder__filter {
-  margin-bottom: var(--space-16);
-  max-width: 320px;
-}
-
 .fee-builder__layout {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(min(360px, 100%), 2fr);
+  /* The list gets room for its Delete/Cancel column; it scrolls rather than spill into the form. */
+  grid-template-columns: minmax(0, 1fr) minmax(min(360px, 100%), 1.2fr);
   gap: var(--space-24);
   align-items: start;
 }
@@ -31,6 +19,11 @@
 }
 
 /* --- List panel --- */
+
+.fee-builder__list {
+  min-width: 0;
+  overflow-x: auto;
+}
 
 .fee-builder__list-empty {
   color: var(--color-muted-foreground);

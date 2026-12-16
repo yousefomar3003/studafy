@@ -7,7 +7,9 @@ import { useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader, useMoney } from "../shared";
 
+import { useExpenseAccountName } from "./account-names";
 import { ExpenseEditForm } from "./ExpenseEditForm";
 import { EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, expenseStatusLabel, expenseStatusTone } from "./labels";
 import {
@@ -35,6 +37,8 @@ export default function ExpenseDetailPage() {
   const { t } = useTranslation();
   const { expenseId } = useParams<{ expenseId: string }>();
   const { show } = useToast();
+  const { money } = useMoney();
+  const accountName = useExpenseAccountName();
   const canUpdate = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -100,107 +104,106 @@ export default function ExpenseDetailPage() {
       ) : query.isError || !expense ? (
         <p role="alert">{t("finance.expenses.detail.loadError")}</p>
       ) : (
-        <Card as="section" aria-label={t("finance.expenses.detail.label")}>
-          <Card.Body>
-            <div className="expenses-detail__header">
-              <div>
-                <h1>{expense.category}</h1>
-                <p>{t(EXPENSE_DOCUMENT_TYPE_LABEL_KEYS[expense.document_type])}</p>
-              </div>
+        <>
+          <FinancePageHeader
+            title={accountName(expense.category)}
+            description={t(EXPENSE_DOCUMENT_TYPE_LABEL_KEYS[expense.document_type])}
+            badge={
               <span
                 className="expenses-status-pill"
                 data-tone={expenseStatusTone(expense.erpnext_status)}
               >
                 {expenseStatusLabel(expense.erpnext_status, t)}
               </span>
-            </div>
-
-            <dl className="expenses-detail__summary">
-              <div>
-                <dt>{t("finance.common.vendor")}</dt>
-                <dd>{expense.vendor}</dd>
-              </div>
-              <div>
-                <dt>{t("finance.common.amount")}</dt>
-                <dd>
-                  {expense.amount} {expense.currency}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("finance.common.date")}</dt>
-                <dd>{expense.expense_date}</dd>
-              </div>
-              <div>
-                <dt>{t("finance.common.erpnextDocument")}</dt>
-                <dd>{expense.erpnext_name ?? "—"}</dd>
-              </div>
-            </dl>
-
-            {expense.description ? <p>{expense.description}</p> : null}
-
-            {canUpdate && expense.erpnext_status === "draft" ? (
-              editing ? (
-                <ExpenseEditForm
-                  expense={expense}
-                  onSaved={() => {
-                    setEditing(false);
-                    refresh();
-                  }}
-                  onCancel={() => setEditing(false)}
-                />
-              ) : (
-                <div className="expenses-detail__draft">
-                  <p>{t("finance.expenses.detail.postHint")}</p>
-                  <div className="expenses-form__actions">
-                    <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
-                      {t("finance.expenses.detail.edit")}
-                    </Button>
-                    <Button type="button" loading={submitExpense.isPending} onClick={post}>
-                      {t("finance.expenses.detail.post")}
-                    </Button>
-                  </div>
+            }
+          />
+          <Card as="section" aria-label={t("finance.expenses.detail.label")}>
+            <Card.Body>
+              <dl className="expenses-detail__summary">
+                <div>
+                  <dt>{t("finance.common.vendor")}</dt>
+                  <dd>{expense.vendor}</dd>
                 </div>
-              )
-            ) : null}
+                <div>
+                  <dt>{t("finance.common.amount")}</dt>
+                  <dd>{money(expense.amount, expense.currency)}</dd>
+                </div>
+                <div>
+                  <dt>{t("finance.common.date")}</dt>
+                  <dd>{expense.expense_date}</dd>
+                </div>
+                <div>
+                  <dt>{t("finance.common.erpnextDocument")}</dt>
+                  <dd>{expense.erpnext_name ?? "—"}</dd>
+                </div>
+              </dl>
 
-            {expense.attachment_url ? (
-              <a
-                className="sf-button sf-button--secondary"
-                href={expense.attachment_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("finance.expenses.detail.viewReceipt")}
-              </a>
-            ) : (
-              <>
-                <p className="expenses-detail__no-attachment">
-                  {t("finance.expenses.detail.noReceipt")}
-                </p>
-                {canUpdate && expense.erpnext_status !== "cancelled" ? (
-                  <div className="sf-field">
-                    <label className="sf-field__label" htmlFor={fileInputId}>
-                      {t("finance.expenses.detail.attachReceipt")}
-                    </label>
-                    <input
-                      id={fileInputId}
-                      type="file"
-                      accept="image/*,application/pdf"
-                      disabled={uploading}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void attach(file);
-                      }}
-                    />
-                    {uploading ? (
-                      <p role="status">{t("finance.expenses.detail.uploading")}</p>
-                    ) : null}
+              {expense.description ? <p>{expense.description}</p> : null}
+
+              {canUpdate && expense.erpnext_status === "draft" ? (
+                editing ? (
+                  <ExpenseEditForm
+                    expense={expense}
+                    onSaved={() => {
+                      setEditing(false);
+                      refresh();
+                    }}
+                    onCancel={() => setEditing(false)}
+                  />
+                ) : (
+                  <div className="expenses-detail__draft">
+                    <p>{t("finance.expenses.detail.postHint")}</p>
+                    <div className="expenses-form__actions">
+                      <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
+                        {t("finance.expenses.detail.edit")}
+                      </Button>
+                      <Button type="button" loading={submitExpense.isPending} onClick={post}>
+                        {t("finance.expenses.detail.post")}
+                      </Button>
+                    </div>
                   </div>
-                ) : null}
-              </>
-            )}
-          </Card.Body>
-        </Card>
+                )
+              ) : null}
+
+              {expense.attachment_url ? (
+                <a
+                  className="sf-button sf-button--secondary"
+                  href={expense.attachment_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("finance.expenses.detail.viewReceipt")}
+                </a>
+              ) : (
+                <>
+                  <p className="expenses-detail__no-attachment">
+                    {t("finance.expenses.detail.noReceipt")}
+                  </p>
+                  {canUpdate && expense.erpnext_status !== "cancelled" ? (
+                    <div className="sf-field">
+                      <label className="sf-field__label" htmlFor={fileInputId}>
+                        {t("finance.expenses.detail.attachReceipt")}
+                      </label>
+                      <input
+                        id={fileInputId}
+                        type="file"
+                        accept="image/*,application/pdf"
+                        disabled={uploading}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void attach(file);
+                        }}
+                      />
+                      {uploading ? (
+                        <p role="status">{t("finance.expenses.detail.uploading")}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </Card.Body>
+          </Card>
+        </>
       )}
     </>
   );

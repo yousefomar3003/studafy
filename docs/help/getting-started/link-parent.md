@@ -1,6 +1,6 @@
 ---
 title: "Link a parent to a student"
-description: "Connect a parent account to their child from the Guardians tab or the unlinked list, so the family can see and pay fees."
+description: "Connect a parent account to their child from the Guardians tab or the Needs linking list, so the family can see and pay fees."
 keywords:
   [
     "link parent",
@@ -14,7 +14,7 @@ keywords:
     "children",
   ]
 title_ar: "ربط ولي الأمر بالطالب"
-description_ar: "اربط حساب ولي الأمر بابنه من تبويب أولياء الأمور أو من قائمة غير المرتبطين، ليتمكن الأهل من رؤية الرسوم ودفعها."
+description_ar: "اربط حساب ولي الأمر بابنه من تبويب أولياء الأمور أو من قائمة بحاجة إلى ربط، ليتمكن الأهل من رؤية الرسوم ودفعها."
 keywords_ar:
   [
     "ربط ولي الأمر",
@@ -64,12 +64,12 @@ Parent.
    Grandparent, Sibling or Other. It defaults to Guardian.
 5. Click `Link guardian`.
 
-## Link from the unlinked list
+## Link from the Needs linking list
 
-Finance keeps a list of everyone who is not in a family yet.
+Finance keeps a list, **Needs linking**, of everyone who is not in a family yet.
 
-1. Open `Finance`, then `Families →`. When someone is unlinked, a banner shows
-   the counts. Click `Review and link them`.
+1. Open `Finance`, then **Families & students**, then the `Needs linking` tab.
+   When someone is unlinked, the tab shows how many records need linking.
 2. On **Unlinked students and parents**:
    - For a student with no guardian, click `Add a guardian`. This opens the
      student's Guardians tab: continue from step 3 above.

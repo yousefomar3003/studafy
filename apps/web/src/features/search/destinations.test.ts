@@ -10,6 +10,8 @@ import { routes } from "../../app/routes";
 import { permissionsForRoles, RequirePermission } from "../../lib/auth";
 import { i18next } from "../../lib/i18n/i18next";
 import { arCatalog, enCatalog } from "../../lib/i18n/locales/catalog";
+import { FAMILIES_AREA_TABS } from "../finance/families/area";
+import { REPORT_TABS } from "../finance/reports/ReportsCenterPage";
 
 import {
   destinationById,
@@ -181,6 +183,29 @@ describe("the destinations registry is pinned to the route tree", () => {
       expect(destination?.kind).toBe("action");
       expect(destination?.to).toBe(step.path);
     }
+  });
+
+  test("every Families & students tab has an entry at its own address, gated as the tab is", () => {
+    for (const tab of FAMILIES_AREA_TABS) {
+      const entries = SEARCH_DESTINATIONS.filter((destination) => destination.to === tab.to);
+      expect(entries.length).toBeGreaterThan(0);
+      for (const destination of entries)
+        expect(destination.requiredPermission).toBe(tab.permission);
+    }
+  });
+
+  test("the tabs' old addresses are not offered (they only forward)", () => {
+    const old = ["/portal/finance/students", "/portal/finance/overdue", "/portal/finance/unlinked"];
+    expect(
+      SEARCH_DESTINATIONS.filter((destination) => old.includes(pathnameOf(destination))),
+    ).toEqual([]);
+  });
+
+  test("every report-center tab has an entry, and every ?tab= names a real tab", () => {
+    const tabs = SEARCH_DESTINATIONS.filter((destination) =>
+      destination.to.startsWith("/portal/finance/reports?"),
+    ).map((destination) => new URLSearchParams(destination.to.split("?")[1]).get("tab"));
+    expect([...tabs].sort()).toEqual([...REPORT_TABS].sort());
   });
 
   test("ids are unique", () => {
@@ -362,6 +387,39 @@ describe("permission filtering", () => {
     expect(visibleIds(ROLES.PRINCIPAL)).not.toContain("create-invoice-batch");
   });
 
+  test("finance sees its activity log, payroll and reports; the principal none of them", () => {
+    const finance = visibleIds(ROLES.FINANCE);
+    for (const id of [
+      "finance-activity",
+      "payslip-settings",
+      "prepare-payroll",
+      "add-staff-to-payroll",
+      "waive-late-fee",
+      "report-trial-balance",
+      "finance-overdue",
+      "unlinked",
+    ]) {
+      expect(finance).toContain(id);
+    }
+    const principal = visibleIds(ROLES.PRINCIPAL);
+    for (const id of [
+      "finance-activity",
+      "payslip-settings",
+      "prepare-payroll",
+      "waive-late-fee",
+    ]) {
+      expect(principal).not.toContain(id);
+    }
+  });
+
+  test("the finance officer's first suggestions are the finance home's quick actions", () => {
+    expect(suggestedActions(permissionsForRoles([ROLES.FINANCE])).slice(0, 3)).toEqual([
+      "record-payment",
+      "create-invoice-batch",
+      "record-expense",
+    ]);
+  });
+
   test("an empty permission set still reaches the shared pages", () => {
     const ids = visibleDestinations(new Set()).map((destination) => destination.id);
     expect(ids).toEqual([
@@ -453,6 +511,69 @@ describe("rankDestinations", () => {
       expect(top3(english, en)).toContain(id);
       expect(top3(arabic)).toContain(id);
     }
+  });
+
+  test("the finance office's own words find the finance page, in English and Arabic", () => {
+    const finance = visibleDestinations(permissionsForRoles([ROLES.FINANCE]));
+    const top = (query: string, translators: readonly ((key: string) => string)[]) =>
+      rankDestinations(query, finance, translators)
+        .slice(0, 3)
+        .map((d) => d.id);
+    const cases: readonly [string, string, string][] = [
+      ["record a payment", "سند قبض", "record-payment"],
+      ["receipt", "إيصال", "record-payment"],
+      ["create invoices", "إصدار فواتير", "create-invoice-batch"],
+      ["record an expense", "تسجيل مصروف", "record-expense"],
+      ["invoice", "فاتورة", "invoices"],
+      ["bills", "فواتير", "invoices"],
+      ["families & students", "العائلات والطلاب", "families"],
+      ["needs linking", "بحاجة إلى ربط", "unlinked"],
+      ["overdue", "المتأخرات", "finance-overdue"],
+      ["activity log", "سجل النشاط", "finance-activity"],
+      ["who did what", "من قام بماذا", "finance-activity"],
+      ["salaries", "رواتب", "payroll"],
+      ["wages", "معاشات", "payroll"],
+      ["payslip settings", "قسيمة راتب", "payslip-settings"],
+      ["statement of account", "كشف حساب", "report-family-statement"],
+      ["budget", "ميزانية", "budgets"],
+      ["budget", "موازنة", "budgets"],
+      ["petty cash", "عهدة", "petty-cash"],
+      ["petty cash box", "صندوق نثرية", "petty-cash"],
+      ["sales tax", "ضريبة المبيعات", "tax-settings"],
+      ["vat", "ضريبة", "tax-settings"],
+      ["jofotara", "جو فوترة", "einvoicing-settings"],
+      ["e-invoicing", "الفوترة الإلكترونية", "einvoicing-settings"],
+      ["late fee", "غرامة تأخير", "late-fee-settings"],
+      ["trial balance", "ميزان المراجعة", "report-trial-balance"],
+      ["profit and loss", "الأرباح والخسائر", "report-income-statement"],
+      ["balance sheet", "الميزانية العمومية", "report-balance-sheet"],
+      ["cash flow", "التدفقات النقدية", "report-cash-flow"],
+      ["unpaid by class", "المستحق حسب الصف", "report-outstanding-by-class"],
+      ["aging", "أعمار الذمم", "report-aging"],
+      ["budget vs actual", "الموازنة مقابل الفعلي", "report-budget-vs-actual"],
+      ["carry over", "ترحيل نهاية السنة", "report-carry-over"],
+      ["collections by method", "طرق الدفع", "report-collections-by-method"],
+      ["run payroll", "مسير الرواتب", "prepare-payroll"],
+      ["add employee", "إضافة موظف", "add-staff-to-payroll"],
+      ["waive late fee", "إعفاء من الغرامة", "waive-late-fee"],
+    ];
+    const misses: string[] = [];
+    for (const [english, arabic, id] of cases) {
+      if (!top(english, en).includes(id)) misses.push(`${english} → ${id}`);
+      if (!top(arabic, ar).includes(id)) misses.push(`${arabic} → ${id}`);
+    }
+    expect(misses).toEqual([]);
+  });
+
+  test("Arabic letter variants (أ/ا/إ, ة/ه, ى/ي) find the same finance page", () => {
+    const finance = visibleDestinations(permissionsForRoles([ROLES.FINANCE]));
+    const firstOf = (query: string) => rankDestinations(query, finance, ar)[0]?.id;
+    expect(firstOf("فاتوره")).toBe(firstOf("فاتورة"));
+    expect(firstOf("قسيمه راتب")).toBe(firstOf("قسيمة راتب"));
+    expect(firstOf("اعدادات القسائم")).toBe("payslip-settings");
+    expect(firstOf("الميزانيه العموميه")).toBe("report-balance-sheet");
+    expect(firstOf("بحاجه الي ربط")).toBe("unlinked");
+    expect(firstOf("اعمار الذمم")).toBe("report-aging");
   });
 
   test("a setup step is found by its checklist title, in English and Arabic", () => {

@@ -2,6 +2,7 @@
   "common": {
     "previous": "Previous",
     "next": "Next",
+    "range": "{{from}}–{{to}} of {{total}}",
     "loading": "Loading…",
     "allStatuses": "All statuses",
     "status": "Status",
@@ -20,9 +21,8 @@
     "vendor": "Vendor",
     "issued": "Issued",
     "due": "Due",
-    "erpnextDocument": "ERPNext document",
+    "erpnextDocument": "Document number",
     "openReceipt": "Open receipt",
-    "recordPayment": "Record payment",
     "recordExpense": "Record expense",
     "defaultsToToday": "Defaults to today.",
     "checkFormAndRetry": "Please check the form and try again.",
@@ -30,6 +30,16 @@
     "cancel": "Cancel",
     "receiptError": "The receipt could not be opened. Try again.",
     "family": "Family"
+  },
+  "actions": {
+    "recordPayment": "Record a payment",
+    "exportExcel": "Export to Excel",
+    "print": "Print",
+    "undo": "Undo",
+    "more": "More",
+    "help": "Guide for this page",
+    "pageActions": "Page actions",
+    "listActions": "List actions"
   },
   "docStatus": {
     "draft": "Draft",
@@ -40,7 +50,7 @@
     "cash": "Cash",
     "bank_transfer": "Bank transfer",
     "card_external": "Card (external)",
-    "unknown": "Unknown mode",
+    "unknown": "Method not recorded",
     "cheque": "Cheque"
   },
   "paymentStatus": {
@@ -55,6 +65,9 @@
     "readGuide": "Read the guide",
     "groups": {
       "billing": "Billing",
+      "families": "Families & students",
+      "money": "Money in & out",
+      "payroll": "Payroll",
       "reports": "Reports",
       "settings": "Settings"
     },
@@ -80,7 +93,13 @@
       "lateFees": "Late fees →",
       "einvoices": "E-invoices →",
       "lateFeeSettings": "Late fees",
-      "einvoicing": "Government e-invoicing"
+      "einvoicing": "Government e-invoicing",
+      "activity": "Activity log",
+      "invoiceBatches": "Invoice runs",
+      "overdue": "Overdue families",
+      "unlinked": "Needs linking",
+      "payrollStaff": "Staff salaries",
+      "payrollSettings": "Payroll settings"
     }
   },
   "overdue": {
@@ -129,7 +148,6 @@
     "noMatches": "No overdue family matches these filters."
   },
   "excelExport": {
-    "button": "Download Excel",
     "error": "The Excel file could not be prepared. Try again.",
     "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest."
   },
@@ -138,7 +156,9 @@
       "title": "Aging buckets",
       "error": "Unable to load the accounts receivable aging report.",
       "empty": "No outstanding receivables to age.",
-      "viewOverdue": "View overdue families →"
+      "viewOverdue": "View overdue families →",
+      "range": "{{from}}–{{to}} days",
+      "over": "Over {{days}} days"
     },
     "collections": {
       "title": "Collections vs due this term",
@@ -161,6 +181,62 @@
       "error": "Unable to load recent payments.",
       "empty": "No payments recorded yet.",
       "viewAll": "View all payments →"
+    },
+    "otherCurrencies": "Payments in {{currencies}} are in the report.",
+    "collectedByMonth": {
+      "title": "Collected each month",
+      "error": "Unable to load this year's collections.",
+      "empty": "No payments received in the last 12 months.",
+      "thisMonth": "This month",
+      "year": "Last 12 months",
+      "tableCaption": "Money collected each month, in {{currency}}",
+      "month": "Month",
+      "collected": "Collected",
+      "open": "Open the collections report →"
+    },
+    "methods": {
+      "title": "How families paid",
+      "error": "Unable to load payment methods.",
+      "empty": "No payments received in the last 12 months.",
+      "other": "Other",
+      "percent": "{{percent}}%",
+      "caption": "Last 12 months.",
+      "open": "See payments by method →"
+    },
+    "byClass": {
+      "title": "Unpaid by grade",
+      "error": "Unable to load unpaid amounts by grade.",
+      "empty": "Nothing is unpaid.",
+      "total": "{{amount}} unpaid in total",
+      "unplaced": "No class",
+      "more_one": "{{count}} more grade in the report.",
+      "more_other": "{{count}} more grades in the report.",
+      "open": "See every class →"
+    },
+    "banks": {
+      "title": "Bank balances",
+      "error": "Unable to load bank accounts.",
+      "empty": "No bank accounts added yet.",
+      "asOf": "balance on the statement to {{date}}",
+      "noStatement": "no statement imported yet",
+      "noBalance": "the statement to {{date}} shows no balance",
+      "open": "Bank accounts →"
+    },
+    "payroll": {
+      "title": "Payroll for {{month}}",
+      "error": "Unable to load payroll.",
+      "empty": "This month's payroll has not been started yet.",
+      "costHint": "Salaries plus the school's contributions",
+      "staff": "Staff",
+      "net": "Net pay",
+      "status": {
+        "draft": "Draft",
+        "approved": "Approved, not paid yet",
+        "paid": "Paid",
+        "cancelled": "Cancelled"
+      },
+      "open": "Open payroll →",
+      "openRun": "Open this month's payroll →"
     }
   },
   "invoices": {
@@ -203,7 +279,6 @@
     "detail": {
       "loadError": "Couldn't load this invoice. Please try again.",
       "title": "Invoice {{number}}",
-      "print": "Print / Save as PDF",
       "summary": "Invoice summary",
       "lines": "Lines",
       "linesLabel": "Invoice lines",
@@ -231,12 +306,28 @@
       "dueDate": "Due date (optional)",
       "target": "Target students",
       "targetAll": "Every enrolled student in the school",
-      "targetClasses": "Students actively enrolled in specific classes",
+      "targetGrades": "Chosen grades or sections",
       "targetStudents": "Specific students",
       "students": "Students to bill",
-      "classes": "Classes",
-      "loadingClasses": "Loading classes…",
-      "noClasses": "No active classes.",
+      "grades": "Grades and sections",
+      "loadingGrades": "Loading grades and sections…",
+      "noGrades": "This school year has no grades or sections yet.",
+      "gradesError": "Couldn't load grades and sections.",
+      "gradesHint": "Tick a whole grade, or only some of its sections.",
+      "wholeGrade": "All of {{grade}}",
+      "sectionOf": "{{grade}}, section {{section}}",
+      "countingStudents": "Counting students…",
+      "billedCount_one": "{{count}} student will be billed.",
+      "billedCount_other": "{{count}} students will be billed.",
+      "billedNone": "No enrolled students are placed in what you chose.",
+      "targetSummary": {
+        "grades": "Grades: {{names}}",
+        "sections": "Sections: {{names}}",
+        "classes_one": "{{count}} class",
+        "classes_other": "{{count}} classes",
+        "sectionName": "{{grade}} {{section}}",
+        "none": "—"
+      },
       "start": "Start batch",
       "loadingStructures": "Loading fee structures…",
       "noStructures": "No published fee structures",
@@ -271,6 +362,8 @@
       "started": "Started",
       "period": "Billing period",
       "feeStructure": "Fee structure",
+      "target": "Target",
+      "targetLine": "Target: {{target}}",
       "results": "Results",
       "counts": "{{succeeded}} of {{total}} billed · {{failed}} failed",
       "loadError": "Unable to load batch runs.",
@@ -281,7 +374,7 @@
   "payments": {
     "list": {
       "title": "Payments",
-      "intro": "Every payment recorded for this school, with a receipt for each one. A receipt printed before ERPNext confirms the payment says it is provisional.",
+      "intro": "Every payment recorded at the school, each with its receipt. A receipt printed before the payment is confirmed is marked provisional.",
       "receipt": "Receipt",
       "caption": "Payments",
       "loadError": "Unable to load payments.",
@@ -294,33 +387,34 @@
       "dateFrom": "Paid from",
       "dateTo": "Paid to",
       "noConfirmedTotal": "No confirmed payments match these filters.",
-      "confirmedTotal_one": "Confirmed: {{amount}} {{currency}} from {{count}} payment",
-      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments",
-      "recordedBy": "Recorded by",
+      "confirmedTotal_one": "Confirmed: {{amount}} from {{count}} payment",
+      "confirmedTotal_other": "Confirmed: {{amount}} from {{count}} payments",
       "chequeNumber": "No. {{number}}",
-      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
-      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} · {{method}} · {{date}}",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "recordedByName": "by {{name}}",
+      "payer": "Student and family"
     },
     "record": {
-      "back": "← Back to payments",
       "title": "Record a payment",
       "conflict": "This submission may have already been recorded with different details. Check the payment history before retrying.",
       "error": "Couldn't record the payment",
       "formLabel": "Payment form",
-      "exceeds": "This exceeds the invoice's outstanding balance of {{amount}} {{currency}}. ERPNext will reject an overpayment.",
+      "exceeds": "This is more than the {{amount}} still owed on the invoice. An overpayment will be refused.",
       "full": "Full payment — this invoice will be fully settled.",
-      "partial": "Partial payment — {{amount}} {{currency}} will remain outstanding.",
+      "partial": "Partial payment — {{amount}} will remain outstanding.",
       "method": "Payment method",
       "referenceNumber": "Reference number",
-      "referenceRequired": "Required by ERPNext for bank transfer and card payments.",
+      "referenceRequired": "Required for bank transfer and card payments.",
       "referenceOptional": "Bank or terminal reference, if any.",
       "referenceDate": "Reference date (optional)",
       "postingDate": "Posting date (optional)",
       "remarks": "Remarks (optional)",
       "recordedLabel": "Payment recorded",
-      "recordedHeadline": "Payment recorded — {{amount}} {{currency}}",
-      "awaiting": "Awaiting confirmation from ERPNext. You can already print a provisional receipt for the family.",
-      "rejected": "ERPNext ultimately rejected this payment. Check the payment history for details.",
+      "recordedHeadline": "Payment recorded — {{amount}}",
+      "awaiting": "Waiting for the school's accounts to confirm it. You can already print a provisional receipt for the family.",
+      "rejected": "The school's accounts did not accept this payment. Check the payment history for details.",
       "recordAnother": "Record another payment",
       "viewHistory": "View payment history",
       "chequeNumber": "Cheque number",
@@ -328,13 +422,14 @@
       "chequeDateHelper": "The date written on the cheque. It may be later than today for a post-dated cheque.",
       "draweeBank": "Drawn on (bank)",
       "draweeBankHelper": "The bank the cheque is drawn on, as printed on it.",
-      "printReceipt": "Print receipt"
+      "printReceipt": "Print receipt",
+      "intro": "Pick the invoice, enter what the family paid and how, then print the receipt."
     },
     "picker": {
-      "outstanding": "Outstanding: {{amount}} {{currency}}",
+      "outstanding": "Outstanding: {{amount}}",
       "change": "Change",
-      "helper": "Only submitted invoices with an outstanding balance can be paid.",
-      "resultOutstanding": "Outstanding {{amount}} {{currency}}",
+      "helper": "Only issued invoices with an outstanding balance can be paid.",
+      "resultOutstanding": "Outstanding {{amount}}",
       "empty": "No payable invoices match."
     }
   },
@@ -406,7 +501,7 @@
     },
     "preview": {
       "title": "Invoice preview",
-      "note": "Estimated from the components below, computed the same way invoice generation computes a real one. ERPNext's own total is authoritative once an invoice actually exists.",
+      "note": "Estimated from the components below, worked out the same way real invoices are. Once an invoice exists, its own total is the one that counts.",
       "empty": "Add at least one component to see a preview.",
       "caption": "Estimated invoice line items",
       "student": "Preview for a student (optional)",
@@ -488,7 +583,8 @@
       "summaryError": "Unable to load the monthly summary.",
       "count": "Count",
       "grandTotal": "Grand total",
-      "summaryEmpty": "No expenses recorded for this month."
+      "summaryEmpty": "No expenses recorded for this month.",
+      "range": "{{from}}–{{to}} of {{total}}"
     },
     "detail": {
       "loadError": "Unable to load this expense.",
@@ -511,21 +607,21 @@
       "selectType": "Select a document type",
       "formLabel": "Expense form",
       "documentType": "Document type",
-      "categoryHelper": "The ERPNext account the expense is booked to.",
+      "categoryHelper": "The account the expense is booked to.",
       "currencyInvalid": "Use a 3-letter currency code.",
       "expenseDate": "Expense date (optional)",
       "receipt": "Receipt (optional)",
       "recordedLabel": "Expense recorded",
-      "recordedHeadline": "Expense recorded — {{amount}} {{currency}}",
+      "recordedHeadline": "Expense recorded — {{amount}}",
       "viewThisPrompt": "<expenseLink>View this expense</expenseLink> to open its receipt, if one was attached.",
       "recordAnother": "Record another expense",
       "viewAll": "View expenses",
       "selectAccount": "Select an account",
       "selectSupplier": "Select a supplier",
-      "noSuppliers": "There are no suppliers in ERPNext yet. Add the supplier in ERPNext first, or record the expense as paid now.",
+      "noSuppliers": "There are no suppliers in the school's accounts yet. Add the supplier there first, or record the expense as paid now.",
       "paidFrom": "Paid from",
       "paidFromHelper": "The cash box or bank account the money left from.",
-      "accountsError": "The accounts could not be loaded from ERPNext. Type the account exactly as ERPNext names it, for example \"Rent - ABC\".",
+      "accountsError": "The accounts could not be loaded. Type the account exactly as the school's chart of accounts names it, for example \"Rent - ABC\".",
       "postNow": "Post to the ledger now",
       "postNowHelper": "A posted expense can no longer be edited. Untick to save a draft and post it after review."
     },
@@ -548,17 +644,33 @@
     "Return": "Return",
     "CreditNoteIssued": "Credit Note Issued",
     "Cancelled": "Cancelled",
-    "Draft": "Draft"
+    "Draft": "Draft",
+    "Issued": "Issued"
   },
   "home": {
     "stats": {
       "collections": "Collections",
       "thisTerm": "This term",
-      "overdueHint": "Families owing money past its due date"
+      "overdueHint": "Families owing money past its due date",
+      "collectedThisMonth": "Collected this month",
+      "collectedThisMonthHint": "Payments received since the 1st"
     },
     "summary": {
       "overdue_one": "{{count}} family has overdue fees",
       "overdue_other": "{{count}} families have overdue fees"
+    },
+    "sections": {
+      "moneyIn": "Money coming in",
+      "owed": "Money owed to the school",
+      "moneyOut": "Spending, banks and payroll"
+    },
+    "quickActions": {
+      "label": "Quick actions",
+      "recordPayment": "Record a payment",
+      "createInvoices": "Create invoices",
+      "recordExpense": "Record an expense",
+      "findStudent": "Find a student",
+      "findStudentHelp": "Pick a student to open their account."
     }
   },
   "studentPicker": {
@@ -570,6 +682,22 @@
     "remove": "Remove {{name}}",
     "loading": "Loading students…",
     "showList": "Show students"
+  },
+  "familiesArea": {
+    "title": "Families & students",
+    "tabsLabel": "Families & students sections",
+    "tabs": {
+      "families": "Families",
+      "students": "Students",
+      "overdue": "Overdue",
+      "unlinked": "Needs linking"
+    },
+    "counts": {
+      "overdue_one": "{{count}} family with overdue fees",
+      "overdue_other": "{{count}} families with overdue fees",
+      "unlinked_one": "{{count}} record to link",
+      "unlinked_other": "{{count}} records to link"
+    }
   },
   "families": {
     "position": {
@@ -623,7 +751,6 @@
       "loadError": "This family could not be loaded.",
       "householdError": "The children's invoices could not be loaded.",
       "primary": "Primary contact",
-      "recordPayment": "Record family payment",
       "sendReminder": "Send overdue reminder",
       "sendStatement": "Send statement",
       "lastReminded": "Last reminded on {{date}}.",
@@ -694,7 +821,7 @@
       "submit": "Record payment",
       "resultLabel": "Payment result",
       "detail": "Detail",
-      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds. A receipt printed before that says it is provisional.",
+      "receiptsLater": "Each payment is confirmed in the school's accounts within a few seconds. A receipt printed before that says it is provisional.",
       "retry": "Retry the invoices that failed",
       "outcome": {
         "completed": "Payment recorded against every invoice.",
@@ -706,12 +833,8 @@
         "replayed": "Already recorded",
         "failed": "Failed",
         "confirmed": "Confirmed",
-        "awaiting": "Awaiting ERPNext"
+        "awaiting": "Being confirmed"
       }
-    },
-    "unlinked": {
-      "summary": "Not in any family — enrolled students with no guardian: {{students}} · parents with no children: {{parents}}.",
-      "review": "Review and link them"
     },
     "manage": {
       "title": "Manage household",
@@ -814,14 +937,14 @@
     "name": "Tax name on invoices",
     "rate": "Rate",
     "rateInvalid": "Enter a rate between 0 and 100.",
-    "account": "ERPNext tax account",
+    "account": "Tax account",
     "accountHelp": "The account the tax posts to, e.g. VAT 5% - SCH.",
     "registration": "Tax registration number",
     "registrationHelp": "Printed on invoices and receipts.",
     "inclusive": "Fee amounts already include tax",
     "exempt": "Exempt fee categories",
-    "exemptHelp": "One fee category per line (as named in ERPNext). These lines are not taxed.",
-    "needRateAndAccount": "Turning tax on needs a rate above 0 and the ERPNext tax account.",
+    "exemptHelp": "One fee category per line, named exactly as in your accounts. These lines are not taxed.",
+    "needRateAndAccount": "Turning tax on needs a rate above 0 and the tax account.",
     "notRetroactive": "Changes apply to invoices generated from now on. Issued invoices are not changed; correct one with a credit note.",
     "save": "Save tax settings",
     "savedToast": "Tax settings saved",
@@ -954,11 +1077,9 @@
       "sortOutstanding": "Largest balance first"
     },
     "export": {
-      "button": "Download Excel",
       "admissionNumber": "Admission number",
       "status": "Status",
-      "phones": "Guardian phones",
-      "error": "The students list could not be downloaded."
+      "phones": "Guardian phones"
     }
   },
   "openingBalances": {
@@ -976,7 +1097,6 @@
       "dueDate": "Original due date",
       "sheet": "Opening balances"
     },
-    "templateError": "The template could not be prepared.",
     "unreadable": "That file could not be read. Upload the template as .xlsx or .csv.",
     "uploadError": "The file could not be checked.",
     "columns": {
@@ -1060,10 +1180,10 @@
     "credit": "Credit",
     "postedHeading": "Opening entry posted",
     "posting": "The opening entry is being posted. Refresh in a moment.",
-    "postedSummary": "Posted on {{date}} for {{total}} (ERPNext document {{document}}).",
+    "postedSummary": "Posted on {{date}} for {{total}} (document {{document}}).",
     "reverse": "Reverse opening entry",
     "reverseTitle": "Reverse the opening entry?",
-    "reverseDescription": "This cancels the Journal Entry in ERPNext, so the ledger has no opening balances until you post a corrected entry. Every account's balance changes.",
+    "reverseDescription": "This cancels the opening entry in the school's books, so there are no opening balances until you post a corrected entry. Every account's balance changes.",
     "reason": "Why are you reversing it?",
     "reverseConfirm": "Reverse entry",
     "reversedToast": "Opening entry reversed",
@@ -1071,7 +1191,7 @@
     "postedToast": "Opening entry posted",
     "postError": "The opening entry could not be posted.",
     "formHeading": "Ledger opening balances",
-    "intro": "Enter each account's balance on the day the school started using Studafy ({{company}}, {{currency}}). Debits must equal credits. It is posted once, as an ERPNext opening Journal Entry.",
+    "intro": "Enter each account's balance on the day the school started using Studafy ({{company}}, {{currency}}). Debits must equal credits. It is posted once, as an opening journal entry.",
     "lastFailed": "The last attempt to post failed. Check the accounts and amounts and post again.",
     "readOnly": "Only finance staff can post the opening entry.",
     "lines": "Opening balance lines",
@@ -1186,8 +1306,8 @@
     "preview": {
       "title": "Tonight's charges",
       "off": "Late fees are off. This is what would be charged if they were on.",
-      "summary_one": "{{count}} late fee of {{total}} {{currency}} would be charged tonight ({{date}}).",
-      "summary_other": "{{count}} late fees totalling {{total}} {{currency}} would be charged tonight ({{date}}).",
+      "summary_one": "{{count}} late fee of {{total}} would be charged tonight ({{date}}).",
+      "summary_other": "{{count}} late fees totalling {{total}} would be charged tonight ({{date}}).",
       "capped": "capped",
       "skipped_one": "{{count}} late item is not charged",
       "skipped_other": "{{count}} late items are not charged",
@@ -1208,7 +1328,7 @@
       "button": "Waive",
       "buttonFor": "Waive the late fee for {{name}}",
       "title": "Waive this late fee?",
-      "description": "A credit note cancels the {{amount}} {{currency}} that {{name}} still owes on {{invoice}}. The waiver and its reason are recorded.",
+      "description": "A credit note cancels the {{amount}} that {{name}} still owes on {{invoice}}. The waiver and its reason are recorded.",
       "reason": "Reason",
       "reasonRequired": "Give a reason of at least 3 characters.",
       "cancel": "Keep it",
@@ -1268,7 +1388,11 @@
       "addError": "Could not exclude them.",
       "remove": "Remove",
       "removeFor": "Charge {{name}} late fees again",
-      "removeError": "Could not remove the exclusion."
+      "removeError": "Could not remove the exclusion.",
+      "confirmTitle": "Charge {{name}} late fees again?",
+      "confirmBody": "From tonight's run, {{name}} is charged late fees like everyone else. You can exclude them again at any time.",
+      "keep": "Keep excluded",
+      "confirm": "Charge again"
     }
   },
   "einvoicing": {
@@ -1364,6 +1488,531 @@
         "inconclusive": "JoFotara answered, but whether the credentials work is unclear.",
         "unsupported": "This provider has no connection test.",
         "error": "The connection could not be tested."
+      }
+    }
+  },
+  "activity": {
+    "title": "Finance activity",
+    "intro": "Who did what in finance, newest first. Shows the last 30 days unless you pick dates.",
+    "export": "Export (CSV)",
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "who": "Who",
+      "area": "Area",
+      "allAreas": "All areas",
+      "clear": "Clear filters"
+    },
+    "areas": {
+      "payments": "Payments",
+      "invoices": "Invoices",
+      "refunds": "Refunds",
+      "fees": "Fees and discounts",
+      "expenses": "Expenses and budgets",
+      "bank": "Bank and petty cash",
+      "payroll": "Payroll",
+      "reports": "Reports",
+      "settings": "Settings",
+      "subscription": "Studafy subscription"
+    },
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "what": "What happened",
+      "details": "Details"
+    },
+    "automatic": "Automatic",
+    "viewChanges": "View changes",
+    "caption": "Finance activity",
+    "rowLabel": "{{what}} by {{who}}",
+    "empty": "No finance activity in this period.",
+    "emptyHint": "Pick earlier dates to see older activity.",
+    "emptyFiltered": "Try other dates, another person, or all areas.",
+    "loadError": "Couldn't load the finance activity. Try again in a moment.",
+    "newer": "Newer",
+    "older": "Older",
+    "changes": {
+      "title": "What changed",
+      "description": "{{what}}, by {{who}} on {{when}}"
+    },
+    "generic": {
+      "insert": "Added a finance record",
+      "update": "Changed a finance record",
+      "delete": "Deleted a finance record",
+      "export": "Exported finance data",
+      "read": "Viewed finance data",
+      "default": "Changed a finance record"
+    },
+    "events": {
+      "payment_cache": {
+        "insert": "Recorded a payment",
+        "default": "Updated a payment"
+      },
+      "online_fee_payments": {
+        "insert": "Started an online payment",
+        "default": "Updated an online payment"
+      },
+      "refund_requests": {
+        "insert": "Requested a refund",
+        "default": "Updated a refund"
+      },
+      "invoice_batches": {
+        "insert": "Issued invoices in bulk",
+        "default": "Updated a bulk invoice run"
+      },
+      "installment_cache": {
+        "default": "Updated an instalment"
+      },
+      "einvoice_documents": {
+        "update": "Sent an e-invoice again",
+        "default": "Updated an e-invoice"
+      },
+      "finance_communications": {
+        "insert": "Sent a message to a family",
+        "default": "Updated a message to a family"
+      },
+      "ledger_opening_entries": {
+        "insert": "Posted the opening balances to the accounts",
+        "default": "Updated the opening balances entry"
+      },
+      "opening_balance_imports": {
+        "insert": "Imported opening balances",
+        "default": "Updated an opening balance import"
+      },
+      "fee_structure_cache": {
+        "insert": "Created a fee structure",
+        "delete": "Deleted a fee structure",
+        "default": "Changed a fee structure"
+      },
+      "fee_structure_students": {
+        "default": "Changed the students on a fee structure"
+      },
+      "financial_hold_overrides": {
+        "insert": "Let a student through the financial hold",
+        "default": "Ended a financial hold exception"
+      },
+      "late_fee_charges": {
+        "insert": "Charged a late fee",
+        "update": "Waived a late fee",
+        "default": "Changed a late fee"
+      },
+      "late_fee_exclusions": {
+        "insert": "Excused a student from late fees",
+        "delete": "Removed a late fee exemption",
+        "default": "Changed a late fee exemption"
+      },
+      "scholarships": {
+        "insert": "Created a scholarship",
+        "delete": "Deleted a scholarship",
+        "default": "Changed a scholarship"
+      },
+      "scholarship_awards": {
+        "insert": "Requested a scholarship for a student",
+        "default": "Updated a student's scholarship"
+      },
+      "student_ai_fee_items": {
+        "insert": "Added a Student AI fee",
+        "delete": "Removed a Student AI fee",
+        "default": "Changed a Student AI fee"
+      },
+      "payroll_runs": {
+        "insert": "Started a payroll run",
+        "default": "Updated a payroll run"
+      },
+      "payroll_run_lines": {
+        "default": "Changed one person's pay in a payroll run"
+      },
+      "payroll_salary_versions": {
+        "default": "Changed a salary"
+      },
+      "payroll_staff_profiles": {
+        "insert": "Added a staff member to payroll",
+        "default": "Changed a staff member's payroll details"
+      },
+      "payroll_payslip_settings": {
+        "default": "Changed payslip settings"
+      },
+      "payroll_settings": {
+        "default": "Changed payroll settings"
+      },
+      "bank_accounts": {
+        "insert": "Added a bank account",
+        "default": "Changed a bank account"
+      },
+      "bank_statement_imports": {
+        "insert": "Imported a bank statement",
+        "default": "Updated a bank statement import"
+      },
+      "bank_statement_lines": {
+        "default": "Updated a bank statement match"
+      },
+      "finance_reconciliation_logs": {
+        "default": "Checked payments against the accounts"
+      },
+      "petty_cash_boxes": {
+        "insert": "Opened a petty cash box",
+        "default": "Changed a petty cash box"
+      },
+      "petty_cash_counts": {
+        "default": "Counted petty cash"
+      },
+      "expense_cache": {
+        "insert": "Recorded an expense",
+        "default": "Changed an expense"
+      },
+      "finance_budgets": {
+        "insert": "Added a budget",
+        "delete": "Deleted a budget",
+        "default": "Changed a budget"
+      },
+      "finance_report_jobs": {
+        "insert": "Exported a finance report",
+        "export": "Downloaded a finance report",
+        "default": "Updated a finance report export"
+      },
+      "financial_hold_settings": {
+        "default": "Changed financial hold settings"
+      },
+      "school_einvoicing_settings": {
+        "default": "Changed e-invoicing settings"
+      },
+      "school_late_fee_settings": {
+        "default": "Changed late fee settings"
+      },
+      "school_tax_settings": {
+        "default": "Changed VAT settings"
+      },
+      "sibling_discount_settings": {
+        "default": "Changed sibling discount settings"
+      },
+      "student_ai_billing_settings": {
+        "default": "Changed Student AI billing settings"
+      },
+      "license_change_requests": {
+        "insert": "Requested a change to the school's license",
+        "default": "Updated a license change request"
+      },
+      "license_invoice_instalments": {
+        "default": "Updated a license instalment"
+      },
+      "license_invoices": {
+        "insert": "Issued a license invoice",
+        "default": "Updated a license invoice"
+      },
+      "license_payment_receipts": {
+        "default": "Recorded a license payment receipt"
+      },
+      "license_payments": {
+        "insert": "Recorded a license payment",
+        "default": "Updated a license payment"
+      },
+      "license_price_settings": {
+        "default": "Changed license prices"
+      },
+      "license_quotes": {
+        "insert": "Created a license quote",
+        "default": "Updated a license quote"
+      },
+      "plan_prices": {
+        "default": "Changed plan prices"
+      },
+      "storage_billing_incidents": {
+        "default": "Logged a storage billing issue"
+      },
+      "storage_subscriptions": {
+        "default": "Changed the storage add-on"
+      },
+      "subscription_refund_requests": {
+        "insert": "Requested a subscription refund",
+        "default": "Updated a subscription refund"
+      },
+      "subscriptions": {
+        "default": "Changed the school's subscription"
+      }
+    },
+    "fields": {
+      "amount_minor": "Amount",
+      "total_minor": "Total",
+      "total_amount_minor": "Total amount",
+      "paid_minor": "Paid",
+      "refunded_amount_minor": "Amount refunded",
+      "refund_amount_minor": "Amount refunded",
+      "refund_minor": "Amount refunded",
+      "paid_out_minor": "Paid out",
+      "expected_minor": "Expected amount",
+      "charged_minor": "Amount charged",
+      "confirmed_minor": "Agreed price",
+      "credit_minor": "Credit",
+      "adjustment_minor": "Adjustment",
+      "ai_share_credit_minor": "Student AI share deducted",
+      "monthly_price_minor": "Monthly price",
+      "annual_amount_minor": "Yearly amount",
+      "float_limit_minor": "Cash limit",
+      "counted_minor": "Cash counted",
+      "book_minor": "Expected in the box",
+      "difference_minor": "Difference",
+      "min_outstanding_minor": "Minimum owed",
+      "currency": "Currency",
+      "currency_code": "Currency",
+      "fixed_amount": "Fixed amount",
+      "max_per_invoice": "Most per invoice",
+      "allocated": "Amount matched",
+      "status": "Status",
+      "erpnext_status": "Status",
+      "provisioning_status": "Setup status",
+      "renewal_status": "Renewal status",
+      "kind": "Type",
+      "event": "What happened",
+      "source": "Source",
+      "payment_mode": "Payment method",
+      "mode_of_payment": "Payment method",
+      "payment_method": "Payment method",
+      "payout_mode": "Refund paid by",
+      "settlement": "Settled by",
+      "provider": "Payment provider",
+      "paid_with": "Paid with",
+      "reason": "Reason",
+      "reason_code": "Reason",
+      "reason_notes": "Notes",
+      "review_note": "Review note",
+      "decision_notes": "Decision notes",
+      "void_reason": "Reason for cancelling",
+      "decline_reason": "Reason for declining",
+      "cancellation_reason": "Reason for cancelling",
+      "resolution_note": "Reply",
+      "note": "Note",
+      "notes": "Notes",
+      "last_error": "Last error",
+      "name": "Name",
+      "title": "Name",
+      "description": "Description",
+      "category": "Category",
+      "vendor": "Supplier",
+      "fee_category": "Fee type",
+      "discount_type": "Discount type",
+      "percentage": "Percentage",
+      "rate": "Rate",
+      "tiers": "Discount by child",
+      "child_position": "Child",
+      "is_enabled": "Turned on",
+      "is_active": "Active",
+      "isActive": "Active",
+      "revoked": "Ended",
+      "recalculated": "Recalculated",
+      "already_posted": "Already in the accounts",
+      "delivered": "Sent",
+      "suppressed": "Not sent",
+      "has_receipt_file": "Receipt attached",
+      "bank_details_set": "Bank details added",
+      "renewal_card_changed": "Renewal card changed",
+      "cancel_at_period_end": "Cancels at the end of the period",
+      "include_family_plus": "Includes Family Plus",
+      "tax_name": "Tax name",
+      "erpnext_account_head": "Tax account",
+      "prices_include_tax": "Prices include tax",
+      "exempt_fee_categories": "Fee types without tax",
+      "method": "Charged as",
+      "grace_days": "Days of grace",
+      "recurrence": "Repeats",
+      "min_days_overdue": "Days overdue",
+      "blocks_promotion": "Holds back promotion",
+      "blocks_report_cards": "Hides report cards from parents",
+      "auto_billing": "Automatic billing",
+      "environment": "Mode",
+      "taxpayer_tin": "Tax number",
+      "income_source_sequence": "Income source number",
+      "registration_name": "Registered name",
+      "exempt_category_code": "Exemption type",
+      "client_id_changed": "Client ID changed",
+      "secret_key_changed": "Secret key changed",
+      "statutory_preset": "Statutory deductions",
+      "default_payment_account": "Default payment account",
+      "rules": "Deduction rules",
+      "statement_mapping": "Statement columns",
+      "period_title": "Period",
+      "total_count": "Invoices",
+      "file_name": "File",
+      "row_count": "Rows",
+      "rows_to_post": "Rows to add to the accounts",
+      "retried_rows": "Rows tried again",
+      "posting_date": "Accounts date",
+      "lines": "Lines",
+      "number": "Invoice number",
+      "payment_reference": "Payment reference",
+      "bank_reference": "Bank reference",
+      "payment_plan": "Payment plan",
+      "instalments": "Instalments",
+      "position": "Instalment",
+      "planned_portions": "Planned payments",
+      "bank_name": "Bank",
+      "account_name": "Account name",
+      "iban": "IBAN",
+      "gl_account": "Account",
+      "account": "Account",
+      "default_account": "Default account",
+      "payment_account": "Paid from",
+      "line_count": "Lines in the file",
+      "created_count": "New lines",
+      "duplicate_count": "Lines already imported",
+      "first_date": "From",
+      "last_date": "To",
+      "fiscal_year": "Financial year",
+      "monthly_split": "Split across months",
+      "count_date": "Count date",
+      "period": "Period",
+      "employee_count": "Staff",
+      "days_paid": "Days paid",
+      "adjustments": "Adjustments",
+      "paid_on": "Paid on",
+      "employee_number": "Employee number",
+      "nationality": "Nationality",
+      "start_date": "Start date",
+      "end_date": "End date",
+      "bank_details": "Bank details",
+      "salary_effective_from": "Salary from",
+      "effective_from": "From",
+      "confirmed_at": "Confirmed",
+      "completed_at": "Completed",
+      "due_date": "Due date",
+      "issue_date": "Issue date",
+      "valid_until": "Valid until",
+      "overdue_at": "Overdue since",
+      "voided_at": "Cancelled",
+      "received_at": "Received",
+      "starts_at": "Starts",
+      "ends_at": "Ends",
+      "starts_on": "Starts",
+      "pending_effective_at": "Takes effect",
+      "months": "Months",
+      "month_count": "Months",
+      "first_month": "First month",
+      "start_month": "First month",
+      "end_month": "Last month",
+      "stop_month": "Stopped from",
+      "plan": "Plan",
+      "student_cap": "Student limit",
+      "student_seats": "Student seats",
+      "teacher_seats": "Teacher seats",
+      "parent_seats": "Parent seats",
+      "subscription_type": "Subscription",
+      "student_id": "Student ID",
+      "student_ids": "Student IDs",
+      "family_id": "Family ID",
+      "erpnext_name": "Accounts reference",
+      "erpnext_docname": "Accounts reference",
+      "erpnext_document": "Accounts reference",
+      "erpnext_invoice_id": "Invoice reference",
+      "erpnext_invoice": "Invoice reference",
+      "erpnext_payment_entry_id": "Payment reference",
+      "erpnext_credit_note_id": "Credit note reference",
+      "journal_entry": "Journal entry",
+      "bank_transaction": "Bank line reference",
+      "vouchers": "Matched to",
+      "waiver_credit_note": "Credit note reference"
+    },
+    "tableFields": {
+      "payroll_runs": {
+        "period": "Month",
+        "employee_count": "Staff paid"
+      },
+      "finance_communications": {
+        "kind": "Message"
+      },
+      "refund_requests": {
+        "kind": "Refund type"
+      },
+      "school_tax_settings": {
+        "rate": "Tax rate"
+      },
+      "school_late_fee_settings": {
+        "percentage": "Percentage of what is owed"
+      },
+      "scholarships": {
+        "amount_minor": "Discount amount"
+      },
+      "late_fee_charges": {
+        "period": "Month"
+      },
+      "invoice_batches": {
+        "total_count": "Invoices"
+      },
+      "opening_balance_imports": {
+        "amount_minor": "Opening balance"
+      },
+      "petty_cash_boxes": {
+        "amount_minor": "Top-up amount"
+      },
+      "bank_statement_lines": {
+        "kind": "Entry type",
+        "account": "Booked to"
+      }
+    },
+    "values": {
+      "yes": "Yes",
+      "no": "No",
+      "redacted": "Hidden",
+      "status": {
+        "pending": "Pending",
+        "active": "Active",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "canceled": "Cancelled",
+        "paid": "Paid",
+        "partially_paid": "Partly paid",
+        "draft": "Draft",
+        "posted": "In the accounts",
+        "sent": "Sent",
+        "withdrawn": "Withdrawn",
+        "declined": "Declined",
+        "accepted": "Accepted",
+        "expired": "Expired",
+        "void": "Cancelled",
+        "issued": "Issued",
+        "overdue": "Overdue",
+        "open": "Open",
+        "resolved": "Resolved",
+        "matched": "Matched",
+        "refunded": "Refunded",
+        "succeeded": "Paid",
+        "validated": "Checked",
+        "queued": "Waiting",
+        "processing": "In progress",
+        "in_progress": "In progress",
+        "charged": "Charged",
+        "waived": "Waived",
+        "submitted": "Submitted",
+        "confirmed": "Confirmed",
+        "reconciled": "Matched",
+        "unreconciled": "Not matched",
+        "settled": "Settled",
+        "done": "Done",
+        "pending_approval": "Waiting for approval"
+      },
+      "discount_type": {
+        "percentage": "Percentage",
+        "fixed": "Fixed amount"
+      },
+      "monthly_split": {
+        "equal": "Equal each month",
+        "custom": "Set by month"
+      },
+      "event": {
+        "top_up": "Topped up"
+      },
+      "source": {
+        "manual": "Entered by hand"
+      },
+      "bank_details": {
+        "previous": "Previous details",
+        "changed": "New details"
+      },
+      "kind": {
+        "bank_charges": "Bank charges",
+        "interest": "Interest",
+        "other": "Other"
       }
     }
   }

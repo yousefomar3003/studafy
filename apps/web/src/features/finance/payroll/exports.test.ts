@@ -101,5 +101,7 @@ describe("payroll Excel files", () => {
       212.063,
     ]);
     expect(sheet.at(-1)).toEqual(["total", "", "", "", "", 103.125, 195.938, 299.063]);
+    // In Arabic the scheme is named in Arabic, as on the payslip.
+    expect(socialSecurityTable(makeRun(), t, "ar").rows[1]?.[3]).toBe("payroll.presetNames.jo_ssc");
   });
 });

@@ -96,6 +96,8 @@ const BILLING_UPDATE = { requiredPermission: P.BILLING_UPDATE, ...SCHOOL } as co
 const PAYROLL = { requiredPermission: P.PAYROLL_MANAGE, ...SCHOOL } as const;
 
 const SETUP = "/portal/principal/academic-setup";
+/** The report center; `?tab=<value>` opens one report (`REPORT_TABS` in ReportsCenterPage). */
+const REPORTS = "/portal/finance/reports";
 
 /**
  * In preference order within each `variantOf` group: the admin's copy of a shared task comes before
@@ -253,7 +255,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...ADMIN,
     alsoRequires: [P.TEACHER_UPDATE],
   }),
-  // The admin's view of finance's Unlinked lists (features/admin/family-links).
+  // The admin's view of finance's Needs linking lists (features/admin/family-links).
   entry("family-links", "page", "/portal/admin/family-links", {
     requiredPermission: P.PARENT_LINK,
     ...SCHOOL,
@@ -270,8 +272,8 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.AI_CONTENT_MODERATE,
     ...SCHOOL,
   }),
-  // Linking is the school admin's job: Unlinked only offers it with these three (see UnlinkedPage).
-  entry("link-parent", "action", "/portal/finance/unlinked", {
+  // Linking is the school admin's job: Needs linking only offers it with these three (see UnlinkedPage).
+  entry("link-parent", "action", "/portal/finance/families/unlinked", {
     ...BILLING_READ,
     alsoRequires: [P.STUDENT_UPDATE, P.STUDENT_READ, P.ORGANIZATION_MANAGE_SETTINGS],
   }),
@@ -458,16 +460,18 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("license-invoices", "page", "/portal/license/invoices", LICENSE),
   entry("license-storage", "page", "/portal/license/storage", LICENSE),
 
-  // Tuition finance.
+  // Tuition finance, worded as the finance pages are (features/finance/*).
   entry("finance-dashboard", "page", "/portal/finance", FINANCE_REPORTS),
-  entry("finance-overdue", "page", "/portal/finance/overdue", FINANCE_REPORTS),
   entry("add-fee-structure", "action", "/portal/finance/fees", BILLING_UPDATE),
   entry("invoices", "page", "/portal/finance/invoices", BILLING_READ),
   entry("invoice-batches", "page", "/portal/finance/invoices/batches", BILLING_READ),
   entry("create-invoice-batch", "action", "/portal/finance/invoices/batches/new", BILLING_UPDATE),
+  // Families & students (features/finance/families/area.ts): one entry per tab, each gated as its
+  // route is; Overdue goes by report:viewFinancial like the finance home that links to it.
   entry("families", "page", "/portal/finance/families", BILLING_READ),
-  entry("finance-students", "page", "/portal/finance/students", BILLING_READ),
-  entry("unlinked", "page", "/portal/finance/unlinked", BILLING_READ),
+  entry("finance-students", "page", "/portal/finance/families/students", BILLING_READ),
+  entry("finance-overdue", "page", "/portal/finance/families/overdue", FINANCE_REPORTS),
+  entry("unlinked", "page", "/portal/finance/families/unlinked", BILLING_READ),
   entry("payments", "page", "/portal/finance/payments", BILLING_READ),
   entry("record-payment", "action", "/portal/finance/payments/new", BILLING_UPDATE),
   entry("refunds", "page", "/portal/finance/adjustments/refunds", BILLING_READ),
@@ -480,15 +484,45 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...BILLING_READ,
     alsoRequires: [P.BILLING_UPDATE],
   }),
-  entry("finance-reports", "page", "/portal/finance/reports", FINANCE_REPORTS),
+  entry("finance-reports", "page", REPORTS, FINANCE_REPORTS),
+  // One entry per report-center tab, opened directly with `?tab=` (pinned to REPORT_TABS by the
+  // test), so "trial balance" lands on the trial balance rather than on the aging tab.
+  entry("report-aging", "page", `${REPORTS}?tab=ar_aging`, FINANCE_REPORTS),
+  entry("report-collections", "page", `${REPORTS}?tab=collections_vs_due`, FINANCE_REPORTS),
+  entry(
+    "report-collections-by-method",
+    "page",
+    `${REPORTS}?tab=collections_by_method`,
+    FINANCE_REPORTS,
+  ),
+  entry(
+    "report-outstanding-by-class",
+    "page",
+    `${REPORTS}?tab=outstanding_by_class`,
+    FINANCE_REPORTS,
+  ),
+  entry("report-general-ledger", "page", `${REPORTS}?tab=general_ledger`, FINANCE_REPORTS),
+  entry("report-family-statement", "page", `${REPORTS}?tab=family_statement`, FINANCE_REPORTS),
+  entry("report-trial-balance", "page", `${REPORTS}?tab=trial_balance`, FINANCE_REPORTS),
+  entry("report-income-statement", "page", `${REPORTS}?tab=income_statement`, FINANCE_REPORTS),
+  entry("report-balance-sheet", "page", `${REPORTS}?tab=balance_sheet`, FINANCE_REPORTS),
+  entry("report-cash-flow", "page", `${REPORTS}?tab=cash_flow`, FINANCE_REPORTS),
+  entry("report-budget-vs-actual", "page", `${REPORTS}?tab=budget_vs_actual`, FINANCE_REPORTS),
+  entry("report-carry-over", "page", `${REPORTS}?tab=carry_over`, FINANCE_REPORTS),
   entry("expenses", "page", "/portal/finance/expenses", BILLING_READ),
   entry("record-expense", "action", "/portal/finance/expenses/new", BILLING_UPDATE),
   // Budgets per account and year (000291); budget vs actual is a report-center tab.
   entry("budgets", "page", "/portal/finance/budgets", BILLING_READ),
   // Payroll (000296): finance and the school admin only.
   entry("payroll", "page", "/portal/finance/payroll", PAYROLL),
+  // A month is prepared from the payroll page's own form.
+  entry("prepare-payroll", "action", "/portal/finance/payroll", PAYROLL),
   entry("payroll-staff", "page", "/portal/finance/payroll/staff", PAYROLL),
+  // `?add=1` opens the staff page's add form straight away.
+  entry("add-staff-to-payroll", "action", "/portal/finance/payroll/staff?add=1", PAYROLL),
   entry("payroll-settings", "page", "/portal/finance/payroll/settings", PAYROLL),
+  // The payslip settings are a section of the payroll settings page.
+  entry("payslip-settings", "page", "/portal/finance/payroll/settings", PAYROLL),
   entry("bank-accounts", "page", "/portal/finance/banking", BILLING_READ),
   // Reconciling starts from an account's row on the bank accounts page.
   entry("reconcile-bank", "action", "/portal/finance/banking", BILLING_READ),
@@ -502,6 +536,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   // Late fees (000300): the rule is the school admin's, exclusions finance's; both checked by the page.
   entry("late-fee-settings", "page", "/portal/finance/settings/late-fees", BILLING_READ),
   entry("late-fees", "page", "/portal/finance/late-fees", BILLING_READ),
+  // Waiving is offered from a late fee's row, to billing:update only (see LateFeesPage).
+  entry("waive-late-fee", "action", "/portal/finance/late-fees", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
   // Government e-invoicing (000301): saving is the school admin's, checked by the page.
   entry("einvoicing-settings", "page", "/portal/finance/settings/einvoicing", BILLING_READ),
   entry("einvoices", "page", "/portal/finance/einvoices", BILLING_READ),
@@ -515,6 +554,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   // The monthly statements are a section of the earnings page.
   entry("student-ai-statements", "page", "/portal/finance/student-ai", {
     requiredPermission: P.AI_REVENUE_SHARE_READ,
+    ...SCHOOL,
+  }),
+  // Who did what in finance: the audit log narrowed to finance, gated as `GET /api/audit/logs` is.
+  entry("finance-activity", "page", "/portal/finance/activity", {
+    requiredPermission: P.AUDIT_LOG_READ,
     ...SCHOOL,
   }),
 
@@ -541,6 +585,19 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.TEACHER_UPDATE],
   }),
   entry("setup-step-finance-access", "action", "/portal/accounts", ADMIN),
+  // The money rules are read with billing:read and saved by the school admin, as on the pages.
+  entry("setup-step-einvoicing", "action", "/portal/finance/settings/einvoicing", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-late-fee-rule", "action", "/portal/finance/settings/late-fees", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-financial-hold", "action", "/portal/finance/settings/financial-hold", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
   entry("setup-step-records", "action", "/portal/admin/settings/records", {
     requiredPermission: P.RECORD_TEMPLATE_MANAGE,
     ...SCHOOL,
@@ -596,6 +653,19 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     "/portal/finance/invoices/batches/new",
     BILLING_UPDATE,
   ),
+  entry("setup-step-opening-balances", "action", "/portal/finance/opening-balances", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
+  entry("setup-step-bank-accounts", "action", "/portal/finance/banking", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
+  entry("setup-step-payroll-setup", "action", "/portal/finance/payroll/settings", PAYROLL),
+  entry("setup-step-budgets", "action", "/portal/finance/budgets", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
 ];
 
 const BY_ID = new Map(SEARCH_DESTINATIONS.map((destination) => [destination.id, destination]));
@@ -697,11 +767,12 @@ const SUGGESTION_PROFILES: readonly { when: Permission; ids: readonly string[] }
   },
   {
     when: P.BILLING_UPDATE,
+    // The finance home's quick actions first, in its order.
     ids: [
-      "create-invoice-batch",
       "record-payment",
-      "issue-refund",
+      "create-invoice-batch",
       "record-expense",
+      "issue-refund",
       "request-scholarship",
       "add-fee-structure",
     ],

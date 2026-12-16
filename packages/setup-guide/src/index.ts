@@ -12,7 +12,14 @@
  * use the same list.
  */
 
-export { SETUP_ROLES, SETUP_STEPS, SETUP_STEP_IDS, findSetupStep, isSetupRole } from "./steps";
+export {
+  SETUP_ROLES,
+  SETUP_STEPS,
+  SETUP_STEP_IDS,
+  findSetupStep,
+  isSetupRole,
+  stepsAddedAfter,
+} from "./steps";
 export type { LocalizedText, SetupRole, SetupStep } from "./steps";
 export { stepsForRoles, summarize, totals } from "./summarize";
 export type {

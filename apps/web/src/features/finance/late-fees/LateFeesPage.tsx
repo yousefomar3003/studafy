@@ -1,14 +1,22 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { collectOffsetPages, decimalCell, excelRows } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import {
+  ExportExcelButton,
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import {
   fetchLateFeeCharges,
@@ -71,6 +79,7 @@ function chargeExcelColumns(t: TFunction): ExcelColumn<LateFeeCharge>[] {
  */
 export default function LateFeesPage() {
   const { t } = useTranslation();
+  const { money, amount } = useMoney();
   const canWaive = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const preview = useLateFeePreview();
 
@@ -98,6 +107,8 @@ export default function LateFeesPage() {
     return { rows: excelRows(chargeExcelColumns(t), items), truncated };
   }
 
+  // The preview is in one currency, the school's (the report below carries one per charge).
+  const previewCurrency = preview.data?.currency ?? "";
   const previewColumns: DataGridColumn<LateFeePreviewItem>[] = [
     {
       id: "student",
@@ -121,14 +132,16 @@ export default function LateFeesPage() {
       id: "overdue",
       header: t("finance.lateFees.columns.overdue"),
       align: "end",
-      renderCell: (row) => row.overdue_amount,
+      renderCell: (row) => money(row.overdue_amount, previewCurrency),
     },
     {
       id: "fee",
       header: t("finance.lateFees.columns.lateFee"),
       align: "end",
       renderCell: (row) =>
-        row.capped ? `${row.amount} (${t("finance.lateFees.preview.capped")})` : row.amount,
+        row.capped
+          ? `${money(row.amount, previewCurrency)} (${t("finance.lateFees.preview.capped")})`
+          : money(row.amount, previewCurrency),
     },
   ];
 
@@ -159,7 +172,7 @@ export default function LateFeesPage() {
       id: "fee",
       header: t("finance.lateFees.columns.lateFee"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "invoice",
@@ -190,7 +203,7 @@ export default function LateFeesPage() {
               Number(row.outstanding_amount) > 0 ? (
                 <Button
                   type="button"
-                  variant="tertiary"
+                  variant="danger"
                   aria-label={t("finance.lateFees.waive.buttonFor", { name: row.student_name })}
                   onClick={() => setWaiving(row)}
                 >
@@ -212,17 +225,14 @@ export default function LateFeesPage() {
 
   return (
     <div className="late-fees">
-      <div className="late-fees__header">
-        <div>
-          <h1>{t("finance.lateFees.title")}</h1>
-          <p>{t("finance.lateFees.intro")}</p>
-        </div>
-        <Link to="/portal/finance/settings/late-fees">
-          <Button type="button" variant="secondary">
-            {t("finance.lateFees.settingsLink")}
-          </Button>
-        </Link>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("late-fees")}
+        title={t("finance.lateFees.title")}
+        description={t("finance.lateFees.intro")}
+        links={[
+          { label: t("finance.lateFees.settingsLink"), to: "/portal/finance/settings/late-fees" },
+        ]}
+      />
 
       <section className="late-fees__section" aria-labelledby="late-fees-preview">
         <h2 id="late-fees-preview">{t("finance.lateFees.preview.title")}</h2>
@@ -233,13 +243,12 @@ export default function LateFeesPage() {
           <p className="late-fees__summary">
             {t("finance.lateFees.preview.summary", {
               count: preview.data.charges.length,
-              total: preview.data.total_amount,
-              currency: preview.data.currency ?? "",
+              total: money(preview.data.total_amount, previewCurrency),
               date: preview.data.today,
             })}
           </p>
         ) : null}
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.lateFees.preview.title")}
           hideCaption
           columns={previewColumns}
@@ -271,16 +280,17 @@ export default function LateFeesPage() {
       </section>
 
       <section className="late-fees__section" aria-labelledby="late-fees-report">
-        <div className="late-fees__header">
-          <h2 id="late-fees-report">{t("finance.lateFees.report.title")}</h2>
-          <ExcelExportButton
-            filenameBase="late-fees"
-            sheetName={t("finance.lateFees.report.title")}
-            build={buildExcel}
-            disabled={total === 0}
-          />
-        </div>
-        <div className="late-fees__toolbar">
+        <h2 id="late-fees-report">{t("finance.lateFees.report.title")}</h2>
+        <FinanceToolbar
+          actions={
+            <ExportExcelButton
+              filenameBase="late-fees"
+              sheetName={t("finance.lateFees.report.title")}
+              build={buildExcel}
+              disabled={total === 0}
+            />
+          }
+        >
           <Select
             label={t("finance.common.status")}
             options={statusOptions}
@@ -299,24 +309,24 @@ export default function LateFeesPage() {
             value={filters.to}
             onChange={(event) => setFilter({ to: event.target.value })}
           />
-        </div>
+        </FinanceToolbar>
         {charges.data && charges.data.totals.length > 0 ? (
           <ul className="late-fees__totals" aria-label={t("finance.lateFees.report.totals")}>
             {charges.data.totals.map((line) => (
               <li key={line.currency}>
                 {t("finance.lateFees.report.totalLine", {
                   currency: line.currency,
-                  charged: line.charged_amount,
+                  charged: amount(line.charged_amount, line.currency),
                   chargedCount: line.charged_count,
-                  waived: line.waived_amount,
+                  waived: amount(line.waived_amount, line.currency),
                   waivedCount: line.waived_count,
-                  outstanding: line.outstanding_amount,
+                  outstanding: amount(line.outstanding_amount, line.currency),
                 })}
               </li>
             ))}
           </ul>
         ) : null}
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.lateFees.report.title")}
           hideCaption
           columns={chargeColumns}
@@ -329,25 +339,13 @@ export default function LateFeesPage() {
               : t("finance.lateFees.report.empty")
           }
         />
-        <div className="late-fees__pagination">
-          <p className="late-fees__range" aria-live="polite">
-            {total > 0 ? t("finance.lateFees.report.range", { from, to, total }) : null}
-          </p>
-          <Button
-            variant="secondary"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - LATE_FEE_PAGE_SIZE))}
-          >
-            {t("finance.common.previous")}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={to >= total}
-            onClick={() => setOffset(offset + LATE_FEE_PAGE_SIZE)}
-          >
-            {t("finance.common.next")}
-          </Button>
-        </div>
+        <FinancePager
+          range={total > 0 ? t("finance.lateFees.report.range", { from, to, total }) : null}
+          hasPrevious={offset > 0}
+          hasNext={to < total}
+          onPrevious={() => setOffset(Math.max(0, offset - LATE_FEE_PAGE_SIZE))}
+          onNext={() => setOffset(offset + LATE_FEE_PAGE_SIZE)}
+        />
       </section>
 
       <WaiveLateFeeModal
@@ -368,6 +366,7 @@ function WaiveLateFeeModal({
 }) {
   const { t } = useTranslation();
   const { show } = useToast();
+  const { money } = useMoney();
   const waive = useWaiveLateFee();
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
@@ -409,8 +408,7 @@ function WaiveLateFeeModal({
       description={
         charge
           ? t("finance.lateFees.waive.description", {
-              amount: charge.outstanding_amount ?? charge.amount,
-              currency: charge.currency,
+              amount: money(charge.outstanding_amount ?? charge.amount, charge.currency),
               name: charge.student_name,
               invoice: charge.erpnext_invoice ?? "",
             })
@@ -450,7 +448,7 @@ function WaiveLateFeeModal({
           <Button type="button" variant="tertiary" onClick={onClose}>
             {t("finance.lateFees.waive.cancel")}
           </Button>
-          <Button type="submit" variant="primary" loading={waive.isPending}>
+          <Button type="submit" variant="danger" loading={waive.isPending}>
             {t("finance.lateFees.waive.confirm")}
           </Button>
         </Modal.Footer>

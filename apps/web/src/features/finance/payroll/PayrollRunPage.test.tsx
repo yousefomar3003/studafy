@@ -13,15 +13,28 @@ let run: PayrollRunDetail = makeRun();
 const getMock = mock((path: string, _init?: unknown) =>
   Promise.resolve({
     data:
-      path === "/api/finance/payroll/ledger"
+      path === "/api/finance/payroll/payslip-settings"
         ? {
-            company: "Studafy School",
-            currency: "JOD",
-            payroll_accounts: [],
-            payment_accounts: [{ name: "Bank - STUD", account_name: "Bank", account_type: "Bank" }],
-            default_payment_account: "Bank - STUD",
+            configured: false,
+            staff_visibility: "paid",
+            show_employer_contributions: true,
+            show_bank_details: true,
+            show_year_to_date: false,
+            language: "reader",
+            footer_note: null,
+            updated_at: null,
           }
-        : run,
+        : path === "/api/finance/payroll/ledger"
+          ? {
+              company: "Studafy School",
+              currency: "JOD",
+              payroll_accounts: [],
+              payment_accounts: [
+                { name: "Bank - STUD", account_name: "Bank", account_type: "Bank" },
+              ],
+              default_payment_account: "Bank - STUD",
+            }
+          : run,
   }),
 );
 const postMock = mock((path: string, _init?: unknown) => {
@@ -63,6 +76,10 @@ describe("PayrollRunPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Approve payroll for November 2026?")).toBeTruthy();
+    // Under the default payslip settings, staff wait for the payment.
+    expect(
+      await within(dialog).findByText(/Staff see their payslips once the month is marked paid\./),
+    ).toBeTruthy();
     expect(postMock).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
@@ -93,6 +110,53 @@ describe("PayrollRunPage", () => {
         body: { payment_account: "Bank - STUD", reference: "PAYROLL-2026-11" },
       });
     });
+  });
+
+  test("cancelling a draft sits behind More and asks first, in danger red", async () => {
+    await render();
+
+    await screen.findByText("Payroll for November 2026");
+    expect(screen.queryByRole("button", { name: "Cancel this month" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const item = screen.getByRole("button", { name: "Cancel this month" });
+    expect(item.getAttribute("data-tone")).toBe("danger");
+    fireEvent.click(item);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Cancel payroll for November 2026?")).toBeTruthy();
+    const confirm = within(dialog).getByRole("button", { name: "Cancel this month" });
+    expect(confirm.className).toContain("sf-button--danger");
+    expect(postMock).not.toHaveBeenCalled();
+
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(postMock.mock.calls.map((call) => call[0])).toContain(
+        "/api/finance/payroll/runs/{runId}/cancel",
+      ),
+    );
+  });
+
+  test("unapproving sits behind More and asks first, in danger red", async () => {
+    run = makeRun({ status: "approved", erpnext_accrual_entry: "ACC-JV-1" });
+    await render();
+
+    await screen.findByText("ACC-JV-1");
+    expect(screen.queryByRole("button", { name: "Unapprove" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unapprove" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Unapprove payroll for November 2026?")).toBeTruthy();
+    const confirm = within(dialog).getByRole("button", { name: "Unapprove" });
+    expect(confirm.className).toContain("sf-button--danger");
+    expect(postMock).not.toHaveBeenCalled();
+
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(postMock.mock.calls.map((call) => call[0])).toContain(
+        "/api/finance/payroll/runs/{runId}/unapprove",
+      ),
+    );
   });
 
   test("finance gets the payslips and the three spreadsheets", async () => {

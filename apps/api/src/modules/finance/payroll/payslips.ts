@@ -1,18 +1,22 @@
 /**
  * Payslips: the run lines finance prints, and each member of staff's own, read-only.
  *
- * A member of staff sees only their own lines, and only in approved or paid runs: a draft is still
- * being worked on. The database enforces the first half too (000296: a staff member's SELECT on
- * app.payroll_run_lines is limited to their own rows).
+ * A member of staff sees only their own lines, and only when the school's payslip settings
+ * (payslip-settings.ts, 000302) allow: by default once the month is paid, or once it is approved, or
+ * never. A draft is never shown: it is still being worked on. The database enforces the first half
+ * too (000296: a staff member's SELECT on app.payroll_run_lines is limited to their own rows).
  */
 
 import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 
+import { payslipLocale } from "./payslip-render";
+import { getPayslipSettings, staffVisibleStatuses } from "./payslip-settings";
 import { lineView, loadLines, type LineView, type RunStatus } from "./runs";
 
-import type { PayslipDocument } from "./payslip-render";
+import type { PayslipDocument, PayslipPage } from "./payslip-render";
+import type { PayslipSettings, PayslipVisibility } from "./payslip-settings";
 import type { TransactionSql } from "postgres";
 
 export interface OwnPayslipSummary {
@@ -28,6 +32,12 @@ export interface OwnPayslipSummary {
   paid_on: string | null;
 }
 
+export interface OwnPayslipList {
+  payslips: OwnPayslipSummary[];
+  /** When the school shows payslips to staff, so an empty list can say why. */
+  visibility: PayslipVisibility;
+}
+
 export interface OwnPayslip extends LineView {
   period: string;
   status: RunStatus;
@@ -40,11 +50,19 @@ function payslipNotFound(): CodedHttpException {
   return new CodedHttpException(404, ERROR_CODES.PAYROLL_PAYSLIP_NOT_FOUND, "Payslip not found");
 }
 
+async function visibleStatuses(tx: TransactionSql, schoolId: string) {
+  const settings = await getPayslipSettings(tx, schoolId);
+  return { settings, statuses: staffVisibleStatuses(settings.staff_visibility) };
+}
+
 export async function listOwnPayslips(
   tx: TransactionSql,
   schoolId: string,
   userId: string,
-): Promise<OwnPayslipSummary[]> {
+): Promise<OwnPayslipList> {
+  const { settings, statuses } = await visibleStatuses(tx, schoolId);
+  const visibility = settings.staff_visibility;
+  if (statuses.length === 0) return { payslips: [], visibility };
   const rows = await tx<
     (Omit<OwnPayslipSummary, "gross_minor" | "deductions_minor" | "net_minor"> & {
       gross_minor: string;
@@ -61,28 +79,38 @@ export async function listOwnPayslips(
     JOIN app.currencies AS c ON c.id = r.currency_id
     WHERE l.school_id = ${schoolId}::uuid
       AND l.user_id = ${userId}::uuid
-      AND r.status IN ('approved', 'paid')
+      AND r.status = ANY(${statuses}::text[])
     ORDER BY r.period_month DESC
   `;
-  return rows.map((row) => ({
-    ...row,
-    gross_minor: Number(row.gross_minor),
-    deductions_minor: Number(row.deductions_minor),
-    net_minor: Number(row.net_minor),
-  }));
+  return {
+    payslips: rows.map((row) => ({
+      ...row,
+      gross_minor: Number(row.gross_minor),
+      deductions_minor: Number(row.deductions_minor),
+      net_minor: Number(row.net_minor),
+    })),
+    visibility,
+  };
 }
 
-export async function getOwnPayslip(
+interface OwnPayslipRow extends OwnPayslip {
+  currency_id: string;
+}
+
+async function loadOwnPayslip(
   tx: TransactionSql,
   schoolId: string,
   userId: string,
   lineId: string,
-): Promise<OwnPayslip> {
+  statuses: RunStatus[],
+): Promise<OwnPayslipRow> {
+  if (statuses.length === 0) throw payslipNotFound();
   const [row] = await tx<
     (Parameters<typeof lineView>[0] & {
       period: string;
       status: RunStatus;
       currency: string;
+      currency_id: string;
       currency_minor_unit: number;
       paid_on: string | null;
     })[]
@@ -94,18 +122,44 @@ export async function getOwnPayslip(
            l.gross_minor::text AS gross_minor, l.deductions_minor::text AS deductions_minor,
            l.net_minor::text AS net_minor, l.employer_minor::text AS employer_minor,
            to_char(r.period_month, 'YYYY-MM') AS period, r.status, c.code AS currency,
-           c.minor_unit AS currency_minor_unit, r.paid_on::text AS paid_on
+           r.currency_id, c.minor_unit AS currency_minor_unit, r.paid_on::text AS paid_on
     FROM app.payroll_run_lines AS l
     JOIN app.payroll_runs AS r ON r.id = l.run_id AND r.school_id = l.school_id
     JOIN app.currencies AS c ON c.id = r.currency_id
     WHERE l.school_id = ${schoolId}::uuid
       AND l.user_id = ${userId}::uuid
       AND l.id = ${lineId}::uuid
-      AND r.status IN ('approved', 'paid')
+      AND r.status = ANY(${statuses}::text[])
   `;
   if (!row) throw payslipNotFound();
-  const { period, status, currency, currency_minor_unit, paid_on, ...line } = row;
-  return { ...lineView(line), period, status, currency, currency_minor_unit, paid_on };
+  const { period, status, currency, currency_id, currency_minor_unit, paid_on, ...line } = row;
+  return {
+    ...lineView(line),
+    period,
+    status,
+    currency,
+    currency_id,
+    currency_minor_unit,
+    paid_on,
+  };
+}
+
+/** One of the caller's own payslips; one the school's settings do not show answers 404. */
+export async function getOwnPayslip(
+  tx: TransactionSql,
+  schoolId: string,
+  userId: string,
+  lineId: string,
+): Promise<OwnPayslip> {
+  const { statuses } = await visibleStatuses(tx, schoolId);
+  const { currency_id: _currencyId, ...payslip } = await loadOwnPayslip(
+    tx,
+    schoolId,
+    userId,
+    lineId,
+    statuses,
+  );
+  return payslip;
 }
 
 async function schoolName(tx: TransactionSql, schoolId: string): Promise<string> {
@@ -115,7 +169,48 @@ async function schoolName(tx: TransactionSql, schoolId: string): Promise<string>
   return row?.name ?? "";
 }
 
-function pageOf(line: LineView): PayslipDocument["pages"][number] {
+type YearToDate = NonNullable<PayslipPage["yearToDate"]>;
+
+/**
+ * Each profile's totals for the earlier months of the same calendar year, in the run's currency,
+ * from runs in `statuses` (never this run, a draft or a cancelled one). The caller adds the month
+ * being printed.
+ */
+async function earlierInYear(
+  tx: TransactionSql,
+  schoolId: string,
+  run: { id: string; period: string; currencyId: string },
+  profileIds: string[],
+  statuses: RunStatus[],
+): Promise<Map<string, YearToDate>> {
+  const rows = await tx<{ profile_id: string; gross: string; deductions: string; net: string }[]>`
+    SELECT l.profile_id, sum(l.gross_minor)::text AS gross,
+           sum(l.deductions_minor)::text AS deductions, sum(l.net_minor)::text AS net
+    FROM app.payroll_run_lines AS l
+    JOIN app.payroll_runs AS r ON r.id = l.run_id AND r.school_id = l.school_id
+    WHERE l.school_id = ${schoolId}::uuid
+      AND l.profile_id = ANY(${profileIds}::uuid[])
+      AND r.id <> ${run.id}::uuid
+      AND r.status = ANY(${statuses}::text[])
+      AND r.currency_id = ${run.currencyId}::uuid
+      AND r.period_month >= date_trunc('year', ${`${run.period}-01`}::date)
+      AND r.period_month < ${`${run.period}-01`}::date
+    GROUP BY l.profile_id
+  `;
+  return new Map(
+    rows.map((row) => [
+      row.profile_id,
+      {
+        grossMinor: Number(row.gross),
+        deductionsMinor: Number(row.deductions),
+        netMinor: Number(row.net),
+      },
+    ]),
+  );
+}
+
+function pageOf(line: LineView, earlier?: Map<string, YearToDate>): PayslipPage {
+  const before = earlier?.get(line.profile_id);
   return {
     staffName: line.staff_name,
     employeeNumber: line.employee_number,
@@ -130,6 +225,22 @@ function pageOf(line: LineView): PayslipDocument["pages"][number] {
     deductionsMinor: line.deductions_minor,
     netMinor: line.net_minor,
     employerMinor: line.employer_minor,
+    yearToDate: earlier
+      ? {
+          grossMinor: (before?.grossMinor ?? 0) + line.gross_minor,
+          deductionsMinor: (before?.deductionsMinor ?? 0) + line.deductions_minor,
+          netMinor: (before?.netMinor ?? 0) + line.net_minor,
+        }
+      : null,
+  };
+}
+
+function printOptions(settings: PayslipSettings): PayslipDocument["options"] {
+  return {
+    showEmployerContributions: settings.show_employer_contributions,
+    showBankDetails: settings.show_bank_details,
+    showYearToDate: settings.show_year_to_date,
+    footerNote: settings.footer_note,
   };
 }
 
@@ -146,12 +257,13 @@ export async function loadRunPayslips(
       period: string;
       status: RunStatus;
       currency: string;
+      currency_id: string;
       minor_unit: number;
       paid_on: string | null;
     }[]
   >`
     SELECT to_char(r.period_month, 'YYYY-MM') AS period, r.status, c.code AS currency,
-           c.minor_unit, r.paid_on::text AS paid_on
+           r.currency_id, c.minor_unit, r.paid_on::text AS paid_on
     FROM app.payroll_runs AS r
     JOIN app.currencies AS c ON c.id = r.currency_id
     WHERE r.school_id = ${schoolId}::uuid AND r.id = ${runId}::uuid
@@ -161,20 +273,31 @@ export async function loadRunPayslips(
   }
   const lines = await loadLines(tx, schoolId, runId, lineIds);
   if (lineIds && lines.length === 0) throw payslipNotFound();
+  const settings = await getPayslipSettings(tx, schoolId);
+  const earlier = settings.show_year_to_date
+    ? await earlierInYear(
+        tx,
+        schoolId,
+        { id: runId, period: run.period, currencyId: run.currency_id },
+        lines.map((line) => line.profile_id),
+        ["approved", "paid"],
+      )
+    : undefined;
   return {
-    locale,
+    locale: payslipLocale(settings.language, locale),
+    options: printOptions(settings),
     schoolName: await schoolName(tx, schoolId),
     period: run.period,
     status: run.status,
     paidOn: run.paid_on,
     currency: run.currency,
     minorUnit: run.minor_unit,
-    pages: lines.map(pageOf),
+    pages: lines.map((line) => pageOf(line, earlier)),
     generatedAt: new Date(),
   };
 }
 
-/** A member of staff's own payslip, as a one-page document. */
+/** A member of staff's own payslip, as a one-page document, if the school's settings show it. */
 export async function loadOwnPayslipDocument(
   tx: TransactionSql,
   schoolId: string,
@@ -182,16 +305,28 @@ export async function loadOwnPayslipDocument(
   lineId: string,
   locale: "en" | "ar",
 ): Promise<PayslipDocument> {
-  const slip = await getOwnPayslip(tx, schoolId, userId, lineId);
+  const { settings, statuses } = await visibleStatuses(tx, schoolId);
+  const slip = await loadOwnPayslip(tx, schoolId, userId, lineId, statuses);
+  // Year to date from the months this person can see too, so the figure adds up to their list.
+  const earlier = settings.show_year_to_date
+    ? await earlierInYear(
+        tx,
+        schoolId,
+        { id: slip.run_id, period: slip.period, currencyId: slip.currency_id },
+        [slip.profile_id],
+        statuses,
+      )
+    : undefined;
   return {
-    locale,
+    locale: payslipLocale(settings.language, locale),
+    options: printOptions(settings),
     schoolName: await schoolName(tx, schoolId),
     period: slip.period,
     status: slip.status,
     paidOn: slip.paid_on,
     currency: slip.currency,
     minorUnit: slip.currency_minor_unit,
-    pages: [pageOf(slip)],
+    pages: [pageOf(slip, earlier)],
     generatedAt: new Date(),
   };
 }

@@ -3,6 +3,7 @@ import { Button, Modal, useToast } from "@studafy/ui";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { useMoney } from "../shared";
 
 import { useRejectRefund } from "./mutations";
 
@@ -29,6 +30,7 @@ function apiErrorDescription(error: unknown): string | undefined {
  */
 export function RejectRefundModal({ refund, onClose, onRejected }: RejectRefundModalProps) {
   const { t } = useTranslation();
+  const { amount: figure } = useMoney();
   const { show } = useToast();
   const reject = useRejectRefund();
   const [reason, setReason] = useState("");
@@ -71,7 +73,7 @@ export function RejectRefundModal({ refund, onClose, onRejected }: RejectRefundM
       description={
         refund
           ? t("financeReports.adjustments.rejectRefund.description", {
-              amount: refund.amount,
+              amount: figure(refund.amount, refund.currency),
               currency: refund.currency,
               invoice: refund.erpnext_invoice_id,
             })
@@ -111,7 +113,7 @@ export function RejectRefundModal({ refund, onClose, onRejected }: RejectRefundM
           <Button type="button" variant="tertiary" onClick={onClose}>
             {t("financeReports.adjustments.common.cancel")}
           </Button>
-          <Button type="submit" variant="primary" loading={reject.isPending}>
+          <Button type="submit" variant="danger" loading={reject.isPending}>
             {t("financeReports.adjustments.rejectRefund.reject")}
           </Button>
         </Modal.Footer>

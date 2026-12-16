@@ -11,8 +11,157 @@
 
 .finance-dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--space-16);
+}
+
+/* Quick actions: the everyday tasks, then the student finder, wrapping on a narrow screen. */
+
+.finance-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-block-end: var(--space-24);
+}
+
+.finance-quick-actions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  /* Lines the buttons up with the finder's input rather than its label. */
+  padding: var(--space-20) 0 0;
+}
+
+.finance-quick-actions__finder {
+  flex: 0 1 22rem;
+  min-inline-size: min(100%, 16rem);
+}
+
+.finance-quick-actions__finder .sf-field__helper {
+  margin-block-end: 0;
+}
+
+/* Figures written out at the top of a chart tile. */
+
+.finance-tile-figures {
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin-block-end: var(--space-12);
+}
+
+.finance-tile-figures dd {
+  font-size: var(--font-size-lg);
+}
+
+.finance-tile-total {
+  margin: 0 0 var(--space-8);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Horizontal bars (BarList): label, bar, amount. */
+
+.finance-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  list-style: none;
+  margin: var(--space-8) 0;
+  padding: 0;
+}
+
+.finance-bars__row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 7rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-8);
+  color: inherit;
+  text-decoration: none;
+}
+
+.finance-bars__row--link:hover .finance-bars__label {
+  color: var(--color-foreground);
+  text-decoration: underline;
+}
+
+.finance-bars__label {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finance-bars__track {
+  block-size: 10px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.finance-bars__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  transition: inline-size var(--duration-base) var(--easing-standard);
+}
+
+.finance-bars__value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-bars__detail {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-muted-foreground);
+}
+
+/* Monthly columns (CollectionsByMonthTile): one column per month, oldest first. */
+
+.finance-columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+  margin: var(--space-8) 0;
+}
+
+.finance-columns__column {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.finance-columns__track {
+  display: flex;
+  align-items: flex-end;
+  block-size: 96px;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.finance-columns__bar {
+  display: block;
+  inline-size: 100%;
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+  background-color: var(--color-accent);
+  transition: block-size var(--duration-base) var(--easing-standard);
+}
+
+.finance-columns__label {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 /* Aging buckets chart */
@@ -127,7 +276,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .finance-aging-chart__fill {
+  .finance-aging-chart__fill,
+  .finance-bars__fill,
+  .finance-columns__bar {
     transition: none;
   }
 }

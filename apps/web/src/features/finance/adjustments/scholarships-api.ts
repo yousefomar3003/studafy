@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 
+import type { MoneyFormatters } from "../shared";
 import type { components } from "@studafy/api-client";
 
 export type Scholarship = components["schemas"]["Scholarship"];
@@ -37,11 +38,15 @@ export async function fetchAwardsPage(
 export function discountSummary(
   t: (key: string, values?: Record<string, unknown>) => string,
   item: Pick<Scholarship, "discount_type" | "percentage" | "amount" | "currency" | "fee_category">,
+  /** The finance money format (`useMoney().money`); the stored amount as it is without one. */
+  money?: MoneyFormatters["money"],
 ): string {
   const value =
     item.discount_type === "percentage"
       ? `${Number(item.percentage)}%`
-      : `${item.amount ?? ""} ${item.currency ?? ""}`.trim();
+      : money && item.amount !== null && item.amount !== undefined && item.currency
+        ? money(item.amount, item.currency)
+        : `${item.amount ?? ""} ${item.currency ?? ""}`.trim();
   return item.fee_category
     ? t("financeReports.adjustments.scholarships.discountOnCategory", {
         value,

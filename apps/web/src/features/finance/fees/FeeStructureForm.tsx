@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
+import { useIsolate } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
 import { FeeComponentsEditor } from "./FeeComponentsEditor";
@@ -116,6 +117,7 @@ function gradeIdForProgram(program: string | null, grades: readonly GradeLevel[]
 }
 export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructureFormProps) {
   const { t, i18n } = useTranslation();
+  const isolate = useIsolate();
   const { show } = useToast();
   const createFeeStructure = useCreateFeeStructure();
   const updateFeeStructure = useUpdateFeeStructure();
@@ -216,7 +218,7 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
     ...academicYears.map((year) => ({
       value: year.id,
       label: t("finance.fees.form.yearOption", {
-        name: year.name,
+        name: isolate(year.name),
         start: year.starts_on,
         end: year.ends_on,
       }),

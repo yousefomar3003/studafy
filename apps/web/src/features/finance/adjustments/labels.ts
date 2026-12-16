@@ -40,6 +40,14 @@ export const REFUND_KIND_EFFECT_KEYS: Record<RefundKind, string> = {
   payment_reversal: "financeReports.adjustments.corrections.approveReversal",
 };
 
+/**
+ * Kinds whose approval undoes something already on the books: cancelling an invoice or reversing a
+ * payment. Their approve step is confirmed in the danger style.
+ */
+export function refundKindIsDestructive(kind: RefundKind): boolean {
+  return kind === "invoice_cancellation" || kind === "payment_reversal";
+}
+
 /** How the money a refund gives back reaches the family (000271). */
 export const PAYOUT_MODE_LABEL_KEYS: Record<PayoutMode, string> = {
   cash: "financeReports.adjustments.payoutMode.cash",
