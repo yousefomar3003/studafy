@@ -438,6 +438,24 @@
     },
     "status": {
       "published": "Published"
+    },
+    "remove": {
+      "column": "Actions",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "deleteNamed": "Delete {{title}}",
+      "cancelNamed": "Cancel {{title}}",
+      "deleteTitle": "Delete {{title}}?",
+      "deleteBody": "This draft is removed for good. It was never billed, so no invoice is affected.",
+      "deleteConfirm": "Delete draft",
+      "cancelTitle": "Cancel {{title}}?",
+      "cancelBody": "It can't be billed again. Invoices already made from it stay as they are, and it stays in the list as cancelled.",
+      "cancelConfirm": "Cancel fee structure",
+      "keep": "Keep it",
+      "deleted": "{{title}} was deleted.",
+      "cancelled": "{{title}} was cancelled.",
+      "deleteError": "Couldn't delete the fee structure",
+      "cancelError": "Couldn't cancel the fee structure"
     }
   },
   "expenses": {

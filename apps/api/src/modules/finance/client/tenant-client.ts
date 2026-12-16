@@ -60,6 +60,10 @@ export class TenantErpNext {
   ): Promise<ErpNextResponse<T>> {
     return this.client.put<T>(path, body, this.withSite(options));
   }
+
+  delete<T = unknown>(path: string, options?: ErpNextRequestOptions): Promise<ErpNextResponse<T>> {
+    return this.client.delete<T>(path, this.withSite(options));
+  }
 }
 
 export interface TenantErpNextFactoryOptions {

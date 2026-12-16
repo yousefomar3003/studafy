@@ -30,6 +30,15 @@
  * A structure is created as an ERPNext draft and stays editable until finance publishes it
  * (`publishFeeStructure`, which submits it: docstatus 1). Only a published structure is billed.
  *
+ * ## Deleting and cancelling
+ *
+ * A draft can be deleted (`deleteFeeStructure`): ERPNext removes the document, and the cache row is
+ * kept but marked `deleted` and inactive, so nothing reads it as a live structure. The application
+ * has no DELETE on the cache (migration 000062): ERPNext decides that a structure stopped existing
+ * and the row says so. A published structure is cancelled instead (`cancelFeeStructure`, docstatus
+ * 2), so invoices already made from it keep the structure they name. ERPNext refuses to cancel one
+ * that submitted documents still link to, and that refusal is forwarded.
+ *
  * ## Version immutability
  *
  * The ticket asks that updates not disturb previously issued invoices. That is ERPNext's own
@@ -201,6 +210,9 @@ interface ErpNextFeeStructureDoc {
   disabled?: number | boolean | null;
 }
 
+/** The cache status of a draft deleted from ERPNext: hidden everywhere, kept for the record. */
+export const DELETED_STATUS = "deleted";
+
 /** ERPNext docstatus: 0 draft, 1 submitted, 2 cancelled. */
 function statusFromDocstatus(docstatus: number | null | undefined): string {
   if (docstatus === 1) return "submitted";
@@ -313,14 +325,16 @@ export async function listFeeStructures(
       SELECT ${tx.unsafe(CACHE_COLUMNS)}
       FROM app.fee_structure_cache AS fsc
       JOIN app.currencies AS c ON c.id = fsc.currency_id
-      WHERE fsc.school_id = ${schoolId}::uuid${yearFilter}${programFilter}
+      WHERE fsc.school_id = ${schoolId}::uuid
+        AND fsc.erpnext_status <> ${DELETED_STATUS}${yearFilter}${programFilter}
       ORDER BY fsc.last_synced_at DESC, fsc.erpnext_docname
       LIMIT ${params.limit} OFFSET ${params.offset}
     `,
     tx<{ total: number }[]>`
       SELECT count(*)::int AS total
       FROM app.fee_structure_cache AS fsc
-      WHERE fsc.school_id = ${schoolId}::uuid${yearFilter}${programFilter}
+      WHERE fsc.school_id = ${schoolId}::uuid
+        AND fsc.erpnext_status <> ${DELETED_STATUS}${yearFilter}${programFilter}
     `,
   ]);
 
@@ -561,6 +575,137 @@ export async function publishFeeStructure(
       const response = await erpnext.put<{ data: ErpNextFeeStructureDoc }>(
         path,
         { docstatus: 1 },
+        { acceptLanguage },
+      );
+      doc = response.data.data;
+    }
+  } catch (error) {
+    translateErpNextError(error);
+  }
+
+  const row = await projectToCache(tx, schoolId, doc, {
+    title: previous.title,
+    academicYearId: previous.academic_year_id,
+    currency: previous.currency,
+  });
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "fee_structure_cache",
+    targetId: schoolId,
+    oldValues: { erpnext_name: previous.erpnext_name, erpnext_status: previous.erpnext_status },
+    newValues: { erpnext_name: row.erpnext_name, erpnext_status: row.erpnext_status },
+  });
+
+  return row;
+}
+
+/** The cached row of a structure the school can still act on: 404 when unknown or deleted. */
+async function requireLiveRow(
+  tx: TransactionSql,
+  schoolId: string,
+  erpnextName: string,
+): Promise<FeeStructureRow> {
+  const row = await readCachedRow(tx, schoolId, erpnextName);
+  if (!row || row.erpnext_status === DELETED_STATUS) {
+    throw new CodedHttpException(
+      404,
+      ERROR_CODES.FEE_STRUCTURE_NOT_FOUND,
+      "Fee structure not found",
+    );
+  }
+  return row;
+}
+
+/**
+ * Delete a draft structure: ERPNext removes the document, the cache row is marked deleted and
+ * inactive (see the note at the head of this file) and the students it was limited to are let go.
+ * A published structure is refused: it is cancelled instead. A document ERPNext no longer has is
+ * already gone, so the delete still completes locally.
+ */
+export async function deleteFeeStructure(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  erpnextName: string,
+  acceptLanguage?: string,
+): Promise<void> {
+  const previous = await requireLiveRow(tx, schoolId, erpnextName);
+  if (previous.erpnext_status !== "draft") {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.FEE_STRUCTURE_INVALID_STATE,
+      "Only a draft fee structure can be deleted; cancel a published one instead",
+    );
+  }
+
+  try {
+    await erpnext.delete(`${RESOURCE_PATH}/${encodeURIComponent(erpnextName)}`, {
+      acceptLanguage,
+    });
+  } catch (error) {
+    if (!(error instanceof ErpNextError && error.status === 404)) translateErpNextError(error);
+  }
+
+  await tx`
+    UPDATE app.fee_structure_cache
+    SET erpnext_status = ${DELETED_STATUS},
+        is_active = false,
+        last_synced_at = CURRENT_TIMESTAMP,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE school_id = ${schoolId}::uuid AND erpnext_docname = ${erpnextName}
+  `;
+  await tx`
+    DELETE FROM app.fee_structure_students
+    WHERE school_id = ${schoolId}::uuid AND fee_structure_erpnext_name = ${erpnextName}
+  `;
+
+  await emitAuditLog(tx, {
+    action: "delete",
+    targetTable: "fee_structure_cache",
+    targetId: schoolId,
+    oldValues: {
+      erpnext_doctype: FEE_STRUCTURE_DOCTYPE,
+      erpnext_name: previous.erpnext_name,
+      title: previous.title,
+      total_amount_minor: previous.total_amount_minor,
+      currency: previous.currency,
+      erpnext_status: previous.erpnext_status,
+    },
+  });
+}
+
+/**
+ * Cancel a published structure: ERPNext cancels it (docstatus 2), so it can no longer be billed,
+ * while invoices already made from it keep naming it. A draft is refused (it is deleted instead);
+ * cancelling one already cancelled answers it unchanged.
+ */
+export async function cancelFeeStructure(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  erpnextName: string,
+  acceptLanguage?: string,
+): Promise<FeeStructureRow> {
+  const previous = await requireLiveRow(tx, schoolId, erpnextName);
+  if (previous.erpnext_status === "cancelled") return previous;
+  if (previous.erpnext_status !== "submitted") {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.FEE_STRUCTURE_INVALID_STATE,
+      "Only a published fee structure can be cancelled; delete a draft instead",
+    );
+  }
+
+  let doc: ErpNextFeeStructureDoc;
+  try {
+    const path = `${RESOURCE_PATH}/${encodeURIComponent(erpnextName)}`;
+    const current = await erpnext.get<{ data: ErpNextFeeStructureDoc }>(path, { acceptLanguage });
+    doc = current.data.data;
+    if (doc.docstatus === 1) {
+      const response = await erpnext.put<{ data: ErpNextFeeStructureDoc }>(
+        path,
+        { docstatus: 2 },
         { acceptLanguage },
       );
       doc = response.data.data;

@@ -1,4 +1,5 @@
-import { Button, Select } from "@studafy/ui";
+import { ApiError } from "@studafy/api-client";
+import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -6,6 +7,7 @@ import { useTranslation } from "../../../lib/i18n";
 
 import { FeeStructureForm } from "./FeeStructureForm";
 import { feeStructureStatusLabel, feeStructureStatusTone } from "./labels";
+import { useCancelFeeStructure, useDeleteFeeStructure } from "./mutations";
 import { PaymentPlanPanel } from "./PaymentPlanPanel";
 import {
   ACADEMIC_YEARS_KEY,
@@ -16,7 +18,7 @@ import {
 
 import "./fee-structure-builder.css";
 
-import type { AcademicYear } from "./queries";
+import type { AcademicYear, FeeStructure } from "./queries";
 import type { SelectOption } from "@studafy/ui";
 
 /**
@@ -32,6 +34,11 @@ export default function FeeStructureBuilderPage() {
   const { t } = useTranslation();
   const [academicYearId, setAcademicYearId] = useState("");
   const [selectedErpnextName, setSelectedErpnextName] = useState<string | null>(null);
+  // The structure whose delete (a draft) or cancel (a published one) is awaiting confirmation.
+  const [removing, setRemoving] = useState<FeeStructure | null>(null);
+  const { show } = useToast();
+  const deleteFeeStructure = useDeleteFeeStructure();
+  const cancelFeeStructure = useCancelFeeStructure();
 
   const yearsQuery = useQuery({ queryKey: ACADEMIC_YEARS_KEY, queryFn: fetchAcademicYears });
   const structuresQuery = useQuery({
@@ -50,6 +57,37 @@ export default function FeeStructureBuilderPage() {
 
   function handleSaved() {
     setSelectedErpnextName(null);
+  }
+
+  const removingDraft = removing?.erpnext_status === "draft";
+  const removePending = deleteFeeStructure.isPending || cancelFeeStructure.isPending;
+
+  function confirmRemove() {
+    if (!removing) return;
+    const structure = removing;
+    const onError = (err: unknown) =>
+      show({
+        variant: "error",
+        title: removingDraft
+          ? t("finance.fees.remove.deleteError")
+          : t("finance.fees.remove.cancelError"),
+        description: err instanceof ApiError ? (err.detail ?? err.title) : undefined,
+      });
+    const onSuccess = () => {
+      setRemoving(null);
+      if (selectedErpnextName === structure.erpnext_name) setSelectedErpnextName(null);
+      show({
+        variant: "success",
+        title: removingDraft
+          ? t("finance.fees.remove.deleted", { title: structure.title })
+          : t("finance.fees.remove.cancelled", { title: structure.title }),
+      });
+    };
+    if (removingDraft) {
+      deleteFeeStructure.mutate(structure.erpnext_name, { onSuccess, onError });
+    } else {
+      cancelFeeStructure.mutate(structure.erpnext_name, { onSuccess, onError });
+    }
   }
 
   return (
@@ -91,6 +129,9 @@ export default function FeeStructureBuilderPage() {
                   <th scope="col">{t("finance.fees.builder.colProgram")}</th>
                   <th scope="col">{t("finance.common.total")}</th>
                   <th scope="col">{t("finance.common.status")}</th>
+                  <th scope="col">
+                    <span className="sf-visually-hidden">{t("finance.fees.remove.column")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -122,6 +163,26 @@ export default function FeeStructureBuilderPage() {
                         {feeStructureStatusLabel(structure.erpnext_status, t)}
                       </span>
                     </td>
+                    <td>
+                      {/* A draft is deleted; a published one is cancelled, keeping its invoices. */}
+                      {structure.erpnext_status === "draft" ||
+                      structure.erpnext_status === "submitted" ? (
+                        <Button
+                          type="button"
+                          variant="tertiary"
+                          aria-label={
+                            structure.erpnext_status === "draft"
+                              ? t("finance.fees.remove.deleteNamed", { title: structure.title })
+                              : t("finance.fees.remove.cancelNamed", { title: structure.title })
+                          }
+                          onClick={() => setRemoving(structure)}
+                        >
+                          {structure.erpnext_status === "draft"
+                            ? t("finance.fees.remove.delete")
+                            : t("finance.fees.remove.cancel")}
+                        </Button>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -133,6 +194,30 @@ export default function FeeStructureBuilderPage() {
       </div>
 
       {editing ? <PaymentPlanPanel key={editing.erpnext_name} structure={editing} /> : null}
+
+      <Modal
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={
+          removingDraft
+            ? t("finance.fees.remove.deleteTitle", { title: removing?.title ?? "" })
+            : t("finance.fees.remove.cancelTitle", { title: removing?.title ?? "" })
+        }
+        description={
+          removingDraft ? t("finance.fees.remove.deleteBody") : t("finance.fees.remove.cancelBody")
+        }
+      >
+        <Modal.Footer>
+          <Button type="button" variant="tertiary" onClick={() => setRemoving(null)}>
+            {t("finance.fees.remove.keep")}
+          </Button>
+          <Button type="button" variant="primary" loading={removePending} onClick={confirmRemove}>
+            {removingDraft
+              ? t("finance.fees.remove.deleteConfirm")
+              : t("finance.fees.remove.cancelConfirm")}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 }

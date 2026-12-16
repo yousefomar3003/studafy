@@ -1462,6 +1462,18 @@ const GUARD_CASES: GuardCase[] = [
     source: "finance/fee-structures/routes.ts",
   },
   {
+    method: "POST",
+    path: "/api/finance/fee-structures/{feeStructureId}/cancel",
+    permission: "billing:update",
+    source: "finance/fee-structures/routes.ts",
+  },
+  {
+    method: "DELETE",
+    path: "/api/finance/fee-structures/{feeStructureId}",
+    permission: "billing:update",
+    source: "finance/fee-structures/routes.ts",
+  },
+  {
     method: "GET",
     path: "/api/finance/fee-categories",
     permission: "billing:update",

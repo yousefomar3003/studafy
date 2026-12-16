@@ -1165,6 +1165,8 @@ const feeStructureQuery: SectionQuery<RawFeeStructureRow> = (
     LEFT JOIN app.academic_years y ON y.id = fs.academic_year_id AND y.school_id = fs.school_id
     CROSS JOIN to_tsquery('simple', app.search_normalize(${terms.tsquery})) AS q(query)
     WHERE fs.school_id = ${schoolId}::uuid AND fs.search_tsv @@ q.query
+      -- A draft deleted from ERPNext keeps its cache row (fee-structures/service.ts), hidden.
+      AND fs.erpnext_status <> 'deleted'
     ORDER BY rank DESC, fs.title, fs.id
     LIMIT ${limit} OFFSET ${offset}
   `;
