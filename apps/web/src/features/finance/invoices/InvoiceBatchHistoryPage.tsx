@@ -1,8 +1,10 @@
-import { Button, DataGrid, useCursorPagination } from "@studafy/ui";
+import { DataGrid, useCursorPagination } from "@studafy/ui";
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader, FinancePager } from "../shared";
 
 import { invoiceBatchStatusLabel, invoiceBatchStatusTone } from "./labels";
 import { fetchInvoiceBatchesPage } from "./queries";
@@ -71,15 +73,15 @@ export default function InvoiceBatchHistoryPage() {
 
   return (
     <>
-      <div className="invoices-list__header">
-        <div>
-          <h1>{t("finance.invoices.history.title")}</h1>
-          <p>{t("finance.invoices.history.intro")}</p>
-        </div>
-        <Link to="/portal/finance/invoices/batches/new">
-          <Button variant="secondary">{t("finance.invoices.list.generate")}</Button>
-        </Link>
-      </div>
+      <FinancePageHeader
+        title={t("finance.invoices.history.title")}
+        description={t("finance.invoices.history.intro")}
+        helpTo={helpPath("create-invoice-batch")}
+        primaryAction={{
+          label: t("finance.invoices.list.generate"),
+          to: "/portal/finance/invoices/batches/new",
+        }}
+      />
 
       <DataGrid
         caption={t("finance.invoices.history.caption")}
@@ -93,14 +95,12 @@ export default function InvoiceBatchHistoryPage() {
         }
       />
 
-      <div className="invoices-list__pagination">
-        <Button variant="secondary" disabled={!hasPreviousPage} onClick={goToPreviousPage}>
-          {t("finance.common.previous")}
-        </Button>
-        <Button variant="secondary" disabled={!hasNextPage} onClick={goToNextPage}>
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={goToPreviousPage}
+        onNext={goToNextPage}
+      />
     </>
   );
 }

@@ -168,6 +168,12 @@ describe("LateFeeSettingsPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Charge Family of Maha Saleh late fees again" }),
     );
+    // Removing an exclusion is confirmed first, like every other destructive action.
+    expect(deleteMock).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Charge Family of Maha Saleh late fees again?",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Charge again" }));
     await waitFor(() => expect(deleteMock).toHaveBeenCalledTimes(1));
     expect(
       callTo(deleteMock.mock.calls, "/api/finance/late-fees/exclusions/{exclusionId}")?.params

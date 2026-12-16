@@ -31,6 +31,16 @@
     "receiptError": "The receipt could not be opened. Try again.",
     "family": "Family"
   },
+  "actions": {
+    "recordPayment": "Record a payment",
+    "exportExcel": "Export to Excel",
+    "print": "Print",
+    "undo": "Undo",
+    "more": "More",
+    "help": "Guide for this page",
+    "pageActions": "Page actions",
+    "listActions": "List actions"
+  },
   "docStatus": {
     "draft": "Draft",
     "submitted": "Submitted",
@@ -40,7 +50,7 @@
     "cash": "Cash",
     "bank_transfer": "Bank transfer",
     "card_external": "Card (external)",
-    "unknown": "Unknown mode",
+    "unknown": "Method not recorded",
     "cheque": "Cheque"
   },
   "paymentStatus": {
@@ -138,7 +148,6 @@
     "noMatches": "No overdue family matches these filters."
   },
   "excelExport": {
-    "button": "Download Excel",
     "error": "The Excel file could not be prepared. Try again.",
     "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest."
   },
@@ -147,7 +156,9 @@
       "title": "Aging buckets",
       "error": "Unable to load the accounts receivable aging report.",
       "empty": "No outstanding receivables to age.",
-      "viewOverdue": "View overdue families →"
+      "viewOverdue": "View overdue families →",
+      "range": "{{from}}–{{to}} days",
+      "over": "Over {{days}} days"
     },
     "collections": {
       "title": "Collections vs due this term",
@@ -268,7 +279,6 @@
     "detail": {
       "loadError": "Couldn't load this invoice. Please try again.",
       "title": "Invoice {{number}}",
-      "print": "Print / Save as PDF",
       "summary": "Invoice summary",
       "lines": "Lines",
       "linesLabel": "Invoice lines",
@@ -1266,8 +1276,8 @@
     "preview": {
       "title": "Tonight's charges",
       "off": "Late fees are off. This is what would be charged if they were on.",
-      "summary_one": "{{count}} late fee of {{total}} {{currency}} would be charged tonight ({{date}}).",
-      "summary_other": "{{count}} late fees totalling {{total}} {{currency}} would be charged tonight ({{date}}).",
+      "summary_one": "{{count}} late fee of {{total}} would be charged tonight ({{date}}).",
+      "summary_other": "{{count}} late fees totalling {{total}} would be charged tonight ({{date}}).",
       "capped": "capped",
       "skipped_one": "{{count}} late item is not charged",
       "skipped_other": "{{count}} late items are not charged",
@@ -1288,7 +1298,7 @@
       "button": "Waive",
       "buttonFor": "Waive the late fee for {{name}}",
       "title": "Waive this late fee?",
-      "description": "A credit note cancels the {{amount}} {{currency}} that {{name}} still owes on {{invoice}}. The waiver and its reason are recorded.",
+      "description": "A credit note cancels the {{amount}} that {{name}} still owes on {{invoice}}. The waiver and its reason are recorded.",
       "reason": "Reason",
       "reasonRequired": "Give a reason of at least 3 characters.",
       "cancel": "Keep it",
@@ -1348,7 +1358,11 @@
       "addError": "Could not exclude them.",
       "remove": "Remove",
       "removeFor": "Charge {{name}} late fees again",
-      "removeError": "Could not remove the exclusion."
+      "removeError": "Could not remove the exclusion.",
+      "confirmTitle": "Charge {{name}} late fees again?",
+      "confirmBody": "From tonight's run, {{name}} is charged late fees like everyone else. You can exclude them again at any time.",
+      "keep": "Keep excluded",
+      "confirm": "Charge again"
     }
   },
   "einvoicing": {

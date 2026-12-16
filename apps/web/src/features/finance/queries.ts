@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
+import { formatNumber } from "../../lib/i18n";
 
+import { formatMoney } from "./shared/money";
+
+import type { Locale } from "../../lib/i18n";
 import type { components } from "@studafy/api-client";
 
 /**
@@ -104,16 +108,37 @@ function toFiniteNumber(value: unknown): number {
   return Number.isFinite(number) ? number : 0;
 }
 
-/** Formats a client-computed total (e.g. a bucket sum) at the report's own currency precision,
- * rather than hardcoding JOD's 3 decimal places — see `currency.ts` on the API side for why that
- * exponent is never assumed. */
-export function formatAmount(value: number, report: FinanceReportResponse): string {
-  return value.toFixed(report.presentation.currency_precision);
+/** A report figure (or a client-computed total, e.g. a bucket sum) as money: the report's own
+ * currency precision rather than JOD's 3 decimal places hardcoded (see `currency.ts` on the API
+ * side for why that exponent is never assumed), in the one finance money format. */
+export function formatReportMoney(
+  value: number,
+  report: FinanceReportResponse,
+  currency: string = report.presentation.currency,
+  locale: Locale = report.presentation.locale,
+): string {
+  return formatMoney(value, currency, locale, report.presentation.currency_precision);
 }
 
 // ---------------------------------------------------------------------------
 // Aging buckets — ar-aging ("Accounts Receivable Summary"), one row per party
 // ---------------------------------------------------------------------------
+
+/** What an aging bucket covers, read from ERPNext's label: "31-60" or "121-Above". */
+export type AgingRange = { from: number; to: number } | { over: number };
+
+/**
+ * ERPNext labels its aging buckets "0-30", "31-60" … "121-Above" (the last one translated with the
+ * report). Read the numbers, not the words, so the app can say "31–60 days" and "Over 120 days" in
+ * the reader's language. `null` for a label with no numbers, which is then shown as it came.
+ */
+export function agingBucketRange(label: string): AgingRange | null {
+  const numbers = (label.match(/\d+/g) ?? []).map(Number);
+  const [first, second] = numbers;
+  if (first === undefined) return null;
+  if (second !== undefined) return { from: first, to: second };
+  return { over: Math.max(0, first - 1) };
+}
 
 export interface AgingBucket {
   fieldname: string;
@@ -174,6 +199,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }
 
+/** ERPNext marks a money card `datatype: "Currency"`; a card without a datatype is money too. */
+function isMoneyCard(entry: Record<string, unknown>): boolean {
+  return entry.datatype === undefined || entry.datatype === "Currency";
+}
+
+function cardCurrency(entry: Record<string, unknown>, report: FinanceReportResponse): string {
+  return typeof entry.currency === "string" && entry.currency
+    ? entry.currency
+    : report.presentation.currency;
+}
+
 /** The totals the Accounts Receivable report's own total row carries, and how this app names them. */
 const TOTAL_ROW_CARDS = [
   { fieldname: "invoiced", labelKey: "finance.tiles.collections.invoiced" },
@@ -190,22 +226,28 @@ const TOTAL_ROW_CARDS = [
  * invoiced, paid and outstanding figures are shown instead: still ERPNext's arithmetic, only placed
  * on cards, so the tile is never empty when the report has data.
  */
-export function reportSummaryCards(report: FinanceReportResponse): ReportSummaryCard[] {
+export function reportSummaryCards(
+  report: FinanceReportResponse,
+  /** The reader's language; the report's own when not given. */
+  locale: Locale = report.presentation.locale,
+): ReportSummaryCard[] {
   const cards = report.report_summary.filter(isRecord).map((entry) => {
     const label = typeof entry.label === "string" ? entry.label : "";
     const value = entry.value;
     const display =
       typeof value === "number"
-        ? formatAmount(value, report)
+        ? isMoneyCard(entry)
+          ? formatReportMoney(value, report, cardCurrency(entry, report), locale)
+          : formatNumber(value, locale, { numberingSystem: "latn" })
         : typeof value === "string"
           ? value
           : "—";
     return { label, display };
   });
-  return cards.length > 0 ? cards : totalRowCards(report);
+  return cards.length > 0 ? cards : totalRowCards(report, locale);
 }
 
-function totalRowCards(report: FinanceReportResponse): ReportSummaryCard[] {
+function totalRowCards(report: FinanceReportResponse, locale: Locale): ReportSummaryCard[] {
   // ERPNext appends its total row positionally (an array) after the dict-shaped data rows.
   const totalRow = report.rows.at(-1);
   if (!Array.isArray(totalRow) || report.rows.length < 2) return [];
@@ -219,7 +261,7 @@ function totalRowCards(report: FinanceReportResponse): ReportSummaryCard[] {
     if (!column) return [];
     const value = cellValue(totalRow, column);
     if (typeof value !== "number") return [];
-    return [{ label: "", labelKey, display: `${formatAmount(value, report)} ${currency}` }];
+    return [{ label: "", labelKey, display: formatReportMoney(value, report, currency, locale) }];
   });
 }
 

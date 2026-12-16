@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
 
 import { einvoiceStatusTone } from "./InvoiceEInvoiceStatus";
 import {
@@ -159,17 +160,16 @@ export default function EInvoicesPage() {
 
   return (
     <>
-      <div className="einvoices-header">
-        <div>
-          <h1>{t("finance.einvoicing.documents.title")}</h1>
-          <p>{t("finance.einvoicing.documents.intro")}</p>
-        </div>
-        <Link to="/portal/finance/settings/einvoicing">
-          <Button type="button" variant="secondary">
-            {t("finance.einvoicing.documents.settings")}
-          </Button>
-        </Link>
-      </div>
+      <FinancePageHeader
+        title={t("finance.einvoicing.documents.title")}
+        description={t("finance.einvoicing.documents.intro")}
+        links={[
+          {
+            label: t("finance.einvoicing.documents.settings"),
+            to: "/portal/finance/settings/einvoicing",
+          },
+        ]}
+      />
 
       {query.data && query.data.counts.length > 0 ? (
         <ul className="einvoices-counts" aria-label={t("finance.einvoicing.documents.counts")}>
@@ -183,7 +183,7 @@ export default function EInvoicesPage() {
         </ul>
       ) : null}
 
-      <div className="einvoices-toolbar">
+      <FinanceToolbar>
         <Select
           label={t("finance.common.status")}
           options={statusOptions}
@@ -193,7 +193,7 @@ export default function EInvoicesPage() {
             setOffset(0);
           }}
         />
-      </div>
+      </FinanceToolbar>
 
       <DataGrid
         caption={t("finance.einvoicing.documents.title")}
@@ -211,25 +211,13 @@ export default function EInvoicesPage() {
         }
       />
 
-      <div className="einvoices-pagination">
-        <p className="einvoices-pagination__range" aria-live="polite">
-          {total > 0 ? t("finance.einvoicing.documents.range", { from, to, total }) : null}
-        </p>
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => setOffset(Math.max(0, offset - EINVOICE_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={to >= total}
-          onClick={() => setOffset(offset + EINVOICE_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={total > 0 ? t("finance.einvoicing.documents.range", { from, to, total }) : null}
+        hasPrevious={offset > 0}
+        hasNext={to < total}
+        onPrevious={() => setOffset(Math.max(0, offset - EINVOICE_PAGE_SIZE))}
+        onNext={() => setOffset(offset + EINVOICE_PAGE_SIZE)}
+      />
     </>
   );
 }

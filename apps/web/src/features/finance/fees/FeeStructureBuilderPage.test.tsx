@@ -238,7 +238,7 @@ describe("FeeStructureBuilderPage", () => {
     // No scholarships or discounts: the previewed invoice is the components at full price.
     await waitFor(() => {
       const totalRow = screen.getByText("Total").closest("tr");
-      expect(totalRow?.textContent).toContain("1000.000 JOD");
+      expect(totalRow?.textContent).toMatch(/1,000\.000\sJOD/);
     });
     expect(screen.queryByLabelText("Sample student", { exact: false })).toBeNull();
 
@@ -298,9 +298,9 @@ describe("FeeStructureBuilderPage", () => {
 
     // Their 25% Tuition scholarship comes off the preview.
     const discountRow = (await screen.findByText("Scholarships (Merit)")).closest("tr");
-    expect(discountRow?.textContent).toContain("250.000 JOD");
+    expect(discountRow?.textContent).toMatch(/250\.000\sJOD/);
     const studentTotal = screen.getByText("Total for Lina Haddad").closest("tr");
-    expect(studentTotal?.textContent).toContain("750.000 JOD");
+    expect(studentTotal?.textContent).toMatch(/750\.000\sJOD/);
 
     fireEvent.click(screen.getByRole("button", { name: "Create fee structure" }));
 

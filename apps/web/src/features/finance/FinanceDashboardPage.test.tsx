@@ -350,10 +350,12 @@ describe("FinanceDashboardPage", () => {
     await renderPage(await loadFinanceDashboardPage());
 
     expect(await screen.findByText("Total Collected")).toBeTruthy();
-    expect(screen.getByText("5000.000")).toBeTruthy();
-    expect(screen.getByText("0-30")).toBeTruthy();
+    // ERPNext's figures in the one money format, and its bucket labels in plain words.
+    expect(screen.getByText("5,000.000 JOD")).toBeTruthy();
+    expect(screen.getByText("0–30 days")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Nour Family" })).toBeTruthy();
-    expect(screen.getByText("120.000 JOD")).toBeTruthy();
+    // The aging bucket's total and the overdue family's balance: both money, both with currency.
+    expect(screen.getAllByText("120.000 JOD")).toHaveLength(2);
     expect(screen.getByText("Oldest due 2026-07-01 · 48d overdue")).toBeTruthy();
     expect(screen.getByText("75.000 JOD")).toBeTruthy();
     expect(screen.getByText("Confirmed")).toBeTruthy();

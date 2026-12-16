@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader, FinanceToolbar, useMoney } from "../shared";
 
 import { FeeStructureForm } from "./FeeStructureForm";
 import { feeStructureStatusLabel, feeStructureStatusTone } from "./labels";
@@ -32,6 +34,7 @@ import type { SelectOption } from "@studafy/ui";
  */
 export default function FeeStructureBuilderPage() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const [academicYearId, setAcademicYearId] = useState("");
   const [selectedErpnextName, setSelectedErpnextName] = useState<string | null>(null);
   // The structure whose delete (a draft) or cancel (a published one) is awaiting confirmation.
@@ -92,17 +95,17 @@ export default function FeeStructureBuilderPage() {
 
   return (
     <>
-      <div className="fee-builder__header">
-        <div>
-          <h1>{t("finance.fees.builder.title")}</h1>
-          <p>{t("finance.fees.builder.intro")}</p>
-        </div>
-        <Button variant="secondary" onClick={() => setSelectedErpnextName(null)}>
-          {t("finance.fees.builder.newStructure")}
-        </Button>
-      </div>
+      <FinancePageHeader
+        title={t("finance.fees.builder.title")}
+        description={t("finance.fees.builder.intro")}
+        helpTo={helpPath("fee-structure")}
+        primaryAction={{
+          label: t("finance.fees.builder.newStructure"),
+          onClick: () => setSelectedErpnextName(null),
+        }}
+      />
 
-      <div className="fee-builder__filter">
+      <FinanceToolbar>
         <Select
           label={t("finance.fees.builder.academicYear")}
           options={yearFilterOptions}
@@ -112,7 +115,7 @@ export default function FeeStructureBuilderPage() {
             setSelectedErpnextName(null);
           }}
         />
-      </div>
+      </FinanceToolbar>
 
       <div className="fee-builder__layout">
         <section className="fee-builder__list" aria-label={t("finance.fees.builder.existing")}>
@@ -152,9 +155,7 @@ export default function FeeStructureBuilderPage() {
                         ? t("finance.fees.form.allGrades")
                         : structure.program}
                     </td>
-                    <td>
-                      {structure.total_amount} {structure.currency}
-                    </td>
+                    <td>{money(structure.total_amount, structure.currency)}</td>
                     <td>
                       <span
                         className="fee-builder__status-pill"
@@ -169,7 +170,7 @@ export default function FeeStructureBuilderPage() {
                       structure.erpnext_status === "submitted" ? (
                         <Button
                           type="button"
-                          variant="tertiary"
+                          variant="danger"
                           aria-label={
                             structure.erpnext_status === "draft"
                               ? t("finance.fees.remove.deleteNamed", { title: structure.title })
@@ -211,7 +212,7 @@ export default function FeeStructureBuilderPage() {
           <Button type="button" variant="tertiary" onClick={() => setRemoving(null)}>
             {t("finance.fees.remove.keep")}
           </Button>
-          <Button type="button" variant="primary" loading={removePending} onClick={confirmRemove}>
+          <Button type="button" variant="danger" loading={removePending} onClick={confirmRemove}>
             {removingDraft
               ? t("finance.fees.remove.deleteConfirm")
               : t("finance.fees.remove.cancelConfirm")}

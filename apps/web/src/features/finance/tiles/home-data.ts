@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 import { useLocale } from "../../../lib/i18n";
-import { formatMinor } from "../reports/statements";
+import { formatMinorMoney } from "../shared/money";
 
 import type { components } from "@studafy/api-client";
 
@@ -13,11 +13,11 @@ export type CollectionMode = "cash" | "bank_transfer" | "card_external" | "chequ
 /** How long the home's figures are reused before a revisit refetches them. */
 export const HOME_STALE_MS = 5 * 60_000;
 
-/** Minor units as the finance pages show money: "1,250.000 JOD", Western digits in both locales. */
+/** Minor units in the one finance money format ("1,250.000 JOD"; see `shared/money.ts`). */
 export function useMinorMoney() {
   const { locale } = useLocale();
   return (minor: number, unit: number, currency: string) =>
-    `${formatMinor(minor, unit, locale)} ${currency}`;
+    formatMinorMoney(minor, unit, currency, locale);
 }
 
 function pad(value: number): string {
