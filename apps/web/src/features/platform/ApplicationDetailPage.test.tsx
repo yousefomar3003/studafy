@@ -103,13 +103,32 @@ describe("ApplicationDetailPage", () => {
     expect(link.getAttribute("href")).toBe("https://files.test/proof.pdf");
   });
 
-  test("says the proof is waiting for its virus check instead of blaming storage", async () => {
+  test("shows the proof before its virus check finishes, with a warning", async () => {
     const pending = application("pending");
-    current = { ...pending, proof: { ...pending.proof, url: null, scanStatus: "scanning" } };
+    current = {
+      ...pending,
+      proof: {
+        ...pending.proof,
+        fileName: "licence.jpeg",
+        contentType: "image/jpeg",
+        scanStatus: "scanning",
+      },
+    };
     await renderPage();
-    expect(await screen.findByText(/still being checked for viruses/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open the file in a new tab" })).toBeNull();
+    expect(await screen.findByText(/hasn't finished its virus check yet/)).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: "Proof of ownership for Al Noor International" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the file in a new tab" })).toBeTruthy();
     expect(screen.queryByText(/File storage is not configured/)).toBeNull();
+  });
+
+  test("a proof the scanner quarantined stays hidden and says why", async () => {
+    const pending = application("pending");
+    current = { ...pending, proof: { ...pending.proof, url: null, scanStatus: "quarantined" } };
+    await renderPage();
+    expect(await screen.findByText(/found a threat in this file/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open the file in a new tab" })).toBeNull();
   });
 
   test("rejecting requires a reason and sends it", async () => {

@@ -192,6 +192,14 @@ function ProofCard({ application }: { application: PlatformApplication }) {
         </p>
         {proof.url ? (
           <>
+            {/* Shown before its virus check finishes, so the reviewer can still decide: say so. */}
+            {proof.scanStatus === "scanning" || proof.scanStatus === "failed" ? (
+              <p className="platform-application-proof-warning" role="note">
+                {proof.scanStatus === "scanning"
+                  ? t("platform.applications.detail.proofScanning")
+                  : t("platform.applications.detail.proofScanFailed")}
+              </p>
+            ) : null}
             {isImage ? (
               <img
                 className="platform-application-proof"
@@ -206,15 +214,11 @@ function ProofCard({ application }: { application: PlatformApplication }) {
             </a>
           </>
         ) : (
-          // Say why the file is hidden: most often it is still waiting for its malware scan.
+          // Hidden only when the scanner found a threat, or storage is missing: say which.
           <p className="platform-muted" role="status">
-            {proof.scanStatus === "scanning"
-              ? t("platform.applications.detail.proofScanning")
-              : proof.scanStatus === "quarantined"
-                ? t("platform.applications.detail.proofQuarantined")
-                : proof.scanStatus === "failed"
-                  ? t("platform.applications.detail.proofScanFailed")
-                  : t("platform.applications.detail.proofUnavailable")}
+            {proof.scanStatus === "quarantined"
+              ? t("platform.applications.detail.proofQuarantined")
+              : t("platform.applications.detail.proofUnavailable")}
           </p>
         )}
       </Card.Body>
