@@ -1,10 +1,10 @@
-import { Card, DataGrid } from "@studafy/ui";
+import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExportExcelButton, useMoney } from "../shared";
+import { ExportExcelButton, FinanceDataGrid, useMoney } from "../shared";
 
 import type { ExcelColumn } from "../export/excel";
 import type { components } from "@studafy/api-client";
@@ -167,7 +167,7 @@ export default function OutstandingByClassReportPanel() {
           </p>
         ) : (
           <div className="reports-panel__results">
-            <DataGrid
+            <FinanceDataGrid
               caption={t("financeReports.reports.outstandingByClass.caption")}
               columns={columns}
               rows={lines}

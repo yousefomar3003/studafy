@@ -1,6 +1,6 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Select, useToast } from "@studafy/ui";
+import { Button, Input, Select, useToast } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,7 +8,13 @@ import { Link } from "react-router-dom";
 import { useAuth, usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
-import { FinancePageHeader, FinancePager, FinanceToolbar, useMoney } from "../shared";
+import {
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import { AdjustmentConfirmDialog } from "./AdjustmentConfirmDialog";
 import { AuditTrailModal } from "./AuditTrailModal";
@@ -305,7 +311,7 @@ export default function RefundsListPage() {
         </FinanceToolbar>
       </form>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeReports.adjustments.refunds.caption")}
         columns={columns}
         rows={items}

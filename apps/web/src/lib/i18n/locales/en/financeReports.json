@@ -284,14 +284,14 @@
       "approveReversal": "This cancels the payment in the school's accounts. Its invoice is owed again. It cannot be undone from here.",
       "cancelInvoice": {
         "title": "Ask to cancel this invoice?",
-        "description": "{{summary}}. A school admin approves the cancellation before ERPNext cancels it. Nothing changes until then.",
+        "description": "{{summary}}. A school admin approves the cancellation before the invoice is cancelled in the school's accounts. Nothing changes until then.",
         "submit": "Ask to cancel",
         "requestedToast": "Cancellation sent for approval",
         "error": "The cancellation could not be requested."
       },
       "reversePayment": {
         "title": "Ask to reverse this payment?",
-        "description": "{{summary}}. A school admin approves the reversal before ERPNext cancels the payment; its invoice is then owed again.",
+        "description": "{{summary}}. A school admin approves the reversal before the payment is cancelled in the school's accounts; its invoice is then owed again.",
         "submit": "Ask to reverse",
         "requestedToast": "Reversal sent for approval",
         "error": "The reversal could not be requested."

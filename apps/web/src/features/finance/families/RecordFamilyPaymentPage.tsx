@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Card, Checkbox, DataGrid, Input, Radio, RadioGroup, Select } from "@studafy/ui";
+import { Button, Card, Checkbox, Input, Radio, RadioGroup, Select } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -10,7 +10,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { PAYMENT_MODE_LABEL_KEYS } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
-import { FinancePageHeader, useMoney } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import { allocateOldestFirst, fromMinor, payingOrder, toMinor } from "./allocation";
 import {
@@ -340,7 +340,7 @@ function FamilyPaymentForm({
               : t("finance.families.payment.autoHint")}
           </p>
 
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.families.payment.splitCaption")}
             columns={columns}
             rows={shares}
@@ -534,7 +534,7 @@ function PaymentOutcome({
         <p role="status" className="families-outcome" data-outcome={result.outcome}>
           {t(`finance.families.payment.outcome.${result.outcome}`)}
         </p>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.families.payment.resultLabel")}
           columns={columns}
           rows={result.results}

@@ -1,12 +1,12 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input } from "@studafy/ui";
+import { Button, Input } from "@studafy/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { FinancePager } from "../shared";
+import { FinanceDataGrid, FinancePager } from "../shared";
 
 import { LinkChildrenModal } from "./LinkChildrenModal";
 import {
@@ -209,7 +209,7 @@ function UnlinkedSection<T>({
         />
       </form>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={caption}
         columns={columns}
         rows={items}

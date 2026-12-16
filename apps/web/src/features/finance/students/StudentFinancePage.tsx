@@ -1,5 +1,4 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { DataGrid } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -16,7 +15,7 @@ import { invoiceStatusLabel, invoiceStatusTone } from "../invoices/labels";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { AddOpeningBalanceModal } from "../opening-balances/AddOpeningBalanceModal";
 import { fetchPaymentsPage } from "../payments/queries";
-import { FinancePageHeader, useMoney } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import {
   fetchFinanceStudent,
@@ -323,7 +322,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.invoices")}>
         <h2>{t("finance.studentAccount.invoices")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.invoices")}
           columns={invoiceColumns}
           rows={invoices.data ?? []}
@@ -340,7 +339,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.installments")}>
         <h2>{t("finance.studentAccount.installments")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.installments")}
           columns={installmentColumns}
           rows={installments.data ?? []}
@@ -357,7 +356,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.payments")}>
         <h2>{t("finance.studentAccount.payments")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.payments")}
           columns={paymentColumns}
           rows={payments.data?.items ?? []}
@@ -374,7 +373,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.corrections")}>
         <h2>{t("finance.studentAccount.corrections")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.corrections")}
           columns={correctionColumns}
           rows={corrections.data ?? []}
