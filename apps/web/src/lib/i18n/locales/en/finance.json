@@ -1506,6 +1506,9 @@
         "insert": "Added a staff member to payroll",
         "default": "Changed a staff member's payroll details"
       },
+      "payroll_payslip_settings": {
+        "default": "Changed payslip settings"
+      },
       "payroll_settings": {
         "default": "Changed payroll settings"
       },

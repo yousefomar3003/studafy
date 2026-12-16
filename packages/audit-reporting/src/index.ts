@@ -293,6 +293,7 @@ export const FINANCE_AUDIT_AREAS = {
   payroll: [
     "payroll_run_lines",
     "payroll_runs",
+    "payroll_payslip_settings",
     "payroll_salary_versions",
     "payroll_settings",
     "payroll_staff_profiles",
