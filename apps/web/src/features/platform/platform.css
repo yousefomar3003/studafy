@@ -339,6 +339,16 @@ section.platform-stack {
   object-fit: contain;
 }
 
+/* A proof shown before its virus check finished: the reviewer may look, and is told so. */
+.platform-application-proof-warning {
+  margin-block: 0 var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+  font-size: var(--font-size-sm);
+}
+
 /* School usage panel and exports table (SchoolUsageCard, SchoolExportsCard). */
 /* School usage card: a row of headline tiles, then accounts by role beside licence and features. */
 .platform-usage-stats {

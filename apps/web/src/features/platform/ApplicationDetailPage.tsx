@@ -192,6 +192,14 @@ function ProofCard({ application }: { application: PlatformApplication }) {
         </p>
         {proof.url ? (
           <>
+            {/* Shown before its virus check finishes, so the reviewer can still decide: say so. */}
+            {proof.scanStatus === "scanning" || proof.scanStatus === "failed" ? (
+              <p className="platform-application-proof-warning" role="note">
+                {proof.scanStatus === "scanning"
+                  ? t("platform.applications.detail.proofScanning")
+                  : t("platform.applications.detail.proofScanFailed")}
+              </p>
+            ) : null}
             {isImage ? (
               <img
                 className="platform-application-proof"
@@ -206,7 +214,12 @@ function ProofCard({ application }: { application: PlatformApplication }) {
             </a>
           </>
         ) : (
-          <p className="platform-muted">{t("platform.applications.detail.proofUnavailable")}</p>
+          // Hidden only when the scanner found a threat, or storage is missing: say which.
+          <p className="platform-muted" role="status">
+            {proof.scanStatus === "quarantined"
+              ? t("platform.applications.detail.proofQuarantined")
+              : t("platform.applications.detail.proofUnavailable")}
+          </p>
         )}
       </Card.Body>
     </Card>

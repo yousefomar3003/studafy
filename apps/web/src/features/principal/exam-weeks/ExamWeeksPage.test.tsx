@@ -241,6 +241,34 @@ describe("ExamWeeksPage", () => {
     });
   });
 
+  test("every grade is picked, or none, with Select all grades", async () => {
+    const grades = GET_RESPONSES["/api/academics/grade-levels"];
+    GET_RESPONSES["/api/academics/grade-levels"] = {
+      grade_levels: [GRADE_10, { ...GRADE_10, id: "grade-11", name: "Grade 11", sort_order: 11 }],
+      total: 2,
+    };
+    try {
+      await renderAt("?year=year-1");
+      fireEvent.click(await screen.findByRole("button", { name: "Add exam period" }));
+      const all = (await screen.findByLabelText("Select all grades")) as HTMLInputElement;
+      const grade10 = (await screen.findByLabelText("Grade 10")) as HTMLInputElement;
+      const grade11 = screen.getByLabelText("Grade 11") as HTMLInputElement;
+
+      fireEvent.click(grade10);
+      // Some picked: the box is half-ticked.
+      expect(all.checked).toBe(false);
+      expect(all.indeterminate).toBe(true);
+
+      fireEvent.click(all);
+      expect([grade10.checked, grade11.checked, all.checked]).toEqual([true, true, true]);
+
+      fireEvent.click(all);
+      expect([grade10.checked, grade11.checked, all.checked]).toEqual([false, false, false]);
+    } finally {
+      GET_RESPONSES["/api/academics/grade-levels"] = grades;
+    }
+  });
+
   test("a period shows its timetable and clashes, and is published", async () => {
     const { container } = await renderAt("?year=year-1&period=period-1");
     expect(await screen.findByRole("heading", { name: "Term 1 finals" })).toBeTruthy();
