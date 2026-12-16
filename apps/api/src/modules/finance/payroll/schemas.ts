@@ -30,7 +30,11 @@ const appliesToSchema = z
   .openapi("FinancePayrollRuleAppliesTo");
 
 const ruleFields = {
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80).openapi({ description: "The English name." }),
+  name_ar: z.string().trim().max(80).nullable().optional().openapi({
+    description:
+      "The Arabic name, printed on Arabic and bilingual payslips; empty or absent for none.",
+  }),
   employee_rate: rate.openapi({ description: "Percent deducted from the employee, e.g. 7.5." }),
   employer_rate: rate.openapi({ description: "Percent the school pays on top, e.g. 14.25." }),
   base_includes_housing: z.boolean(),
@@ -50,6 +54,7 @@ export const payrollStatutoryRuleSchema = z
   .object({
     id: uuidSchema.nullable(),
     ...ruleFields,
+    name_ar: z.string().nullable(),
     employee_rate: z.string(),
     employer_rate: z.string(),
     cap_minor: z.number().int().nullable(),
@@ -366,6 +371,15 @@ const payItemSchema = z
     label: z.string().nullable().openapi({
       description: "Null means the reader's language names the item by its code.",
     }),
+    label_ar: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Statutory rows: the contribution's Arabic name, when the school gave one. Absent on " +
+          "payslips computed before 000302.",
+      }),
     amount_minor: z.number().int(),
     ledger: z.enum(["absence", "statutory", "tax", "advance", "other"]).optional(),
     rule_id: z.string().optional(),

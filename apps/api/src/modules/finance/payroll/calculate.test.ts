@@ -19,6 +19,7 @@ import type { LineInput, StatutoryRuleInput } from "./calculate";
 const JORDAN_SSC: StatutoryRuleInput = {
   id: "ssc",
   name: "Social Security",
+  nameAr: "الضمان الاجتماعي",
   employeeRate: "7.5",
   employerRate: "14.25",
   baseIncludes: { housing: true, transport: true, other: true },
@@ -147,6 +148,7 @@ describe("calculateLine", () => {
       {
         code: "statutory",
         label: "Social Security",
+        label_ar: "الضمان الاجتماعي",
         amount_minor: 132_525,
         rule_id: "ssc",
         base_minor: 930_000,

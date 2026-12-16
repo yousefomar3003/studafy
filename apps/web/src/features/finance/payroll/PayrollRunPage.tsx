@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocale, useTranslation } from "../../../lib/i18n";
 import { ExcelExportButton } from "../export/ExcelExportButton";
 import { todayIsoDate } from "../queries";
 
@@ -41,6 +41,7 @@ type Confirm = Exclude<RunAction, "recalculate">;
  */
 export default function PayrollRunPage() {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const { runId = "" } = useParams<{ runId: string }>();
   const { show } = useToast();
   const money = useMoney();
@@ -228,7 +229,7 @@ export default function PayrollRunPage() {
             undated
             sheetName={t("payroll.excel.socialSecuritySheet")}
             label={t("payroll.run.socialSecurityExcel")}
-            build={() => socialSecurityTable(run, t)}
+            build={() => socialSecurityTable(run, t, locale)}
           />
         </section>
       ) : null}

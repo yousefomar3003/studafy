@@ -294,7 +294,9 @@
     "nationalityDependent": "Rates depend on each person's nationality: fill in nationality on every staff member.",
     "rules": "Contribution rows",
     "noRules": "No social security is deducted.",
-    "ruleName": "Name",
+    "ruleName": "Name in English",
+    "ruleNameAr": "Name in Arabic",
+    "ruleNameArHelp": "Printed on Arabic and bilingual payslips.",
     "required": "Required.",
     "employeeRate": "Employee rate",
     "employerRate": "Employer rate",
@@ -361,5 +363,10 @@
     "save": "Save payslip settings",
     "savedToast": "Payslip settings saved.",
     "saveError": "Payslip settings could not be saved."
+  },
+  "presetNames": {
+    "jo_ssc": "Social Security",
+    "sa_gosi_nationals": "GOSI (Saudi nationals)",
+    "sa_gosi_non_nationals": "GOSI (non-Saudi)"
   }
 }

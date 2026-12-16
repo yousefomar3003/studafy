@@ -532,6 +532,50 @@ describeDb("payslip settings", () => {
     expect(rows[1]!.new_values).toMatchObject({ footer_note: null });
   });
 
+  test("social security has an Arabic name: offered by the presets, saved, and on each payslip", async () => {
+    const { finance } = await payrollSchool();
+    const settings = (await (
+      await send(finance, "GET", "/api/finance/payroll/settings")
+    ).json()) as {
+      rules: { name: string; name_ar: string | null }[];
+      presets: { key: string; rules: { name_ar: string | null }[] }[];
+    };
+    // Saved before the Arabic name existed (payrollSchool sends none): kept, with none.
+    expect(settings.rules.map((rule) => [rule.name, rule.name_ar])).toEqual([
+      ["Social Security", null],
+    ]);
+    expect(settings.presets.map((preset) => preset.rules.map((rule) => rule.name_ar))).toEqual([
+      [],
+      ["الضمان الاجتماعي"],
+      ["التأمينات الاجتماعية للسعوديين", "التأمينات الاجتماعية لغير السعوديين"],
+    ]);
+
+    const saved = await send(finance, "PUT", "/api/finance/payroll/settings", {
+      currency: "JOD",
+      statutory_preset: "jo_ssc",
+      rules: [{ ...JO_SSC, name_ar: " الضمان الاجتماعي " }],
+    });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as typeof settings).rules[0]!.name_ar).toBe("الضمان الاجتماعي");
+
+    const run = (await (
+      await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-11" })
+    ).json()) as {
+      lines: {
+        deductions: { code: string; label: string | null; label_ar?: string | null }[];
+        employer_contributions: { label: string | null; label_ar?: string | null }[];
+      }[];
+    };
+    const line = run.lines.find((entry) => entry.employer_contributions.length > 0)!;
+    expect(line.employer_contributions[0]).toMatchObject({
+      label: "Social Security",
+      label_ar: "الضمان الاجتماعي",
+    });
+    expect(line.deductions.find((item) => item.code === "statutory")).toMatchObject({
+      label_ar: "الضمان الاجتماعي",
+    });
+  });
+
   test("staff read the rule through row security, but only payroll managers write it", async () => {
     const { fixture, finance, teacher } = await payrollSchool();
     await savePayslipSettings(finance, { staff_visibility: "approved" });

@@ -4,7 +4,7 @@ import { inflateSync } from "node:zlib";
 import { describe, expect, test } from "bun:test";
 import { PDFDocument } from "pdf-lib";
 
-import { payslipLocale, renderPayslipsPdf } from "./payslip-render";
+import { payItemNames, payslipLocale, renderPayslipsPdf } from "./payslip-render";
 
 import type { PayslipDocument, PayslipPrintOptions } from "./payslip-render";
 
@@ -134,6 +134,29 @@ describe("payslip PDF", () => {
     expect(text).toContain("Year to date, 2026");
     expect(text).toContain("Omar Khalil");
     expect((await PDFDocument.load(bilingual)).getPageCount()).toBe(2);
+  });
+
+  test("social security is named in Arabic: the rule's own name, else the preset's", () => {
+    const row = { code: "statutory", amount_minor: 1 };
+    expect(payItemNames({ ...row, label: "SSC", label_ar: "الضمان" })).toEqual({
+      en: "SSC",
+      ar: "الضمان",
+    });
+    // Computed before rules had an Arabic name: the presets are still named in Arabic.
+    expect(payItemNames({ ...row, label: "Social Security" })).toEqual({
+      en: "Social Security",
+      ar: "الضمان الاجتماعي",
+    });
+    expect(payItemNames({ ...row, label: "GOSI (Saudi nationals)" })).toEqual({
+      en: "GOSI (Saudi nationals)",
+      ar: "التأمينات الاجتماعية للسعوديين",
+    });
+    // A name the school wrote in one language only prints as written.
+    expect(payItemNames({ ...row, label: "Teachers' fund" })).toBe("Teachers' fund");
+    expect(payItemNames({ code: "basic", label: null, amount_minor: 1 })).toEqual({
+      en: "Basic salary",
+      ar: "الراتب الأساسي",
+    });
   });
 
   test("the language setting: the reader's own unless the school fixes one", () => {

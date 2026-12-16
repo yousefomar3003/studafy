@@ -19,6 +19,8 @@ import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { formatMinorUnits } from "../currency";
 import { loadArabicFont, TextPainter, type TextStyle } from "../receipts/render";
 
+import { presetArabicName } from "./settings";
+
 import type { PayItem } from "./calculate";
 import type { PDFFont, PDFPage } from "pdf-lib";
 
@@ -310,8 +312,17 @@ class PayslipPainter {
   }
 }
 
-function itemLabels(item: PayItem): { en: string; ar: string } | string {
-  if (item.label) return item.label;
+/**
+ * A row's name in each language. A statutory row carries the rule's Arabic name (000302); one
+ * computed before that falls back to the preset's Arabic name. A name the school wrote in one
+ * language only is printed as written.
+ */
+export function payItemNames(item: PayItem): { en: string; ar: string } | string {
+  if (item.label) {
+    const arabic =
+      item.label_ar ?? (item.code === "statutory" ? presetArabicName(item.label) : null);
+    return arabic ? { en: item.label, ar: arabic } : item.label;
+  }
   return {
     en: PAYSLIP_LABELS.en.codes[item.code] ?? item.code,
     ar: PAYSLIP_LABELS.ar.codes[item.code] ?? item.code,
@@ -387,7 +398,7 @@ function drawPage(painter: PayslipPainter, doc: PayslipDocument, slip: PayslipPa
       y -= 16;
     }
     for (const entry of items) {
-      y -= item(itemLabels(entry), y, { size: 10 });
+      y -= item(payItemNames(entry), y, { size: 10 });
       painter.amount(money(entry.amount_minor), y, { size: 10 });
       y -= 16;
     }

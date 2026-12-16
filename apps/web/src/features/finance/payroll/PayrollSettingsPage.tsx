@@ -26,6 +26,7 @@ type AppliesTo = PayrollStatutoryRule["applies_to"];
 
 interface RuleDraft {
   name: string;
+  nameAr: string;
   employeeRate: string;
   employerRate: string;
   housing: boolean;
@@ -42,6 +43,7 @@ const PRESETS: readonly Preset[] = ["none", "jo_ssc", "sa_gosi", "custom"];
 function ruleDraft(rule: PayrollStatutoryRule, minorUnit: number): RuleDraft {
   return {
     name: rule.name,
+    nameAr: rule.name_ar ?? "",
     employeeRate: rule.employee_rate,
     employerRate: rule.employer_rate,
     housing: rule.base_includes_housing,
@@ -121,6 +123,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
       default_payment_account: account || null,
       rules: rules.map((rule) => ({
         name: rule.name.trim(),
+        name_ar: rule.nameAr.trim() || null,
         employee_rate: rule.employeeRate.trim(),
         employer_rate: rule.employerRate.trim(),
         base_includes_housing: rule.housing,
@@ -209,6 +212,15 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
                       onChange={(event) => setRule(index, { name: event.target.value })}
                     />
                     <Input
+                      label={t("payroll.settings.ruleNameAr")}
+                      helperText={t("payroll.settings.ruleNameArHelp")}
+                      maxLength={80}
+                      dir="rtl"
+                      lang="ar"
+                      value={rule.nameAr}
+                      onChange={(event) => setRule(index, { nameAr: event.target.value })}
+                    />
+                    <Input
                       label={t("payroll.settings.employeeRate")}
                       inputMode="decimal"
                       suffix="%"
@@ -290,6 +302,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
                       ...current,
                       {
                         name: "",
+                        nameAr: "",
                         employeeRate: "0",
                         employerRate: "0",
                         housing: false,

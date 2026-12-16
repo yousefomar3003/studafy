@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocale, useTranslation } from "../../../lib/i18n";
 
 import { useMoney } from "./labels";
 import { useUpdatePayrollLine } from "./mutations";
@@ -38,6 +38,7 @@ interface LineDialogProps {
  */
 export function LineDialog({ run, line, onClose }: LineDialogProps) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const { show } = useToast();
   const money = useMoney();
   const update = useUpdatePayrollLine(run.id);
@@ -102,7 +103,7 @@ export function LineDialog({ run, line, onClose }: LineDialogProps) {
       <ul className="payroll__items">
         {list.map((item, index) => (
           <li key={`${item.code}-${index}`}>
-            <span>{payItemLabel(item, t)}</span>
+            <span>{payItemLabel(item, t, locale)}</span>
             <span className="payroll__amount">{format(item.amount_minor)}</span>
           </li>
         ))}

@@ -6,6 +6,11 @@
 --                                  contributions, the bank details, the year-to-date totals, a note
 --                                  at the foot of the page, and the language it is printed in.
 --                                  Absent until finance first saves it; the defaults below apply.
+--   app.payroll_statutory_rules.name_ar
+--                                  a contribution's Arabic name beside its English one (name), so an
+--                                  Arabic or bilingual payslip says "الضمان الاجتماعي" rather than
+--                                  "Social Security". NULL on rules saved before it: the payslip then
+--                                  names the Jordan and Saudi presets in Arabic by their English name.
 --
 -- Unlike app.payroll_settings, every member of the school can read the row: GET /api/me/payslips
 -- needs the visibility rule for a member of staff, and nothing in it is salary data. Only the payroll
@@ -73,5 +78,15 @@ CREATE POLICY payroll_payslip_settings_manager_update ON app.payroll_payslip_set
   AS RESTRICTIVE FOR UPDATE TO studafy_app
   USING (app.current_user_can_manage_payroll())
   WITH CHECK (app.current_user_can_manage_payroll());
+
+-- The Arabic name of a statutory contribution (000296 kept one name only). -------------------------
+
+ALTER TABLE app.payroll_statutory_rules ADD COLUMN name_ar text;
+ALTER TABLE app.payroll_statutory_rules ADD CONSTRAINT ck_payroll_statutory_rules_name_ar CHECK (
+  name_ar IS NULL OR (name_ar = btrim(name_ar) AND name_ar <> '' AND char_length(name_ar) <= 80)
+);
+
+COMMENT ON COLUMN app.payroll_statutory_rules.name_ar IS
+  'The contribution''s name in Arabic, printed on Arabic and bilingual payslips; name is the English one. NULL when the school has not given one.';
 
 RESET ROLE;

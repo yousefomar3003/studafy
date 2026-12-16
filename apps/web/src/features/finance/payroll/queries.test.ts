@@ -1,7 +1,27 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
-import { minorToInput, monthEnd, parseMajorToMinor } from "./queries";
+import { minorToInput, monthEnd, parseMajorToMinor, payItemLabel } from "./queries";
+
+describe("payItemLabel", () => {
+  const t = (key: string) => `t:${key}`;
+  const statutory = { code: "statutory", amount_minor: 1 };
+
+  test("an Arabic reader sees social security in Arabic; anyone else the English name", () => {
+    expect(payItemLabel({ ...statutory, label: "SSC", label_ar: "الضمان" }, t, "ar")).toBe(
+      "الضمان",
+    );
+    expect(payItemLabel({ ...statutory, label: "SSC", label_ar: "الضمان" }, t, "en")).toBe("SSC");
+    // Saved before rules had an Arabic name: the preset's own name, translated.
+    expect(payItemLabel({ ...statutory, label: "Social Security" }, t, "ar")).toBe(
+      "t:payroll.presetNames.jo_ssc",
+    );
+    expect(payItemLabel({ ...statutory, label: "Own fund" }, t, "ar")).toBe("Own fund");
+    expect(payItemLabel({ code: "basic", label: null, amount_minor: 1 }, t, "ar")).toBe(
+      "t:payroll.codes.basic",
+    );
+  });
+});
 
 describe("parseMajorToMinor", () => {
   test("reads a decimal at the currency's precision without float error", () => {
