@@ -5,8 +5,9 @@ import { withTenantTx } from "../../../db/tenant-tx";
 import { auditAction } from "../../../middleware/auditEmitter";
 import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
+import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
-import { standardResponses } from "../../../openapi/responses";
+import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
 
 import { listFeeCategories } from "./prerequisites";
 import {
@@ -19,7 +20,9 @@ import {
   updateFeeStructureBodySchema,
 } from "./schemas";
 import {
+  cancelFeeStructure,
   createFeeStructure,
+  deleteFeeStructure,
   listFeeStructures,
   publishFeeStructure,
   updateFeeStructure,
@@ -142,6 +145,42 @@ const publishRouteDef = createRoute({
   ),
 });
 
+const deleteRouteDef = createRoute({
+  method: "delete",
+  path: "/api/finance/fee-structures/{feeStructureId}",
+  tags: ["Finance"],
+  operationId: "deleteFeeStructure",
+  summary: "Delete a draft fee structure",
+  description:
+    "Deletes a draft structure from ERPNext and drops it from the school's list, letting go of " +
+    "the students it was limited to. A published structure is refused with " +
+    "FEE_STRUCTURE_INVALID_STATE: cancel it instead.",
+  security: [{ bearerAuth: [] }],
+  request: { params: feeStructureIdParamSchema },
+  responses: {
+    204: { description: "Deleted.", headers: requestIdHeaders },
+    ...standardResponses({}, [400, 401, 403, 404, 409, 429, 500]),
+  },
+});
+
+const cancelRouteDef = createRoute({
+  method: "post",
+  path: "/api/finance/fee-structures/{feeStructureId}/cancel",
+  tags: ["Finance"],
+  operationId: "cancelFeeStructure",
+  summary: "Cancel a published fee structure",
+  description:
+    "Cancels the published structure in ERPNext, so it can no longer be billed; invoices already " +
+    "made from it keep naming it. A draft is refused with FEE_STRUCTURE_INVALID_STATE: delete it " +
+    "instead. Cancelling an already cancelled structure answers it unchanged.",
+  security: [{ bearerAuth: [] }],
+  request: { params: feeStructureIdParamSchema },
+  responses: standardResponses(
+    { 200: { description: "The cancelled fee structure.", schema: feeStructureSchema } },
+    [400, 401, 403, 404, 409, 429, 500],
+  ),
+});
+
 const listCategoriesRoute = createRoute({
   method: "get",
   path: "/api/finance/fee-categories",
@@ -172,7 +211,11 @@ export function feeStructureRoutes(
   routes.use("/api/finance/fee-structures", auditAction("insert", "fee_structure_cache"));
   routes.use(
     "/api/finance/fee-structures/:feeStructureId",
-    auditAction("update", "fee_structure_cache"),
+    onlyMethods(["PATCH"], auditAction("update", "fee_structure_cache")),
+  );
+  routes.use(
+    "/api/finance/fee-structures/:feeStructureId",
+    onlyMethods(["DELETE"], auditAction("delete", "fee_structure_cache")),
   );
 
   // Permission guards. BILLING_READ / BILLING_UPDATE already exist and FINANCE_PERMISSIONS
@@ -188,6 +231,14 @@ export function feeStructureRoutes(
   );
   routes.use(
     "/api/finance/fee-structures/:feeStructureId/publish",
+    requirePermission(PERMISSIONS.BILLING_UPDATE),
+  );
+  routes.use(
+    "/api/finance/fee-structures/:feeStructureId/cancel",
+    auditAction("update", "fee_structure_cache"),
+  );
+  routes.use(
+    "/api/finance/fee-structures/:feeStructureId/cancel",
     requirePermission(PERMISSIONS.BILLING_UPDATE),
   );
   routes.use("/api/finance/fee-categories", requirePermission(PERMISSIONS.BILLING_UPDATE));
@@ -259,6 +310,36 @@ export function feeStructureRoutes(
     const row = await withTenantTx(database, tenantFrom(c), async (tx) => {
       const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
       return publishFeeStructure(tx, erpnext, auth.schoolId, feeStructureId, acceptLanguage);
+    });
+
+    return c.json(toResponse(row), 200);
+  });
+
+  // --- Delete (a draft) ---
+
+  routes.openapi(deleteRouteDef, async (c) => {
+    const auth = requireAuth(c);
+    const { feeStructureId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+
+    await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
+      await deleteFeeStructure(tx, erpnext, auth.schoolId, feeStructureId, acceptLanguage);
+    });
+
+    return c.body(null, 204);
+  });
+
+  // --- Cancel (a published one) ---
+
+  routes.openapi(cancelRouteDef, async (c) => {
+    const auth = requireAuth(c);
+    const { feeStructureId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+
+    const row = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
+      return cancelFeeStructure(tx, erpnext, auth.schoolId, feeStructureId, acceptLanguage);
     });
 
     return c.json(toResponse(row), 200);

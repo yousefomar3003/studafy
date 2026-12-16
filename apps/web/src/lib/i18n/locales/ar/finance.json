@@ -469,6 +469,24 @@
     },
     "status": {
       "published": "منشور"
+    },
+    "remove": {
+      "column": "الإجراءات",
+      "delete": "حذف",
+      "cancel": "إلغاء",
+      "deleteNamed": "حذف {{title}}",
+      "cancelNamed": "إلغاء {{title}}",
+      "deleteTitle": "حذف {{title}}؟",
+      "deleteBody": "ستُحذف هذه المسودة نهائيًا. لم تُصدر منها أي فاتورة، لذا لن تتأثر أي فاتورة.",
+      "deleteConfirm": "حذف المسودة",
+      "cancelTitle": "إلغاء {{title}}؟",
+      "cancelBody": "لن يمكن إصدار فواتير منه بعد الآن. تبقى الفواتير الصادرة منه كما هي، ويبقى في القائمة بحالة ملغى.",
+      "cancelConfirm": "إلغاء هيكل الرسوم",
+      "keep": "إبقاؤه",
+      "deleted": "حُذف {{title}}.",
+      "cancelled": "أُلغي {{title}}.",
+      "deleteError": "تعذّر حذف هيكل الرسوم",
+      "cancelError": "تعذّر إلغاء هيكل الرسوم"
     }
   },
   "expenses": {

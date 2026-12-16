@@ -515,6 +515,10 @@ const EXPECTED_MUTATING_ROUTES = [
   // Publishing a fee structure: auditAction declares the update in fee-structures/routes.ts and
   // publishFeeStructure writes the status change.
   "POST /api/finance/fee-structures/{feeStructureId}/publish",
+  // Deleting a draft and cancelling a published fee structure: auditAction declares each in
+  // fee-structures/routes.ts; deleteFeeStructure and cancelFeeStructure write the rows.
+  "DELETE /api/finance/fee-structures/{feeStructureId}",
+  "POST /api/finance/fee-structures/{feeStructureId}/cancel",
   // Daily finance reconciliation (ST-122). Internal API-key-authenticated job that logs each run
   // to finance_reconciliation_logs. Audit row written by auditAction middleware in
   // finance/jobs/reconciliation.routes.ts.

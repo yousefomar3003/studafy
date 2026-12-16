@@ -205,6 +205,8 @@ export const ERROR_CODES = {
 
   // Finance gateway — fee structures (ST-119).
   FEE_STRUCTURE_NOT_FOUND: "FEE_STRUCTURE_NOT_FOUND",
+  // Delete is for a draft and cancel for a published structure; the other way round is refused.
+  FEE_STRUCTURE_INVALID_STATE: "FEE_STRUCTURE_INVALID_STATE",
 
   // Finance gateway — fee schedules / installments (ST-122).
   FEE_SCHEDULE_NOT_FOUND: "FEE_SCHEDULE_NOT_FOUND",

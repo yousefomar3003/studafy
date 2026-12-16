@@ -90,3 +90,33 @@ export function usePublishFeeStructure() {
     onSuccess: () => invalidateFeeStructureLists(queryClient),
   });
 }
+
+/** Deletes a draft structure: ERPNext removes it and it leaves the list. */
+export function useDeleteFeeStructure() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (feeStructureId: string) => {
+      await api.DELETE("/api/finance/fee-structures/{feeStructureId}", {
+        params: { path: { feeStructureId } },
+      });
+    },
+    onSuccess: () => invalidateFeeStructureLists(queryClient),
+  });
+}
+
+/** Cancels a published structure: it can no longer be billed; invoices made from it stay. */
+export function useCancelFeeStructure() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (feeStructureId: string) => {
+      const { data } = await api.POST("/api/finance/fee-structures/{feeStructureId}/cancel", {
+        params: { path: { feeStructureId } },
+      });
+      if (!data) throw new Error("Cancelling the fee structure returned no data.");
+      return data as FeeStructure;
+    },
+    onSuccess: () => invalidateFeeStructureLists(queryClient),
+  });
+}

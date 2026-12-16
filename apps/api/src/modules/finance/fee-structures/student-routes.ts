@@ -13,6 +13,7 @@ import { standardResponses } from "../../../openapi/responses";
 import { withStudentIdentityTx } from "../students/service";
 
 import { feeStructureIdParamSchema } from "./schemas";
+import { DELETED_STATUS } from "./service";
 
 import type { Database } from "../../../db/client";
 import type { AppEnv } from "../../../middleware/requestId";
@@ -83,6 +84,7 @@ async function assertStructureExists(
   const [row] = await tx<{ id: string }[]>`
     SELECT id FROM app.fee_structure_cache
     WHERE school_id = ${schoolId}::uuid AND erpnext_docname = ${name}
+      AND erpnext_status <> ${DELETED_STATUS}
   `;
   if (!row) {
     throw new CodedHttpException(

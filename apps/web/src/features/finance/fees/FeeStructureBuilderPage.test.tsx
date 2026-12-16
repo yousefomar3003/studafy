@@ -120,6 +120,11 @@ function postMockImplementation(path: string, init?: { body?: Record<string, unk
     state.feeStructures = [structure];
     return Promise.resolve<unknown>({ data: structure });
   }
+  if (path === "/api/finance/fee-structures/{feeStructureId}/cancel") {
+    const cancelled = { ...state.feeStructures[0]!, erpnext_status: "cancelled" };
+    state.feeStructures = [cancelled];
+    return Promise.resolve<unknown>({ data: cancelled });
+  }
   if (path === "/api/finance/fee-structures/{feeStructureId}/publish") {
     const published = { ...state.feeStructures[0]!, erpnext_status: "submitted" };
     state.feeStructures = [published];
@@ -130,13 +135,17 @@ function postMockImplementation(path: string, init?: { body?: Record<string, unk
 
 const getMock = mock(getMockImplementation);
 const postMock = mock(postMockImplementation);
+const deleteMock = mock((_path: string, _init?: unknown) => {
+  state.feeStructures = [];
+  return Promise.resolve<unknown>({ data: undefined });
+});
 const patchMock = mock((_path: string, _init?: unknown) => Promise.resolve<unknown>({ data: {} }));
 const putMock = mock((_path: string, _init?: unknown) =>
   Promise.resolve<unknown>({ data: { students: [] } }),
 );
 
 mock.module("../../../lib/api", () => ({
-  api: { GET: getMock, POST: postMock, PATCH: patchMock, PUT: putMock },
+  api: { GET: getMock, POST: postMock, PATCH: patchMock, PUT: putMock, DELETE: deleteMock },
 }));
 
 const loadPage = async (): Promise<ComponentType> =>
@@ -181,7 +190,25 @@ afterEach(() => {
   getMock.mockClear();
   postMock.mockClear();
   patchMock.mockClear();
+  deleteMock.mockClear();
 });
+
+function structureWithStatus(erpnext_status: string) {
+  return {
+    erpnext_name: "FS-2026-0001",
+    school_id: "school-1",
+    academic_year_id: "year-1",
+    program: null,
+    title: "sabloosh",
+    total_amount: "900.000",
+    total_amount_minor: 900000,
+    currency: "JOD",
+    currency_minor_unit: 3,
+    erpnext_status,
+    is_active: true,
+    last_synced_at: "2026-08-16T00:00:00.000Z",
+  };
+}
 
 describe("FeeStructureBuilderPage", () => {
   test("builds components, previews the full-price invoice, and creates it", async () => {
@@ -318,5 +345,43 @@ describe("FeeStructureBuilderPage", () => {
       ),
     );
     await screen.findByText("Published “Grade 5 Fees”");
+  });
+
+  test("a draft is deleted from the list only after confirming", async () => {
+    state.feeStructures = [structureWithStatus("draft")];
+    await renderAsFinance(await loadPage());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete sabloosh" }));
+    expect(screen.getByText(/removed for good/)).toBeTruthy();
+    expect(deleteMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete draft" }));
+    await waitFor(() =>
+      expect(deleteMock).toHaveBeenCalledWith("/api/finance/fee-structures/{feeStructureId}", {
+        params: { path: { feeStructureId: "FS-2026-0001" } },
+      }),
+    );
+    await screen.findByText("sabloosh was deleted.");
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Delete sabloosh" })).toBeNull(),
+    );
+  });
+
+  test("a published structure is cancelled, not deleted, after confirming", async () => {
+    state.feeStructures = [structureWithStatus("submitted")];
+    await renderAsFinance(await loadPage());
+
+    expect(screen.queryByRole("button", { name: "Delete sabloosh" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel sabloosh" }));
+    expect(screen.getByText(/Invoices already made from it stay/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel fee structure" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/finance/fee-structures/{feeStructureId}/cancel", {
+        params: { path: { feeStructureId: "FS-2026-0001" } },
+      }),
+    );
+    await screen.findByText("sabloosh was cancelled.");
+    expect(deleteMock).not.toHaveBeenCalled();
   });
 });
