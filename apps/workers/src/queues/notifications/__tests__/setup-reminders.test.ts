@@ -55,8 +55,8 @@ async function admin<T>(
   return result as T;
 }
 
-/** A new school; `ageDays` back-dates its creation. */
-async function school(ageDays = 0): Promise<string> {
+/** A new school in Jordan; `ageDays` back-dates its creation, or `createdAt` sets it. */
+async function school(ageDays = 0, createdAt?: Date): Promise<string> {
   const slug = `setup-${crypto.randomUUID().slice(0, 8)}`;
   return admin(null, async (tx) => {
     const [row] = await tx<{ id: string }[]>`
@@ -64,12 +64,56 @@ async function school(ageDays = 0): Promise<string> {
         slug, name, email, normalized_email, country_id, default_currency_id, created_at, updated_at
       ) VALUES (
         ${slug}, 'Setup School', ${`${slug}@admin.local`}, ${`${slug}@admin.local`},
-        ${jo}::uuid, ${usd}::uuid, now() - make_interval(days => ${ageDays}),
-        now() - make_interval(days => ${ageDays})
+        ${jo}::uuid, ${usd}::uuid,
+        COALESCE(${createdAt ?? null}::timestamptz, now() - make_interval(days => ${ageDays})),
+        COALESCE(${createdAt ?? null}::timestamptz, now() - make_interval(days => ${ageDays}))
       )
       RETURNING id::text AS id
     `;
     return row!.id;
+  });
+}
+
+/**
+ * The finance checklist the guide first shipped with, finished: a fee structure, a fee schedule
+ * and an invoice, with discounts marked not needed (Student AI billing does not apply).
+ */
+async function finishOriginalFinanceSteps(schoolId: string, financeId: string): Promise<void> {
+  await admin(schoolId, async (tx) => {
+    const studentUser = await tx<{ id: string }[]>`
+      INSERT INTO app.users (school_id, email, normalized_email, status)
+      VALUES (${schoolId}::uuid, ${`${crypto.randomUUID().slice(0, 8)}@student.local`},
+              ${`${crypto.randomUUID().slice(0, 8)}@student.local`}, 'active')
+      RETURNING id::text AS id
+    `;
+    const [student] = await tx<{ id: string }[]>`
+      INSERT INTO app.students (school_id, user_id, admission_number, first_name, last_name, status)
+      VALUES (${schoolId}::uuid, ${studentUser[0]!.id}::uuid, 'ADM-1', 'Amina', 'Tazi', 'enrolled')
+      RETURNING id::text AS id
+    `;
+    await tx`
+      INSERT INTO app.fee_structure_cache (
+        school_id, currency_id, erpnext_docname, erpnext_status, title, total_amount_minor,
+        last_synced_at
+      ) VALUES (${schoolId}::uuid, ${usd}::uuid, 'FS-1', 'Submitted', 'Fees', 1000, now())
+    `;
+    await tx`
+      INSERT INTO app.fee_schedule_cache (
+        school_id, currency_id, erpnext_docname, erpnext_status, title, total_amount_minor,
+        last_synced_at
+      ) VALUES (${schoolId}::uuid, ${usd}::uuid, 'SCH-1', 'Submitted', 'Term 1', 1000, now())
+    `;
+    await tx`
+      INSERT INTO app.invoice_cache (
+        school_id, student_id, currency_id, erpnext_docname, erpnext_status, total_amount_minor,
+        outstanding_amount_minor, issued_date, last_synced_at
+      ) VALUES (${schoolId}::uuid, ${student!.id}::uuid, ${usd}::uuid, 'INV-1', 'Unpaid', 1000,
+                1000, current_date, now())
+    `;
+    await tx`
+      INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
+      VALUES (${schoolId}::uuid, 'discounts', ${financeId}::uuid)
+    `;
   });
 }
 
@@ -158,7 +202,8 @@ describe("setup reminders", () => {
       email: principal.email,
       locale: "en",
       doneCount: 0,
-      totalCount: 11,
+      // The school is in Jordan, so e-invoicing is on the school admin's list.
+      totalCount: 14,
       nextStepId: "school_profile",
       unsubscribeToken: row!.unsubscribe_token,
     });
@@ -197,9 +242,9 @@ describe("setup reminders", () => {
     const result = await run(schoolId, new Date(now.getTime() + DAY));
     expect(result).toMatchObject({ eligible: 1, sent: 1 });
     const [event] = await events(schoolId);
-    // 11 school admin steps + 4 finance steps (Student AI billing does not apply here). The
+    // 14 school admin steps + 8 finance steps (Student AI billing does not apply here). The
     // FINANCE role itself ticks the school admin's "finance_access" step.
-    expect(event).toMatchObject({ totalCount: 15, doneCount: 1, nextStepId: "school_profile" });
+    expect(event).toMatchObject({ totalCount: 22, doneCount: 1, nextStepId: "school_profile" });
   });
 
   jobTest("waits while the person made progress in the last 48 hours", async () => {
@@ -229,7 +274,7 @@ describe("setup reminders", () => {
     // 48 hours after the progress, the reminder goes out, counting the skipped step as finished.
     const later = await run(schoolId, new Date(now.getTime() + 3 * DAY));
     expect(later.sent).toBe(1);
-    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 11 });
+    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 14 });
   });
 
   jobTest("stops once the person's checklist is complete", async () => {
@@ -239,54 +284,60 @@ describe("setup reminders", () => {
     await run(schoolId, now);
     expect((await run(schoolId, new Date(now.getTime() + DAY))).sent).toBe(1);
     expect((await events(schoolId))[0]).toMatchObject({
-      totalCount: 4,
+      totalCount: 8,
       nextStepId: "fee_structure",
     });
 
-    // Fee structure, a fee schedule, an invoice; discounts marked not needed.
+    // Fee structure, a fee schedule, an invoice and a bank account; discounts, opening balances,
+    // payroll and budgets marked not needed.
+    await finishOriginalFinanceSteps(schoolId, finance.id);
     await admin(schoolId, async (tx) => {
-      const studentUser = await tx<{ id: string }[]>`
-        INSERT INTO app.users (school_id, email, normalized_email, status)
-        VALUES (${schoolId}::uuid, ${`${crypto.randomUUID().slice(0, 8)}@student.local`},
-                ${`${crypto.randomUUID().slice(0, 8)}@student.local`}, 'active')
-        RETURNING id::text AS id
-      `;
-      const [student] = await tx<{ id: string }[]>`
-        INSERT INTO app.students (school_id, user_id, admission_number, first_name, last_name, status)
-        VALUES (${schoolId}::uuid, ${studentUser[0]!.id}::uuid, 'ADM-1', 'Amina', 'Tazi', 'enrolled')
-        RETURNING id::text AS id
-      `;
       await tx`
-        INSERT INTO app.fee_structure_cache (
-          school_id, currency_id, erpnext_docname, erpnext_status, title, total_amount_minor,
-          last_synced_at
-        ) VALUES (${schoolId}::uuid, ${usd}::uuid, 'FS-1', 'Submitted', 'Fees', 1000, now())
+        INSERT INTO app.bank_accounts
+          (school_id, bank_name, account_name, currency_id, gl_account, erpnext_bank_account)
+        VALUES (${schoolId}::uuid, 'Arab Bank', 'Current account', ${usd}::uuid, 'Bank - STUD',
+                'Current account - Arab Bank')
       `;
-      await tx`
-        INSERT INTO app.fee_schedule_cache (
-          school_id, currency_id, erpnext_docname, erpnext_status, title, total_amount_minor,
-          last_synced_at
-        ) VALUES (${schoolId}::uuid, ${usd}::uuid, 'SCH-1', 'Submitted', 'Term 1', 1000, now())
-      `;
-      await tx`
-        INSERT INTO app.invoice_cache (
-          school_id, student_id, currency_id, erpnext_docname, erpnext_status, total_amount_minor,
-          outstanding_amount_minor, issued_date, last_synced_at
-        ) VALUES (${schoolId}::uuid, ${student!.id}::uuid, ${usd}::uuid, 'INV-1', 'Unpaid', 1000,
-                  1000, current_date, now())
-      `;
-      await tx`
-        INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
-        VALUES (${schoolId}::uuid, 'discounts', ${finance.id}::uuid)
-      `;
+      for (const step of ["opening_balances", "payroll_setup", "budgets"]) {
+        await tx`
+          INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
+          VALUES (${schoolId}::uuid, ${step}, ${finance.id}::uuid)
+        `;
+      }
     });
 
     const later = await run(schoolId, new Date(now.getTime() + 30 * DAY));
     expect(later.sent).toBe(0);
     expect(later.skipped.complete).toBe(1);
     expect(await events(schoolId)).toHaveLength(1);
-    expect((await reminderRow(schoolId, finance.id))!.last_done_count).toBe(4);
+    expect((await reminderRow(schoolId, finance.id))!.last_done_count).toBe(8);
   });
+
+  jobTest(
+    "a school that finished before the money steps were added is not emailed about them",
+    async () => {
+      // Created before the steps marked addedOn (packages/setup-guide) joined the checklist.
+      const createdAt = new Date("2026-12-01T08:00:00Z");
+      const schoolId = await school(0, createdAt);
+      const finance = await person(schoolId, ["FINANCE"]);
+      const admin1 = await person(schoolId, ["ORG_ADMIN"]);
+      await finishOriginalFinanceSteps(schoolId, finance.id);
+
+      const now = new Date("2026-12-20T08:00:00Z");
+      const first = await run(schoolId, now);
+      // The finance officer finished the list they started with: no reminder row, no email. The
+      // school admin still has their own unfinished steps and is reminded about those, counted
+      // without the new ones (11, not 14).
+      expect(first.skipped.complete).toBe(1);
+      expect(await reminderRow(schoolId, finance.id)).toBeUndefined();
+      const later = await run(schoolId, new Date(now.getTime() + 30 * DAY));
+      expect(await reminderRow(schoolId, finance.id)).toBeUndefined();
+      expect(later.skipped.complete).toBe(1);
+      const sent = await events(schoolId);
+      expect(sent.every((event) => event.userId === admin1.id)).toBe(true);
+      expect(sent[0]).toMatchObject({ totalCount: 11, nextStepId: "school_profile" });
+    },
+  );
 
   jobTest("stops once the person unsubscribed", async () => {
     const schoolId = await school();

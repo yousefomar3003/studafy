@@ -57,8 +57,8 @@ describe("SetupProgressBanner", () => {
     await renderBanner(["ORG_ADMIN"]);
 
     const banner = await screen.findByRole("region", { name: "Setup progress" });
-    // 5 of the school admin's 11 steps are done or not needed.
-    expect(banner.textContent).toContain("Setup 45% done");
+    // 5 of the school admin's 14 steps are done or not needed.
+    expect(banner.textContent).toContain("Setup 35% done");
     expect(screen.getByRole("link", { name: "Continue" }).getAttribute("href")).toBe(
       "/portal/setup",
     );

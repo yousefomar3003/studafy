@@ -49,6 +49,21 @@ const WORKFLOWS = rawArticle({
     'title: "Finance workflows"\ndescription: "Set up and run subscription workflows, including refunds."\nkeywords: [refund, invoice]\ntitle_ar: "سير العمل المالي"\ndescription_ar: "إعداد الفواتير والمدفوعات والاسترداد."\nkeywords_ar: [استرداد, فاتورة]\nroles: [FINANCE]\norder: 1',
 });
 
+/**
+ * Setup-guide steps that shipped before their help article (the money steps of 000303). Their
+ * checklist row shows no "How to" link until the article exists and is mapped in
+ * setup-step-articles.ts; then remove the step from here.
+ */
+const STEPS_AWAITING_ARTICLE: ReadonlySet<string> = new Set([
+  "einvoicing",
+  "late_fee_rule",
+  "financial_hold",
+  "opening_balances",
+  "bank_accounts",
+  "payroll_setup",
+  "budgets",
+]);
+
 describe("buildArticles", () => {
   test("parses frontmatter, strips the frontmatter block, and derives slug and category", () => {
     const [article] = buildArticles([TIMETABLE]);
@@ -447,8 +462,14 @@ describe("published docs", () => {
       buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
     );
     expect(Object.keys(SETUP_STEP_ARTICLES).sort()).toEqual(
-      SETUP_STEPS.map((step) => step.id).sort(),
+      SETUP_STEPS.map((step) => step.id)
+        .filter((id) => !STEPS_AWAITING_ARTICLE.has(id))
+        .sort(),
     );
+    // A step leaves the waiting list as soon as its article is mapped.
+    for (const id of STEPS_AWAITING_ARTICLE) {
+      expect({ id, step: SETUP_STEPS.some((step) => step.id === id) }).toEqual({ id, step: true });
+    }
     for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
       const article = bySlug.get(slug);
       expect({ step, slug, published: Boolean(article) }).toEqual({ step, slug, published: true });

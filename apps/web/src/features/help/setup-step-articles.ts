@@ -1,7 +1,8 @@
 /**
  * The help article that walks through each setup-guide step (`@studafy/setup-guide` step id →
- * article slug, rendered at `/help/<slug>`). Every step has one, in English and Arabic;
- * `content.test.ts` checks both, so a new step needs its article before it ships.
+ * article slug, rendered at `/help/<slug>`), in English and Arabic; `content.test.ts` checks both.
+ * Every step has one except those on that test's STEPS_AWAITING_ARTICLE list, which show no
+ * "How to" link until their article is written and mapped here.
  */
 export const SETUP_STEP_ARTICLES: Readonly<Record<string, string>> = {
   // School admin

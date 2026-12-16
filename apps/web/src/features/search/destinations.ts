@@ -541,6 +541,19 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.TEACHER_UPDATE],
   }),
   entry("setup-step-finance-access", "action", "/portal/accounts", ADMIN),
+  // The money rules are read with billing:read and saved by the school admin, as on the pages.
+  entry("setup-step-einvoicing", "action", "/portal/finance/settings/einvoicing", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-late-fee-rule", "action", "/portal/finance/settings/late-fees", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-financial-hold", "action", "/portal/finance/settings/financial-hold", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
   entry("setup-step-records", "action", "/portal/admin/settings/records", {
     requiredPermission: P.RECORD_TEMPLATE_MANAGE,
     ...SCHOOL,
@@ -596,6 +609,19 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     "/portal/finance/invoices/batches/new",
     BILLING_UPDATE,
   ),
+  entry("setup-step-opening-balances", "action", "/portal/finance/opening-balances", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
+  entry("setup-step-bank-accounts", "action", "/portal/finance/banking", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
+  entry("setup-step-payroll-setup", "action", "/portal/finance/payroll/settings", PAYROLL),
+  entry("setup-step-budgets", "action", "/portal/finance/budgets", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
 ];
 
 const BY_ID = new Map(SEARCH_DESTINATIONS.map((destination) => [destination.id, destination]));
