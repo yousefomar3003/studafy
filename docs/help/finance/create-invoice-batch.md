@@ -1,6 +1,6 @@
 ---
 title: "Create an invoice batch"
-description: "Bill a whole school, some classes, or chosen students from one fee structure in a single background batch."
+description: "Bill a whole school, chosen grades or sections, or chosen students from one fee structure in a single background batch."
 keywords:
   [
     "invoice batch",
@@ -11,9 +11,11 @@ keywords:
     "period title",
     "due date",
     "already existed",
+    "grade",
+    "section",
   ]
 title_ar: "إنشاء دفعة فواتير"
-description_ar: "أصدر فواتير لكل المدرسة أو لصفوف محددة أو لطلاب مختارين من هيكل رسوم واحد في دفعة تعمل في الخلفية."
+description_ar: "أصدر فواتير لكل المدرسة أو لصفوف أو شعب محددة أو لطلاب مختارين من هيكل رسوم واحد في دفعة تعمل في الخلفية."
 keywords_ar:
   [
     "دفعة فواتير",
@@ -26,6 +28,8 @@ keywords_ar:
     "الفصل الدراسي",
     "فاتورة",
     "فواتير",
+    "الصف",
+    "الشعبة",
   ]
 roles: [FINANCE]
 action: create-invoice-batch
@@ -59,7 +63,8 @@ period.
    **Due date (optional)**.
 4. Under **Target students**, choose who to bill:
    - `Every enrolled student in the school` (the default),
-   - `Students actively enrolled in specific classes`, then tick the classes,
+   - `Chosen grades or sections`, then tick a whole grade (`All of Grade 5`)
+     or only some of its sections. Studafy shows how many students that bills,
    - or `Specific students`, then pick each student in **Students to bill**.
 5. Click `Start batch`.
 
@@ -68,8 +73,12 @@ If the structure has its student saved on it, the target switches to
 
 `Every enrolled student in the school` bills every enrolled student with the
 structure you picked, whatever their grade. For a structure made for one
-grade, choose `Students actively enrolled in specific classes` and tick that
-grade's classes. One batch can bill up to 5,000 students.
+grade, choose `Chosen grades or sections` and tick that grade. Grades and
+sections are this school year's: a student who is not placed in a section
+this year is not billed by grade, so bill them as `Specific students`. One
+batch can bill up to 5,000 students.
+
+`Batch history` shows the grades and sections each batch billed.
 
 ## If some students have no family
 

@@ -154,8 +154,9 @@ const createInvoiceBatchRoute = createRoute({
   operationId: "createInvoiceBatch",
   summary: "Start a batch invoice generation run",
   description:
-    "Resolves the target students (every actively enrolled student, or those actively enrolled " +
-    "in the given classes), seeds one tracked item per student, and dispatches the run to the " +
+    "Resolves the target students (every enrolled student; those placed in the given grades " +
+    "and/or sections this school year; those enrolled in the given classes; or the given " +
+    "students), seeds one tracked item per student, and dispatches the run to the " +
     "billing worker, which calls ERPNext once per student. Poll GET .../batches/{batchId} and " +
     ".../batches/{batchId}/items for progress.",
   security: [{ bearerAuth: [] }],
@@ -203,7 +204,8 @@ const classOptionsRoute = createRoute({
   summary: "Grades and sections to filter finance lists by",
   description:
     "This school year's grades in the school's order, each with its sections — the values the " +
-    "`grade_level_id` and `section_id` filters of the finance lists take.",
+    "`grade_level_id` and `section_id` filters of the finance lists take, and the grades and " +
+    "sections an invoice batch can bill.",
   security: [{ bearerAuth: [] }],
   responses: standardResponses(
     { 200: { description: "Grades and sections.", schema: financeClassOptionsSchema } },
@@ -372,6 +374,8 @@ export function financeInvoiceRoutes(
     const studentIds = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
       resolveBillableStudentIds(tx, auth.schoolId, {
         classIds: body.target_class_ids,
+        gradeLevelIds: body.target_grade_level_ids,
+        sectionIds: body.target_section_ids,
         studentIds: body.target_student_ids,
       }),
     );
@@ -383,6 +387,8 @@ export function financeInvoiceRoutes(
         due_date: body.due_date,
         installment_due_dates: body.installment_due_dates,
         target_class_ids: body.target_class_ids,
+        target_grade_level_ids: body.target_grade_level_ids,
+        target_section_ids: body.target_section_ids,
         student_ids: studentIds,
       });
 
@@ -430,6 +436,8 @@ export function financeInvoiceRoutes(
     const preflight = await withStudentIdentityTx(database, auth.schoolId, async (tx) => {
       const studentIds = await resolveBillableStudentIds(tx, auth.schoolId, {
         classIds: body.target_class_ids,
+        gradeLevelIds: body.target_grade_level_ids,
+        sectionIds: body.target_section_ids,
         studentIds: body.target_student_ids,
       });
       const unlinked = await studentsWithoutFamily(tx, auth.schoolId, studentIds, 100);
