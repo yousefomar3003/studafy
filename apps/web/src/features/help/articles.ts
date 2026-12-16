@@ -60,6 +60,8 @@ import budgetsAr from "@docs/help/finance/budgets.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import budgets from "@docs/help/finance/budgets.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import correctInvoiceOrPaymentAr from "@docs/help/finance/correct-invoice-or-payment.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import correctInvoiceOrPayment from "@docs/help/finance/correct-invoice-or-payment.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import createInvoiceBatchAr from "@docs/help/finance/create-invoice-batch.ar.md?raw";
@@ -90,6 +92,8 @@ import financialHoldAr from "@docs/help/finance/financial-hold.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import financialHold from "@docs/help/finance/financial-hold.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import issueRefundAr from "@docs/help/finance/issue-refund.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import issueRefund from "@docs/help/finance/issue-refund.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import lateFeesAr from "@docs/help/finance/late-fees.ar.md?raw";
@@ -116,6 +120,8 @@ import pettyCashAr from "@docs/help/finance/petty-cash.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import pettyCash from "@docs/help/finance/petty-cash.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import recordPaymentAr from "@docs/help/finance/record-payment.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import recordPayment from "@docs/help/finance/record-payment.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import runPayrollAr from "@docs/help/finance/run-payroll.ar.md?raw";
@@ -129,6 +135,8 @@ import studentAiBilling from "@docs/help/finance/student-ai-billing.md?raw";
 import workflowsAr from "@docs/help/finance/workflows.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import workflows from "@docs/help/finance/workflows.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import addStudentAr from "@docs/help/getting-started/add-student.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import addStudent from "@docs/help/getting-started/add-student.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -152,13 +160,19 @@ import inviteStaffAr from "@docs/help/getting-started/invite-staff.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import inviteStaff from "@docs/help/getting-started/invite-staff.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import keepYourOwnListsAr from "@docs/help/getting-started/keep-your-own-lists.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import keepYourOwnLists from "@docs/help/getting-started/keep-your-own-lists.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import linkParentAr from "@docs/help/getting-started/link-parent.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import linkParent from "@docs/help/getting-started/link-parent.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import loginSlipsAr from "@docs/help/getting-started/login-slips.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import loginSlips from "@docs/help/getting-started/login-slips.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import onboardingGuideAr from "@docs/help/getting-started/onboarding-guide.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import onboardingGuide from "@docs/help/getting-started/onboarding-guide.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -227,7 +241,11 @@ const ARTICLE_SOURCES = [
     raw: budgets,
     rawAr: budgetsAr,
   },
-  { path: "@docs/help/finance/correct-invoice-or-payment.md", raw: correctInvoiceOrPayment },
+  {
+    path: "@docs/help/finance/correct-invoice-or-payment.md",
+    raw: correctInvoiceOrPayment,
+    rawAr: correctInvoiceOrPaymentAr,
+  },
   {
     path: "@docs/help/finance/create-invoice-batch.md",
     raw: createInvoiceBatch,
@@ -259,7 +277,7 @@ const ARTICLE_SOURCES = [
     raw: financialHold,
     rawAr: financialHoldAr,
   },
-  { path: "@docs/help/finance/issue-refund.md", raw: issueRefund },
+  { path: "@docs/help/finance/issue-refund.md", raw: issueRefund, rawAr: issueRefundAr },
   {
     path: "@docs/help/finance/late-fees.md",
     raw: lateFees,
@@ -290,7 +308,7 @@ const ARTICLE_SOURCES = [
     raw: pettyCash,
     rawAr: pettyCashAr,
   },
-  { path: "@docs/help/finance/record-payment.md", raw: recordPayment },
+  { path: "@docs/help/finance/record-payment.md", raw: recordPayment, rawAr: recordPaymentAr },
   {
     path: "@docs/help/finance/run-payroll.md",
     raw: runPayroll,
@@ -302,7 +320,7 @@ const ARTICLE_SOURCES = [
     rawAr: studentAiBillingAr,
   },
   { path: "@docs/help/finance/workflows.md", raw: workflows, rawAr: workflowsAr },
-  { path: "@docs/help/getting-started/add-student.md", raw: addStudent },
+  { path: "@docs/help/getting-started/add-student.md", raw: addStudent, rawAr: addStudentAr },
   {
     path: "@docs/help/getting-started/attendance-settings.md",
     raw: attendanceSettings,
@@ -324,10 +342,18 @@ const ARTICLE_SOURCES = [
     rawAr: importStudentsAr,
   },
   { path: "@docs/help/getting-started/invite-staff.md", raw: inviteStaff, rawAr: inviteStaffAr },
-  { path: "@docs/help/getting-started/keep-your-own-lists.md", raw: keepYourOwnLists },
-  { path: "@docs/help/getting-started/link-parent.md", raw: linkParent },
+  {
+    path: "@docs/help/getting-started/keep-your-own-lists.md",
+    raw: keepYourOwnLists,
+    rawAr: keepYourOwnListsAr,
+  },
+  { path: "@docs/help/getting-started/link-parent.md", raw: linkParent, rawAr: linkParentAr },
   { path: "@docs/help/getting-started/login-slips.md", raw: loginSlips, rawAr: loginSlipsAr },
-  { path: "@docs/help/getting-started/onboarding-guide.md", raw: onboardingGuide },
+  {
+    path: "@docs/help/getting-started/onboarding-guide.md",
+    raw: onboardingGuide,
+    rawAr: onboardingGuideAr,
+  },
   {
     path: "@docs/help/getting-started/school-profile.md",
     raw: schoolProfile,

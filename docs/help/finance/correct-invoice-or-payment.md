@@ -72,7 +72,9 @@ it.
 
 1. Open `Finance`, `Payments` and find the payment. Search by payment or
    invoice number, or by the student's name.
-2. Click `Reverse` on its row, enter the reason, then click `Ask to reverse`.
+2. Click `Reverse` on its row. For a cheque, choose what happened:
+   `Recorded by mistake` or `The cheque bounced (returned unpaid by the bank)`.
+3. Enter the reason, then click `Ask to reverse`.
 
 When it is approved, the payment is cancelled, it shows as `Reversed`, and
 its invoice is owed again.

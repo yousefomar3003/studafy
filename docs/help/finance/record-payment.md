@@ -56,18 +56,20 @@ several children, open the family from **Families & students** instead.
    than the outstanding balance, lower it: overpayments are refused.
 3. Pick the **Payment method**: `Cash`, `Bank transfer`, `Cheque` or
    `Card (external)`.
-4. Enter the **Reference number** from the bank or card terminal. It is
-   required for bank transfer and card payments. For a cheque, enter the
-   **Cheque number** and the **Cheque date** written on it, which may be later
-   than today for a post-dated cheque.
-5. Optionally set the **Reference date**, the **Posting date** (defaults to
-   today) and **Remarks**.
+4. For a bank transfer or card payment, enter the **Reference number** from
+   the bank or card terminal (required), and the **Reference date** if you
+   have it. For a cheque, enter the **Cheque number** and the **Cheque date**
+   written on it, which may be later than today for a post-dated cheque. You
+   can also enter the bank it is **Drawn on (bank)**.
+5. Optionally set the **Posting date** (defaults to today) and **Remarks**.
 6. Click `Record a payment`.
 
 ## Get the receipt
 
-The payment first shows as `Pending` while the school's books confirm it. The page
-checks again on its own. Once it is `Confirmed`, click `Open receipt`.
+The page shows `Payment recorded` with the amount, and the payment's status.
+Click `Print receipt` to hand the family a receipt straight away, even while
+the payment still shows `Pending`. It stays `Pending` while the school's books
+confirm it; the page checks again on its own until it is `Confirmed`.
 
 If the payment is rejected, the status becomes `Failed`. Check the payment
 history for the reason before trying again.

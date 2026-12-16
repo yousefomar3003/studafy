@@ -27,6 +27,7 @@ keywords_ar:
     "تصدير",
   ]
 roles: [FINANCE, ORG_ADMIN]
+action: finance-activity
 order: 20
 ---
 

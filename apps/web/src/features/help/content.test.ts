@@ -469,6 +469,7 @@ describe("published docs", () => {
       "financial-hold": "financial-hold",
       "einvoicing-jofotara": "einvoicing-settings",
       "finance-reports": "finance-reports",
+      "finance-activity-log": "finance-activity",
     });
   });
 

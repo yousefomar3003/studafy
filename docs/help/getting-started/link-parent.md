@@ -14,7 +14,7 @@ keywords:
     "children",
   ]
 title_ar: "ربط ولي الأمر بالطالب"
-description_ar: "اربط حساب ولي الأمر بابنه من تبويب أولياء الأمور أو من قائمة غير المرتبطين، ليتمكن الأهل من رؤية الرسوم ودفعها."
+description_ar: "اربط حساب ولي الأمر بابنه من تبويب أولياء الأمور أو من قائمة بحاجة إلى ربط، ليتمكن الأهل من رؤية الرسوم ودفعها."
 keywords_ar:
   [
     "ربط ولي الأمر",
@@ -69,8 +69,7 @@ Parent.
 Finance keeps a list, **Needs linking**, of everyone who is not in a family yet.
 
 1. Open `Finance`, then **Families & students**, then the `Needs linking` tab.
-   When someone is unlinked, the tab shows how many. The `Families` tab shows
-   the same counts in a banner, with a `Review and link them` link.
+   When someone is unlinked, the tab shows how many records need linking.
 2. On **Unlinked students and parents**:
    - For a student with no guardian, click `Add a guardian`. This opens the
      student's Guardians tab: continue from step 3 above.
