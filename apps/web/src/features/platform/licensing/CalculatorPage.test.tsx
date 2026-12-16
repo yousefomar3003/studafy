@@ -143,6 +143,8 @@ const calculation = {
 
 let extraQuotes: Record<string, unknown>[] = [];
 let termsChanges: string[] = [];
+/** The school's own currency; one no tier is priced in makes the calculator fail. */
+let schoolCurrency = "USD";
 const REQUEST_ID = "99999999-9999-4999-8999-999999999999";
 const schoolRequest = {
   id: REQUEST_ID,
@@ -171,7 +173,9 @@ const schoolRequest = {
 const getMock = mock((path: string) => {
   if (path === "/api/platform/tiers") return Promise.resolve({ data: { tiers } });
   if (path === "/api/platform/schools/{schoolId}") {
-    return Promise.resolve({ data: { id: SCHOOL_ID, name: "Alpha Academy", currencyCode: "USD" } });
+    return Promise.resolve({
+      data: { id: SCHOOL_ID, name: "Alpha Academy", currencyCode: schoolCurrency },
+    });
   }
   if (path === "/api/platform/schools/{schoolId}/licenses") {
     return Promise.resolve({ data: { licenses } });
@@ -187,8 +191,11 @@ const getMock = mock((path: string) => {
   }
   throw new Error(`Unhandled GET ${path}`);
 });
-const postMock = mock((path: string, _init?: { body?: Record<string, unknown> }) => {
+const postMock = mock((path: string, init?: { body?: Record<string, unknown> }) => {
   if (path === "/api/platform/licenses/quote") {
+    if (init?.body?.currencyCode !== "USD") {
+      return Promise.reject(new Error("A tier on this quote has no monthly price in its currency"));
+    }
     return Promise.resolve({ data: { ...calculation, termsChanges } });
   }
   if (path === "/api/platform/schools/{schoolId}/license-quotes") {
@@ -236,6 +243,7 @@ afterEach(() => {
   cleanup();
   licenses = [];
   termsChanges = [];
+  schoolCurrency = "USD";
   getMock.mockClear();
   postMock.mockClear();
 });
@@ -341,6 +349,44 @@ describe("CalculatorPage", () => {
     // Left unset, the API keeps the licence's commitment.
     expect(init!.body!.commitment).toBeUndefined();
     expect(await screen.findByText("Quote saved as a draft.")).toBeTruthy();
+  });
+
+  test("saves the quote and sends it to the school in one click", async () => {
+    await renderPage();
+    await chooseStudentSeats("80");
+    const saveAndSend = (await screen.findByRole("button", {
+      name: "Save and send to the school",
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(saveAndSend.disabled).toBe(false));
+    fireEvent.click(saveAndSend);
+
+    expect(await screen.findByText("Quote saved and sent to the school.")).toBeTruthy();
+    const paths = postMock.mock.calls.map(([path]) => path);
+    const created = paths.indexOf("/api/platform/schools/{schoolId}/license-quotes");
+    const sent = paths.indexOf("/api/platform/schools/{schoolId}/license-quotes/{quoteId}/send");
+    expect(created).toBeGreaterThan(-1);
+    expect(sent).toBeGreaterThan(created);
+  });
+
+  test("says why it can't save when no tier is priced in the school's currency", async () => {
+    schoolCurrency = "JOD";
+    await renderPage();
+    await chooseStudentSeats("80");
+
+    expect(
+      await screen.findByText(/The price can't be worked out, so the quote can't be saved/),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Save and send to the school" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Save as draft quote" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    // The currency in use still shows in the picker, marked as having no prices.
+    expect(screen.getByRole("combobox", { name: "Currency" }).textContent).toContain(
+      "JOD (no tier prices yet)",
+    );
   });
 
   test("a quote can be made month to month", async () => {
