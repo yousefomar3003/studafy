@@ -211,4 +211,68 @@ describe("Tabs", () => {
 
     await expectNoA11yViolations(container);
   });
+
+  test("a row too wide for its screen marks the side that has more tabs", () => {
+    renderTabs();
+    const list = screen.getByRole("tablist");
+    let scrollLeft = 0;
+    Object.defineProperty(list, "scrollWidth", { configurable: true, value: 500 });
+    Object.defineProperty(list, "clientWidth", { configurable: true, value: 200 });
+    Object.defineProperty(list, "scrollLeft", {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (next: number) => {
+        scrollLeft = next;
+      },
+    });
+
+    fireEvent.scroll(list);
+    expect(list.hasAttribute("data-more-start")).toBe(false);
+    expect(list.hasAttribute("data-more-end")).toBe(true);
+
+    scrollLeft = 150;
+    fireEvent.scroll(list);
+    expect(list.hasAttribute("data-more-start")).toBe(true);
+    expect(list.hasAttribute("data-more-end")).toBe(true);
+
+    scrollLeft = 300;
+    fireEvent.scroll(list);
+    expect(list.hasAttribute("data-more-start")).toBe(true);
+    expect(list.hasAttribute("data-more-end")).toBe(false);
+
+    // Right to left, scrollLeft counts down from 0.
+    scrollLeft = -300;
+    fireEvent.scroll(list);
+    expect(list.hasAttribute("data-more-start")).toBe(true);
+    expect(list.hasAttribute("data-more-end")).toBe(false);
+  });
+
+  test("a row that fits marks nothing", () => {
+    renderTabs();
+    const list = screen.getByRole("tablist");
+
+    fireEvent.scroll(list);
+    expect(list.hasAttribute("data-more-start")).toBe(false);
+    expect(list.hasAttribute("data-more-end")).toBe(false);
+  });
+
+  test("selecting a tab past the edge scrolls the row, not the page, to show it", () => {
+    renderTabs();
+    const list = screen.getByRole("tablist");
+    let scrollLeft = 0;
+    Object.defineProperty(list, "scrollLeft", {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (next: number) => {
+        scrollLeft = next;
+      },
+    });
+    const box = (left: number, right: number) => () => ({ left, right }) as DOMRect;
+    list.getBoundingClientRect = box(0, 200);
+    tab("Grades").getBoundingClientRect = box(220, 300);
+
+    fireEvent.click(tab("Grades"));
+
+    expect(scrollLeft).toBe(100);
+  });
 });
