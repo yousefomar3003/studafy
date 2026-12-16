@@ -1,4 +1,5 @@
 import { Tabs } from "@studafy/ui";
+import { useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
 
@@ -15,6 +16,19 @@ import { STATEMENT_KINDS } from "./statements";
 
 import "./reports.css";
 
+/** Every tab's value, for `?tab=` deep links. */
+export const REPORT_TABS = [
+  "ar_aging",
+  "collections_vs_due",
+  "collections_by_method",
+  "outstanding_by_class",
+  "general_ledger",
+  "family_statement",
+  ...STATEMENT_KINDS,
+  "budget_vs_actual",
+  "carry_over",
+] as const;
+
 /**
  * Report center (`/portal/finance/reports`), gated by `report:viewFinancial` — the same permission
  * the report endpoints themselves require (see `apps/api/src/modules/finance/reports/routes.ts`).
@@ -28,15 +42,22 @@ import "./reports.css";
  * Each tab owns its own filters, preview run, and download independently — switching tabs never
  * interrupts another tab's in-flight export (see `ExportPanel`'s own doc comment on what "long-running
  * reports don't block UI" means in practice here).
+ *
+ * `?tab=<value>` opens one tab directly (the finance home's charts link to the report behind them);
+ * an unknown value falls back to the aging tab.
  */
 export default function ReportsCenterPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get("tab");
+  const initialTab =
+    requested && (REPORT_TABS as readonly string[]).includes(requested) ? requested : "ar_aging";
   return (
     <>
       <h1>{t("financeReports.reports.center.title")}</h1>
       <p>{t("financeReports.reports.center.description")}</p>
 
-      <Tabs defaultValue="ar_aging">
+      <Tabs defaultValue={initialTab}>
         <Tabs.List>
           <Tabs.Tab value="ar_aging">{t("financeReports.reports.center.tabs.arAging")}</Tabs.Tab>
           <Tabs.Tab value="collections_vs_due">
