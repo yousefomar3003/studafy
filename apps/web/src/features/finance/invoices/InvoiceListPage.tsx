@@ -1,13 +1,20 @@
-import { Button, DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
+import { DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { collectCursorPages, decimalCell, excelRows } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { todayIsoDate } from "../queries";
+import {
+  ExportExcelButton,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import {
   invoicePaymentState,
@@ -81,6 +88,7 @@ function invoiceExcelColumns(t: TFunction, today: string): ExcelColumn<Invoice>[
  */
 export default function InvoiceListPage() {
   const { t, i18n } = useTranslation();
+  const { money } = useMoney();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -232,13 +240,13 @@ export default function InvoiceListPage() {
       id: "total",
       header: t("finance.common.total"),
       align: "end",
-      renderCell: (row) => `${row.total_amount} ${row.currency}`,
+      renderCell: (row) => money(row.total_amount, row.currency),
     },
     {
       id: "outstanding",
       header: t("finance.common.outstanding"),
       align: "end",
-      renderCell: (row) => `${row.outstanding_amount} ${row.currency}`,
+      renderCell: (row) => money(row.outstanding_amount, row.currency),
     },
     { id: "issued_date", header: t("finance.common.issued"), renderCell: (row) => row.issued_date },
     { id: "due_date", header: t("finance.common.due"), renderCell: (row) => row.due_date ?? "—" },
@@ -246,28 +254,32 @@ export default function InvoiceListPage() {
 
   return (
     <>
-      <div className="invoices-list__header">
-        <div>
-          <h1>{t("finance.invoices.list.title")}</h1>
-          <p>{t("finance.invoices.list.intro")}</p>
-        </div>
-        <div className="invoices-list__actions">
-          <ExcelExportButton
+      <FinancePageHeader
+        title={t("finance.invoices.list.title")}
+        description={t("finance.invoices.list.intro")}
+        helpTo={helpPath("create-invoice-batch")}
+        links={[
+          {
+            label: t("finance.invoices.list.batchHistory"),
+            to: "/portal/finance/invoices/batches",
+          },
+        ]}
+        primaryAction={{
+          label: t("finance.invoices.list.generate"),
+          to: "/portal/finance/invoices/batches/new",
+        }}
+      />
+
+      <FinanceToolbar
+        actions={
+          <ExportExcelButton
             filenameBase="invoices"
             sheetName={t("finance.invoices.list.title")}
             build={buildExcel}
             disabled={loading || items.length === 0}
           />
-          <Link to="/portal/finance/invoices/batches">
-            <Button variant="secondary">{t("finance.invoices.list.batchHistory")}</Button>
-          </Link>
-          <Link to="/portal/finance/invoices/batches/new">
-            <Button variant="secondary">{t("finance.invoices.list.generate")}</Button>
-          </Link>
-        </div>
-      </div>
-
-      <div className="invoices-list__toolbar">
+        }
+      >
         <Input
           id="invoices-search"
           type="search"
@@ -305,8 +317,6 @@ export default function InvoiceListPage() {
           onChange={setSectionId}
           disabled={sectionsOfGrade.length === 0}
         />
-      </div>
-      <div className="invoices-list__toolbar invoices-list__dates">
         <DateFilterInput
           label={t("finance.invoices.list.issuedFrom")}
           value={issuedFrom}
@@ -331,7 +341,7 @@ export default function InvoiceListPage() {
           min={dueFrom || undefined}
           onCommit={setDueTo}
         />
-      </div>
+      </FinanceToolbar>
 
       <DataGrid
         caption={t("finance.invoices.list.caption")}
@@ -343,14 +353,12 @@ export default function InvoiceListPage() {
         empty={error ? t("finance.invoices.list.loadError") : t("finance.invoices.list.empty")}
       />
 
-      <div className="invoices-list__pagination">
-        <Button variant="secondary" disabled={!hasPreviousPage} onClick={goToPreviousPage}>
-          {t("finance.common.previous")}
-        </Button>
-        <Button variant="secondary" disabled={!hasNextPage} onClick={goToNextPage}>
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={goToPreviousPage}
+        onNext={goToNextPage}
+      />
     </>
   );
 }

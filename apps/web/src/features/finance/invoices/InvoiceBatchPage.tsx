@@ -7,7 +7,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { fetchActiveClasses } from "../../admin/announcements/queries";
+import { helpPath } from "../../help/content";
 import { fetchFeeStructures } from "../fees/queries";
+import { FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
 import {
@@ -56,7 +58,16 @@ export default function InvoiceBatchPage() {
 
   return (
     <>
-      <h1>{t("finance.invoices.batch.title")}</h1>
+      <FinancePageHeader
+        title={t("finance.invoices.batch.title")}
+        helpTo={helpPath("create-invoice-batch")}
+        links={[
+          {
+            label: t("finance.invoices.list.batchHistory"),
+            to: "/portal/finance/invoices/batches",
+          },
+        ]}
+      />
 
       {batchId ? (
         <BatchProgress batchId={batchId} onReset={() => setBatchId(null)} />
@@ -521,7 +532,7 @@ export function BatchProgress({ batchId, onReset }: BatchProgressProps) {
         <p role="status">{t("finance.common.loading")}</p>
       )}
 
-      <div className="invoices-batch__toolbar">
+      <FinanceToolbar>
         <Select
           label={t("finance.invoices.batch.filterByStatus")}
           options={statusOptions}
@@ -532,7 +543,7 @@ export function BatchProgress({ batchId, onReset }: BatchProgressProps) {
             setCursorHistory([]);
           }}
         />
-      </div>
+      </FinanceToolbar>
 
       <DataGrid
         caption={t("finance.invoices.batch.resultsCaption")}
@@ -548,32 +559,22 @@ export function BatchProgress({ batchId, onReset }: BatchProgressProps) {
         }
       />
 
-      <div className="invoices-batch__pagination">
-        <Button
-          variant="secondary"
-          disabled={cursorHistory.length === 0}
-          onClick={() => {
-            const next = [...cursorHistory];
-            const previous = next.pop();
-            setCursorHistory(next);
-            setCursor(previous);
-          }}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!itemsQuery.data?.next_cursor}
-          onClick={() => {
-            const nextCursor = itemsQuery.data?.next_cursor;
-            if (!nextCursor) return;
-            setCursorHistory([...cursorHistory, cursor]);
-            setCursor(nextCursor);
-          }}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={cursorHistory.length > 0}
+        hasNext={Boolean(itemsQuery.data?.next_cursor)}
+        onPrevious={() => {
+          const next = [...cursorHistory];
+          const previous = next.pop();
+          setCursorHistory(next);
+          setCursor(previous);
+        }}
+        onNext={() => {
+          const nextCursor = itemsQuery.data?.next_cursor;
+          if (!nextCursor) return;
+          setCursorHistory([...cursorHistory, cursor]);
+          setCursor(nextCursor);
+        }}
+      />
     </>
   );
 }
