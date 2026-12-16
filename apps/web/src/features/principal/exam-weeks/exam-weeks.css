@@ -15,6 +15,13 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* "Select all grades": on its own line above the grade checkboxes it controls. */
+.ew-select-all {
+  margin-block-end: var(--space-8);
+  padding-block-end: var(--space-8);
+  border-block-end: 1px solid var(--color-border);
+}
+
 .ew-room-list {
   margin: 0;
   padding: 0;

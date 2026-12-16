@@ -54,7 +54,8 @@
       "wholeYear": "Not tied to a term",
       "startsOn": "First day",
       "endsOn": "Last day",
-      "grades": "Grades it covers"
+      "grades": "Grades it covers",
+      "allGrades": "Select all grades"
     }
   },
   "detail": {

@@ -82,6 +82,9 @@ export function PeriodFormModal({
   const save = useSaveExamPeriod();
   const [draft, setDraft] = useState<PeriodDraft>(() => draftOf(period));
   const [error, setError] = useState<string | null>(null);
+  const allGradesPicked =
+    (grades.data ?? []).length > 0 &&
+    (grades.data ?? []).every((grade) => draft.gradeLevelIds.includes(grade.id));
 
   const datesInvalid =
     draft.startsOn !== "" && draft.endsOn !== "" && draft.endsOn < draft.startsOn;
@@ -170,6 +173,23 @@ export function PeriodFormModal({
             </div>
             <fieldset className="ew-fieldset">
               <legend>{t("examWeeks.periods.fields.grades")}</legend>
+              {(grades.data ?? []).length > 1 ? (
+                <div className="ew-select-all">
+                  <Checkbox
+                    label={t("examWeeks.periods.fields.allGrades")}
+                    checked={allGradesPicked}
+                    indeterminate={!allGradesPicked && draft.gradeLevelIds.length > 0}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        gradeLevelIds: event.target.checked
+                          ? (grades.data ?? []).map((grade) => grade.id)
+                          : [],
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
               <div className="ag-checks">
                 {(grades.data ?? []).map((grade) => (
                   <Checkbox
