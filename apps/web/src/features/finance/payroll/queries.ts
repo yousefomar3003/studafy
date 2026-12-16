@@ -26,11 +26,16 @@ export type PayrollAdjustment = components["schemas"]["FinancePayrollAdjustment"
 export type PayrollPayItem = components["schemas"]["FinancePayrollPayItem"];
 export type PayrollRunStatus = components["schemas"]["FinancePayrollRunStatus"];
 export type OwnPayslipSummary = components["schemas"]["FinancePayrollOwnPayslipSummary"];
+export type OwnPayslipList = components["schemas"]["FinancePayrollOwnPayslipList"];
+export type PayslipSettings = components["schemas"]["FinancePayslipSettings"];
+export type PayslipSettingsBody = components["schemas"]["FinancePayslipSettingsBody"];
+export type PayslipVisibility = components["schemas"]["FinancePayslipVisibility"];
 
 /** Query keys, all under ["finance", "payroll"] so one invalidation refreshes the module. */
 export const payrollKeys = {
   all: ["finance", "payroll"] as const,
   settings: ["finance", "payroll", "settings"] as const,
+  payslipSettings: ["finance", "payroll", "payslip-settings"] as const,
   ledger: ["finance", "payroll", "ledger"] as const,
   staff: (includeInactive: boolean) => ["finance", "payroll", "staff", includeInactive] as const,
   candidates: ["finance", "payroll", "candidates"] as const,
@@ -44,6 +49,12 @@ export async function fetchPayrollSettings(): Promise<PayrollSettings> {
   const { data } = await api.GET("/api/finance/payroll/settings");
   if (!data) throw new Error("Payroll settings returned no data.");
   return data as PayrollSettings;
+}
+
+export async function fetchPayslipSettings(): Promise<PayslipSettings> {
+  const { data } = await api.GET("/api/finance/payroll/payslip-settings");
+  if (!data) throw new Error("Payslip settings returned no data.");
+  return data as PayslipSettings;
 }
 
 export async function fetchPayrollLedger(): Promise<PayrollLedgerStatus> {
@@ -87,9 +98,13 @@ export async function fetchPayrollRun(runId: string): Promise<PayrollRunDetail> 
   return data as PayrollRunDetail;
 }
 
-export async function fetchOwnPayslips(): Promise<OwnPayslipSummary[]> {
+/** The caller's payslips, and when the school shows them (an API without it means "paid"). */
+export async function fetchOwnPayslips(): Promise<OwnPayslipList> {
   const { data } = await api.GET("/api/me/payslips");
-  return (data?.payslips ?? []) as OwnPayslipSummary[];
+  return {
+    payslips: (data?.payslips ?? []) as OwnPayslipSummary[],
+    visibility: data?.visibility ?? "paid",
+  };
 }
 
 /** A run's payslips as one PDF (every person, or `lineId`'s only), in `locale`. */

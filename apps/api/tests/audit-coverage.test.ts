@@ -446,6 +446,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // Payroll (000296). auditAction declares each intent; emitAuditLog writes the row from the
   // service transaction, naming what changed but never salary amounts or bank details.
   "PUT /api/finance/payroll/settings",
+  "PUT /api/finance/payroll/payslip-settings",
   "POST /api/finance/payroll/staff",
   "PATCH /api/finance/payroll/staff/{profileId}",
   "POST /api/finance/payroll/staff/{profileId}/salary",

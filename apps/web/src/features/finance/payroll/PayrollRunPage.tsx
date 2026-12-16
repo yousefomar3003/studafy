@@ -13,7 +13,13 @@ import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
 import { LineDialog } from "./LineDialog";
 import { useMarkPayrollPaid, usePayrollRunAction } from "./mutations";
 import { PdfButton } from "./PdfButton";
-import { fetchPayrollLedger, fetchPayrollRun, fetchRunPayslipsPdf, payrollKeys } from "./queries";
+import {
+  fetchPayrollLedger,
+  fetchPayrollRun,
+  fetchPayslipSettings,
+  fetchRunPayslipsPdf,
+  payrollKeys,
+} from "./queries";
 
 import "./payroll.css";
 
@@ -28,7 +34,8 @@ type Confirm = Exclude<RunAction, "recalculate">;
  *
  * Draft: adjust each person's days and one-off items, recalculate from the current salaries.
  * Approve: posts one journal entry (salaries and the employer's contributions against what is now
- * owed to staff, to social security and to other payees) and lets staff see their payslips.
+ * owed to staff, to social security and to other payees); staff see their payslips then or once
+ * the month is paid, as the payslip settings choose (the confirmation says which).
  * Unapprove cancels that journal; it is refused once the run is paid. Mark paid: posts the bank
  * payment clearing Payroll Payable.
  */
@@ -47,6 +54,10 @@ export default function PayrollRunPage() {
     queryKey: payrollKeys.run(runId),
     queryFn: () => fetchPayrollRun(runId),
     enabled: runId !== "",
+  });
+  const payslipSettings = useQuery({
+    queryKey: payrollKeys.payslipSettings,
+    queryFn: fetchPayslipSettings,
   });
 
   if (query.isPending) return <p role="status">{t("payroll.common.loading")}</p>;
@@ -74,6 +85,14 @@ export default function PayrollRunPage() {
   }
 
   const excelBase = `payroll-${run.period}`;
+  // What approving or unapproving means for staff, under the school's payslip settings.
+  const visibility = payslipSettings.data?.staff_visibility;
+  const staffNote =
+    confirm === "approve" && visibility
+      ? t(`payroll.run.staffSee.${visibility}`)
+      : confirm === "unapprove" && visibility === "approved"
+        ? t("payroll.run.staffSee.unapprove")
+        : "";
 
   return (
     <div className="payroll">
@@ -280,10 +299,15 @@ export default function PayrollRunPage() {
           open
           onClose={() => setConfirm(null)}
           title={t(`payroll.run.confirm.${confirm}.title`, { month })}
-          description={t(`payroll.run.confirm.${confirm}.body`, {
-            net: format(run.net_minor),
-            employer: format(run.employer_minor),
-          })}
+          description={[
+            t(`payroll.run.confirm.${confirm}.body`, {
+              net: format(run.net_minor),
+              employer: format(run.employer_minor),
+            }),
+            staffNote,
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
           <Modal.Footer>
             <Button type="button" variant="secondary" onClick={() => setConfirm(null)}>

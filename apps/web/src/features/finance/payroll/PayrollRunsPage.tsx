@@ -8,6 +8,7 @@ import { useTranslation } from "../../../lib/i18n";
 
 import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
 import { useCreatePayrollRun } from "./mutations";
+import { NextStep } from "./NextStep";
 import {
   defaultPayrollPeriod,
   fetchPayrollRuns,
@@ -76,16 +77,26 @@ export default function PayrollRunsPage() {
       </div>
 
       {notConfigured ? (
-        <p className="payroll__warning" role="note">
-          {t("payroll.runs.notConfigured")}{" "}
-          <Link to="/portal/finance/payroll/settings">{t("payroll.nav.settings")}</Link>
-        </p>
+        <NextStep
+          title={t("payroll.runs.setup.settingsTitle")}
+          action={{
+            label: t("payroll.runs.setup.settingsAction"),
+            href: "/portal/finance/payroll/settings",
+          }}
+        >
+          {t("payroll.runs.setup.settingsBody")}
+        </NextStep>
       ) : null}
       {noStaff ? (
-        <p className="payroll__warning" role="note">
-          {t("payroll.runs.noStaff")}{" "}
-          <Link to="/portal/finance/payroll/staff">{t("payroll.nav.staff")}</Link>
-        </p>
+        <NextStep
+          title={t("payroll.runs.setup.staffTitle")}
+          action={{
+            label: t("payroll.runs.setup.staffAction"),
+            href: "/portal/finance/payroll/staff?add=1",
+          }}
+        >
+          {t("payroll.runs.setup.staffBody")}
+        </NextStep>
       ) : null}
 
       <Card as="section" aria-label={t("payroll.runs.startTitle")}>
@@ -123,7 +134,13 @@ export default function PayrollRunsPage() {
           <Table.Body
             columnCount={6}
             loading={runs.isPending}
-            empty={runs.isError ? t("payroll.runs.loadError") : t("payroll.runs.empty")}
+            empty={
+              runs.isError
+                ? t("payroll.runs.loadError")
+                : noStaff
+                  ? t("payroll.runs.empty")
+                  : t("payroll.runs.emptyNext")
+            }
           >
             {(runs.data ?? []).map((run) => (
               <Table.Row key={run.id}>

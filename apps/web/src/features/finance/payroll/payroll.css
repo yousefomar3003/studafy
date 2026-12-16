@@ -170,3 +170,30 @@
   background-color: var(--color-danger-subtle-bg);
   color: var(--color-danger-subtle-foreground);
 }
+
+/* An empty or not-yet-set-up state: what to do next, and the step as a button. */
+.payroll__next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-16) var(--space-20);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.payroll__next-step > div {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 60ch;
+}
+
+.payroll__next-step h2 {
+  font-size: var(--font-size-lg);
+}
+
+.payroll__next-step p {
+  color: var(--color-muted-foreground);
+}

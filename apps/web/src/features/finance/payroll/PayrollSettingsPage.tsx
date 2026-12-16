@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../../lib/i18n";
 
 import { useSavePayrollSettings } from "./mutations";
+import { PayslipSettingsSection } from "./PayslipSettingsSection";
 import {
   fetchPayrollLedger,
   fetchPayrollSettings,
@@ -68,7 +69,8 @@ function ruleErrors(rule: RuleDraft, minorUnit: number) {
  * Payroll settings (`/portal/finance/payroll/settings`), gated by `payroll:manage`: the payroll
  * currency, the social security scheme (a preset to start from, then editable rows) and the bank
  * account salaries are paid from. Nothing is deducted until the school saves a scheme: the default
- * is none. Income tax is entered per person; Studafy does not work out tax brackets.
+ * is none. Income tax is entered per person; Studafy does not work out tax brackets. The payslip
+ * section below (its own form and save) chooses when staff see payslips and what they show.
  */
 export default function PayrollSettingsPage() {
   const { t } = useTranslation();
@@ -330,6 +332,8 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
           </form>
         </Card.Body>
       </Card>
+
+      <PayslipSettingsSection />
 
       <Card as="section" aria-label={t("payroll.settings.ledgerTitle")}>
         <Card.Body>

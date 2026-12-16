@@ -713,7 +713,7 @@
     "payroll-settings": {
       "title": "Payroll settings",
       "where": "Finance › Payroll › Settings",
-      "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
+      "keywords": "payroll settings, social security, ssc, gosi, contribution rates, payroll currency, salary bank account, payslip settings, payslip language, bilingual payslip, year to date, show payslips to staff"
     },
     "bank-accounts": {
       "title": "Bank accounts",

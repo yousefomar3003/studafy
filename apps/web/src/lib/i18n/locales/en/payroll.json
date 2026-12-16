@@ -53,8 +53,6 @@
   "runs": {
     "title": "Payroll",
     "intro": "Pay staff once a month. Prepare the month as a draft, add bonuses and absences, approve it to post it to the ledger, then mark it paid when the transfer is made.",
-    "notConfigured": "Payroll settings have not been saved yet, so no social security is deducted.",
-    "noStaff": "No one is on payroll yet. Add staff and their salaries first.",
     "startTitle": "Prepare a month",
     "month": "Month",
     "start": "Prepare payroll",
@@ -62,7 +60,16 @@
     "listTitle": "Payroll months",
     "loadError": "Payroll months could not be loaded.",
     "empty": "No payroll months yet.",
-    "createError": "The month could not be prepared."
+    "createError": "The month could not be prepared.",
+    "setup": {
+      "settingsTitle": "Set up payroll",
+      "settingsBody": "Choose the payroll currency and the social security scheme. Until you save them, no social security is deducted.",
+      "settingsAction": "Open payroll settings",
+      "staffTitle": "Add your staff",
+      "staffBody": "No one is on payroll yet. Add each member of staff with their salary and bank details, then prepare the month.",
+      "staffAction": "Add staff to payroll"
+    },
+    "emptyNext": "No payroll months yet. Choose a month above and press Prepare payroll."
   },
   "run": {
     "loadError": "This payroll month could not be loaded.",
@@ -105,12 +112,12 @@
     "confirm": {
       "approve": {
         "title": "Approve payroll for {{month}}?",
-        "body": "This posts one journal entry to the ledger: {{net}} owed to staff and {{employer}} of employer contributions. Staff can then see their payslips.",
+        "body": "This posts one journal entry to the ledger: {{net}} owed to staff and {{employer}} of employer contributions.",
         "action": "Approve"
       },
       "unapprove": {
         "title": "Unapprove payroll for {{month}}?",
-        "body": "The journal entry is cancelled in the ledger and the month goes back to draft. Staff no longer see these payslips until it is approved again.",
+        "body": "The journal entry is cancelled in the ledger and the month goes back to draft.",
         "action": "Unapprove"
       },
       "cancel": {
@@ -118,6 +125,12 @@
         "body": "The draft is discarded. You can prepare the month again afterwards.",
         "action": "Cancel this month"
       }
+    },
+    "staffSee": {
+      "paid": "Staff see their payslips once the month is marked paid.",
+      "approved": "Staff can then see their payslips.",
+      "hidden": "Payslips are not shown to staff in Studafy; print them from this page.",
+      "unapprove": "Staff no longer see these payslips until the month is approved again."
     }
   },
   "line": {
@@ -252,7 +265,9 @@
     "noCandidates": "Every member of staff with an account is already on payroll. Invite new staff first.",
     "person": "Staff member",
     "personPlaceholder": "Choose a person",
-    "save": "Add to payroll"
+    "save": "Add to payroll",
+    "emptyTitle": "No one is on payroll yet",
+    "emptyBody": "Add each member of staff with their salary and bank details. Payroll months are prepared from this list."
   },
   "presets": {
     "none": "None",
@@ -307,12 +322,44 @@
   },
   "mine": {
     "title": "My payslips",
-    "intro": "Your payslips from the school, once finance has approved the month.",
+    "intro": "Your payslips from the school. Open one to view, print or save it.",
     "notStaff": "Payslips are for school staff.",
     "loadError": "Your payslips could not be loaded.",
-    "empty": "No payslips yet.",
+    "empty": {
+      "paid": "Your payslips will appear here once the school pays a payroll month.",
+      "approved": "Your payslips will appear here once the school approves a payroll month.",
+      "hidden": "Your school does not share payslips in Studafy. Ask the finance office for a copy."
+    },
     "paidOn": "Paid on {{date}}",
     "approved": "Approved",
-    "open": "Open payslip"
+    "open": "Open payslip",
+    "emptyTitle": "No payslips yet"
+  },
+  "payslipSettings": {
+    "title": "Payslips",
+    "intro": "When staff see their payslips in Studafy, and what a printed payslip shows. Changes apply to every payslip, old and new; the amounts never change.",
+    "loadError": "Payslip settings could not be loaded.",
+    "visibility": "Staff see their payslip",
+    "visibilityOptions": {
+      "paid": "Once the month is marked paid (recommended)",
+      "approved": "Once the month is approved, before it is paid",
+      "hidden": "Never in Studafy: finance prints and hands them out"
+    },
+    "shows": "The payslip shows",
+    "showEmployer": "The school's social security contribution",
+    "showBank": "The bank and the last four characters of the IBAN",
+    "showYearToDate": "Totals since January (year to date)",
+    "language": "Payslip language",
+    "languageOptions": {
+      "reader": "The language of whoever opens it",
+      "ar": "Always Arabic",
+      "en": "Always English",
+      "bilingual": "Arabic and English on one page"
+    },
+    "footerNote": "Note at the foot of the payslip (optional)",
+    "footerNoteHelp": "For example, whom to contact with questions. Up to {{max}} characters.",
+    "save": "Save payslip settings",
+    "savedToast": "Payslip settings saved.",
+    "saveError": "Payslip settings could not be saved."
   }
 }

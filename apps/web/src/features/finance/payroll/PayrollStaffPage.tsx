@@ -2,12 +2,13 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Checkbox, Select, Table, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
 
 import { useMoney } from "./labels";
 import { useCreateStaffProfile } from "./mutations";
+import { NextStep } from "./NextStep";
 import {
   ProfileFields,
   profileBodyFrom,
@@ -35,8 +36,10 @@ import type { FormEvent } from "react";
 export default function PayrollStaffPage() {
   const { t } = useTranslation();
   const money = useMoney();
+  const [searchParams] = useSearchParams();
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [adding, setAdding] = useState(false);
+  // `?add=1` (the payroll page's "Add staff to payroll" step) opens the form straight away.
+  const [adding, setAdding] = useState(() => searchParams.get("add") === "1");
 
   const settings = useQuery({ queryKey: payrollKeys.settings, queryFn: fetchPayrollSettings });
   const profiles = useQuery({
@@ -63,6 +66,19 @@ export default function PayrollStaffPage() {
 
       {adding && settings.data ? (
         <AddStaffForm settings={settings.data} onDone={() => setAdding(false)} />
+      ) : null}
+
+      {!adding && profiles.isSuccess && profiles.data.length === 0 && !includeInactive ? (
+        <NextStep
+          title={t("payroll.staff.emptyTitle")}
+          action={
+            settings.data
+              ? { label: t("payroll.staff.add"), onClick: () => setAdding(true) }
+              : undefined
+          }
+        >
+          {t("payroll.staff.emptyBody")}
+        </NextStep>
       ) : null}
 
       <Checkbox

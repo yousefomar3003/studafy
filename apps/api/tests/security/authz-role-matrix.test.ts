@@ -1376,6 +1376,12 @@ const GUARD_CASES: GuardCase[] = [
   },
   {
     method: "GET",
+    path: "/api/finance/payroll/payslip-settings",
+    permission: "payroll:manage",
+    source: "finance/payroll/routes.ts",
+  },
+  {
+    method: "GET",
     path: "/api/finance/payroll/staff",
     permission: "payroll:manage",
     source: "finance/payroll/routes.ts",

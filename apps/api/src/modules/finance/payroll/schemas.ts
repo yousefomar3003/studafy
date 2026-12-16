@@ -91,6 +91,51 @@ export const savePayrollSettingsBodySchema = z
   })
   .openapi("FinancePayrollSettingsBody");
 
+// ---------------------------------------------------------------------------
+// Payslip settings (000302)
+// ---------------------------------------------------------------------------
+
+export const payslipVisibilitySchema = z
+  .enum(["paid", "approved", "hidden"])
+  .openapi("FinancePayslipVisibility", {
+    description:
+      "When a member of staff sees their own payslip: once the month is paid (the default), once " +
+      "it is approved, or never in Studafy (finance still prints them).",
+  });
+
+const payslipSettingsFields = {
+  staff_visibility: payslipVisibilitySchema,
+  show_employer_contributions: z.boolean().openapi({
+    description: "Print the employer's statutory contributions (paid by the school, not deducted).",
+  }),
+  show_bank_details: z.boolean().openapi({
+    description: "Print the bank name and the last four characters of the IBAN.",
+  }),
+  show_year_to_date: z.boolean().openapi({
+    description: "Print gross, deductions and net pay since January of the same year.",
+  }),
+  language: z.enum(["reader", "en", "ar", "bilingual"]).openapi({
+    description:
+      "The language payslips print in: reader (whoever opens it, the default), en, ar, or " +
+      "bilingual (English and Arabic on one page).",
+  }),
+  footer_note: z.string().trim().max(300).nullable().openapi({
+    description: "A short note printed at the foot of every payslip; null or empty for none.",
+  }),
+};
+
+export const payslipSettingsSchema = z
+  .object({
+    configured: z.boolean().openapi({ description: "False until finance first saves them." }),
+    ...payslipSettingsFields,
+    updated_at: dateTimeSchema.nullable(),
+  })
+  .openapi("FinancePayslipSettings");
+
+export const savePayslipSettingsBodySchema = z
+  .object(payslipSettingsFields)
+  .openapi("FinancePayslipSettingsBody");
+
 const ledgerAccountSchema = z
   .object({
     name: z.string(),
@@ -469,7 +514,7 @@ export const ownPayslipSummarySchema = z
   .openapi("FinancePayrollOwnPayslipSummary");
 
 export const ownPayslipListSchema = z
-  .object({ payslips: z.array(ownPayslipSummarySchema) })
+  .object({ payslips: z.array(ownPayslipSummarySchema), visibility: payslipVisibilitySchema })
   .openapi("FinancePayrollOwnPayslipList");
 
 export const ownPayslipSchema = z

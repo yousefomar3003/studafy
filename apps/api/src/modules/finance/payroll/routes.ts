@@ -10,6 +10,7 @@ import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
 
 import { renderPayslipsPdf } from "./payslip-render";
+import { getPayslipSettings, savePayslipSettings } from "./payslip-settings";
 import {
   listOwnPayslips,
   getOwnPayslip,
@@ -40,12 +41,14 @@ import {
   payrollRunDetailSchema,
   payrollRunListSchema,
   payrollSettingsSchema,
+  payslipSettingsSchema,
   payslipsQuerySchema,
   profileIdParamSchema,
   runIdParamSchema,
   runListQuerySchema,
   salaryBodySchema,
   savePayrollSettingsBodySchema,
+  savePayslipSettingsBodySchema,
   staffCandidateListSchema,
   staffListQuerySchema,
   staffProfileDetailSchema,
@@ -120,6 +123,46 @@ const saveSettingsRoute = createRoute({
   },
   responses: standardResponses(
     { 200: { description: "The saved settings.", schema: payrollSettingsSchema } },
+    [400, 401, 403, 500],
+  ),
+});
+
+const getPayslipSettingsRoute = createRoute({
+  method: "get",
+  path: "/api/finance/payroll/payslip-settings",
+  tags: TAGS,
+  operationId: "getPayslipSettings",
+  summary: "Payslip settings",
+  description:
+    "When staff see their own payslips (once the month is paid, once it is approved, or never) " +
+    "and what a printed payslip shows. The defaults apply until finance first saves them." +
+    MANAGE_NOTE,
+  security: SECURITY,
+  responses: standardResponses(
+    { 200: { description: "The settings.", schema: payslipSettingsSchema } },
+    [401, 403, 500],
+  ),
+});
+
+const savePayslipSettingsRoute = createRoute({
+  method: "put",
+  path: "/api/finance/payroll/payslip-settings",
+  tags: TAGS,
+  operationId: "savePayslipSettings",
+  summary: "Save payslip settings",
+  description:
+    "Replaces the payslip settings as a set. They apply at once, to every payslip already issued " +
+    "as well as new ones: the amounts never change, only who sees them and what is printed." +
+    MANAGE_NOTE,
+  security: SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: savePayslipSettingsBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    { 200: { description: "The saved settings.", schema: payslipSettingsSchema } },
     [400, 401, 403, 500],
   ),
 });
@@ -426,8 +469,9 @@ const runPayslipsRoute = createRoute({
   operationId: "getPayrollRunPayslips",
   summary: "Print a run's payslips",
   description:
-    "Every payslip of the run as one PDF (one page each), or one person's with `line_id`, in the " +
-    "caller's language (Accept-Language). A draft run's say so on the page." +
+    "Every payslip of the run as one PDF (one page each), or one person's with `line_id`, laid out " +
+    "as the payslip settings choose, in their language (the caller's, Accept-Language, by " +
+    "default). A draft run's say so on the page." +
     MANAGE_NOTE,
   security: SECURITY,
   request: { params: runIdParamSchema, query: payslipsQuerySchema },
@@ -443,7 +487,8 @@ const ownListRoute = createRoute({
   operationId: "listOwnPayslips",
   summary: "My payslips",
   description:
-    "The caller's own payslips in approved and paid runs, newest first. For any member of staff; " +
+    "The caller's own payslips the school shows to staff (by default once the month is paid; see " +
+    "the payslip settings), newest first, and that rule as `visibility`. For any member of staff; " +
     "no permission beyond holding a staff role.",
   security: SECURITY,
   responses: standardResponses(
@@ -458,7 +503,8 @@ const ownGetRoute = createRoute({
   tags: TAGS,
   operationId: "getOwnPayslip",
   summary: "One of my payslips",
-  description: "One of the caller's own payslips; anyone else's answers 404.",
+  description:
+    "One of the caller's own payslips; anyone else's, or one the school does not show yet, answers 404.",
   security: SECURITY,
   request: { params: ownPayslipIdParamSchema },
   responses: standardResponses(
@@ -473,7 +519,9 @@ const ownPdfRoute = createRoute({
   tags: TAGS,
   operationId: "getOwnPayslipPdf",
   summary: "Print one of my payslips",
-  description: "One of the caller's own payslips as a PDF in the caller's language.",
+  description:
+    "One of the caller's own payslips as a PDF, in the language the payslip settings choose " +
+    "(the caller's own by default). One the school does not show yet answers 404.",
   security: SECURITY,
   request: { params: ownPayslipIdParamSchema },
   responses: { ...standardResponses({}, [400, 401, 403, 404, 500]), 200: PDF_RESPONSE },
@@ -511,6 +559,10 @@ export function payrollRoutes(
 
   routes.use("/api/finance/payroll/*", requirePermission(PERMISSIONS.PAYROLL_MANAGE));
   routes.use("/api/finance/payroll/settings", auditAction("update", "payroll_settings"));
+  routes.use(
+    "/api/finance/payroll/payslip-settings",
+    auditAction("update", "payroll_payslip_settings"),
+  );
   routes.use("/api/finance/payroll/staff", auditAction("insert", "payroll_staff_profiles"));
   routes.use(
     "/api/finance/payroll/staff/:profileId",
@@ -549,6 +601,20 @@ export function payrollRoutes(
     const body = c.req.valid("json");
     const settings = await tx(c, (sql) =>
       savePayrollSettings(sql, auth.schoolId, auth.userId, body),
+    );
+    return c.json(settings, 200);
+  });
+
+  routes.openapi(getPayslipSettingsRoute, async (c) => {
+    const auth = requireAuth(c);
+    return c.json(await tx(c, (sql) => getPayslipSettings(sql, auth.schoolId)), 200);
+  });
+
+  routes.openapi(savePayslipSettingsRoute, async (c) => {
+    const auth = requireAuth(c);
+    const body = c.req.valid("json");
+    const settings = await tx(c, (sql) =>
+      savePayslipSettings(sql, auth.schoolId, auth.userId, body),
     );
     return c.json(settings, 200);
   });
@@ -698,9 +764,9 @@ export function payrollRoutes(
 
   routes.openapi(ownListRoute, async (c) => {
     const auth = requireStaff(c);
-    const payslips = await tx(c, (sql) => listOwnPayslips(sql, auth.schoolId, auth.userId));
+    const list = await tx(c, (sql) => listOwnPayslips(sql, auth.schoolId, auth.userId));
     c.header("Cache-Control", "no-store");
-    return c.json({ payslips }, 200);
+    return c.json(list, 200);
   });
 
   routes.openapi(ownGetRoute, async (c) => {
