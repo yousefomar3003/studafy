@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExportExcelButton, FinanceDataGrid, useMoney } from "../shared";
+import { ExportExcelButton, FinanceDataGrid, useIsolate, useMoney } from "../shared";
 
 import type { ExcelColumn } from "../export/excel";
 import type { components } from "@studafy/api-client";
@@ -35,6 +35,7 @@ function amountIn(row: Pick<Row, "amounts">, key: string): { amount: string; min
  */
 export default function CarryOverReportPanel() {
   const { t } = useTranslation();
+  const isolate = useIsolate();
   const { money } = useMoney();
   const query = useQuery({
     queryKey: ["finance", "reports", "carry-over"],
@@ -104,7 +105,7 @@ export default function CarryOverReportPanel() {
       <Card.Body>
         <p>
           {report?.active_year
-            ? t("finance.carryOver.description", { year: report.active_year.name })
+            ? t("finance.carryOver.description", { year: isolate(report.active_year.name) })
             : t("finance.carryOver.descriptionNoYear")}
         </p>
 

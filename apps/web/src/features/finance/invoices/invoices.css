@@ -154,7 +154,7 @@
 
 /* Same size as the form's other controls (the radios were browser-default 16px). */
 .invoices-batch__target-option,
-.invoices-batch__class-option {
+.invoices-batch__check {
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -162,25 +162,44 @@
 }
 
 .invoices-batch__target-option input,
-.invoices-batch__class-option input {
+.invoices-batch__check input {
   accent-color: var(--color-accent);
 }
 
-.invoices-batch__classes {
+/* Grades, each with its sections indented under it; scrolls past a dozen grades. */
+.invoices-batch__grades {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  max-height: 200px;
+  gap: var(--space-8);
+  max-height: 320px;
   overflow-y: auto;
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-8);
   margin-top: var(--space-4);
 }
 
-.invoices-batch__class-option {
+.invoices-batch__grades-hint,
+.invoices-batch__count {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.invoices-batch__grade {
   display: flex;
-  align-items: center;
-  gap: var(--space-8);
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.invoices-batch__grade > .invoices-batch__check {
+  font-weight: var(--font-weight-medium);
+}
+
+.invoices-batch__sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  padding-inline-start: var(--space-24);
 }
 
 .invoices-batch__form-actions {

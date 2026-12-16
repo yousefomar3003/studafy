@@ -2,6 +2,7 @@
  * The finance kit: what every finance page is built from, so a finance officer finds the same
  * things in the same place on every page. See README.md in this folder for the button rules.
  */
+export { isolateText, useIsolate } from "./bidi";
 export { ExportExcelButton, PrintButton } from "./ExportExcelButton";
 export type { ExportExcelButtonProps } from "./ExportExcelButton";
 export { FinanceActionButton } from "./FinanceActionButton";

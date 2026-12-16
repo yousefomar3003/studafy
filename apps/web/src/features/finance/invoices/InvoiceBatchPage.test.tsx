@@ -40,6 +40,24 @@ const CREATED_BATCH = {
   completed_at: null,
 };
 
+const GRADES = [
+  {
+    id: "grade-5",
+    name: "Grade 5",
+    name_ar: "الصف الخامس",
+    sections: [
+      { id: "section-5a", name: "A", name_ar: "أ" },
+      { id: "section-5b", name: "B", name_ar: "ب" },
+    ],
+  },
+  {
+    id: "grade-6",
+    name: "Grade 6",
+    name_ar: "الصف السادس",
+    sections: [{ id: "section-6a", name: "A", name_ar: "أ" }],
+  },
+];
+
 const COMPLETED_BATCH = {
   ...CREATED_BATCH,
   status: "completed",
@@ -69,8 +87,8 @@ const getMock = mock((path: string) => {
   if (path === "/api/finance/fee-structures") {
     return Promise.resolve({ data: { fee_structures: [FEE_STRUCTURE], total: 1 } });
   }
-  if (path === "/api/academics/classes") {
-    return Promise.resolve({ data: { classes: [], total: 0 } });
+  if (path === "/api/finance/class-options") {
+    return Promise.resolve({ data: { grades: GRADES } });
   }
   // The progress panel's first poll already sees the batch completed — this test covers the
   // form -> progress state transition and the terminal-state rendering, not the 3s polling
@@ -168,7 +186,11 @@ describe("InvoiceBatchPage", () => {
     // Everyone has a family, so the preflight raises no warning and the batch starts straight away.
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(postedTo("/api/finance/invoices/batches/preflight")).toEqual([
-      { target_class_ids: undefined, target_student_ids: undefined },
+      {
+        target_grade_level_ids: undefined,
+        target_section_ids: undefined,
+        target_student_ids: undefined,
+      },
     ]);
     const created = postedTo("/api/finance/invoices/batches");
     expect(created.length).toBe(1);
@@ -176,9 +198,9 @@ describe("InvoiceBatchPage", () => {
       fee_structure_erpnext_name: "FS-2026-0001",
       period_title: "Spring 2026 Term 1",
       due_date: undefined,
-      target_class_ids: undefined,
       target_student_ids: undefined,
     });
+    expect("target_class_ids" in created[0]!).toBe(false);
 
     // Terminal-state summary and per-row results.
     const totalStat = screen.getByText("Total").closest("div") as HTMLElement;
@@ -213,6 +235,66 @@ describe("InvoiceBatchPage", () => {
       period_title: "Term 2",
       target_student_ids: ["student-1", "student-2"],
     });
+  });
+
+  test("bills chosen grades and sections, from finance's own grade list", async () => {
+    preflightResult = { total_count: 3, unlinked_count: 0, unlinked_students: [] };
+    renderPage(await loadPage());
+    await fillForm();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Chosen grades or sections" }));
+    const picker = await screen.findByRole("group", { name: "Grades and sections" });
+
+    // A whole grade ticks and locks its sections; a single section of another grade adds to it.
+    fireEvent.click(await within(picker).findByRole("checkbox", { name: "All of Grade 5" }));
+    const fiveB = within(picker).getByRole("checkbox", {
+      name: "Grade 5, section B",
+    }) as HTMLInputElement;
+    expect(fiveB.checked).toBe(true);
+    expect(fiveB.disabled).toBe(true);
+    fireEvent.click(within(picker).getByRole("checkbox", { name: "Grade 6, section A" }));
+
+    // How many the choice bills, from the batch's own preview.
+    expect(await within(picker).findByText("3 students will be billed.")).toBeTruthy();
+    expect(postedTo("/api/finance/invoices/batches/preflight").at(-1)).toEqual({
+      target_grade_level_ids: ["grade-5"],
+      target_section_ids: ["section-6a"],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Start batch" }));
+
+    await screen.findByText(/Completed/);
+    expect(postedTo("/api/finance/invoices/batches")[0]).toMatchObject({
+      target_grade_level_ids: ["grade-5"],
+      target_section_ids: ["section-6a"],
+    });
+    expect("target_class_ids" in postedTo("/api/finance/invoices/batches")[0]!).toBe(false);
+    // Finance holds no academics read: the teaching-class list is never asked for.
+    const paths = (getMock.mock.calls as [string][]).map(([path]) => path);
+    expect(paths).toContain("/api/finance/class-options");
+    expect(paths).not.toContain("/api/academics/classes");
+  });
+
+  test("unticking a whole grade frees its sections to be chosen one by one", async () => {
+    renderPage(await loadPage());
+    await fillForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Chosen grades or sections" }));
+    const picker = await screen.findByRole("group", { name: "Grades and sections" });
+    const start = screen.getByRole("button", { name: "Start batch" }) as HTMLButtonElement;
+    // Nothing chosen yet: nothing to bill.
+    expect(start.disabled).toBe(true);
+
+    const whole = await within(picker).findByRole("checkbox", { name: "All of Grade 5" });
+    fireEvent.click(whole);
+    fireEvent.click(whole);
+    const fiveA = within(picker).getByRole("checkbox", {
+      name: "Grade 5, section A",
+    }) as HTMLInputElement;
+    expect(fiveA.checked).toBe(false);
+    expect(fiveA.disabled).toBe(false);
+    fireEvent.click(fiveA);
+    expect(start.disabled).toBe(false);
+    expect(await within(picker).findByText("2 students will be billed.")).toBeTruthy();
   });
 
   test("warns who has no family before starting, and starts the batch on confirm", async () => {

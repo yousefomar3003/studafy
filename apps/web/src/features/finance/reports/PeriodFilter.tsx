@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 import { ACADEMIC_YEARS_KEY, fetchAcademicYears } from "../fees/queries";
+import { useIsolate } from "../shared";
 
 import { FISCAL_YEARS_QUERY_KEY, fetchFiscalYears } from "./statements";
 
@@ -29,6 +30,7 @@ export interface PeriodFilterProps {
  */
 export function PeriodFilter({ idPrefix, value, onChange }: PeriodFilterProps) {
   const { t } = useTranslation();
+  const isolate = useIsolate();
   const fiscal = useQuery({
     queryKey: FISCAL_YEARS_QUERY_KEY,
     queryFn: fetchFiscalYears,
@@ -61,11 +63,13 @@ export function PeriodFilter({ idPrefix, value, onChange }: PeriodFilterProps) {
   const options: SelectOption<string>[] = [
     ...fiscalYears.map((year) => ({
       value: `fy:${year.name}`,
-      label: t("financeReports.statements.period.fiscalYear", { name: year.name }),
+      label: t("financeReports.statements.period.fiscalYear", { name: isolate(year.name) }),
     })),
     ...academicYears.map((year) => ({
       value: `ay:${year.id}`,
-      label: t("financeReports.statements.period.academicYear", { name: year.name || year.code }),
+      label: t("financeReports.statements.period.academicYear", {
+        name: isolate(year.name || year.code),
+      }),
     })),
     { value: "custom", label: t("financeReports.statements.period.custom") },
   ];

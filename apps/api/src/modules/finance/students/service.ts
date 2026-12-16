@@ -2,6 +2,7 @@ import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
 import { setTenantScope, withSystemTx } from "../../../db/tenant-tx";
+import { placementYearSql } from "../class-scope";
 
 import type { Database } from "../../../db/client";
 import type { TransactionSql } from "postgres";
@@ -80,15 +81,24 @@ export async function searchStudentIdentities(
 }
 
 /**
- * The students an invoice batch bills: actively `enrolled` students only — every one, those actively
- * enrolled in one of `classIds`, or exactly `studentIds`. Class membership lives in
- * `app.enrollments` (000009), not on `app.students`. Chosen students that are not enrolled here are
- * refused rather than silently dropped, so "bill these three" never quietly bills two.
+ * The students an invoice batch bills: actively `enrolled` students only — every one, those placed
+ * in one of `sectionIds` or in any section of one of `gradeLevelIds` in the school year being run
+ * (both may be given: the union is billed), those actively enrolled in one of `classIds` (an older
+ * target, kept for older clients), or exactly `studentIds`. Section placement is
+ * `app.student_sections` (000147); class membership is `app.enrollments` (000009). Chosen students
+ * that are not enrolled here, and grades or sections that are not this school's (a section must
+ * also be in the year being run), are refused rather than silently dropped, so "bill these three"
+ * never quietly bills two. A student placed in no section that year is in no grade here.
  */
 export async function resolveBillableStudentIds(
   tx: TransactionSql,
   schoolId: string,
-  target: { classIds?: string[]; studentIds?: string[] },
+  target: {
+    classIds?: string[];
+    gradeLevelIds?: string[];
+    sectionIds?: string[];
+    studentIds?: string[];
+  },
 ): Promise<string[]> {
   if (target.studentIds && target.studentIds.length > 0) {
     const requested = [...new Set(target.studentIds)];
@@ -109,6 +119,24 @@ export async function resolveBillableStudentIds(
     return requested;
   }
 
+  const gradeLevelIds = [...new Set(target.gradeLevelIds ?? [])];
+  const sectionIds = [...new Set(target.sectionIds ?? [])];
+  if (gradeLevelIds.length > 0 || sectionIds.length > 0) {
+    await assertGradesAndSectionsOfSchool(tx, schoolId, gradeLevelIds, sectionIds);
+    const rows = await tx<{ id: string }[]>`
+      SELECT DISTINCT s.id
+      FROM app.students AS s
+      JOIN app.student_sections AS ss ON ss.student_id = s.id AND ss.school_id = s.school_id
+      JOIN app.sections AS sec ON sec.id = ss.section_id AND sec.school_id = ss.school_id
+      WHERE s.school_id = ${schoolId}::uuid
+        AND s.status = 'enrolled'
+        AND ss.academic_year_id = ${placementYearSql(tx, schoolId)}
+        AND (sec.id = ANY(${sectionIds}::uuid[])
+             OR sec.grade_level_id = ANY(${gradeLevelIds}::uuid[]))
+    `;
+    return rows.map((r) => r.id);
+  }
+
   if (target.classIds && target.classIds.length > 0) {
     const rows = await tx<{ id: string }[]>`
       SELECT DISTINCT s.id
@@ -127,6 +155,45 @@ export async function resolveBillableStudentIds(
     WHERE school_id = ${schoolId}::uuid AND status = 'enrolled'
   `;
   return rows.map((r) => r.id);
+}
+
+/** Refuses grade or section ids that are not this school's, or sections outside the running year. */
+async function assertGradesAndSectionsOfSchool(
+  tx: TransactionSql,
+  schoolId: string,
+  gradeLevelIds: string[],
+  sectionIds: string[],
+): Promise<void> {
+  if (gradeLevelIds.length > 0) {
+    const rows = await tx<{ id: string }[]>`
+      SELECT id FROM app.grade_levels
+      WHERE school_id = ${schoolId}::uuid AND id = ANY(${gradeLevelIds}::uuid[])
+    `;
+    if (rows.length !== gradeLevelIds.length) {
+      const found = new Set(rows.map((r) => r.id));
+      throw new CodedHttpException(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        `Not grades of this school: ${gradeLevelIds.filter((id) => !found.has(id)).join(", ")}`,
+      );
+    }
+  }
+  if (sectionIds.length > 0) {
+    const rows = await tx<{ id: string }[]>`
+      SELECT id FROM app.sections
+      WHERE school_id = ${schoolId}::uuid
+        AND academic_year_id = ${placementYearSql(tx, schoolId)}
+        AND id = ANY(${sectionIds}::uuid[])
+    `;
+    if (rows.length !== sectionIds.length) {
+      const found = new Set(rows.map((r) => r.id));
+      throw new CodedHttpException(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        `Not sections of this school year: ${sectionIds.filter((id) => !found.has(id)).join(", ")}`,
+      );
+    }
+  }
 }
 
 export interface StudentFamily {
