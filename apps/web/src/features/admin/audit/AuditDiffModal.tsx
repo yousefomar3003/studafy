@@ -8,7 +8,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@studafy/ui";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 
@@ -17,6 +17,7 @@ import { ACTION_LABEL_KEYS } from "./schema";
 
 import type { AuditDiffRow } from "./diff";
 import type { AuditLogEntry } from "./queries";
+import type { ReactNode } from "react";
 
 /**
  * Where a changed field goes: in the main table, under a folded "Technical details" (reference
@@ -39,6 +40,21 @@ export interface AuditDiffModalProps {
   formatValue?: (key: string, value: unknown, entry: AuditLogEntry) => string;
   /** Which fields to show, fold away or drop; defaults to showing every changed field. */
   fieldKind?: (key: string, entry: AuditLogEntry) => AuditFieldKind;
+}
+
+/**
+ * A value one line at a time, each line taking its own direction: on an Arabic page "25.000 JOD",
+ * a reference number or a JSON object would otherwise be laid out right to left and read
+ * "JOD 25.000". An Arabic line (a status, a date) still reads right to left.
+ */
+function isolatedLines(text: string): ReactNode {
+  return text.split("\n").map((line, index) => (
+    // Lines never move, so their position is a stable key.
+    <Fragment key={index}>
+      {index > 0 ? "\n" : null}
+      <bdi>{line}</bdi>
+    </Fragment>
+  ));
 }
 
 /**
@@ -96,7 +112,7 @@ export function AuditDiffModal({
                 className="audit-explorer__diff-value"
                 data-status={row.status === "added" ? "empty" : row.status}
               >
-                {value(row.key, row.before)}
+                {isolatedLines(value(row.key, row.before))}
               </pre>
             </TableCell>
             <TableCell>
@@ -104,7 +120,7 @@ export function AuditDiffModal({
                 className="audit-explorer__diff-value"
                 data-status={row.status === "removed" ? "empty" : row.status}
               >
-                {value(row.key, row.after)}
+                {isolatedLines(value(row.key, row.after))}
               </pre>
             </TableCell>
           </TableRow>
