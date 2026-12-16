@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Card, DataGrid, useToast } from "@studafy/ui";
+import { Card, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
@@ -9,7 +9,7 @@ import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
-import { FinancePageHeader, useMoney } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import { childPositionLabel, GuardianContact, moneyText } from "./family-format";
 import { ManageHouseholdPanel } from "./ManageHouseholdPanel";
@@ -141,7 +141,7 @@ export default function FamilyDetailPage() {
         primaryAction={
           canManage && owes
             ? {
-                label: t("finance.families.detail.recordPayment"),
+                label: t("finance.actions.recordPayment"),
                 to: `/portal/finance/families/${family.id}/payments/new`,
               }
             : undefined
@@ -337,7 +337,7 @@ function ChildSection({
           </div>
         </Card.Header>
         <Card.Body>
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.families.detail.invoicesCaption", { name: child.name })}
             columns={invoiceColumns}
             rows={section?.invoices ?? []}
@@ -346,7 +346,7 @@ function ChildSection({
             loading={loading}
             empty={t("finance.families.detail.noInvoices")}
           />
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.families.detail.paymentsCaption", { name: child.name })}
             columns={paymentColumns}
             rows={section?.payments ?? []}
@@ -401,7 +401,7 @@ function CommunicationsTable({ rows }: { rows: FinanceCommunication[] }) {
     },
   ];
   return (
-    <DataGrid
+    <FinanceDataGrid
       caption={t("finance.families.messages.caption")}
       columns={columns}
       rows={rows}

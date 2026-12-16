@@ -1,12 +1,12 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Checkbox, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { FinancePager, FinanceToolbar } from "../shared";
+import { FinanceDataGrid, FinancePager, FinanceToolbar } from "../shared";
 
 import { FamiliesAreaTabs } from "./FamiliesAreaTabs";
 import { FamiliesExcelButton } from "./FamiliesExcelButton";
@@ -218,7 +218,7 @@ export default function FamiliesListPage() {
         </FinanceToolbar>
       </form>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.families.list.caption")}
         columns={columns}
         rows={items}

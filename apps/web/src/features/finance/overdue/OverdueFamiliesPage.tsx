@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -10,7 +10,7 @@ import { collectOffsetPages, excelRows, majorAmount } from "../export/excel";
 import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { MoneyLines } from "../families/family-format";
 import { useSendReminder } from "../families/queries";
-import { ExportExcelButton, FinancePager, FinanceToolbar } from "../shared";
+import { ExportExcelButton, FinanceDataGrid, FinancePager, FinanceToolbar } from "../shared";
 
 import {
   fetchOverdueFamiliesPage,
@@ -435,7 +435,7 @@ export default function OverdueFamiliesPage() {
         </FinanceToolbar>
       </form>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.overdue.caption")}
         columns={columns}
         rows={items}

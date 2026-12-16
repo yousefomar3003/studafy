@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, DateFilterInput, Select, useCursorPagination } from "@studafy/ui";
+import { Button, DateFilterInput, Select, useCursorPagination } from "@studafy/ui";
 import { useCallback, useMemo, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
@@ -9,7 +9,7 @@ import { AuditDiffModal } from "../../admin/audit/AuditDiffModal";
 import { fetchAuditLogPage } from "../../admin/audit/queries";
 import { AuditExportStatusCard, useAuditExport } from "../../admin/audit/useAuditExport";
 import { helpPath } from "../../help/content";
-import { FinancePageHeader, FinanceToolbar } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, FinanceToolbar } from "../shared";
 
 import {
   describeFinanceActivity,
@@ -198,7 +198,7 @@ export default function FinanceActivityPage() {
 
       <AuditExportStatusCard job={auditExport.job} />
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.activity.caption")}
         hideCaption
         columns={columns}

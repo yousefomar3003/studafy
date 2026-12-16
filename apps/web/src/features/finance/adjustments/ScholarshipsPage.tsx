@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -8,7 +8,13 @@ import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { useSearchParamFlag } from "../../../lib/use-search-param-flag";
 import { helpPath } from "../../help/content";
-import { FinancePageHeader, FinancePager, FinanceToolbar, useMoney } from "../shared";
+import {
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import { AwardScholarshipModal } from "./AwardScholarshipModal";
 import { DecideAwardModal } from "./DecideAwardModal";
@@ -321,7 +327,7 @@ export default function ScholarshipsPage() {
           }}
         />
       </FinanceToolbar>
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeReports.adjustments.scholarships.awardsCaption")}
         columns={awardColumns}
         rows={awardItems}
@@ -342,7 +348,7 @@ export default function ScholarshipsPage() {
       />
 
       <h2>{t("financeReports.adjustments.scholarships.catalogHeading")}</h2>
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeReports.adjustments.scholarships.catalogCaption")}
         columns={scholarshipColumns}
         rows={scholarships.data ?? []}

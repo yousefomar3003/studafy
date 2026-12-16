@@ -1,8 +1,8 @@
-import { DataGrid } from "@studafy/ui";
 import { Link } from "react-router-dom";
 
 import { useLocale, useTranslation } from "../../../lib/i18n";
 import { reportSummaryCards } from "../queries";
+import { FinanceDataGrid } from "../shared";
 
 import { reportDisplayColumns } from "./erp-report";
 
@@ -112,7 +112,7 @@ export function ReportTable({
         </dl>
       ) : null}
 
-      <DataGrid
+      <FinanceDataGrid
         caption={caption}
         columns={gridColumns}
         rows={rows}

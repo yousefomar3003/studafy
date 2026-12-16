@@ -3,12 +3,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
 import { AuthProvider, createSessionStore } from "../../../lib/auth";
 
 import type { SessionTokens } from "../../../lib/auth";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 const AR_AGING_REPORT = {
   report_name: "Accounts Receivable Summary",
@@ -82,7 +82,11 @@ function fakeJwt(payload: unknown): string {
 /** `ORG_ADMIN` holds both `report:viewFinancial` (the route gate) and `report:export` (what
  * `ExportPanel` itself checks before rendering its download controls) — same role
  * `RefundsListPage.test.tsx` renders as for the same reason. */
-async function renderPage(Page: ComponentType, path = "/portal/finance/reports") {
+async function renderPage(
+  Page: ComponentType,
+  path = "/portal/finance/reports",
+  { entries = [path], extra = null }: { entries?: string[]; extra?: ReactNode } = {},
+) {
   const store = createSessionStore({
     refreshClient: {
       refresh: async (): Promise<SessionTokens> => ({
@@ -100,8 +104,9 @@ async function renderPage(Page: ComponentType, path = "/portal/finance/reports")
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
             <Page />
+            {extra}
           </MemoryRouter>
         </ToastProvider>
       </QueryClientProvider>
@@ -186,4 +191,55 @@ describe("ReportsCenterPage", () => {
     await renderPage(await loadPage(), "/portal/finance/reports?tab=nope");
     expect(screen.getByRole("tab", { name: "Aging" }).getAttribute("aria-selected")).toBe("true");
   });
+
+  test("opening another report while on the page (from search) switches the tab", async () => {
+    await renderPage(await loadPage(), "/portal/finance/reports?tab=ar_aging", {
+      extra: <Navigator />,
+    });
+    expect(screen.getByRole("tab", { name: "Aging" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Go to carry over" }));
+
+    expect(
+      screen.getByRole("tab", { name: "Year-end carry-over" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByRole("tab", { name: "Aging" }).getAttribute("aria-selected")).toBe("false");
+  });
+
+  test("clicking a tab puts it in the address without adding a Back step per tab", async () => {
+    await renderPage(await loadPage(), "/portal/finance/reports", {
+      entries: ["/portal/finance", "/portal/finance/reports"],
+      extra: <Navigator />,
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Family statement" }));
+    expect(screen.getByTestId("location").textContent).toBe(
+      "/portal/finance/reports?tab=family_statement",
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Collections by method" }));
+    expect(screen.getByTestId("location").textContent).toBe(
+      "/portal/finance/reports?tab=collections_by_method",
+    );
+
+    // One Back leaves the reports page: the tab clicks replaced the entry.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByTestId("location").textContent).toBe("/portal/finance");
+  });
 });
+
+/** Stands in for the search bar and the browser: navigates while the page stays mounted. */
+function Navigator() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (
+    <>
+      <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+      <button type="button" onClick={() => navigate("/portal/finance/reports?tab=carry_over")}>
+        Go to carry over
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+    </>
+  );
+}

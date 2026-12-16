@@ -205,6 +205,20 @@ describe("FinanceActivityPage", () => {
     ).toBeTruthy();
   });
 
+  test("in Arabic an amount keeps its order: 125.000 JOD, never JOD 125.000", async () => {
+    localeStore.setLocale("ar");
+    await act(() => i18next.changeLanguage("ar"));
+    items = [entry({})];
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "عرض التغييرات" }));
+    const dialog = await screen.findByRole("dialog");
+    // Isolated twice over: the amount left to right inside its line, the line in its own <bdi>.
+    const amount = within(dialog).getByText("\u2066125.000 JOD\u2069");
+    expect(amount.tagName).toBe("BDI");
+  });
+
   test("a change made only of references says so", async () => {
     items = [
       entry({

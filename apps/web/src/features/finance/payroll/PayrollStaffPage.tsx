@@ -72,16 +72,8 @@ export default function PayrollStaffPage() {
       ) : null}
 
       {!adding && profiles.isSuccess && profiles.data.length === 0 && !includeInactive ? (
-        <NextStep
-          title={t("payroll.staff.emptyTitle")}
-          action={
-            settings.data
-              ? { label: t("payroll.staff.add"), onClick: () => setAdding(true) }
-              : undefined
-          }
-        >
-          {t("payroll.staff.emptyBody")}
-        </NextStep>
+        // The header's "Add a staff member" is the step; the page has one main button.
+        <NextStep title={t("payroll.staff.emptyTitle")}>{t("payroll.staff.emptyBody")}</NextStep>
       ) : null}
 
       <div>

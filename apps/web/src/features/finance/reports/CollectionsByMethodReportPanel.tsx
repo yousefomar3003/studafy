@@ -1,4 +1,4 @@
-import { Button, Card, DataGrid, Radio, RadioGroup } from "@studafy/ui";
+import { Button, Card, Radio, RadioGroup } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -7,7 +7,7 @@ import { buildCsv, downloadCsv } from "../../../lib/csv";
 import { useTranslation } from "../../../lib/i18n";
 import { majorAmount } from "../export/excel";
 import { PAYMENT_MODE_LABEL_KEYS } from "../labels";
-import { ExportExcelButton, useMoney } from "../shared";
+import { ExportExcelButton, FinanceDataGrid, useMoney } from "../shared";
 
 import type { components } from "@studafy/api-client";
 import type { DataGridColumn } from "@studafy/ui";
@@ -238,7 +238,7 @@ export default function CollectionsByMethodReportPanel() {
                 label={t("financeReports.reports.collectionsByMethod.viewByCashier")}
               />
             </RadioGroup>
-            <DataGrid
+            <FinanceDataGrid
               caption={
                 view === "day"
                   ? t("financeReports.reports.collectionsByMethod.caption")

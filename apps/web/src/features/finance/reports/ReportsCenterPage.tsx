@@ -45,15 +45,26 @@ export const REPORT_TABS = [
  * interrupts another tab's in-flight export (see `ExportPanel`'s own doc comment on what "long-running
  * reports don't block UI" means in practice here).
  *
- * `?tab=<value>` opens one tab directly (the finance home's charts link to the report behind them);
- * an unknown value falls back to the aging tab.
+ * `?tab=<value>` is the selected tab (the finance home's charts and the search bar link to the report
+ * behind them), kept in step both ways; a missing or unknown value shows the aging tab.
  */
 export default function ReportsCenterPage() {
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get("tab");
-  const initialTab =
+  const tab =
     requested && (REPORT_TABS as readonly string[]).includes(requested) ? requested : "ar_aging";
+  // The URL is the selected tab: opening another report from search while already here switches
+  // the tab, and a click replaces ?tab= rather than adding a history entry per tab.
+  const selectTab = (next: string) =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        params.set("tab", next);
+        return params;
+      },
+      { replace: true },
+    );
   return (
     <>
       <FinancePageHeader
@@ -62,7 +73,7 @@ export default function ReportsCenterPage() {
         description={t("financeReports.reports.center.description")}
       />
 
-      <Tabs defaultValue={initialTab}>
+      <Tabs value={tab} defaultValue="ar_aging" onChange={selectTab}>
         <Tabs.List>
           <Tabs.Tab value="ar_aging">{t("financeReports.reports.center.tabs.arAging")}</Tabs.Tab>
           <Tabs.Tab value="collections_vs_due">

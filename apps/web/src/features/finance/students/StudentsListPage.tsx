@@ -1,4 +1,4 @@
-import { DataGrid, Input, Select } from "@studafy/ui";
+import { Input, Select } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,7 +9,13 @@ import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { GuardianContact } from "../families/family-format";
 import { FinancialHoldTag } from "../financial-hold/FinancialHoldBadge";
 import { useStudentHolds } from "../financial-hold/queries";
-import { ExportExcelButton, FinancePager, FinanceToolbar, useMoney } from "../shared";
+import {
+  ExportExcelButton,
+  FinanceDataGrid,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import {
   fetchAllStudentAccounts,
@@ -322,7 +328,7 @@ export default function StudentsListPage() {
         </p>
       ) : null}
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.studentsList.caption")}
         columns={columns}
         rows={items}

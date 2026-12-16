@@ -1,5 +1,7 @@
 import { formatDate, formatNumber } from "../../../lib/i18n";
-import { formatMinor } from "../reports/statements";
+import { feeStructureStatusLabel } from "../fees/labels";
+import { invoiceStatusLabel } from "../invoices/labels";
+import { formatMinorMoney } from "../shared/money";
 
 import { fieldLabel } from "./events";
 
@@ -191,7 +193,7 @@ export interface ActivityValueContext {
 
 /**
  * Builds `formatValue` for the finance activity log's "What changed": amounts stored in minor units
- * as money in their currency ("25.000 JOD"), dates and times in the reader's language, yes/no for
+ * as money in their currency ("25.000 JOD", isolated left to right in Arabic), dates and times in the reader's language, yes/no for
  * flags, statuses and methods in the words the finance screens already use, "—" for nothing.
  * Lists print one item per line; objects inside them print as "Field: value".
  */
@@ -204,7 +206,19 @@ export function createActivityValueFormatter({ t, locale, schoolCurrency }: Acti
       schoolCurrency && schoolCurrency.code === code
         ? schoolCurrency.minor_unit
         : minorUnitOf(code);
-    return `${formatMinor(minor, unit, locale)} ${code}`;
+    return formatMinorMoney(minor, unit, code, locale);
+  }
+
+  /** An accounting status in the words the record's own page uses: an invoice is "Issued", a fee
+   * structure "Published", anything else the shared document words ("Submitted"). */
+  function accountingStatusLabel(table: string, value: string): string | null {
+    const own =
+      table === "invoice_cache"
+        ? invoiceStatusLabel(value, t)
+        : table === "fee_structure_cache"
+          ? feeStructureStatusLabel(value, t)
+          : value;
+    return own === value ? null : own;
   }
 
   function enumLabel(key: string, value: string, table: string): string | null {
@@ -260,7 +274,8 @@ export function createActivityValueFormatter({ t, locale, schoolCurrency }: Acti
         const at = new Date(value);
         if (!Number.isNaN(at.getTime())) return formatDate(at, locale, TIME_FORMAT);
       }
-      return enumLabel(key, value, table) ?? value;
+      const accounting = key === "erpnext_status" ? accountingStatusLabel(table, value) : null;
+      return accounting ?? enumLabel(key, value, table) ?? value;
     }
     return JSON.stringify(value);
   }

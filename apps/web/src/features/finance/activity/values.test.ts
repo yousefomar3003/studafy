@@ -107,6 +107,11 @@ describe("createActivityValueFormatter", () => {
     expect(format("amount_minor", 25000, jod)).toBe("25.000 JOD");
   });
 
+  test("in Arabic an amount is isolated left to right, so it never reads JOD 25.000", () => {
+    const jod = entry("payment_cache", { amount_minor: 25000, currency: "JOD" });
+    expect(formatter(JOD, "ar")("amount_minor", 25000, jod)).toBe("\u206625.000 JOD\u2069");
+  });
+
   test("amounts stored as text read as money too", () => {
     const hold = entry("financial_hold_settings", { min_outstanding_minor: "150000" });
     expect(formatter()("min_outstanding_minor", "150000", hold)).toBe("150.000 JOD");
@@ -164,6 +169,21 @@ describe("createActivityValueFormatter", () => {
 
     await i18next.changeLanguage("ar");
     expect(format("status", "withdrawn", quote)).toBe("مسحوب");
+  });
+
+  test("an accounting status reads as the record's own page says it", async () => {
+    const format = formatter();
+    const invoice = entry("invoice_cache", { erpnext_status: "submitted" });
+    expect(format("erpnext_status", "submitted", invoice)).toBe("Issued");
+    expect(format("erpnext_status", "Partly Paid", invoice)).toBe("Partly Paid");
+    const structure = entry("fee_structure_cache", { erpnext_status: "submitted" });
+    expect(format("erpnext_status", "submitted", structure)).toBe("Published");
+    const expense = entry("expense_cache", { erpnext_status: "submitted" });
+    expect(format("erpnext_status", "submitted", expense)).toBe("Submitted");
+    expect(format("erpnext_status", "draft", invoice)).toBe("Draft");
+
+    await i18next.changeLanguage("ar");
+    expect(format("erpnext_status", "submitted", invoice)).toBe("صادرة");
   });
 
   test("lists print one item per line, objects as labelled lines", () => {
