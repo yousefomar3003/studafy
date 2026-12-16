@@ -4,7 +4,11 @@ import { cx } from "../../internal/cx";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "tertiary";
+/**
+ * `danger` is for an action that cancels, deletes, reverses or waives something: red text and
+ * border at rest, filled red on hover, so it never reads as the page's main action.
+ */
+export type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger";
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
   variant?: ButtonVariant;
