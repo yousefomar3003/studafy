@@ -22,6 +22,8 @@ export type RuleAppliesTo = "all" | "nationals" | "non_nationals";
 export interface StatutoryRuleView {
   id: string | null;
   name: string;
+  /** The Arabic name printed on Arabic and bilingual payslips (000302); null when not given. */
+  name_ar: string | null;
   employee_rate: string;
   employer_rate: string;
   base_includes_housing: boolean;
@@ -53,13 +55,14 @@ export interface SaveSettingsBody {
   currency: string;
   statutory_preset: StatutoryPreset;
   default_payment_account?: string | null;
-  rules: Omit<StatutoryRuleView, "id">[];
+  rules: (Omit<StatutoryRuleView, "id" | "name_ar"> & { name_ar?: string | null })[];
 }
 
 /** Rates and ceilings as published when this was written; the help text tells the school to check. */
 export function statutoryPresets(minorUnit: number): PresetView[] {
   const rule = (fields: Partial<StatutoryRuleView> & { name: string }): StatutoryRuleView => ({
     id: null,
+    name_ar: null,
     employee_rate: "0",
     employer_rate: "0",
     base_includes_housing: false,
@@ -80,6 +83,7 @@ export function statutoryPresets(minorUnit: number): PresetView[] {
       rules: [
         rule({
           name: "Social Security",
+          name_ar: "الضمان الاجتماعي",
           employee_rate: "7.5",
           employer_rate: "14.25",
           base_includes_housing: true,
@@ -94,6 +98,7 @@ export function statutoryPresets(minorUnit: number): PresetView[] {
       rules: [
         rule({
           name: "GOSI (Saudi nationals)",
+          name_ar: "التأمينات الاجتماعية للسعوديين",
           employee_rate: "9.75",
           employer_rate: "11.75",
           base_includes_housing: true,
@@ -103,6 +108,7 @@ export function statutoryPresets(minorUnit: number): PresetView[] {
         }),
         rule({
           name: "GOSI (non-Saudi)",
+          name_ar: "التأمينات الاجتماعية لغير السعوديين",
           employee_rate: "0",
           employer_rate: "2",
           base_includes_housing: true,
@@ -113,6 +119,19 @@ export function statutoryPresets(minorUnit: number): PresetView[] {
       ],
     },
   ];
+}
+
+/**
+ * A preset contribution's Arabic name by its English one ("Social Security" -> "الضمان الاجتماعي"),
+ * for rules saved, and payslips computed, before rules had an Arabic name (000302). Null for a name
+ * the school wrote itself.
+ */
+export function presetArabicName(name: string): string | null {
+  for (const preset of statutoryPresets(0)) {
+    const rule = preset.rules.find((candidate) => candidate.name === name);
+    if (rule) return rule.name_ar;
+  }
+  return null;
 }
 
 /** The payroll currency: the settings' own, else the school's default currency. */
@@ -137,6 +156,7 @@ export async function payrollCurrency(tx: TransactionSql, schoolId: string): Pro
 interface RuleRow {
   id: string;
   name: string;
+  name_ar: string | null;
   employee_rate: string;
   employer_rate: string;
   base_includes_housing: boolean;
@@ -154,7 +174,7 @@ function rateText(value: string): string {
 
 async function loadRuleRows(tx: TransactionSql, schoolId: string): Promise<RuleRow[]> {
   return tx<RuleRow[]>`
-    SELECT id, name, employee_rate::text AS employee_rate, employer_rate::text AS employer_rate,
+    SELECT id, name, name_ar, employee_rate::text AS employee_rate, employer_rate::text AS employer_rate,
            base_includes_housing, base_includes_transport, base_includes_other,
            cap_minor::text AS cap_minor, applies_to, country_code
     FROM app.payroll_statutory_rules
@@ -171,6 +191,7 @@ export async function loadStatutoryRules(
   return (await loadRuleRows(tx, schoolId)).map((row) => ({
     id: row.id,
     name: row.name,
+    nameAr: row.name_ar,
     employeeRate: rateText(row.employee_rate),
     employerRate: rateText(row.employer_rate),
     baseIncludes: {
@@ -202,6 +223,7 @@ export async function getPayrollSettings(
   const rules = (await loadRuleRows(tx, schoolId)).map((row): StatutoryRuleView => ({
     id: row.id,
     name: row.name,
+    name_ar: row.name_ar,
     employee_rate: rateText(row.employee_rate),
     employer_rate: rateText(row.employer_rate),
     base_includes_housing: row.base_includes_housing,
@@ -223,7 +245,7 @@ export async function getPayrollSettings(
   };
 }
 
-function validateRule(rule: Omit<StatutoryRuleView, "id">): void {
+function validateRule(rule: SaveSettingsBody["rules"][number]): void {
   if (rule.applies_to !== "all" && !rule.country_code) {
     throw new CodedHttpException(
       400,
@@ -269,10 +291,11 @@ export async function savePayrollSettings(
   for (const [index, rule] of body.rules.entries()) {
     await tx`
       INSERT INTO app.payroll_statutory_rules (
-        school_id, name, employee_rate, employer_rate, base_includes_housing,
+        school_id, name, name_ar, employee_rate, employer_rate, base_includes_housing,
         base_includes_transport, base_includes_other, cap_minor, applies_to, country_code, sort_order
       ) VALUES (
-        ${schoolId}::uuid, ${rule.name}, ${rule.employee_rate}::numeric, ${rule.employer_rate}::numeric,
+        ${schoolId}::uuid, ${rule.name}, ${rule.name_ar?.trim() ? rule.name_ar.trim() : null},
+        ${rule.employee_rate}::numeric, ${rule.employer_rate}::numeric,
         ${rule.base_includes_housing}, ${rule.base_includes_transport}, ${rule.base_includes_other},
         ${rule.cap_minor === null ? null : String(rule.cap_minor)}::bigint, ${rule.applies_to},
         ${rule.applies_to === "all" ? null : rule.country_code}, ${index}
@@ -287,7 +310,7 @@ export async function savePayrollSettings(
     default_payment_account: view.default_payment_account,
     rules: view.rules.map(
       (rule) =>
-        `${rule.name}: ${rule.employee_rate}% / ${rule.employer_rate}% (${rule.applies_to})`,
+        `${rule.name}${rule.name_ar ? ` / ${rule.name_ar}` : ""}: ${rule.employee_rate}% / ${rule.employer_rate}% (${rule.applies_to})`,
     ),
   });
   await emitAuditLog(tx, {

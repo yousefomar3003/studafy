@@ -13,6 +13,8 @@ import type {
   PayrollSettingsBody,
   PayrollStaffProfileDetail,
   PayrollUpdateProfileBody,
+  PayslipSettings,
+  PayslipSettingsBody,
 } from "./queries";
 
 /** Every payroll query refreshes after a write: totals, runs and profiles feed one another. */
@@ -28,6 +30,18 @@ export function useSavePayrollSettings() {
       const { data } = await api.PUT("/api/finance/payroll/settings", { body });
       if (!data) throw new Error("Saving payroll settings returned no data.");
       return data as PayrollSettings;
+    },
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useSavePayslipSettings() {
+  const invalidate = useInvalidatePayroll();
+  return useMutation({
+    mutationFn: async (body: PayslipSettingsBody) => {
+      const { data } = await api.PUT("/api/finance/payroll/payslip-settings", { body });
+      if (!data) throw new Error("Saving payslip settings returned no data.");
+      return data as PayslipSettings;
     },
     onSuccess: () => void invalidate(),
   });

@@ -309,6 +309,7 @@ const EXPECTED_PATHS = [
   "/api/finance/payroll/runs/{runId}/payslips",
   "/api/finance/payroll/runs/{runId}/recalculate",
   "/api/finance/payroll/runs/{runId}/unapprove",
+  "/api/finance/payroll/payslip-settings",
   "/api/finance/payroll/settings",
   "/api/finance/payroll/staff",
   "/api/finance/payroll/staff/candidates",

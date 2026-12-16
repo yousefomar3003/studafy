@@ -12,6 +12,10 @@ import { ROLES } from "@studafy/constants";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { withTenantTx } from "../../src/db/tenant-tx";
+import {
+  loadOwnPayslipDocument,
+  loadRunPayslips,
+} from "../../src/modules/finance/payroll/payslips";
 import { approveRun, markRunPaid, unapproveRun } from "../../src/modules/finance/payroll/runs";
 import {
   appDatabaseFor,
@@ -139,6 +143,56 @@ async function payrollSchool() {
     officer,
     teacherProfile: (await teacherProfile.json()) as { id: string; iban: string },
   };
+}
+
+interface PayslipSettingsBody {
+  staff_visibility: "paid" | "approved" | "hidden";
+  show_employer_contributions: boolean;
+  show_bank_details: boolean;
+  show_year_to_date: boolean;
+  language: "reader" | "en" | "ar" | "bilingual";
+  footer_note: string | null;
+}
+
+const DEFAULT_PAYSLIP_SETTINGS: PayslipSettingsBody = {
+  staff_visibility: "paid",
+  show_employer_contributions: true,
+  show_bank_details: true,
+  show_year_to_date: false,
+  language: "reader",
+  footer_note: null,
+};
+
+async function savePayslipSettings(actor: Actor, patch: Partial<PayslipSettingsBody>) {
+  const response = await send(actor, "PUT", "/api/finance/payroll/payslip-settings", {
+    ...DEFAULT_PAYSLIP_SETTINGS,
+    ...patch,
+  });
+  expect(response.status).toBe(200);
+  return (await response.json()) as PayslipSettingsBody & { configured: boolean };
+}
+
+/** Moves a run straight to approved or paid: the ERPNext side is covered with a fake below. */
+async function setRunStatus(
+  schoolId: string,
+  runId: string,
+  userId: string,
+  status: "approved" | "paid",
+) {
+  await database!.sql.begin(async (tx) => {
+    await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+    await tx`
+      UPDATE app.payroll_runs
+      SET status = ${status}, erpnext_accrual_entry = 'ACC-JV-TEST', approved_by = ${userId}::uuid,
+          approved_at = CURRENT_TIMESTAMP,
+          erpnext_payment_entry = CASE WHEN ${status} = 'paid' THEN 'ACC-JV-PAY' END,
+          paid_by = CASE WHEN ${status} = 'paid' THEN ${userId}::uuid END,
+          paid_at = CASE WHEN ${status} = 'paid' THEN CURRENT_TIMESTAMP END,
+          paid_on = CASE WHEN ${status} = 'paid' THEN DATE '2026-11-30' END,
+          payment_account = CASE WHEN ${status} = 'paid' THEN 'Bank - TC' END
+      WHERE id = ${runId}::uuid
+    `;
+  });
 }
 
 describeDb("payroll permissions", () => {
@@ -322,32 +376,36 @@ describeDb("a month's run and staff self-service", () => {
     ).toBe(409);
   });
 
-  test("staff see only their own payslips, and only once the run is approved", async () => {
+  test("staff see only their own payslips, and only when the payslip settings allow", async () => {
     const { fixture, finance, teacher, officer } = await payrollSchool();
     const run = (await (
       await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-11" })
     ).json()) as RunBody;
-
-    const draftList = await send(teacher, "GET", "/api/me/payslips");
-    expect(draftList.status).toBe(200);
-    expect(((await draftList.json()) as { payslips: unknown[] }).payslips).toEqual([]);
-
-    // Approval is ERPNext's to confirm (covered below with a fake); mark it here directly.
-    await database!.sql.begin(async (tx) => {
-      await tx`SELECT set_config('app.school_id', ${fixture.schoolId}, true)`;
-      await tx`
-        UPDATE app.payroll_runs
-        SET status = 'approved', erpnext_accrual_entry = 'ACC-JV-TEST', approved_by = ${finance.userId}::uuid,
-            approved_at = CURRENT_TIMESTAMP
-        WHERE id = ${run.id}::uuid
-      `;
-    });
-
-    const list = (await (await send(teacher, "GET", "/api/me/payslips")).json()) as {
-      payslips: { id: string; period: string; status: string }[];
-    };
     const own = run.lines.find((line) => line.user_id === teacher.userId)!;
     const other = run.lines.find((line) => line.user_id === officer.userId)!;
+    const listed = async () =>
+      (await (await send(teacher, "GET", "/api/me/payslips")).json()) as {
+        payslips: { id: string; period: string; status: string }[];
+        visibility: string;
+      };
+
+    // A draft is never shown.
+    const draftList = await send(teacher, "GET", "/api/me/payslips");
+    expect(draftList.status).toBe(200);
+    expect((await draftList.json()) as unknown).toEqual({ payslips: [], visibility: "paid" });
+
+    // Approval is ERPNext's to confirm (covered below with a fake); mark it here directly.
+    await setRunStatus(fixture.schoolId, run.id, finance.userId, "approved");
+
+    // By default staff wait for the month to be paid: the server refuses the line too.
+    expect(await listed()).toEqual({ payslips: [], visibility: "paid" });
+    expect((await send(teacher, "GET", `/api/me/payslips/${own.id}`)).status).toBe(404);
+    expect((await send(teacher, "GET", `/api/me/payslips/${own.id}/pdf`)).status).toBe(404);
+
+    // The school chooses to show payslips once approved.
+    await savePayslipSettings(finance, { staff_visibility: "approved" });
+    const list = await listed();
+    expect(list.visibility).toBe("approved");
     expect(list.payslips.map((slip) => [slip.id, slip.period, slip.status])).toEqual([
       [own.id, "2026-11", "approved"],
     ]);
@@ -357,6 +415,16 @@ describeDb("a month's run and staff self-service", () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get("Content-Type")).toBe("application/pdf");
     expect((await pdf.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+
+    // Back to the default: paid months show; then a school that never shows them in Studafy.
+    await savePayslipSettings(finance, { staff_visibility: "paid" });
+    await setRunStatus(fixture.schoolId, run.id, finance.userId, "paid");
+    expect((await listed()).payslips.map((slip) => slip.status)).toEqual(["paid"]);
+    await savePayslipSettings(finance, { staff_visibility: "hidden" });
+    expect(await listed()).toEqual({ payslips: [], visibility: "hidden" });
+    expect((await send(teacher, "GET", `/api/me/payslips/${own.id}`)).status).toBe(404);
+    expect((await send(teacher, "GET", `/api/me/payslips/${own.id}/pdf`)).status).toBe(404);
+
     // Not on staff: no payslips at all.
     expect(
       (await send(fixtureActor(fixture, ROLES.PARENT), "GET", "/api/me/payslips")).status,
@@ -397,6 +465,215 @@ describeDb("a month's run and staff self-service", () => {
     const text = JSON.stringify(rows);
     expect(text).not.toContain("800000");
     expect(text).not.toContain("ARAB1200");
+  });
+});
+
+describeDb("payslip settings", () => {
+  test("defaults until saved; only finance and the school admin read or change them", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const finance = await actorWith(fixture, ROLES.FINANCE);
+    const admin = fixtureActor(fixture, ROLES.ORG_ADMIN);
+    const path = "/api/finance/payroll/payslip-settings";
+
+    const initial = await send(admin, "GET", path);
+    expect(initial.status).toBe(200);
+    expect((await initial.json()) as unknown).toEqual({
+      configured: false,
+      ...DEFAULT_PAYSLIP_SETTINGS,
+      updated_at: null,
+    });
+
+    for (const actor of [
+      await actorWith(fixture, ROLES.PRINCIPAL),
+      fixtureActor(fixture, ROLES.INSTRUCTOR),
+      fixtureActor(fixture, ROLES.PARENT),
+    ]) {
+      expect((await send(actor, "GET", path)).status).toBe(403);
+      expect((await send(actor, "PUT", path, DEFAULT_PAYSLIP_SETTINGS)).status).toBe(403);
+    }
+
+    const saved = await savePayslipSettings(finance, {
+      staff_visibility: "approved",
+      show_year_to_date: true,
+      language: "bilingual",
+      footer_note: "  Questions? Contact HR.  ",
+    });
+    expect(saved).toMatchObject({
+      configured: true,
+      staff_visibility: "approved",
+      show_year_to_date: true,
+      language: "bilingual",
+      footer_note: "Questions? Contact HR.",
+    });
+    // The school admin changes them too; an empty note is no note.
+    expect((await savePayslipSettings(admin, { footer_note: "" })).footer_note).toBeNull();
+
+    // Refused: an unknown rule, a note too long for the foot of a page.
+    for (const body of [
+      { ...DEFAULT_PAYSLIP_SETTINGS, staff_visibility: "always" },
+      { ...DEFAULT_PAYSLIP_SETTINGS, footer_note: "x".repeat(301) },
+      { ...DEFAULT_PAYSLIP_SETTINGS, language: "fr" },
+    ]) {
+      expect((await send(finance, "PUT", path, body)).status).toBe(400);
+    }
+
+    // Audited like the payroll settings: what changed, from and to.
+    const rows = await database!.sql.begin(async (tx) => {
+      await tx`SELECT set_config('app.school_id', ${fixture.schoolId}, true)`;
+      return tx<{ action: string; old_values: unknown; new_values: unknown }[]>`
+        SELECT action, old_values, new_values FROM app.audit_logs
+        WHERE school_id = ${fixture.schoolId}::uuid
+          AND target_table = 'payroll_payslip_settings'
+        ORDER BY created_at
+      `;
+    });
+    expect(rows.map((row) => row.action)).toEqual(["insert", "update"]);
+    expect(rows[1]!.old_values).toMatchObject({ language: "bilingual" });
+    expect(rows[1]!.new_values).toMatchObject({ footer_note: null });
+  });
+
+  test("social security has an Arabic name: offered by the presets, saved, and on each payslip", async () => {
+    const { finance } = await payrollSchool();
+    const settings = (await (
+      await send(finance, "GET", "/api/finance/payroll/settings")
+    ).json()) as {
+      rules: { name: string; name_ar: string | null }[];
+      presets: { key: string; rules: { name_ar: string | null }[] }[];
+    };
+    // Saved before the Arabic name existed (payrollSchool sends none): kept, with none.
+    expect(settings.rules.map((rule) => [rule.name, rule.name_ar])).toEqual([
+      ["Social Security", null],
+    ]);
+    expect(settings.presets.map((preset) => preset.rules.map((rule) => rule.name_ar))).toEqual([
+      [],
+      ["الضمان الاجتماعي"],
+      ["التأمينات الاجتماعية للسعوديين", "التأمينات الاجتماعية لغير السعوديين"],
+    ]);
+
+    const saved = await send(finance, "PUT", "/api/finance/payroll/settings", {
+      currency: "JOD",
+      statutory_preset: "jo_ssc",
+      rules: [{ ...JO_SSC, name_ar: " الضمان الاجتماعي " }],
+    });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as typeof settings).rules[0]!.name_ar).toBe("الضمان الاجتماعي");
+
+    const run = (await (
+      await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-11" })
+    ).json()) as {
+      lines: {
+        deductions: { code: string; label: string | null; label_ar?: string | null }[];
+        employer_contributions: { label: string | null; label_ar?: string | null }[];
+      }[];
+    };
+    const line = run.lines.find((entry) => entry.employer_contributions.length > 0)!;
+    expect(line.employer_contributions[0]).toMatchObject({
+      label: "Social Security",
+      label_ar: "الضمان الاجتماعي",
+    });
+    expect(line.deductions.find((item) => item.code === "statutory")).toMatchObject({
+      label_ar: "الضمان الاجتماعي",
+    });
+  });
+
+  test("staff read the rule through row security, but only payroll managers write it", async () => {
+    const { fixture, finance, teacher } = await payrollSchool();
+    await savePayslipSettings(finance, { staff_visibility: "approved" });
+    const asTeacher = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+      withTenantTx(
+        appDatabaseFor(database!.sql),
+        { schoolId: fixture.schoolId, userId: teacher.userId },
+        fn,
+      );
+
+    const visible = await asTeacher(
+      (tx) => tx<{ staff_visibility: string }[]>`
+        SELECT staff_visibility FROM app.payroll_payslip_settings
+      `,
+    );
+    expect(visible.map((row) => row.staff_visibility)).toEqual(["approved"]);
+    const updated = await asTeacher(
+      (tx) => tx`UPDATE app.payroll_payslip_settings SET staff_visibility = 'paid'`,
+    );
+    expect(updated.count).toBe(0);
+    let refused = false;
+    try {
+      await withTenantTx(
+        appDatabaseFor(database!.sql),
+        { schoolId: fixture.schoolId, userId: teacher.userId },
+        (tx) => tx`
+          INSERT INTO app.payroll_payslip_settings (school_id, updated_by)
+          VALUES (${fixture.schoolId}::uuid, ${teacher.userId}::uuid)
+          ON CONFLICT (school_id) DO UPDATE SET staff_visibility = 'hidden'
+        `,
+      );
+    } catch {
+      refused = true;
+    }
+    expect(refused).toBe(true);
+  });
+
+  test("the printed payslip follows the settings: language, year to date and what is shown", async () => {
+    const { fixture, finance, teacher } = await payrollSchool();
+    const october = (await (
+      await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-10" })
+    ).json()) as RunBody;
+    await setRunStatus(fixture.schoolId, october.id, finance.userId, "paid");
+    const november = (await (
+      await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-11" })
+    ).json()) as RunBody;
+    const octLine = october.lines.find((line) => line.user_id === teacher.userId)!;
+    const novLine = november.lines.find((line) => line.user_id === teacher.userId)!;
+
+    await savePayslipSettings(finance, {
+      staff_visibility: "approved",
+      show_year_to_date: true,
+      show_bank_details: false,
+      show_employer_contributions: false,
+      language: "ar",
+      footer_note: "Contact HR with questions.",
+    });
+
+    // Finance prints the draft November: year to date is October's paid month plus this one.
+    const asFinance = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+      withTenantTx(
+        appDatabaseFor(database!.sql),
+        { schoolId: fixture.schoolId, userId: finance.userId },
+        fn,
+      );
+    const runDocument = await asFinance((tx) =>
+      loadRunPayslips(tx, fixture.schoolId, november.id, [novLine.id], "en"),
+    );
+    expect(runDocument.locale).toBe("ar");
+    expect(runDocument.options).toEqual({
+      showEmployerContributions: false,
+      showBankDetails: false,
+      showYearToDate: true,
+      footerNote: "Contact HR with questions.",
+    });
+    expect(runDocument.pages[0]!.yearToDate).toEqual({
+      grossMinor: octLine.gross_minor + novLine.gross_minor,
+      deductionsMinor:
+        octLine.gross_minor - octLine.net_minor + (novLine.gross_minor - novLine.net_minor),
+      netMinor: octLine.net_minor + novLine.net_minor,
+    });
+
+    // The teacher's own November, once approved, adds up the same from what they can see.
+    await setRunStatus(fixture.schoolId, november.id, finance.userId, "approved");
+    const own = await withTenantTx(
+      appDatabaseFor(database!.sql),
+      { schoolId: fixture.schoolId, userId: teacher.userId },
+      (tx) => loadOwnPayslipDocument(tx, fixture.schoolId, teacher.userId, novLine.id, "en"),
+    );
+    expect(own.pages[0]!.yearToDate!.netMinor).toBe(octLine.net_minor + novLine.net_minor);
+
+    // Turned off again, and back to the reader's own language.
+    await savePayslipSettings(finance, { show_year_to_date: false, language: "reader" });
+    const plain = await asFinance((tx) =>
+      loadRunPayslips(tx, fixture.schoolId, november.id, undefined, "en"),
+    );
+    expect(plain.locale).toBe("en");
+    expect(plain.pages.every((page) => page.yearToDate === null)).toBe(true);
   });
 });
 

@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../../lib/i18n";
 
 import { useSavePayrollSettings } from "./mutations";
+import { PayslipSettingsSection } from "./PayslipSettingsSection";
 import {
   fetchPayrollLedger,
   fetchPayrollSettings,
@@ -25,6 +26,7 @@ type AppliesTo = PayrollStatutoryRule["applies_to"];
 
 interface RuleDraft {
   name: string;
+  nameAr: string;
   employeeRate: string;
   employerRate: string;
   housing: boolean;
@@ -41,6 +43,7 @@ const PRESETS: readonly Preset[] = ["none", "jo_ssc", "sa_gosi", "custom"];
 function ruleDraft(rule: PayrollStatutoryRule, minorUnit: number): RuleDraft {
   return {
     name: rule.name,
+    nameAr: rule.name_ar ?? "",
     employeeRate: rule.employee_rate,
     employerRate: rule.employer_rate,
     housing: rule.base_includes_housing,
@@ -68,7 +71,8 @@ function ruleErrors(rule: RuleDraft, minorUnit: number) {
  * Payroll settings (`/portal/finance/payroll/settings`), gated by `payroll:manage`: the payroll
  * currency, the social security scheme (a preset to start from, then editable rows) and the bank
  * account salaries are paid from. Nothing is deducted until the school saves a scheme: the default
- * is none. Income tax is entered per person; Studafy does not work out tax brackets.
+ * is none. Income tax is entered per person; Studafy does not work out tax brackets. The payslip
+ * section below (its own form and save) chooses when staff see payslips and what they show.
  */
 export default function PayrollSettingsPage() {
   const { t } = useTranslation();
@@ -119,6 +123,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
       default_payment_account: account || null,
       rules: rules.map((rule) => ({
         name: rule.name.trim(),
+        name_ar: rule.nameAr.trim() || null,
         employee_rate: rule.employeeRate.trim(),
         employer_rate: rule.employerRate.trim(),
         base_includes_housing: rule.housing,
@@ -207,6 +212,15 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
                       onChange={(event) => setRule(index, { name: event.target.value })}
                     />
                     <Input
+                      label={t("payroll.settings.ruleNameAr")}
+                      helperText={t("payroll.settings.ruleNameArHelp")}
+                      maxLength={80}
+                      dir="rtl"
+                      lang="ar"
+                      value={rule.nameAr}
+                      onChange={(event) => setRule(index, { nameAr: event.target.value })}
+                    />
+                    <Input
                       label={t("payroll.settings.employeeRate")}
                       inputMode="decimal"
                       suffix="%"
@@ -288,6 +302,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
                       ...current,
                       {
                         name: "",
+                        nameAr: "",
                         employeeRate: "0",
                         employerRate: "0",
                         housing: false,
@@ -330,6 +345,8 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
           </form>
         </Card.Body>
       </Card>
+
+      <PayslipSettingsSection />
 
       <Card as="section" aria-label={t("payroll.settings.ledgerTitle")}>
         <Card.Body>

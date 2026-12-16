@@ -13,15 +13,28 @@ let run: PayrollRunDetail = makeRun();
 const getMock = mock((path: string, _init?: unknown) =>
   Promise.resolve({
     data:
-      path === "/api/finance/payroll/ledger"
+      path === "/api/finance/payroll/payslip-settings"
         ? {
-            company: "Studafy School",
-            currency: "JOD",
-            payroll_accounts: [],
-            payment_accounts: [{ name: "Bank - STUD", account_name: "Bank", account_type: "Bank" }],
-            default_payment_account: "Bank - STUD",
+            configured: false,
+            staff_visibility: "paid",
+            show_employer_contributions: true,
+            show_bank_details: true,
+            show_year_to_date: false,
+            language: "reader",
+            footer_note: null,
+            updated_at: null,
           }
-        : run,
+        : path === "/api/finance/payroll/ledger"
+          ? {
+              company: "Studafy School",
+              currency: "JOD",
+              payroll_accounts: [],
+              payment_accounts: [
+                { name: "Bank - STUD", account_name: "Bank", account_type: "Bank" },
+              ],
+              default_payment_account: "Bank - STUD",
+            }
+          : run,
   }),
 );
 const postMock = mock((path: string, _init?: unknown) => {
@@ -63,6 +76,10 @@ describe("PayrollRunPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Approve payroll for November 2026?")).toBeTruthy();
+    // Under the default payslip settings, staff wait for the payment.
+    expect(
+      await within(dialog).findByText(/Staff see their payslips once the month is marked paid\./),
+    ).toBeTruthy();
     expect(postMock).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
