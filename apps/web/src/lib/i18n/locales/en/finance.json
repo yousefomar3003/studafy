@@ -97,7 +97,7 @@
       "activity": "Activity log",
       "invoiceBatches": "Invoice runs",
       "overdue": "Overdue families",
-      "unlinked": "Unlinked records",
+      "unlinked": "Needs linking",
       "payrollStaff": "Staff salaries",
       "payrollSettings": "Payroll settings"
     }
@@ -660,6 +660,23 @@
     "remove": "Remove {{name}}",
     "loading": "Loading students…",
     "showList": "Show students"
+  },
+  "familiesArea": {
+    "title": "Families & students",
+    "intro": "What each family and student owes, who is overdue, and who still needs linking to a family.",
+    "tabsLabel": "Families & students sections",
+    "tabs": {
+      "families": "Families",
+      "students": "Students",
+      "overdue": "Overdue",
+      "unlinked": "Needs linking"
+    },
+    "counts": {
+      "overdue_one": "{{count}} family with overdue fees",
+      "overdue_other": "{{count}} families with overdue fees",
+      "unlinked_one": "{{count}} record to link",
+      "unlinked_other": "{{count}} records to link"
+    }
   },
   "families": {
     "position": {

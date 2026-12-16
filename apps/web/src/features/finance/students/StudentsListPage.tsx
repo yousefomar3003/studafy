@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { buildXlsx, downloadXlsx } from "../../../lib/xlsx-write";
+import { familiesAreaPath } from "../families/area";
+import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { GuardianContact } from "../families/family-format";
 import { FinancialHoldTag } from "../financial-hold/FinancialHoldBadge";
 import { useStudentHolds } from "../financial-hold/queries";
@@ -71,7 +73,8 @@ function classLabel(t: TFunction, row: StudentAccount): string {
 }
 
 /**
- * Students (`/portal/finance/students`), gated by `billing:read`: every student with their class
+ * Students (`/portal/finance/families/students`, a tab of Families & students), gated by
+ * `billing:read`: every student with their class
  * this year, their family and the guardian to call (phone first), what they owe and what is past
  * due, per currency, and when they last paid. Search covers names, admission numbers and guardians'
  * phones; a row opens the student's account. The list, as filtered, downloads as an Excel sheet.
@@ -169,7 +172,7 @@ export default function StudentsListPage() {
         row.family_id ? (
           <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
         ) : (
-          <Link to="/portal/finance/unlinked">{t("finance.studentAccount.noFamily")}</Link>
+          <Link to={familiesAreaPath("unlinked")}>{t("finance.studentAccount.noFamily")}</Link>
         ),
     },
     {
@@ -264,9 +267,10 @@ export default function StudentsListPage() {
 
   return (
     <>
+      <FamiliesAreaTabs />
       <div className="students-list__header">
         <div>
-          <h1>{t("finance.studentsList.title")}</h1>
+          <h2>{t("finance.studentsList.title")}</h2>
           <p>{t("finance.studentsList.intro")}</p>
         </div>
         <Button

@@ -374,7 +374,9 @@ function UnlinkedWarning({ warning, starting, onCancel, onConfirm }: UnlinkedWar
           <p>{t("finance.invoices.batch.unlinked.more", { count: unlisted })}</p>
         ) : null}
         <p>
-          <Link to="/portal/finance/unlinked">{t("finance.invoices.batch.unlinked.review")}</Link>
+          <Link to="/portal/finance/families/unlinked">
+            {t("finance.invoices.batch.unlinked.review")}
+          </Link>
         </p>
       </Modal.Body>
       <Modal.Footer>

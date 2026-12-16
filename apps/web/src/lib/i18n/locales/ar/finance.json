@@ -97,7 +97,7 @@
       "activity": "سجل النشاط",
       "invoiceBatches": "دفعات إصدار الفواتير",
       "overdue": "العائلات المتأخرة في السداد",
-      "unlinked": "سجلات غير مربوطة",
+      "unlinked": "بحاجة إلى ربط",
       "payrollStaff": "رواتب الموظفين",
       "payrollSettings": "إعدادات الرواتب"
     }
@@ -699,6 +699,31 @@
     "remove": "إزالة {{name}}",
     "loading": "جارٍ تحميل الطلاب…",
     "showList": "عرض الطلاب"
+  },
+  "familiesArea": {
+    "title": "العائلات والطلاب",
+    "intro": "ما على كل عائلة وكل طالب، ومن تأخّر في السداد، ومن لم يُربط بعائلة بعد.",
+    "tabsLabel": "أقسام العائلات والطلاب",
+    "tabs": {
+      "families": "العائلات",
+      "students": "الطلاب",
+      "overdue": "المتأخرات",
+      "unlinked": "بحاجة إلى ربط"
+    },
+    "counts": {
+      "overdue_zero": "لا توجد عائلات متأخرة في السداد",
+      "overdue_one": "عائلة واحدة متأخرة في السداد",
+      "overdue_two": "عائلتان متأخرتان في السداد",
+      "overdue_few": "{{count}} عائلات متأخرة في السداد",
+      "overdue_many": "{{count}} عائلة متأخرة في السداد",
+      "overdue_other": "{{count}} عائلة متأخرة في السداد",
+      "unlinked_zero": "لا توجد سجلات بحاجة إلى ربط",
+      "unlinked_one": "سجل واحد بحاجة إلى ربط",
+      "unlinked_two": "سجلان بحاجة إلى ربط",
+      "unlinked_few": "{{count}} سجلات بحاجة إلى ربط",
+      "unlinked_many": "{{count}} سجلًا بحاجة إلى ربط",
+      "unlinked_other": "{{count}} سجل بحاجة إلى ربط"
+    }
   },
   "families": {
     "position": {

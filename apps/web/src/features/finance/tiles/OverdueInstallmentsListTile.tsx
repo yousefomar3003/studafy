@@ -53,7 +53,7 @@ export function OverdueInstallmentsListTile() {
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/overdue">
+      <Link className="dashboard-tile__link" to="/portal/finance/families/overdue">
         {t("finance.tiles.overdue.viewAll")}
       </Link>
     </DashboardTile>

@@ -61,7 +61,7 @@ describe("FamiliesListPage", () => {
     const banner = notice.closest("[role=status]") as HTMLElement;
     expect(
       within(banner).getByRole("link", { name: "Review and link them" }).getAttribute("href"),
-    ).toBe("/portal/finance/unlinked");
+    ).toBe("/portal/finance/families/unlinked");
   });
 
   test("shows no count when everyone is linked", async () => {
