@@ -206,7 +206,16 @@ function ProofCard({ application }: { application: PlatformApplication }) {
             </a>
           </>
         ) : (
-          <p className="platform-muted">{t("platform.applications.detail.proofUnavailable")}</p>
+          // Say why the file is hidden: most often it is still waiting for its malware scan.
+          <p className="platform-muted" role="status">
+            {proof.scanStatus === "scanning"
+              ? t("platform.applications.detail.proofScanning")
+              : proof.scanStatus === "quarantined"
+                ? t("platform.applications.detail.proofQuarantined")
+                : proof.scanStatus === "failed"
+                  ? t("platform.applications.detail.proofScanFailed")
+                  : t("platform.applications.detail.proofUnavailable")}
+          </p>
         )}
       </Card.Body>
     </Card>

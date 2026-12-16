@@ -41,7 +41,8 @@ function application(status: "pending" | "approved" | "rejected") {
       fileName: "registration.pdf",
       contentType: "application/pdf",
       sizeBytes: 204_800,
-      url: "https://files.test/proof.pdf",
+      url: "https://files.test/proof.pdf" as string | null,
+      scanStatus: "clean" as "clean" | "scanning" | "quarantined" | "failed" | "unscanned",
     },
     reviewNote: status === "rejected" ? "Unreadable document" : null,
     reviewedByUserId: null,
@@ -100,6 +101,15 @@ describe("ApplicationDetailPage", () => {
     expect(screen.getByText("registration.pdf")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Open the file in a new tab" });
     expect(link.getAttribute("href")).toBe("https://files.test/proof.pdf");
+  });
+
+  test("says the proof is waiting for its virus check instead of blaming storage", async () => {
+    const pending = application("pending");
+    current = { ...pending, proof: { ...pending.proof, url: null, scanStatus: "scanning" } };
+    await renderPage();
+    expect(await screen.findByText(/still being checked for viruses/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open the file in a new tab" })).toBeNull();
+    expect(screen.queryByText(/File storage is not configured/)).toBeNull();
   });
 
   test("rejecting requires a reason and sends it", async () => {

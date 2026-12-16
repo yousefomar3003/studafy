@@ -40,6 +40,7 @@ import type { ApplicationStatus } from "./schemas";
 import type { Database } from "../../db/client";
 import type { StorageService } from "../../lib/storage";
 import type { AuditEntry } from "../../middleware/auditEmitter";
+import type { UploadScanStatus } from "@studafy/constants";
 import type { TransactionSql } from "postgres";
 
 /** The reserved "school" segment for application proofs in the storage key scheme. */
@@ -362,6 +363,7 @@ async function toDetail(row: ApplicationRow, storage: StorageService | null) {
       contentType: row.proof_content_type,
       sizeBytes: row.proof_size_bytes,
       url: proofUrl,
+      scanStatus: row.proof_scan_status as UploadScanStatus,
     },
     reviewNote: row.review_note,
     reviewedByUserId: row.reviewed_by_user_id,

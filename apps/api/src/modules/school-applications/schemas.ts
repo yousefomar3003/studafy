@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { UPLOAD_SCAN_STATUSES } from "@studafy/constants";
 
 /**
  * Contracts for school sign-up applications.
@@ -150,6 +151,11 @@ export const platformApplicationSchema = platformApplicationSummarySchema
        * has passed its malware scan.
        */
       url: z.string().url().nullable(),
+      /**
+       * The proof's malware scan state, so the reviewer is told why `url` is null: `scanning`
+       * (waiting for the scan), `quarantined` (infected) or `failed` (the scan could not finish).
+       */
+      scanStatus: z.enum(UPLOAD_SCAN_STATUSES),
     }),
     reviewNote: z.string().nullable(),
     reviewedByUserId: z.string().uuid().nullable(),
