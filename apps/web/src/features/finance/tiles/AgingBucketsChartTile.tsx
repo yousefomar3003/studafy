@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
 import { useTranslation } from "../../../lib/i18n";
-import { AR_AGING_QUERY_KEY, agingBuckets, fetchArAgingReport, formatAmount } from "../queries";
+import { AR_AGING_QUERY_KEY, agingBucketRange, agingBuckets, fetchArAgingReport } from "../queries";
+import { useMoney } from "../shared/money";
+
+import type { TFunction } from "i18next";
 
 type BucketTone = "accent" | "warning" | "danger";
 
@@ -17,6 +20,15 @@ function toneForBucket(index: number, count: number): BucketTone {
   return "warning";
 }
 
+/** "31–60 days" / "Over 120 days" in the reader's language; ERPNext's own label if unreadable. */
+function bucketLabel(label: string, t: TFunction): string {
+  const range = agingBucketRange(label);
+  if (!range) return label;
+  return "over" in range
+    ? t("finance.tiles.aging.over", { days: range.over })
+    : t("finance.tiles.aging.range", { from: range.from, to: range.to });
+}
+
 /**
  * Aging buckets chart (ST-200): ERPNext's own `range1..rangeN` columns from the `ar-aging` report
  * ("Accounts Receivable Summary"), summed across every party row and drawn as bars — no chart
@@ -26,6 +38,7 @@ function toneForBucket(index: number, count: number): BucketTone {
  */
 export function AgingBucketsChartTile() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { data, isPending, isError } = useQuery({
     queryKey: AR_AGING_QUERY_KEY,
     queryFn: fetchArAgingReport,
@@ -51,7 +64,7 @@ export function AgingBucketsChartTile() {
                 className="finance-aging-chart__row"
                 to={`/portal/finance/overdue?bucket=${bucket.fieldname}`}
               >
-                <span className="finance-aging-chart__label">{bucket.label}</span>
+                <span className="finance-aging-chart__label">{bucketLabel(bucket.label, t)}</span>
                 <span className="finance-aging-chart__track">
                   <span
                     className="finance-aging-chart__fill"
@@ -60,7 +73,11 @@ export function AgingBucketsChartTile() {
                   />
                 </span>
                 <span className="finance-aging-chart__value">
-                  {formatAmount(bucket.total, report)}
+                  {money(
+                    bucket.total,
+                    report.presentation.currency,
+                    report.presentation.currency_precision,
+                  )}
                 </span>
               </Link>
             </li>

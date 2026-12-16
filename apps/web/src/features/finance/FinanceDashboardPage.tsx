@@ -3,7 +3,7 @@ import { PERMISSIONS, ROLES } from "@studafy/constants";
 import { HomeHeader, useSummarySentence } from "../../components/home/HomeHeader";
 import { HomeShortcutGroups, SummaryStrip } from "../../components/home/SummaryStrip";
 import { useAuth, usePermissions } from "../../lib/auth";
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useFormatters, useLocale, useTranslation } from "../../lib/i18n";
 import { helpPath } from "../help/content";
 import { HelpLink } from "../help/HelpLink";
 import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
@@ -62,7 +62,8 @@ export default function FinanceDashboardPage() {
 
   const collections = useCollectionsVsDueQuery();
   const status = collections.isPending ? "pending" : collections.isError ? "error" : "ready";
-  const cards = collections.data ? reportSummaryCards(collections.data) : [];
+  const { locale } = useLocale();
+  const cards = collections.data ? reportSummaryCards(collections.data, locale) : [];
   // Families owing money past due, from Studafy's own invoice records (the overdue page's list).
   const overdue = useOverdueFamiliesPreview();
   const overdueCount = overdue.data?.total ?? 0;
