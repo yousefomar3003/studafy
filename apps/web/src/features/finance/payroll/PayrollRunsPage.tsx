@@ -63,6 +63,8 @@ export default function PayrollRunsPage() {
 
   const notConfigured = settings.data && !settings.data.configured;
   const noStaff = staff.data && staff.data.length === 0;
+  // One main button per page: the first setup step still open, else Prepare payroll.
+  const setupOpen = Boolean(notConfigured || noStaff);
 
   return (
     <div className="payroll">
@@ -89,6 +91,7 @@ export default function PayrollRunsPage() {
       {noStaff ? (
         <NextStep
           title={t("payroll.runs.setup.staffTitle")}
+          emphasis={notConfigured ? "secondary" : "primary"}
           action={{
             label: t("payroll.runs.setup.staffAction"),
             href: "/portal/finance/payroll/staff?add=1",
@@ -110,7 +113,12 @@ export default function PayrollRunsPage() {
               value={period}
               onChange={(event) => setPeriod(event.target.value)}
             />
-            <Button type="submit" loading={create.isPending} disabled={Boolean(noStaff)}>
+            <Button
+              type="submit"
+              variant={setupOpen ? "secondary" : "primary"}
+              loading={create.isPending}
+              disabled={Boolean(noStaff)}
+            >
               {t("payroll.runs.start")}
             </Button>
           </form>

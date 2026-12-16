@@ -5,7 +5,6 @@ import {
   ShareFormula,
   ShareStatusPill,
   StatRow,
-  useCurrencyMoney,
   useDay,
   useMonth,
 } from "../../ai-programme/components";
@@ -15,8 +14,7 @@ import {
   useSchoolStatementsQuery,
 } from "../../ai-programme/queries";
 import { helpPath } from "../../help/content";
-import { useMoney } from "../../platform/licensing/format";
-import { FinancePageHeader } from "../shared";
+import { currencyDigits, FinancePageHeader, useMoney as useFinanceMoney } from "../shared";
 
 import type { StatItem } from "../../ai-programme/components";
 import type {
@@ -39,6 +37,7 @@ export default function StudentAiEarningsPage() {
   const { t } = useTranslation();
   const summary = useSchoolProgrammeQuery();
   const ledger = useSchoolLedgerQuery();
+  const money = useMoney();
 
   return (
     <div className="aip-stack">
@@ -59,6 +58,9 @@ export default function StudentAiEarningsPage() {
               earnings={summary.data.earnings}
               currencyCode={summary.data.currencyCode}
               minorUnit={summary.data.minorUnit}
+              formatMoney={(amountMinor) =>
+                money(amountMinor, summary.data.currencyCode, summary.data.minorUnit)
+              }
               yearName={summary.data.academicYear?.name ?? null}
             />
           </section>
@@ -79,7 +81,9 @@ export default function StudentAiEarningsPage() {
 
 function Headline({ dashboard }: { dashboard: ProgrammeDashboard }) {
   const { t } = useTranslation();
-  const m = useCurrencyMoney(dashboard.currencyCode, dashboard.minorUnit);
+  const money = useMoney();
+  const m = (amountMinor: number) =>
+    money(amountMinor, dashboard.currencyCode, dashboard.minorUnit);
   const studafy = dashboard.studafy;
   const year = dashboard.academicYear?.name;
   const items: StatItem[] = [
@@ -116,6 +120,16 @@ function Headline({ dashboard }: { dashboard: ProgrammeDashboard }) {
     },
   ];
   return <StatRow items={items} label={t(`${P}.stats.label`)} />;
+}
+
+/**
+ * Minor units in the finance pages' one money format ("1,250.00 AED", left to right in Arabic),
+ * the currency's own decimals unless the record says otherwise.
+ */
+function useMoney() {
+  const { minorMoney } = useFinanceMoney();
+  return (amountMinor: number, currencyCode: string, minorUnit = currencyDigits(currencyCode)) =>
+    minorMoney(amountMinor, minorUnit, currencyCode);
 }
 
 function periodKey(entry: RevenueShareEntry): string {

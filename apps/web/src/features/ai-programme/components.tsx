@@ -410,14 +410,18 @@ export function EarningsSum({
   currencyCode,
   minorUnit,
   yearName,
+  formatMoney,
 }: {
   earnings: ProgrammeEarnings;
   currencyCode: string;
   minorUnit: number;
   yearName: string | null;
+  /** How an amount in minor units reads; the finance pages pass their own money format. */
+  formatMoney?: (amountMinor: number) => string;
 }) {
   const { t } = useTranslation();
-  const m = useCurrencyMoney(currencyCode, minorUnit);
+  const currencyMoney = useCurrencyMoney(currencyCode, minorUnit);
+  const m = formatMoney ?? currencyMoney;
   const { share, margin } = earnings;
   return (
     <div className="aip-section" data-testid="earnings">

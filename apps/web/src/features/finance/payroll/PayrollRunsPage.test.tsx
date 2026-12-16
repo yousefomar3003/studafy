@@ -53,6 +53,17 @@ describe("PayrollRunsPage", () => {
     expect(
       (screen.getByRole("button", { name: "Prepare payroll" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    // One main button: the first step still to do.
+    expect(primaryNames()).toEqual(["Open payroll settings"]);
+  });
+
+  test("with settings saved but no staff, adding staff is the main button", async () => {
+    configured = true;
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    expect(await screen.findByRole("region", { name: "Add your staff" })).toBeTruthy();
+    expect(primaryNames()).toEqual(["Add staff to payroll"]);
   });
 
   test("once set up with staff, only the first month is left to prepare", async () => {
@@ -68,5 +79,12 @@ describe("PayrollRunsPage", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Set up payroll" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Add your staff" })).toBeNull();
+    expect(primaryNames()).toEqual(["Prepare payroll"]);
   });
 });
+
+function primaryNames(): string[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(".sf-button--primary")).map(
+    (element) => element.textContent?.trim() ?? "",
+  );
+}

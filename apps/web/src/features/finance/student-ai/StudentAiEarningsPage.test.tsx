@@ -79,15 +79,15 @@ describe("StudentAiEarningsPage", () => {
   test("owed and paid to Studafy, the share earned and the year's total", async () => {
     await renderPage();
     expect(await screen.findByTestId("stat-owed")).toBeTruthy();
-    expect(stat("owed")).toBe("$1,400.00");
-    expect(stat("paid")).toBe("$12,600.00");
-    expect(screen.getByTestId("stat-paid").textContent).toContain("Of $14,000.00 invoiced");
-    expect(stat("share")).toBe("$1,820.00");
-    expect(stat("total")).toBe("$8,820.00");
+    expect(stat("owed")).toBe("1,400.00 USD");
+    expect(stat("paid")).toBe("12,600.00 USD");
+    expect(screen.getByTestId("stat-paid").textContent).toContain("Of 14,000.00 USD invoiced");
+    expect(stat("share")).toBe("1,820.00 USD");
+    expect(stat("total")).toBe("8,820.00 USD");
     const earnings = screen.getByTestId("earnings");
-    expect(within(earnings).getByTestId("earnings-share").textContent).toBe("$1,820.00");
-    expect(within(earnings).getByTestId("earnings-margin").textContent).toBe("$7,000.00");
-    expect(within(earnings).getByTestId("earnings-total").textContent).toBe("$8,820.00");
+    expect(within(earnings).getByTestId("earnings-share").textContent).toBe("1,820.00 USD");
+    expect(within(earnings).getByTestId("earnings-margin").textContent).toBe("7,000.00 USD");
+    expect(within(earnings).getByTestId("earnings-total").textContent).toBe("8,820.00 USD");
     expect(
       screen
         .getByRole("link", { name: "Student AI on tuition (auto-billing and lines)" })
@@ -100,7 +100,7 @@ describe("StudentAiEarningsPage", () => {
     const table = await screen.findByTestId("share-periods");
     const formulas = within(table).getAllByRole("img");
     expect(formulas[0]!.getAttribute("aria-label")).toBe(
-      "Collected $1,400.00, conversion 10% plus bonus 3% equals 13%, share $182.00",
+      "Collected 1,400.00 USD, conversion 10% plus bonus 3% equals 13%, share 182.00 USD",
     );
     const rows = within(table).getAllByRole("row").slice(1);
     // Newest period first; the earlier share was credited on the school's next invoice.
@@ -141,7 +141,7 @@ describe("StudentAiEarningsPage", () => {
     await renderPage();
     const payouts = await screen.findByTestId("payouts");
     expect(payouts.textContent).toContain("FT-OUT-1");
-    expect(payouts.textContent).toContain("$364.00");
+    expect(payouts.textContent).toContain("364.00 USD");
     cleanup();
     book = ledger({ entries: [], payouts: [] });
     await renderPage();
@@ -152,9 +152,9 @@ describe("StudentAiEarningsPage", () => {
   test("the weekly statements: months owed less the share, and the invoice billed", async () => {
     await renderPage();
     const table = await screen.findByTestId("statements");
-    expect(table.textContent).toContain("$12.00");
-    expect(table.textContent).toContain("$1.56");
-    expect(table.textContent).toContain("$10.44");
+    expect(table.textContent).toContain("12.00 USD");
+    expect(table.textContent).toContain("1.56 USD");
+    expect(table.textContent).toContain("10.44 USD");
     expect(table.textContent).toContain("Approved · LIC-2026-000099");
   });
 
