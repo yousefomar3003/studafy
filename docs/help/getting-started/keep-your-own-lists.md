@@ -56,7 +56,7 @@ Open **Lists** in the sidebar and click `New list`.
 
 1. Give the list an English and an Arabic name, and a description if you want.
 2. Choose its **audience**:
-   - **Admins only**: org admins.
+   - **School admins only**: org admins.
    - **School leadership**: org admins and principals.
    - **All staff**: everyone on the school's staff, teachers included.
 
@@ -103,7 +103,7 @@ sensitive column:
 
 When you import a sheet Studafy does not recognise, choose
 `Create a custom list from this sheet`. You can also start from
-`Import a sheet` on the Lists page.
+`Create from a spreadsheet` on the Lists page.
 
 1. The first line of the sheet names the columns. Studafy guesses each
    column's type from its values and suggests marking a column sensitive when
@@ -117,7 +117,7 @@ When you import a sheet Studafy does not recognise, choose
    and every row that matched nothing. You can choose to leave out the rows
    that did not match. Cells that do not fit their column's type are left
    empty, and the preview lists their lines.
-4. Click `Create list`. Nothing is saved until you do. If something changed
+4. Click `Create list with N rows`. Nothing is saved until you do. If something changed
    since the preview, preview again.
 
 ## Privacy

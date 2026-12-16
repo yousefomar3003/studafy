@@ -143,7 +143,7 @@ describe("PettyCashBoxPage", () => {
     expect(screen.getByText("Opening balance")).toBeTruthy();
     expect(screen.getByText("Totals and closing balance (JOD)")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Record an expense from this box →" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Record an expense from this box" }).getAttribute("href"),
     ).toBe(`/portal/finance/expenses/new?paid_from=${encodeURIComponent(BOX.gl_account)}`);
   });
 

@@ -188,9 +188,38 @@ export const invoiceDetailSchema = invoiceSchema
 // Batch generation
 // ---------------------------------------------------------------------------
 
-const targetClassIdsSchema = z.array(uuidSchema).min(1).max(500).optional().openapi({
-  description: "Limit to these classes; omitted = every student. Capped at 5,000 students.",
-});
+const targetClassIdsSchema = z
+  .array(uuidSchema)
+  .min(1)
+  .max(500)
+  .optional()
+  .openapi({
+    description:
+      "Deprecated: bill the students actively enrolled in these teaching classes. Kept for older " +
+      "clients; bill by `target_grade_level_ids` / `target_section_ids` instead.",
+  });
+
+const targetGradeLevelIdsSchema = z
+  .array(uuidSchema)
+  .min(1)
+  .max(100)
+  .optional()
+  .openapi({
+    description:
+      "Bill the enrolled students placed in any section of these grades this school year. " +
+      "Combinable with `target_section_ids` (the union is billed). Capped at 5,000 students.",
+  });
+
+const targetSectionIdsSchema = z
+  .array(uuidSchema)
+  .min(1)
+  .max(500)
+  .optional()
+  .openapi({
+    description:
+      "Bill the enrolled students placed in these sections this school year. Combinable with " +
+      "`target_grade_level_ids`.",
+  });
 
 const targetStudentIdsSchema = z
   .array(uuidSchema)
@@ -200,13 +229,28 @@ const targetStudentIdsSchema = z
   .openapi({
     description:
       "Bill exactly these students instead (each must be enrolled); not combinable with " +
-      "`target_class_ids`.",
+      "the class, grade or section targets.",
   });
 
+interface BatchTargetFields {
+  target_class_ids?: string[];
+  target_grade_level_ids?: string[];
+  target_section_ids?: string[];
+  target_student_ids?: string[];
+}
+
+/** Every enrolled student (no target), classes, grades and/or sections, or chosen students. */
 const oneTargetKind = {
-  check: (body: { target_class_ids?: string[]; target_student_ids?: string[] }) =>
-    !(body.target_class_ids && body.target_student_ids),
-  params: { message: "Target classes or students, not both", path: ["target_student_ids"] },
+  check: (body: BatchTargetFields) =>
+    [
+      body.target_class_ids,
+      body.target_grade_level_ids || body.target_section_ids,
+      body.target_student_ids,
+    ].filter(Boolean).length <= 1,
+  params: {
+    message: "Target classes, grades and sections, or students: only one of them",
+    path: ["target_student_ids"],
+  },
 };
 
 export const createInvoiceBatchBodySchema = z
@@ -240,6 +284,8 @@ export const createInvoiceBatchBodySchema = z
           "the invoice is due on the last instalment.",
       }),
     target_class_ids: targetClassIdsSchema,
+    target_grade_level_ids: targetGradeLevelIdsSchema,
+    target_section_ids: targetSectionIdsSchema,
     target_student_ids: targetStudentIdsSchema,
   })
   .refine(oneTargetKind.check, oneTargetKind.params)
@@ -252,6 +298,8 @@ export const createInvoiceBatchBodySchema = z
 export const invoiceBatchPreflightBodySchema = z
   .object({
     target_class_ids: targetClassIdsSchema,
+    target_grade_level_ids: targetGradeLevelIdsSchema,
+    target_section_ids: targetSectionIdsSchema,
     target_student_ids: targetStudentIdsSchema,
   })
   .refine(oneTargetKind.check, oneTargetKind.params)
@@ -278,6 +326,20 @@ export const invoiceBatchPreflightSchema = z
   })
   .openapi("InvoiceBatchPreflight");
 
+export const invoiceBatchTargetGradeSchema = z
+  .object({ id: uuidSchema, name: z.string(), name_ar: z.string().nullable() })
+  .openapi("InvoiceBatchTargetGrade");
+
+export const invoiceBatchTargetSectionSchema = z
+  .object({
+    id: uuidSchema,
+    name: z.string(),
+    name_ar: z.string().nullable(),
+    grade_name: z.string(),
+    grade_name_ar: z.string().nullable(),
+  })
+  .openapi("InvoiceBatchTargetSection");
+
 export const invoiceBatchSchema = z
   .object({
     id: uuidSchema,
@@ -292,6 +354,13 @@ export const invoiceBatchSchema = z
     period_title: z.string(),
     due_date: dateSchema.nullable(),
     target_class_ids: z.array(uuidSchema).nullable(),
+    target_grades: z.array(invoiceBatchTargetGradeSchema).nullable().openapi({
+      description: "The grades the batch billed, by name; null when it billed none by grade.",
+    }),
+    target_sections: z.array(invoiceBatchTargetSectionSchema).nullable().openapi({
+      description:
+        "The sections the batch billed, each with its grade; null when it billed none by section.",
+    }),
     total_count: z.number().int(),
     succeeded_count: z.number().int(),
     already_existed_count: z.number().int(),

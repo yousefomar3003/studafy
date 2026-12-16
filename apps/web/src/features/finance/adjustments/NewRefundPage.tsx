@@ -2,10 +2,13 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Input, Select } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
+import { LinkButton } from "../../../components/LinkButton";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { fetchInvoice, invoiceQueryKey } from "../invoices/queries";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import { AdjustmentConfirmDialog } from "./AdjustmentConfirmDialog";
 import { PAYOUT_MODE_LABEL_KEYS, REASON_CODE_LABEL_KEYS } from "./labels";
@@ -51,7 +54,10 @@ export default function NewRefundPage() {
 
   return (
     <>
-      <h1>{t("financeReports.adjustments.newRefund.title")}</h1>
+      <FinancePageHeader
+        title={t("financeReports.adjustments.newRefund.title")}
+        helpTo={helpPath("issue-refund")}
+      />
 
       {refund ? (
         <RefundCreated refund={refund} onReset={() => setRefund(null)} />
@@ -119,6 +125,7 @@ export function payoutPreview(
 
 function RefundForm({ onCreated }: RefundFormProps) {
   const { t } = useTranslation();
+  const { minorMoney, amount: figure } = useMoney();
   const initiateRefund = useInitiateRefund();
   const reasonNotesId = useId();
   const [searchParams] = useSearchParams();
@@ -177,7 +184,7 @@ function RefundForm({ onCreated }: RefundFormProps) {
   function previewText(): string | null {
     if (!invoice || !preview || !isValidAmount || exceedsPaidAmount) return null;
     const money = (minor: number) =>
-      `${formatMinorAmount(minor, invoice.currency_minor_unit)} ${invoice.currency}`;
+      minorMoney(minor, invoice.currency_minor_unit, invoice.currency);
     if (preview.backMinor === 0) {
       return t("financeReports.adjustments.newRefund.payoutAllOffInvoice", {
         amount: money(preview.offInvoiceMinor),
@@ -266,7 +273,11 @@ function RefundForm({ onCreated }: RefundFormProps) {
                 data-tone={exceedsPaidAmount ? "danger" : "neutral"}
               >
                 {t(CAP_MESSAGE_KEYS[cap][exceedsPaidAmount ? "exceeds" : "within"], {
-                  amount: formatMinorAmount(limitMinor, invoice.currency_minor_unit),
+                  amount: figure(
+                    formatMinorAmount(limitMinor, invoice.currency_minor_unit),
+                    invoice.currency,
+                    invoice.currency_minor_unit,
+                  ),
                   currency: invoice.currency,
                 })}
               </p>
@@ -355,15 +366,11 @@ function RefundForm({ onCreated }: RefundFormProps) {
             </div>
             <div>
               <dt>{t("financeReports.adjustments.common.refundAmount")}</dt>
-              <dd>
-                {formatMinorAmount(amountMinor, invoice.currency_minor_unit)} {invoice.currency}
-              </dd>
+              <dd>{minorMoney(amountMinor, invoice.currency_minor_unit, invoice.currency)}</dd>
             </div>
             <div>
               <dt>{t("financeReports.adjustments.common.paidToDate")}</dt>
-              <dd>
-                {formatMinorAmount(paidAmountMinor, invoice.currency_minor_unit)} {invoice.currency}
-              </dd>
+              <dd>{minorMoney(paidAmountMinor, invoice.currency_minor_unit, invoice.currency)}</dd>
             </div>
             <div>
               <dt>{t("financeReports.adjustments.common.reason")}</dt>
@@ -393,12 +400,13 @@ interface RefundCreatedProps {
 
 function RefundCreated({ refund, onReset }: RefundCreatedProps) {
   const { t } = useTranslation();
+  const { amount: figure } = useMoney();
   return (
     <Card as="section" aria-label={t("financeReports.adjustments.newRefund.createdLabel")}>
       <Card.Body>
         <p role="status" className="adjustments-success__headline">
           {t("financeReports.adjustments.newRefund.createdHeadline", {
-            amount: refund.amount,
+            amount: figure(refund.amount, refund.currency),
             currency: refund.currency,
           })}
         </p>
@@ -408,9 +416,9 @@ function RefundCreated({ refund, onReset }: RefundCreatedProps) {
           <Button type="button" variant="secondary" onClick={onReset}>
             {t("financeReports.adjustments.newRefund.requestAnother")}
           </Button>
-          <Link to="/portal/finance/adjustments/refunds">
+          <LinkButton href="/portal/finance/adjustments/refunds" variant="tertiary">
             {t("financeReports.adjustments.newRefund.viewRefunds")}
-          </Link>
+          </LinkButton>
         </div>
       </Card.Body>
     </Card>

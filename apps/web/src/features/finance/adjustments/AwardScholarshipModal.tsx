@@ -3,6 +3,7 @@ import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useId, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { useMoney } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
 import { discountSummary, useRequestAward } from "./scholarships-api";
@@ -23,6 +24,7 @@ export interface AwardScholarshipModalProps {
  */
 export function AwardScholarshipModal({ open, scholarships, onClose }: AwardScholarshipModalProps) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { show } = useToast();
   const request = useRequestAward();
   const notesId = useId();
@@ -80,7 +82,7 @@ export function AwardScholarshipModal({ open, scholarships, onClose }: AwardScho
               placeholder={t("financeReports.adjustments.scholarships.award.selectScholarship")}
               options={active.map((s) => ({
                 value: s.id,
-                label: `${s.name} — ${discountSummary(t, s)}`,
+                label: `${s.name} — ${discountSummary(t, s, money)}`,
               }))}
               value={scholarshipId || undefined}
               onChange={setScholarshipId}

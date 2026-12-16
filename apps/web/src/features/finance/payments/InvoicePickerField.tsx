@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
 import { fetchInvoicesPage } from "../invoices/queries";
+import { useMoney } from "../shared";
 
 import type { Invoice } from "../invoices/queries";
 
@@ -28,6 +29,7 @@ export interface InvoicePickerFieldProps {
  */
 export function InvoicePickerField({ value, onChange }: InvoicePickerFieldProps) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -56,8 +58,7 @@ export function InvoicePickerField({ value, onChange }: InvoicePickerFieldProps)
           </p>
           <p className="payments-form__invoice-outstanding">
             {t("finance.payments.picker.outstanding", {
-              amount: value.outstanding_amount,
-              currency: value.currency,
+              amount: money(value.outstanding_amount, value.currency, value.currency_minor_unit),
             })}
           </p>
         </div>
@@ -96,8 +97,11 @@ export function InvoicePickerField({ value, onChange }: InvoicePickerFieldProps)
                 <span>
                   {invoice.student_name} &middot; {invoice.admission_number} &middot;{" "}
                   {t("finance.payments.picker.resultOutstanding", {
-                    amount: invoice.outstanding_amount,
-                    currency: invoice.currency,
+                    amount: money(
+                      invoice.outstanding_amount,
+                      invoice.currency,
+                      invoice.currency_minor_unit,
+                    ),
                   })}
                 </span>
               </button>

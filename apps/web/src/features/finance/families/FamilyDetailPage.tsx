@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid, useToast } from "@studafy/ui";
+import { Card, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
@@ -9,6 +9,7 @@ import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import { childPositionLabel, GuardianContact, moneyText } from "./family-format";
 import { ManageHouseholdPanel } from "./ManageHouseholdPanel";
@@ -65,6 +66,7 @@ function sendToast(t: TFunction, kind: "reminder" | "statement", result: FamilyS
 export default function FamilyDetailPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money } = useMoney();
   const { show } = useToast();
   const permissions = usePermissions();
   const canManage = permissions.has(PERMISSIONS.BILLING_UPDATE);
@@ -97,14 +99,14 @@ export default function FamilyDetailPage() {
     {
       key: "outstanding",
       label: t("finance.families.columns.outstanding"),
-      value: moneyText(family.balances, "outstanding"),
+      value: moneyText(family.balances, "outstanding", money),
       hint: t("finance.families.detail.acrossChildren", { count: family.children.length }),
       status: "ready",
     },
     {
       key: "overdue",
       label: t("finance.families.columns.overdue"),
-      value: moneyText(family.balances, "overdue"),
+      value: moneyText(family.balances, "overdue", money),
       hint: t("finance.families.detail.overdueInvoices", { count: family.overdue_invoice_count }),
       attention: family.overdue_invoice_count > 0,
       status: "ready",
@@ -114,7 +116,7 @@ export default function FamilyDetailPage() {
           {
             key: "previousYears",
             label: t("finance.carryOver.previousYearsBalance"),
-            value: moneyText(family.balances, "previous_years_outstanding"),
+            value: moneyText(family.balances, "previous_years_outstanding", money),
             hint: t("finance.carryOver.previousYearsHint"),
             status: "ready" as const,
           },
@@ -123,7 +125,7 @@ export default function FamilyDetailPage() {
     {
       key: "billed",
       label: t("finance.families.detail.billed"),
-      value: moneyText(family.balances, "billed"),
+      value: moneyText(family.balances, "billed", money),
       hint: family.last_payment_date
         ? t("finance.families.detail.lastPaid", { date: family.last_payment_date })
         : t("finance.families.detail.noPayments"),
@@ -133,77 +135,70 @@ export default function FamilyDetailPage() {
 
   return (
     <div className="families-detail">
-      <div className="families-header">
-        <div>
-          <h1>{family.display_name}</h1>
-          <p className="families-cell__muted">
-            {t("finance.families.detail.childrenCount", { count: family.children.length })}
-          </p>
-          {family.guardians.length === 0 ? (
-            <p className="families-cell__muted">{t("finance.families.noGuardian")}</p>
-          ) : null}
-          <ul className="families-guardians" aria-label={t("finance.families.detail.guardians")}>
-            {family.guardians.map((guardian) => (
-              <li key={guardian.user_id}>
-                <span>{guardian.name}</span>
-                {guardian.is_primary ? (
-                  <span className="families-badge">{t("finance.families.detail.primary")}</span>
-                ) : null}
-                <GuardianContact guardian={guardian} showName={false} />
-                {!guardian.phone ? (
-                  <span className="families-cell__muted">
-                    {t("finance.families.detail.noPhone")}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {canManage ? (
-          <div className="families-actions">
-            {owes ? (
-              <Link to={`/portal/finance/families/${family.id}/payments/new`}>
-                <Button type="button">{t("finance.families.detail.recordPayment")}</Button>
-              </Link>
-            ) : null}
-            <Button
-              type="button"
-              variant="secondary"
-              loading={reminder.isPending}
-              disabled={family.overdue_invoice_count === 0}
-              onClick={() =>
-                reminder.mutate(family.id, {
-                  onSuccess: (result) => show(sendToast(t, "reminder", result)),
-                  onError: () => show({ variant: "error", title: t("finance.families.sendError") }),
-                })
+      <FinancePageHeader
+        title={family.display_name}
+        description={t("finance.families.detail.childrenCount", { count: family.children.length })}
+        primaryAction={
+          canManage && owes
+            ? {
+                label: t("finance.actions.recordPayment"),
+                to: `/portal/finance/families/${family.id}/payments/new`,
               }
-            >
-              {t("finance.families.detail.sendReminder")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              loading={statement.isPending}
-              onClick={() =>
-                statement.mutate(family.id, {
-                  onSuccess: (result) => show(sendToast(t, "statement", result)),
-                  onError: () => show({ variant: "error", title: t("finance.families.sendError") }),
-                })
-              }
-            >
-              {t("finance.families.detail.sendStatement")}
-            </Button>
-          </div>
+            : undefined
+        }
+        secondaryActions={
+          canManage
+            ? [
+                {
+                  label: t("finance.families.detail.sendReminder"),
+                  loading: reminder.isPending,
+                  disabled: family.overdue_invoice_count === 0,
+                  onClick: () =>
+                    reminder.mutate(family.id, {
+                      onSuccess: (result) => show(sendToast(t, "reminder", result)),
+                      onError: () =>
+                        show({ variant: "error", title: t("finance.families.sendError") }),
+                    }),
+                },
+                {
+                  label: t("finance.families.detail.sendStatement"),
+                  loading: statement.isPending,
+                  onClick: () =>
+                    statement.mutate(family.id, {
+                      onSuccess: (result) => show(sendToast(t, "statement", result)),
+                      onError: () =>
+                        show({ variant: "error", title: t("finance.families.sendError") }),
+                    }),
+                },
+              ]
+            : []
+        }
+      >
+        {family.guardians.length === 0 ? (
+          <p className="families-cell__muted">{t("finance.families.noGuardian")}</p>
         ) : null}
-      </div>
-
-      {family.last_reminder_at ? (
-        <p className="families-cell__muted">
-          {t("finance.families.detail.lastReminded", {
-            date: formatDate(new Date(family.last_reminder_at)),
-          })}
-        </p>
-      ) : null}
+        <ul className="families-guardians" aria-label={t("finance.families.detail.guardians")}>
+          {family.guardians.map((guardian) => (
+            <li key={guardian.user_id}>
+              <span>{guardian.name}</span>
+              {guardian.is_primary ? (
+                <span className="families-badge">{t("finance.families.detail.primary")}</span>
+              ) : null}
+              <GuardianContact guardian={guardian} showName={false} />
+              {!guardian.phone ? (
+                <span className="families-cell__muted">{t("finance.families.detail.noPhone")}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {family.last_reminder_at ? (
+          <p className="families-cell__muted">
+            {t("finance.families.detail.lastReminded", {
+              date: formatDate(new Date(family.last_reminder_at)),
+            })}
+          </p>
+        ) : null}
+      </FinancePageHeader>
 
       <SummaryStrip items={summary} />
 
@@ -242,6 +237,7 @@ function ChildSection({
   loading: boolean;
 }) {
   const { t } = useTranslation();
+  const { money } = useMoney();
 
   const invoiceColumns: DataGridColumn<HouseholdInvoice>[] = [
     {
@@ -275,14 +271,14 @@ function ChildSection({
       id: "total",
       header: t("finance.common.total"),
       align: "end",
-      renderCell: (row) => `${row.total_amount} ${row.currency}`,
+      renderCell: (row) => money(row.total_amount, row.currency),
     },
     {
       id: "outstanding",
       header: t("finance.common.outstanding"),
       align: "end",
       renderCell: (row) =>
-        row.outstanding_amount_minor > 0 ? `${row.outstanding_amount} ${row.currency}` : "—",
+        row.outstanding_amount_minor > 0 ? money(row.outstanding_amount, row.currency) : "—",
     },
   ];
 
@@ -297,7 +293,7 @@ function ChildSection({
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "method",
@@ -341,7 +337,7 @@ function ChildSection({
           </div>
         </Card.Header>
         <Card.Body>
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.families.detail.invoicesCaption", { name: child.name })}
             columns={invoiceColumns}
             rows={section?.invoices ?? []}
@@ -350,7 +346,7 @@ function ChildSection({
             loading={loading}
             empty={t("finance.families.detail.noInvoices")}
           />
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.families.detail.paymentsCaption", { name: child.name })}
             columns={paymentColumns}
             rows={section?.payments ?? []}
@@ -405,7 +401,7 @@ function CommunicationsTable({ rows }: { rows: FinanceCommunication[] }) {
     },
   ];
   return (
-    <DataGrid
+    <FinanceDataGrid
       caption={t("finance.families.messages.caption")}
       columns={columns}
       rows={rows}

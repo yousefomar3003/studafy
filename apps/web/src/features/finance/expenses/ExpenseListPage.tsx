@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid } from "@studafy/ui";
+import { Card, Input } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -7,7 +7,15 @@ import { Link } from "react-router-dom";
 import { ImportCsvButton } from "../../../components/ImportCsvButton";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import {
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
+import { useExpenseAccountName } from "./account-names";
 import { EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, expenseStatusLabel, expenseStatusTone } from "./labels";
 import { createExpense } from "./mutations";
 import {
@@ -51,6 +59,8 @@ function monthStart(month: string): Date {
 export default function ExpenseListPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money, amount } = useMoney();
+  const accountName = useExpenseAccountName();
   const queryClient = useQueryClient();
   // Same gate as the "Record expense" route (`finance/expenses/new`) and `POST /api/finance/expenses`.
   const canCreate = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
@@ -84,6 +94,8 @@ export default function ExpenseListPage() {
   const hasPreviousPage = offset > 0;
   const hasNextPage = offset + items.length < total;
   const summary = summaryQuery.data;
+  // The summary's totals are in the school's currency; its rows carry no code, so the list's names it.
+  const summaryCurrency = items[0]?.currency ?? "";
   const monthLabel = formatDate(monthStart(month), { month: "long", year: "numeric" });
 
   const columns: DataGridColumn<Expense>[] = [
@@ -96,14 +108,16 @@ export default function ExpenseListPage() {
     {
       id: "category",
       header: t("finance.common.category"),
-      renderCell: (row) => <Link to={`/portal/finance/expenses/${row.id}`}>{row.category}</Link>,
+      renderCell: (row) => (
+        <Link to={`/portal/finance/expenses/${row.id}`}>{accountName(row.category)}</Link>
+      ),
     },
     { id: "vendor", header: t("finance.common.vendor"), renderCell: (row) => row.vendor },
     {
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "status",
@@ -191,13 +205,11 @@ export default function ExpenseListPage() {
 
   return (
     <>
-      <div className="expenses-list__header">
-        <div>
-          <h1>{t("finance.expenses.list.title")}</h1>
-          <p>{t("finance.expenses.list.intro")}</p>
-        </div>
-        <div className="expenses-list__header-actions">
-          {canCreate && (
+      <FinancePageHeader
+        title={t("finance.expenses.list.title")}
+        description={t("finance.expenses.list.intro")}
+        actions={
+          canCreate ? (
             <ImportCsvButton
               spec={importSpec}
               title={t("finance.expenses.import.title")}
@@ -205,43 +217,38 @@ export default function ExpenseListPage() {
                 void queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] })
               }
             />
-          )}
-          <Link to="/portal/finance/expenses/new">
-            <Button>{t("finance.common.recordExpense")}</Button>
-          </Link>
-        </div>
-      </div>
+          ) : null
+        }
+        primaryAction={{
+          label: t("finance.common.recordExpense"),
+          to: "/portal/finance/expenses/new",
+        }}
+      />
 
-      <div className="expenses-list__toolbar">
-        <label className="sf-visually-hidden" htmlFor="expenses-category">
-          {t("finance.expenses.list.filterCategory")}
-        </label>
-        <input
+      <FinanceToolbar>
+        <Input
           id="expenses-category"
           type="search"
-          className="expenses-list__search"
+          label={t("finance.expenses.list.filterCategory")}
           placeholder={t("finance.expenses.list.filterCategoryPlaceholder")}
           value={categoryInput}
           onChange={(event) => setCategoryInput(event.target.value)}
         />
-        <label className="sf-visually-hidden" htmlFor="expenses-month">
-          {t("finance.expenses.list.filterMonth")}
-        </label>
-        <input
+        <Input
           id="expenses-month"
           type="month"
-          className="expenses-list__month"
+          label={t("finance.expenses.list.filterMonth")}
           value={month}
           onChange={(event) => setMonth(event.target.value || currentMonth())}
         />
-      </div>
+      </FinanceToolbar>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.expenses.list.caption")}
         columns={columns}
         rows={items}
         getRowId={(row) => row.id}
-        getRowLabel={(row) => row.category}
+        getRowLabel={(row) => accountName(row.category)}
         loading={listQuery.isPending}
         empty={
           listQuery.isError
@@ -250,22 +257,21 @@ export default function ExpenseListPage() {
         }
       />
 
-      <div className="expenses-list__pagination">
-        <Button
-          variant="secondary"
-          disabled={!hasPreviousPage}
-          onClick={() => setOffset(Math.max(0, offset - EXPENSES_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!hasNextPage}
-          onClick={() => setOffset(offset + EXPENSES_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={
+          total > 0
+            ? t("finance.expenses.list.range", {
+                from: offset + 1,
+                to: offset + items.length,
+                total,
+              })
+            : null
+        }
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={() => setOffset(Math.max(0, offset - EXPENSES_PAGE_SIZE))}
+        onNext={() => setOffset(offset + EXPENSES_PAGE_SIZE)}
+      />
 
       <div className="expenses-summary">
         <Card as="section" aria-label={t("finance.expenses.list.summaryLabel")}>
@@ -290,9 +296,9 @@ export default function ExpenseListPage() {
                 <tbody>
                   {summary.categories.map((row) => (
                     <tr key={row.category}>
-                      <td>{row.category}</td>
+                      <td>{accountName(row.category)}</td>
                       <td>{row.count}</td>
-                      <td>{row.total_amount}</td>
+                      <td>{amount(row.total_amount, summaryCurrency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -300,7 +306,7 @@ export default function ExpenseListPage() {
                   <tr>
                     <th scope="row">{t("finance.expenses.list.grandTotal")}</th>
                     <td />
-                    <td>{summary.grand_total}</td>
+                    <td>{amount(summary.grand_total, summaryCurrency)}</td>
                   </tr>
                 </tfoot>
               </table>

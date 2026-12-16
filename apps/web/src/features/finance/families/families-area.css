@@ -1,0 +1,89 @@
+/**
+ * The Families & students area's tab row (`FamiliesAreaTabs`), under the area's header and above
+ * each of its four tabs. Its own stylesheet because the tabs' pages each load their own (families,
+ * students, overdue); the tab row is drawn like the license area's section nav.
+ */
+
+.families-area__tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-block: 0 var(--space-16);
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.families-area__tabs li {
+  flex-shrink: 0;
+}
+
+.families-area__tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  border-block-end: 2px solid transparent;
+  margin-block-end: -1px;
+}
+
+.families-area__tabs a:hover {
+  color: var(--color-foreground);
+}
+
+.families-area__tabs a[aria-current="page"] {
+  color: var(--color-foreground);
+  border-block-end-color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.families-area__count {
+  min-width: 1.5em;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+}
+
+.families-area__count[data-tone="danger"] {
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-danger-subtle-foreground);
+}
+
+.families-area__count[data-tone="warning"] {
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+/* A phone: the four tabs with their counts don't fit on one line ("Needs linking 12" was cut off),
+   so they become a two-by-two block of pills, every tab and its count always in view. */
+@media (max-width: 40rem) {
+  .families-area__tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+    border-block-end: none;
+  }
+
+  .families-area__tabs a {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-8);
+    margin-block-end: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .families-area__tabs a[aria-current="page"] {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-subtle-bg);
+    color: var(--color-accent-subtle-foreground);
+  }
+}

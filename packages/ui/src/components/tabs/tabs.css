@@ -26,6 +26,44 @@
   scrollbar-width: thin;
 }
 
+/* The side that has more tabs fades out (TabList sets data-more-start / data-more-end), so a phone
+   user sees the row continues and can swipe it. A mask, not a painted shadow: it works on any
+   surface the tabs sit on. */
+.sf-tabs--horizontal > .sf-tabs__list:is([data-more-start], [data-more-end]) {
+  --sf-tabs-fade-left: 0px;
+  --sf-tabs-fade-right: 0px;
+
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--sf-tabs-fade-left),
+    #000 calc(100% - var(--sf-tabs-fade-right)),
+    transparent
+  );
+}
+
+.sf-tabs--horizontal > .sf-tabs__list[data-more-start] {
+  --sf-tabs-fade-left: var(--space-32);
+}
+
+.sf-tabs--horizontal > .sf-tabs__list[data-more-end] {
+  --sf-tabs-fade-right: var(--space-32);
+}
+
+/* Right to left: the start is the right-hand edge. */
+[dir="rtl"] .sf-tabs--horizontal > .sf-tabs__list:is([data-more-start], [data-more-end]) {
+  --sf-tabs-fade-left: 0px;
+  --sf-tabs-fade-right: 0px;
+}
+
+[dir="rtl"] .sf-tabs--horizontal > .sf-tabs__list[data-more-start] {
+  --sf-tabs-fade-right: var(--space-32);
+}
+
+[dir="rtl"] .sf-tabs--horizontal > .sf-tabs__list[data-more-end] {
+  --sf-tabs-fade-left: var(--space-32);
+}
+
 .sf-tabs--horizontal > .sf-tabs__list > .sf-tabs__tab {
   flex-shrink: 0;
   white-space: nowrap;

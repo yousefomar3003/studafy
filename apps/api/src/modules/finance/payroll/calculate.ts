@@ -40,6 +40,8 @@ export interface SalaryInput {
 export interface StatutoryRuleInput {
   id: string;
   name: string;
+  /** The Arabic name, for Arabic and bilingual payslips; absent or null when not given. */
+  nameAr?: string | null;
   employeeRate: string;
   employerRate: string;
   baseIncludes: Readonly<Record<AllowanceCode, boolean>>;
@@ -67,6 +69,8 @@ export interface LineInput {
 export interface PayItem {
   code: string;
   label: string | null;
+  /** Statutory rows only: the rule's Arabic name, when the school gave one (000302). */
+  label_ar?: string | null;
   amount_minor: number;
   /** Deductions only: what the journal credits. */
   ledger?: DeductionLedger;
@@ -218,6 +222,7 @@ export function calculateLine(input: LineInput): LineResult {
       deductions.push({
         code: "statutory",
         label: rule.name,
+        label_ar: rule.nameAr ?? null,
         amount_minor: Number(employeeShare),
         ledger: "statutory",
         rule_id: rule.id,
@@ -229,6 +234,7 @@ export function calculateLine(input: LineInput): LineResult {
       employer.push({
         code: "statutory",
         label: rule.name,
+        label_ar: rule.nameAr ?? null,
         amount_minor: Number(employerShare),
         rule_id: rule.id,
         base_minor: Number(base),

@@ -1,11 +1,12 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Card, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { FinanceDataGrid, useMoney } from "../shared";
 
 import {
   fetchLedgerOpening,
@@ -35,10 +36,6 @@ function toMinor(text: string, unit: number): number | null {
   return Number(whole) * 10 ** unit + Number(fraction.padEnd(unit, "0").slice(0, unit) || "0");
 }
 
-function formatMinor(minor: number, unit: number): string {
-  return (minor / 10 ** unit).toFixed(unit);
-}
-
 function apiErrorDescription(error: unknown): string | undefined {
   return error instanceof ApiError ? (error.detail ?? error.title) : undefined;
 }
@@ -52,6 +49,7 @@ function apiErrorDescription(error: unknown): string | undefined {
 export function LedgerOpeningPanel() {
   const { t } = useTranslation();
   const { show } = useToast();
+  const { money, minorMoney, amount } = useMoney();
   const canEdit = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const state = useQuery({ queryKey: LEDGER_OPENING_KEY, queryFn: fetchLedgerOpening });
   const post = usePostLedgerOpening();
@@ -76,13 +74,13 @@ export function LedgerOpeningPanel() {
       id: "debit",
       header: t("finance.ledgerOpening.debit"),
       align: "end",
-      renderCell: (row) => (row.debit_minor > 0 ? row.debit : "—"),
+      renderCell: (row) => (row.debit_minor > 0 ? amount(row.debit, currency, unit) : "—"),
     },
     {
       id: "credit",
       header: t("finance.ledgerOpening.credit"),
       align: "end",
-      renderCell: (row) => (row.credit_minor > 0 ? row.credit : "—"),
+      renderCell: (row) => (row.credit_minor > 0 ? amount(row.credit, currency, unit) : "—"),
     },
   ];
 
@@ -96,12 +94,12 @@ export function LedgerOpeningPanel() {
               ? t("finance.ledgerOpening.posting")
               : t("finance.ledgerOpening.postedSummary", {
                   date: entry.posting_date,
-                  total: `${entry.total} ${entry.currency}`,
+                  total: money(entry.total, entry.currency),
                   document: entry.erpnext_docname ?? "—",
                 })}
           </p>
           {entry.remark ? <p>{entry.remark}</p> : null}
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.ledgerOpening.postedHeading")}
             columns={lineColumns}
             rows={entry.lines}
@@ -111,7 +109,7 @@ export function LedgerOpeningPanel() {
           />
           {canEdit && entry.status === "posted" ? (
             <div className="opening-balances__actions">
-              <Button type="button" variant="secondary" onClick={() => setReversing(entry)}>
+              <Button type="button" variant="danger" onClick={() => setReversing(entry)}>
                 {t("finance.ledgerOpening.reverse")}
               </Button>
             </div>
@@ -168,7 +166,7 @@ export function LedgerOpeningPanel() {
                 </Button>
                 <Button
                   type="submit"
-                  variant="primary"
+                  variant="danger"
                   disabled={reason.trim() === ""}
                   loading={reverse.isPending}
                 >
@@ -314,15 +312,15 @@ export function LedgerOpeningPanel() {
           <dl className="ledger-opening__totals" aria-live="polite">
             <div>
               <dt>{t("finance.ledgerOpening.totalDebit")}</dt>
-              <dd>{`${formatMinor(debit, unit)} ${currency}`}</dd>
+              <dd>{minorMoney(debit, unit, currency)}</dd>
             </div>
             <div>
               <dt>{t("finance.ledgerOpening.totalCredit")}</dt>
-              <dd>{`${formatMinor(credit, unit)} ${currency}`}</dd>
+              <dd>{minorMoney(credit, unit, currency)}</dd>
             </div>
             <div data-balanced={difference === 0 ? "yes" : "no"}>
               <dt>{t("finance.ledgerOpening.difference")}</dt>
-              <dd>{`${formatMinor(Math.abs(difference), unit)} ${currency}`}</dd>
+              <dd>{minorMoney(Math.abs(difference), unit, currency)}</dd>
             </div>
           </dl>
           {difference !== 0 ? (

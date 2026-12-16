@@ -100,6 +100,8 @@ export interface InvoiceBatchRow {
   period_title: string;
   due_date: string | null;
   target_class_ids: string[] | null;
+  target_grades: InvoiceBatchTargetGrade[] | null;
+  target_sections: InvoiceBatchTargetSection[] | null;
   total_count: number;
   succeeded_count: number;
   already_existed_count: number;
@@ -107,6 +109,17 @@ export interface InvoiceBatchRow {
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
+}
+
+export interface InvoiceBatchTargetGrade {
+  id: string;
+  name: string;
+  name_ar: string | null;
+}
+
+export interface InvoiceBatchTargetSection extends InvoiceBatchTargetGrade {
+  grade_name: string;
+  grade_name_ar: string | null;
 }
 
 export interface InvoiceBatchItemRow {
@@ -129,6 +142,8 @@ export interface CreateInvoiceBatchParams {
   /** A payment plan's due dates; the batch's own due date is then the last of them. */
   installment_due_dates?: string[];
   target_class_ids?: string[];
+  target_grade_level_ids?: string[];
+  target_section_ids?: string[];
   /** Already resolved by the caller with `resolveBillableStudentIds` (finance/students/service.ts). */
   student_ids: string[];
 }
@@ -452,6 +467,9 @@ function parseBatchRow(row: Record<string, unknown>): InvoiceBatchRow {
     period_title: row.period_title as string,
     due_date: row.due_date as string | null,
     target_class_ids: row.target_class_ids as string[] | null,
+    target_grades: (row.target_grades as InvoiceBatchTargetGrade[] | null | undefined) ?? null,
+    target_sections:
+      (row.target_sections as InvoiceBatchTargetSection[] | null | undefined) ?? null,
     total_count: row.total_count as number,
     succeeded_count: row.succeeded_count as number,
     already_existed_count: row.already_existed_count as number,
@@ -464,8 +482,10 @@ function parseBatchRow(row: Record<string, unknown>): InvoiceBatchRow {
 
 // `target_class_ids` is read via a correlated subquery against the junction table
 // app.invoice_batch_target_classes (see migration 000107's doc comment for why it's a junction
-// table rather than an array column) — only valid once that table's rows exist, so this is used by
-// the read queries below, never by the INSERT...RETURNING in createInvoiceBatch.
+// table rather than an array column), and the grade and section targets, with their names, from
+// 000304's tables the same way — only valid once those rows exist, so createInvoiceBatch reads its
+// new batch back through getInvoiceBatch rather than RETURNING it. Grade and section names are
+// readable by every role (000147), finance included.
 const BATCH_COLUMNS = `
   ib.id, ib.school_id, ib.created_by, ib.status, ib.fee_structure_erpnext_name, ib.period_title,
   (SELECT fsc.title FROM app.fee_structure_cache fsc
@@ -475,13 +495,26 @@ const BATCH_COLUMNS = `
   (SELECT array_agg(itc.class_id ORDER BY itc.class_id)
      FROM app.invoice_batch_target_classes itc
      WHERE itc.batch_id = ib.id) AS target_class_ids,
+  (SELECT json_agg(json_build_object('id', g.id, 'name', g.name, 'name_ar', g.name_ar)
+                   ORDER BY g.sort_order, g.name, g.id)
+     FROM app.invoice_batch_target_grades itg
+     JOIN app.grade_levels g ON g.id = itg.grade_level_id AND g.school_id = itg.school_id
+     WHERE itg.batch_id = ib.id) AS target_grades,
+  (SELECT json_agg(json_build_object('id', sec.id, 'name', sec.name, 'name_ar', sec.name_ar,
+                                     'grade_name', g.name, 'grade_name_ar', g.name_ar)
+                   ORDER BY g.sort_order, g.name, sec.name, sec.id)
+     FROM app.invoice_batch_target_sections its
+     JOIN app.sections sec ON sec.id = its.section_id AND sec.school_id = its.school_id
+     JOIN app.grade_levels g ON g.id = sec.grade_level_id AND g.school_id = sec.school_id
+     WHERE its.batch_id = ib.id) AS target_sections,
   ib.total_count, ib.succeeded_count, ib.already_existed_count, ib.failed_count,
   ib.created_at, ib.updated_at, ib.completed_at
 `;
 
 /**
  * Create a batch generation run for the already-resolved target students: inserts the `invoice_batches`
- * header, one `invoice_batch_target_classes` row per targeted class (if any), and one `pending`
+ * header, one `invoice_batch_target_classes` / `_grades` / `_sections` row per targeted class,
+ * grade or section (if any), and one `pending`
  * `invoice_batch_items` row per student, then returns the batch. Does not enqueue the worker job —
  * the route does that after this transaction commits, so a job is never dispatched for a batch
  * whose insert then rolls back.
@@ -529,7 +562,7 @@ export async function createInvoiceBatch(
   }
   const dueDate = plan.at(-1) ?? params.due_date ?? null;
 
-  const [batch] = await tx<Record<string, unknown>[]>`
+  const [batch] = await tx<{ id: string }[]>`
     INSERT INTO app.invoice_batches (
       school_id, created_by, fee_structure_erpnext_name, period_title, due_date, total_count
     ) VALUES (
@@ -540,15 +573,12 @@ export async function createInvoiceBatch(
       ${dueDate},
       ${studentIds.length}
     )
-    RETURNING id, school_id, created_by, status, fee_structure_erpnext_name, period_title,
-              due_date::text AS due_date,
-              total_count, succeeded_count, already_existed_count, failed_count,
-              created_at, updated_at, completed_at
+    RETURNING id
   `;
   if (!batch) {
     throw new CodedHttpException(500, ERROR_CODES.VALIDATION_FAILED, "Failed to create batch");
   }
-  const batchId = batch.id as string;
+  const batchId = batch.id;
 
   if (params.target_class_ids && params.target_class_ids.length > 0) {
     await tx`
@@ -558,13 +588,31 @@ export async function createInvoiceBatch(
     `;
   }
 
+  const gradeLevelIds = [...new Set(params.target_grade_level_ids ?? [])];
+  if (gradeLevelIds.length > 0) {
+    await tx`
+      INSERT INTO app.invoice_batch_target_grades (batch_id, school_id, grade_level_id)
+      SELECT ${batchId}::uuid, ${schoolId}::uuid, grade_level_id
+      FROM unnest(${gradeLevelIds}::uuid[]) AS grade_level_id
+    `;
+  }
+  const sectionIds = [...new Set(params.target_section_ids ?? [])];
+  if (sectionIds.length > 0) {
+    await tx`
+      INSERT INTO app.invoice_batch_target_sections (batch_id, school_id, section_id)
+      SELECT ${batchId}::uuid, ${schoolId}::uuid, section_id
+      FROM unnest(${sectionIds}::uuid[]) AS section_id
+    `;
+  }
+
   await tx`
     INSERT INTO app.invoice_batch_items (batch_id, school_id, student_id)
     SELECT ${batchId}::uuid, ${schoolId}::uuid, student_id
     FROM unnest(${studentIds}::uuid[]) AS student_id
   `;
 
-  return { ...parseBatchRow(batch), target_class_ids: params.target_class_ids ?? null };
+  // Read back with the targets' names, as the list and detail serve it.
+  return getInvoiceBatch(tx, schoolId, batchId);
 }
 
 export async function listInvoiceBatches(

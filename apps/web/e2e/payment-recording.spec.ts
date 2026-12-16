@@ -166,7 +166,7 @@ test.describe("payment recording", () => {
     const createRequest = page.waitForRequest(
       (req) => req.url().includes("/api/finance/payments") && req.method() === "POST",
     );
-    await page.getByRole("button", { name: "Record payment" }).click();
+    await page.getByRole("button", { name: "Record a payment", exact: true }).click();
     const request = await createRequest;
     expect(request.headers()["idempotency-key"]).toBeTruthy();
     expect(request.postDataJSON()).toMatchObject({
@@ -177,7 +177,7 @@ test.describe("payment recording", () => {
       currency: "JOD",
     });
 
-    await expect(page.getByText("Payment recorded — 500 JOD")).toBeVisible();
+    await expect(page.getByText("Payment recorded — 500.000 JOD")).toBeVisible();
 
     // The receipt sits behind the API's bearer auth, so it is fetched, not linked (ReceiptButton):
     // the click opens a tab, the PDF is requested with the session's token, and the tab loads it.
@@ -189,7 +189,7 @@ test.describe("payment recording", () => {
       .context()
       .waitForEvent("page")
       .then((tab) => tab.waitForEvent("download"));
-    await page.getByRole("button", { name: "Open receipt" }).click();
+    await page.getByRole("button", { name: "Print receipt" }).click();
     expect((await receiptRequest).headers()["authorization"]).toMatch(/^Bearer /);
     expect((await download).url()).toMatch(/^blob:/);
   });
@@ -206,9 +206,9 @@ test.describe("payment recording", () => {
 
     // A real double-click: two genuine click events on the same button, not two calls into the
     // same handler — see the suite's own doc comment for why this can't be a component test.
-    await page.getByRole("button", { name: "Record payment" }).dblclick();
+    await page.getByRole("button", { name: "Record a payment", exact: true }).dblclick();
 
-    await expect(page.getByText("Payment recorded — 500 JOD")).toBeVisible();
+    await expect(page.getByText("Payment recorded — 500.000 JOD")).toBeVisible();
     expect(backend.createCallCount()).toBe(1);
   });
 });

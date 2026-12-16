@@ -1,13 +1,13 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid, useToast } from "@studafy/ui";
+import { Button, Card, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { isXlsxFile, xlsxToCsv } from "../../../lib/xlsx";
-import { buildXlsx, downloadXlsx } from "../../../lib/xlsx-write";
+import { ExportExcelButton, FinanceDataGrid, useMoney } from "../shared";
 
 import {
   fetchOpeningImport,
@@ -44,13 +44,13 @@ function apiErrorDescription(error: unknown): string | undefined {
  * again finds each balance already there and adds nothing.
  */
 export function StudentBalancesPanel() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money } = useMoney();
   const { show } = useToast();
   const canEdit = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const fileInput = useRef<HTMLInputElement>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState(false);
 
   const history = useQuery({ queryKey: OPENING_IMPORTS_KEY, queryFn: fetchOpeningImports });
   const current = useQuery({
@@ -64,32 +64,17 @@ export function StudentBalancesPanel() {
   const confirm = useConfirmOpeningBalances();
   const retry = useRetryOpeningBalances();
 
-  async function downloadTemplate() {
-    setDownloading(true);
-    try {
-      const template = await fetchTemplateStudents();
-      const header = TEMPLATE_HEADERS.map((key) => t(`finance.openingBalances.template.${key}`));
-      downloadXlsx(
-        buildXlsx({
-          name: t("finance.openingBalances.template.sheet"),
-          rows: [
-            header,
-            ...template.students.map((student) => [student.admission_number, student.name]),
-          ],
-          rightToLeft: i18n.dir() === "rtl",
-          textColumns: true,
-        }),
-        "opening-balances.xlsx",
-      );
-    } catch (error) {
-      show({
-        variant: "error",
-        title: t("finance.openingBalances.templateError"),
-        description: apiErrorDescription(error),
-      });
-    } finally {
-      setDownloading(false);
-    }
+  /** The template: every student, amounts blank, headers in the reader's language. */
+  async function buildTemplate() {
+    const template = await fetchTemplateStudents();
+    const header = TEMPLATE_HEADERS.map((key) => t(`finance.openingBalances.template.${key}`));
+    return {
+      rows: [
+        header,
+        ...template.students.map((student) => [student.admission_number, student.name]),
+      ],
+      truncated: false,
+    };
   }
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
@@ -141,17 +126,18 @@ export function StudentBalancesPanel() {
       header: t("finance.common.amount"),
       align: "end",
       renderCell: (row) =>
-        row.amount ? `${row.amount} ${detail?.currency ?? ""}` : (row.amount_text ?? "—"),
+        row.amount ? money(row.amount, detail?.currency ?? "") : (row.amount_text ?? "—"),
     },
     {
       id: "description",
       header: t("finance.common.description"),
-      renderCell: (row) => row.description || "—",
+      // Isolated: a description such as "Balance 2025-2026" keeps its order in Arabic.
+      renderCell: (row) => <bdi>{row.description || "—"}</bdi>,
     },
     {
       id: "due",
       header: t("finance.openingBalances.columns.originalDue"),
-      renderCell: (row) => row.original_due_date ?? row.due_date_text ?? "—",
+      renderCell: (row) => <bdi>{row.original_due_date ?? row.due_date_text ?? "—"}</bdi>,
     },
     {
       id: "result",
@@ -215,7 +201,7 @@ export function StudentBalancesPanel() {
       id: "total",
       header: t("finance.common.total"),
       align: "end",
-      renderCell: (row) => `${row.total_amount} ${row.currency}`,
+      renderCell: (row) => money(row.total_amount, row.currency),
     },
   ];
 
@@ -230,14 +216,14 @@ export function StudentBalancesPanel() {
             <li>{t("finance.openingBalances.step3")}</li>
           </ol>
           <div className="opening-balances__actions">
-            <Button
-              type="button"
-              variant="secondary"
-              loading={downloading}
-              onClick={() => void downloadTemplate()}
-            >
-              {t("finance.openingBalances.downloadTemplate")}
-            </Button>
+            <ExportExcelButton
+              filenameBase="opening-balances"
+              undated
+              textColumns
+              sheetName={t("finance.openingBalances.template.sheet")}
+              label={t("finance.openingBalances.downloadTemplate")}
+              build={buildTemplate}
+            />
             {canEdit ? (
               <>
                 <input
@@ -274,7 +260,7 @@ export function StudentBalancesPanel() {
                   create: detail.create_rows,
                   exists: detail.exists_rows,
                   errors: detail.error_rows,
-                  total: `${detail.total_amount} ${detail.currency}`,
+                  total: money(detail.total_amount, detail.currency),
                 })
               : t(`finance.openingBalances.statusLine.${detail.status}`, {
                   created: detail.created_count,
@@ -331,7 +317,7 @@ export function StudentBalancesPanel() {
               </Button>
             ) : null}
           </div>
-          <DataGrid
+          <FinanceDataGrid
             caption={t("finance.openingBalances.previewHeading")}
             columns={rowColumns}
             rows={detail.rows}
@@ -344,7 +330,7 @@ export function StudentBalancesPanel() {
 
       <section aria-labelledby="opening-balances-history">
         <h2 id="opening-balances-history">{t("finance.openingBalances.historyHeading")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.openingBalances.historyHeading")}
           columns={historyColumns}
           rows={history.data ?? []}

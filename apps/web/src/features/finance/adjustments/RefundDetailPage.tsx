@@ -1,13 +1,14 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, useToast } from "@studafy/ui";
+import { Card, useToast } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { useAuth, usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { ReceiptButton } from "../ReceiptButton";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import { AdjustmentConfirmDialog } from "./AdjustmentConfirmDialog";
 import {
@@ -15,6 +16,7 @@ import {
   REASON_CODE_LABEL_KEYS,
   REFUND_KIND_EFFECT_KEYS,
   REFUND_KIND_LABEL_KEYS,
+  refundKindIsDestructive,
   REFUND_STATUS_LABEL_KEYS,
   refundStatusTone,
   SETTLEMENT_LABEL_KEYS,
@@ -40,6 +42,7 @@ export default function RefundDetailPage() {
   const { formatDate } = useFormatters();
   const formatDateTime = (value: Date) =>
     formatDate(value, { dateStyle: "medium", timeStyle: "short" });
+  const { money } = useMoney();
   const { show } = useToast();
   const { userId } = useAuth();
   const canDecide = usePermissions().has(PERMISSIONS.BILLING_REFUND);
@@ -84,7 +87,7 @@ export default function RefundDetailPage() {
   const rows: [string, string][] = [
     [t("financeReports.adjustments.common.kind"), t(REFUND_KIND_LABEL_KEYS[request.kind])],
     [t("financeReports.adjustments.common.invoice"), request.erpnext_invoice_id],
-    [t("financeReports.adjustments.common.amount"), `${request.amount} ${request.currency}`],
+    [t("financeReports.adjustments.common.amount"), money(request.amount, request.currency)],
     [t("financeReports.adjustments.common.reason"), t(REASON_CODE_LABEL_KEYS[request.reason_code])],
     [t("financeReports.adjustments.detail.notes"), request.reason_notes ?? "—"],
     [t("financeReports.adjustments.common.created"), formatDateTime(new Date(request.created_at))],
@@ -106,7 +109,7 @@ export default function RefundDetailPage() {
       rows.push([
         t("financeReports.adjustments.detail.settlement"),
         t(SETTLEMENT_LABEL_KEYS[request.settlement], {
-          amount: `${request.paid_out_amount} ${request.currency}`,
+          amount: money(request.paid_out_amount, request.currency),
           mode: t(PAYOUT_MODE_LABEL_KEYS[request.payout_mode]),
         }),
       ]);
@@ -118,15 +121,54 @@ export default function RefundDetailPage() {
 
   return (
     <div className="adjustments-detail">
-      <div className="adjustments-list__header">
-        <div>
-          <h1>{t(REFUND_KIND_LABEL_KEYS[request.kind])}</h1>
-          <p>{t(REFUND_KIND_EFFECT_KEYS[request.kind])}</p>
-        </div>
-        <span className="adjustments-status-pill" data-tone={refundStatusTone(request.status)}>
-          {t(REFUND_STATUS_LABEL_KEYS[request.status])}
-        </span>
-      </div>
+      <FinancePageHeader
+        title={t(REFUND_KIND_LABEL_KEYS[request.kind])}
+        description={t(REFUND_KIND_EFFECT_KEYS[request.kind])}
+        badge={
+          <span className="adjustments-status-pill" data-tone={refundStatusTone(request.status)}>
+            {t(REFUND_STATUS_LABEL_KEYS[request.status])}
+          </span>
+        }
+        links={[
+          {
+            label: t("financeReports.adjustments.detail.studentAccount"),
+            to: `/portal/finance/students/${request.student_id}`,
+          },
+        ]}
+        actions={
+          request.receipt_url ? (
+            // Money was handed back: the receipt the guardian and the school sign.
+            <ReceiptButton refundId={request.id} variant="secondary" />
+          ) : null
+        }
+        secondaryActions={
+          decidable
+            ? [
+                {
+                  label: t("financeReports.adjustments.refunds.reject"),
+                  danger: true,
+                  disabled: isOwn,
+                  onClick: () => setRejecting(true),
+                },
+              ]
+            : []
+        }
+        primaryAction={
+          decidable
+            ? {
+                label: t("financeReports.adjustments.refunds.approve"),
+                disabled: isOwn,
+                onClick: () => setConfirming(true),
+              }
+            : undefined
+        }
+      >
+        {decidable && isOwn ? (
+          <p role="note" className="adjustments-detail__own">
+            {t("financeReports.adjustments.refunds.ownDecideHint")}
+          </p>
+        ) : null}
+      </FinancePageHeader>
 
       <Card as="section" aria-label={t("financeReports.adjustments.detail.label")}>
         <Card.Body>
@@ -138,45 +180,15 @@ export default function RefundDetailPage() {
               </div>
             ))}
           </dl>
-          <Link to={`/portal/finance/students/${request.student_id}`}>
-            {t("financeReports.adjustments.detail.studentAccount")}
-          </Link>
-          {request.receipt_url ? (
-            // Money was handed back: the receipt the guardian and the school sign.
-            <div className="adjustments-detail__receipt">
-              <ReceiptButton refundId={request.id} variant="secondary" />
-            </div>
-          ) : null}
         </Card.Body>
       </Card>
-
-      {decidable ? (
-        <div className="adjustments-detail__actions">
-          <Button
-            type="button"
-            disabled={isOwn}
-            title={isOwn ? t("financeReports.adjustments.refunds.ownApproveHint") : undefined}
-            onClick={() => setConfirming(true)}
-          >
-            {t("financeReports.adjustments.refunds.approve")}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={isOwn}
-            title={isOwn ? t("financeReports.adjustments.refunds.ownRejectHint") : undefined}
-            onClick={() => setRejecting(true)}
-          >
-            {t("financeReports.adjustments.refunds.reject")}
-          </Button>
-        </div>
-      ) : null}
 
       <AdjustmentConfirmDialog
         open={confirming}
         title={t("financeReports.adjustments.refunds.approveTitle")}
         description={t(REFUND_KIND_EFFECT_KEYS[request.kind])}
         confirmLabel={t("financeReports.adjustments.refunds.approveLabel")}
+        danger={refundKindIsDestructive(request.kind)}
         loading={approve.isPending}
         error={
           approve.isError
@@ -193,9 +205,7 @@ export default function RefundDetailPage() {
           </div>
           <div>
             <dt>{t("financeReports.adjustments.common.amount")}</dt>
-            <dd>
-              {request.amount} {request.currency}
-            </dd>
+            <dd>{money(request.amount, request.currency)}</dd>
           </div>
         </dl>
       </AdjustmentConfirmDialog>

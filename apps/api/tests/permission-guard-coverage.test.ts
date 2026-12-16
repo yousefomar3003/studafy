@@ -380,6 +380,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/payroll/staff",
   "POST /api/finance/payroll/staff/{profileId}/salary",
   "PUT /api/finance/payroll/settings",
+  "PUT /api/finance/payroll/payslip-settings",
   // Bank accounts, statement imports and reconciliation (000293/000294), and petty cash (000295).
   // auditAction declares each; emitAuditLog writes the row in the service's transaction.
   "POST /api/finance/bank-accounts",

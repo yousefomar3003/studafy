@@ -4,6 +4,8 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 
 import { renderFinance } from "../test-utils";
 
+import { OVERDUE_PREVIEW_LIMIT } from "./queries";
+
 function family(overrides: Record<string, unknown> = {}) {
   return {
     id: "family-1",
@@ -66,10 +68,12 @@ afterEach(() => {
   families = [family()];
 });
 
+/** The list's own requests: not the area tabs' overdue count, which asks for a short preview. */
 function listQueries(): Record<string, unknown>[] {
   return getMock.mock.calls
     .filter(([path]) => path === "/api/finance/families")
-    .map(([, init]) => (init as { params: { query: Record<string, unknown> } }).params.query);
+    .map(([, init]) => (init as { params: { query: Record<string, unknown> } }).params.query)
+    .filter((query) => query.limit !== OVERDUE_PREVIEW_LIMIT);
 }
 
 describe("OverdueFamiliesPage", () => {

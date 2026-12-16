@@ -147,7 +147,8 @@ describeDb("app.school_setup_done_steps()", () => {
     ]) {
       expect(done).not.toContain(id);
     }
-    expect(await notApplicable()).toEqual(["student_ai_billing"]);
+    // Student AI is not offered, and the school is not in Jordan (no e-invoicing).
+    expect(await notApplicable()).toEqual(["einvoicing", "student_ai_billing"]);
   });
 
   test("adding the missing people data ticks the people steps", async () => {
@@ -570,5 +571,189 @@ describeDb("app.school_setup_done_steps()", () => {
       { step_id: "students_parents", done_count: 4, total_count: 5 },
     ]);
     expect(await school.done()).toContain("students_parents");
+  });
+
+  test("the money steps (000303) tick from the school's own rows", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    const school = asSchool(schoolId, adminId);
+    const moneySteps = [
+      "einvoicing",
+      "late_fee_rule",
+      "financial_hold",
+      "opening_balances",
+      "bank_accounts",
+      "payroll_setup",
+      "budgets",
+    ];
+    const seedIn = (fn: (tx: TransactionSql, usd: string) => Promise<unknown>) =>
+      database!.sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE studafy_admin");
+        await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+        const [currency] = await tx<{ id: string }[]>`
+          SELECT id::text AS id FROM app.currencies WHERE code = 'USD'
+        `;
+        await fn(tx, currency!.id);
+      });
+    const done = async () => (await school.done()).filter((id) => moneySteps.includes(id));
+    const notApplicableHere = () =>
+      school.run(async (tx) => {
+        const [row] = await tx<
+          { ids: string[] }[]
+        >`SELECT app.school_setup_not_applicable_steps() AS ids`;
+        return row!.ids;
+      });
+
+    expect(await done()).toEqual([]);
+
+    // Late fees and the financial hold: saved, even switched off, is a decision made.
+    await seedIn(async (tx, usd) => {
+      await tx`
+        INSERT INTO app.school_late_fee_settings (school_id, is_enabled, currency_id, updated_by)
+        VALUES (${schoolId}::uuid, false, ${usd}::uuid, ${adminId}::uuid)
+      `;
+      await tx`
+        INSERT INTO app.financial_hold_settings (school_id, is_enabled, updated_by)
+        VALUES (${schoolId}::uuid, false, ${adminId}::uuid)
+      `;
+    });
+    expect(await done()).toEqual(["financial_hold", "late_fee_rule"]);
+
+    // Opening balances: an Excel preview that was never confirmed posts nothing.
+    let batchId = "";
+    await seedIn(async (tx, usd) => {
+      const [batch] = await tx<{ id: string }[]>`
+        INSERT INTO app.opening_balance_imports
+          (school_id, source, file_name, currency_id, uploaded_by, row_count, create_rows)
+        VALUES (${schoolId}::uuid, 'upload', 'balances.xlsx', ${usd}::uuid, ${adminId}::uuid, 1, 1)
+        RETURNING id::text AS id
+      `;
+      batchId = batch!.id;
+    });
+    expect(await done()).not.toContain("opening_balances");
+    await seedIn(
+      (tx) => tx`
+        UPDATE app.opening_balance_imports
+        SET status = 'completed', confirmed_at = now(), confirmed_by = ${adminId}::uuid,
+            completed_at = now(), created_count = 1
+        WHERE id = ${batchId}::uuid
+      `,
+    );
+    expect(await done()).toContain("opening_balances");
+
+    // A bank account, and a budget line.
+    await seedIn(async (tx, usd) => {
+      await tx`
+        INSERT INTO app.bank_accounts
+          (school_id, bank_name, account_name, currency_id, gl_account, erpnext_bank_account)
+        VALUES (${schoolId}::uuid, 'Arab Bank', 'School current account', ${usd}::uuid,
+                'Bank - STUD', 'School current account - Arab Bank')
+      `;
+      await tx`
+        INSERT INTO app.finance_budgets
+          (school_id, fiscal_year, account, root_type, currency_code, annual_amount_minor,
+           created_by, updated_by)
+        VALUES (${schoolId}::uuid, '2026-2027', 'Utility Expenses - STUD', 'Expense', 'USD', 120000,
+                ${adminId}::uuid, ${adminId}::uuid)
+      `;
+    });
+    expect(await done()).toEqual(
+      ["bank_accounts", "budgets", "financial_hold", "late_fee_rule", "opening_balances"].sort(),
+    );
+
+    // Payroll: the settings alone are not enough; someone on payroll with a salary is.
+    await seedIn(
+      (tx, usd) => tx`
+        INSERT INTO app.payroll_settings (school_id, currency_id, updated_by)
+        VALUES (${schoolId}::uuid, ${usd}::uuid, ${adminId}::uuid)
+      `,
+    );
+    expect(await done()).not.toContain("payroll_setup");
+    const teacher = await member(schoolId, "INSTRUCTOR");
+    await seedIn(async (tx, usd) => {
+      const [profile] = await tx<{ id: string }[]>`
+        INSERT INTO app.payroll_staff_profiles
+          (school_id, user_id, employee_number, start_date, created_by)
+        VALUES (${schoolId}::uuid, ${teacher.id}::uuid, 'E-1', DATE '2026-09-01', ${adminId}::uuid)
+        RETURNING id::text AS id
+      `;
+      await tx`
+        INSERT INTO app.payroll_salary_versions
+          (school_id, profile_id, effective_from, currency_id, basic_minor, created_by)
+        VALUES (${schoolId}::uuid, ${profile!.id}::uuid, DATE '2026-09-01', ${usd}::uuid, 800000,
+                ${adminId}::uuid)
+      `;
+    });
+    expect(await done()).toContain("payroll_setup");
+
+    // E-invoicing is Jordan's: not applicable here (the test school is in the US) until the school
+    // saves e-invoicing settings anyway; then a dry run is not done, sending for real is.
+    expect(await notApplicableHere()).toContain("einvoicing");
+    await seedIn(
+      (tx) => tx`
+        INSERT INTO app.school_einvoicing_settings
+          (school_id, taxpayer_tin, income_source_sequence, registration_name, enabled_from,
+           is_enabled, updated_by)
+        VALUES (${schoolId}::uuid, '12345678', '1234', 'Test School LLC', current_date, true,
+                ${adminId}::uuid)
+      `,
+    );
+    expect(await notApplicableHere()).not.toContain("einvoicing");
+    expect(await done()).not.toContain("einvoicing");
+    await seedIn(
+      (tx) => tx`
+        UPDATE app.school_einvoicing_settings
+        SET environment = 'production', client_id_ciphertext = '\\x01'::bytea,
+            client_id_mask = '••01', secret_key_ciphertext = '\\x02'::bytea,
+            secret_key_mask = '••02', credentials_key_id = 'test-key'
+        WHERE school_id = ${schoolId}::uuid
+      `,
+    );
+    expect(await done()).toEqual([...moneySteps].sort());
+  });
+
+  test("opening balances: a posted opening entry for cash and bank counts too", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+      await tx`
+        INSERT INTO app.ledger_opening_entries
+          (school_id, status, posting_date, currency_id, total_debit_minor, lines, created_by)
+        VALUES (${schoolId}::uuid, 'posting', current_date,
+                (SELECT id FROM app.currencies WHERE code = 'USD'), 5000, '[]'::jsonb,
+                ${adminId}::uuid)
+      `;
+    });
+    const school = asSchool(schoolId, adminId);
+    // Still being posted to the books: not yet.
+    expect(await school.done()).not.toContain("opening_balances");
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+      await tx`
+        UPDATE app.ledger_opening_entries
+        SET status = 'posted', erpnext_docname = 'ACC-JV-0001', posted_at = now()
+        WHERE school_id = ${schoolId}::uuid
+      `;
+    });
+    expect(await school.done()).toContain("opening_balances");
+  });
+
+  test("e-invoicing applies to a school in Jordan with nothing saved yet", async () => {
+    const { schoolId, adminId } = await emptySchool();
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`
+        UPDATE app.schools SET country_id = (SELECT id FROM app.countries WHERE alpha2_code = 'JO')
+        WHERE id = ${schoolId}::uuid
+      `;
+    });
+    const ids = await asSchool(schoolId, adminId).run(async (tx) => {
+      const [row] = await tx<
+        { ids: string[] }[]
+      >`SELECT app.school_setup_not_applicable_steps() AS ids`;
+      return row!.ids;
+    });
+    expect(ids).toEqual(["student_ai_billing"]);
   });
 });

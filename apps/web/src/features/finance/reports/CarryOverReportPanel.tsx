@@ -1,10 +1,10 @@
-import { Card, DataGrid } from "@studafy/ui";
+import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
 import { useTranslation } from "../../../lib/i18n";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton, FinanceDataGrid, useIsolate, useMoney } from "../shared";
 
 import type { ExcelColumn } from "../export/excel";
 import type { components } from "@studafy/api-client";
@@ -35,6 +35,8 @@ function amountIn(row: Pick<Row, "amounts">, key: string): { amount: string; min
  */
 export default function CarryOverReportPanel() {
   const { t } = useTranslation();
+  const isolate = useIsolate();
+  const { money } = useMoney();
   const query = useQuery({
     queryKey: ["finance", "reports", "carry-over"],
     queryFn: async () => {
@@ -66,14 +68,14 @@ export default function CarryOverReportPanel() {
       align: "end",
       renderCell: (row) => {
         const { amount, minor } = amountIn(row, bucket.key);
-        return minor > 0 ? `${amount} ${row.currency}` : "—";
+        return minor > 0 ? money(amount, row.currency) : "—";
       },
     })),
     {
       id: "total",
       header: t("finance.carryOver.total"),
       align: "end",
-      renderCell: (row) => <strong>{`${row.total} ${row.currency}`}</strong>,
+      renderCell: (row) => <strong>{money(row.total, row.currency)}</strong>,
     },
   ];
 
@@ -103,7 +105,7 @@ export default function CarryOverReportPanel() {
       <Card.Body>
         <p>
           {report?.active_year
-            ? t("finance.carryOver.description", { year: report.active_year.name })
+            ? t("finance.carryOver.description", { year: isolate(report.active_year.name) })
             : t("finance.carryOver.descriptionNoYear")}
         </p>
 
@@ -119,7 +121,7 @@ export default function CarryOverReportPanel() {
           <p className="reports-panel__idle">{t("finance.carryOver.empty")}</p>
         ) : (
           <div className="reports-panel__results">
-            <DataGrid
+            <FinanceDataGrid
               caption={t("finance.carryOver.caption")}
               columns={columns}
               rows={rows}
@@ -131,13 +133,13 @@ export default function CarryOverReportPanel() {
               {(report?.totals ?? []).map((total) => (
                 <li key={total.currency}>
                   {t("finance.carryOver.grandTotal", {
-                    amount: `${total.total} ${total.currency}`,
+                    amount: money(total.total, total.currency),
                   })}
                 </li>
               ))}
             </ul>
             <div className="reports-panel__downloads">
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase="previous-years-balance"
                 sheetName={t("financeReports.reports.center.tabs.carryOver")}
                 build={() => ({ rows: excelRows(excelColumns, rows), truncated: false })}

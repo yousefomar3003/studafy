@@ -1,0 +1,213 @@
+/**
+ * The finance kit: page header, list toolbar, pager and the "More" menu, shared by every finance
+ * page so the same things sit in the same place. Logical properties throughout, so Arabic mirrors
+ * without a single RTL override.
+ */
+
+/* --- Page header: title at the start, actions at the end; actions wrap under on narrow screens --- */
+
+.finance-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-block-end: var(--space-24);
+}
+
+.finance-page-header__text {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.finance-page-header__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+}
+
+.finance-page-header__title {
+  margin: 0;
+}
+
+.finance-page-header__description {
+  margin: var(--space-8) 0 0;
+  max-width: 70ch;
+  color: var(--color-muted-foreground);
+}
+
+.finance-page-header__help {
+  margin: var(--space-8) 0 0;
+}
+
+.finance-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* --- "More" menu --- */
+
+.finance-more {
+  position: relative;
+}
+
+.finance-more__panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-4));
+  inset-inline-end: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 14rem;
+  padding: var(--space-8);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-3);
+}
+
+/* On a narrow screen the actions wrap to the start, so the panel opens from there. */
+@media (max-width: 40rem) {
+  .finance-more__panel {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+  }
+}
+
+.finance-more__item {
+  display: block;
+  width: 100%;
+  padding: var(--space-8) var(--space-12);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.finance-more__item:hover:not(:disabled) {
+  background-color: var(--color-surface);
+}
+
+.finance-more__item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.finance-more__item[data-tone="danger"] {
+  color: var(--color-danger-subtle-foreground);
+}
+
+.finance-more__item:disabled {
+  cursor: not-allowed;
+  color: var(--color-muted-foreground);
+}
+
+/* --- List toolbar: filters at the start, list actions at the end --- */
+
+.finance-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-block-end: var(--space-16);
+}
+
+/* Filters take the line and wrap inside it; the list actions sit at its end, beside the last row of
+   filters, and only drop to a line of their own when the screen is too narrow for both. */
+.finance-toolbar__filters {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.finance-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+
+/* --- Tables (FinanceDataGrid, or a Table inside .finance-table) ---
+   A little tighter than the app's default, and a table still wider than its card shows a shadow at
+   the edge that scrolls: the two "local" layers cover the shadows while that edge is reached, the
+   two "scroll" layers are the shadows. */
+
+.finance-table .sf-table__cell,
+.finance-table .sf-table__header-cell {
+  padding-inline: var(--space-12);
+}
+
+.finance-table .sf-data-grid__scroll,
+.finance-table .sf-table__scroll {
+  --finance-table-shadow: color-mix(in srgb, var(--color-foreground) 16%, transparent);
+
+  /* Both edges at once (0% and 100%), so nothing here needs mirroring. */
+  background:
+    linear-gradient(90deg, var(--color-background) 40%, transparent) 0% 50% / 2.5rem 100% no-repeat
+      local,
+    linear-gradient(270deg, var(--color-background) 40%, transparent) 100% 50% / 2.5rem 100%
+      no-repeat local,
+    linear-gradient(90deg, var(--finance-table-shadow), transparent) 0% 50% / 0.75rem 100% no-repeat
+      scroll,
+    linear-gradient(270deg, var(--finance-table-shadow), transparent) 100% 50% / 0.75rem 100%
+      no-repeat scroll;
+  background-color: var(--color-background);
+}
+
+/* A cell's second, smaller line (a student's ID under the name, who recorded a payment under its
+   date): one column instead of two, so a wide list needs less room. */
+.finance-table__sub {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+/* A row's buttons, side by side in one cell. */
+.finance-table__actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* --- Pager under a list --- */
+
+.finance-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-block-start: var(--space-16);
+}
+
+.finance-pager__range {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+/* --- Print: the page's content only, none of its controls --- */
+
+@media print {
+  .finance-page-header__actions,
+  .finance-page-header__help,
+  .finance-toolbar__actions,
+  .finance-pager {
+    display: none !important;
+  }
+}

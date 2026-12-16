@@ -1,10 +1,16 @@
-import { Button, DataGrid, useCursorPagination } from "@studafy/ui";
+import { useCursorPagination } from "@studafy/ui";
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinanceDataGrid, FinancePageHeader, FinancePager } from "../shared";
 
-import { invoiceBatchStatusLabel, invoiceBatchStatusTone } from "./labels";
+import {
+  invoiceBatchStatusLabel,
+  invoiceBatchStatusTone,
+  invoiceBatchTargetSummary,
+} from "./labels";
 import { fetchInvoiceBatchesPage } from "./queries";
 
 import "./invoices.css";
@@ -18,8 +24,9 @@ import type { DataGridColumn } from "@studafy/ui";
  * where some students failed, can be found again after leaving the batch page.
  */
 export default function InvoiceBatchHistoryPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatDate } = useFormatters();
+  const arabic = i18n.language.startsWith("ar");
   const fetchPage = useCallback(
     (cursor: string | undefined) => fetchInvoiceBatchesPage(cursor),
     [],
@@ -40,13 +47,21 @@ export default function InvoiceBatchHistoryPage() {
     {
       id: "period",
       header: t("finance.invoices.history.period"),
-      renderCell: (row) => row.period_title,
+      // Isolated: a period such as "2026-2027 Term 1" keeps its order in Arabic.
+      renderCell: (row) => <bdi>{row.period_title}</bdi>,
     },
     {
       id: "structure",
       header: t("finance.invoices.history.feeStructure"),
       // The name the school gave the structure; ERPNext's document name only when it is not cached.
       renderCell: (row) => row.fee_structure_title ?? row.fee_structure_erpnext_name,
+    },
+    {
+      id: "target",
+      header: t("finance.invoices.history.target"),
+      // Grades and sections by name; a batch that billed everyone or picked students stores none.
+      renderCell: (row) =>
+        invoiceBatchTargetSummary(row, t, arabic) ?? t("finance.invoices.batch.targetSummary.none"),
     },
     {
       id: "status",
@@ -71,17 +86,17 @@ export default function InvoiceBatchHistoryPage() {
 
   return (
     <>
-      <div className="invoices-list__header">
-        <div>
-          <h1>{t("finance.invoices.history.title")}</h1>
-          <p>{t("finance.invoices.history.intro")}</p>
-        </div>
-        <Link to="/portal/finance/invoices/batches/new">
-          <Button variant="secondary">{t("finance.invoices.list.generate")}</Button>
-        </Link>
-      </div>
+      <FinancePageHeader
+        title={t("finance.invoices.history.title")}
+        description={t("finance.invoices.history.intro")}
+        helpTo={helpPath("create-invoice-batch")}
+        primaryAction={{
+          label: t("finance.invoices.list.generate"),
+          to: "/portal/finance/invoices/batches/new",
+        }}
+      />
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.invoices.history.caption")}
         columns={columns}
         rows={items}
@@ -93,14 +108,12 @@ export default function InvoiceBatchHistoryPage() {
         }
       />
 
-      <div className="invoices-list__pagination">
-        <Button variant="secondary" disabled={!hasPreviousPage} onClick={goToPreviousPage}>
-          {t("finance.common.previous")}
-        </Button>
-        <Button variant="secondary" disabled={!hasNextPage} onClick={goToNextPage}>
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={goToPreviousPage}
+        onNext={goToNextPage}
+      />
     </>
   );
 }

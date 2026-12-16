@@ -116,7 +116,9 @@ describe("InvoiceDetailPage", () => {
 
   test("an unpaid invoice can be asked to be cancelled, with a reason", async () => {
     await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel invoice" }));
+    // Corrections are rare, so they sit behind the header's "More".
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Ask to cancel this invoice?" });
     fireEvent.change(within(dialog).getByLabelText(/Why/), {
       target: { value: "Billed the wrong structure" },
@@ -134,6 +136,7 @@ describe("InvoiceDetailPage", () => {
     invoice = makeInvoice({ outstanding_amount: "300.000", outstanding_amount_minor: 300_000 });
     await renderPage();
     await screen.findByRole("heading", { name: "Invoice ACC-SINV-0001" });
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
 
     expect(screen.queryByRole("button", { name: "Cancel invoice" })).toBeNull();
     expect(screen.getByRole("link", { name: "Write off balance" }).getAttribute("href")).toBe(
@@ -213,6 +216,7 @@ describe("InvoiceDetailPage", () => {
   test("a read-only role sees no corrections", async () => {
     await renderPage(["SUPPORT_AGENT"]);
     await screen.findByRole("heading", { name: "Invoice ACC-SINV-0001" });
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel invoice" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Credit note" })).toBeNull();
   });

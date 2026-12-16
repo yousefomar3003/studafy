@@ -4,9 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { LinkButton } from "../../../components/LinkButton";
 import { Trans, useTranslation } from "../../../lib/i18n";
 import { BudgetWarning } from "../budgets/BudgetWarning";
+import { FinancePageHeader, useMoney } from "../shared";
 
+import { useExpenseAccountName } from "./account-names";
 import { AccountField } from "./AccountField";
 import { categoryFieldLabel, EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, vendorFieldLabel } from "./labels";
 import {
@@ -53,7 +56,7 @@ export default function NewExpensePage() {
 
   return (
     <>
-      <h1>{t("finance.expenses.new.title")}</h1>
+      <FinancePageHeader title={t("finance.expenses.new.title")} />
 
       {expense ? (
         <ExpenseCreated expense={expense} onReset={() => setExpense(null)} />
@@ -344,13 +347,14 @@ interface ExpenseCreatedProps {
 
 function ExpenseCreated({ expense, onReset }: ExpenseCreatedProps) {
   const { t } = useTranslation();
+  const { money } = useMoney();
+  const accountName = useExpenseAccountName();
   return (
     <Card as="section" aria-label={t("finance.expenses.new.recordedLabel")}>
       <Card.Body>
         <p role="status" className="expenses-success__headline">
           {t("finance.expenses.new.recordedHeadline", {
-            amount: expense.amount,
-            currency: expense.currency,
+            amount: money(expense.amount, expense.currency),
           })}
         </p>
 
@@ -361,7 +365,7 @@ function ExpenseCreated({ expense, onReset }: ExpenseCreatedProps) {
           </div>
           <div>
             <dt>{t("finance.common.category")}</dt>
-            <dd>{expense.category}</dd>
+            <dd>{accountName(expense.category)}</dd>
           </div>
           <div>
             <dt>{t("finance.common.vendor")}</dt>
@@ -385,7 +389,9 @@ function ExpenseCreated({ expense, onReset }: ExpenseCreatedProps) {
           <Button type="button" variant="secondary" onClick={onReset}>
             {t("finance.expenses.new.recordAnother")}
           </Button>
-          <Link to="/portal/finance/expenses">{t("finance.expenses.new.viewAll")}</Link>
+          <LinkButton href="/portal/finance/expenses" variant="tertiary">
+            {t("finance.expenses.new.viewAll")}
+          </LinkButton>
         </div>
       </Card.Body>
     </Card>

@@ -1,6 +1,6 @@
 ---
-title: "Give someone the finance role"
-description: "Invite your finance officer with the Finance role so they can set up fees, discounts and invoices."
+title: "Give the finance role to whoever does the finance"
+description: "Invite your finance officer with the Finance role so they get the finance checklist, or mark the step not needed if you do the finance yourself."
 keywords:
   [
     "finance role",
@@ -15,8 +15,8 @@ keywords:
     "not needed",
     "setup guide",
   ]
-title_ar: "منح دور المالية لأحد الموظفين"
-description_ar: "ادعُ المسؤول المالي بدور الشؤون المالية ليتولى إعداد الرسوم والخصومات والفواتير."
+title_ar: "منح دور المالية لمن يتولى الشؤون المالية"
+description_ar: "ادعُ المسؤول المالي بدور الشؤون المالية لتظهر له قائمة إعداد المالية، أو اجعل الخطوة غير مطلوبة إذا كنت تتولى المالية بنفسك."
 keywords_ar:
   [
     "دور المالية",
@@ -36,12 +36,12 @@ action: invite-staff
 order: 11
 ---
 
-# Give someone the finance role
+# Give the finance role to whoever does the finance
 
-The finance officer sets up the school's fees, payment schedules, discounts and
-invoices. You give them the `Finance` role by inviting them from
+The finance officer runs the school's fees, invoices, payments, bank accounts
+and payroll. You give them the `Finance` role by inviting them from
 `Staff accounts`. This is an optional step of the school admin's
-`Setup guide`.
+`Setup guide`: if you do the finance yourself, mark it not needed.
 
 ## What it is
 
@@ -53,25 +53,32 @@ invoices. You give them the `Finance` role by inviting them from
   to set.
 - Once they have signed in, their account has the `Finance` role and they get
   their own finance checklist under `Setup guide`: tuition fees, a payment
-  schedule, discounts, Student AI billing and the first invoices.
+  schedule, discounts, Student AI billing, balances carried over from before
+  Studafy, the first invoices, the school's bank accounts, payroll and the
+  year's budget.
 
 ## Why it matters
 
-- Fees, discounts and invoices are the finance officer's work, and their
-  checklist walks them through it. See
-  [Set up the fee structure](/help/fee-structure) for their first step.
+- Fees, invoices, payments, banking and payroll are the finance officer's
+  work, and their checklist walks them through it. See
+  [Set up the fee structure](/help/fee-structure) for their first step and
+  [Finance workflows](/help/workflows) for the whole cycle.
 - The step counts as done when someone who has signed in holds the `Finance`
   role. Sending the invitation is not enough: the step stays `To do` while the
   invitation shows `Waiting for sign-in`.
-- If nobody else will handle finance, you can mark the step as not needed. You
-  keep access to the `Finance` pages yourself, but the finance checklist only
-  shows to someone with the `Finance` role.
+- If you do the finance yourself, mark the step as not needed. As school admin
+  you can already open the finance pages, from `Finance` in the sidebar or the
+  search bar, but the finance checklist only shows to someone with the
+  `Finance` role.
+- Some money rules stay with you whoever holds the `Finance` role: VAT, late
+  fees, the financial hold and e-invoicing, and approving refunds and
+  scholarships.
 
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Give someone the finance role**. You can also click `Staff accounts` in
-   the sidebar.
+   **Give the finance role to whoever does the finance**. You can also click
+   `Staff accounts` in the sidebar.
 2. Under **Invite an admin, principal or finance staff member**, type the
    person's **Email**.
 3. Under **Role**, pick `Finance`. The list starts on `Principal`, so change
@@ -84,8 +91,9 @@ invoices. You give them the `Finance` role by inviting them from
 6. When they have signed in, the invitation shows `Active`. Go back to
    `Setup guide`: the step shows `Done`.
 
-If the school has no separate finance officer, click `Not needed` next to the
-step in `Setup guide` instead. Click `Undo` to put it back on the list.
+If you do the finance yourself and the school has no separate finance
+officer, click `Not needed` next to the step in `Setup guide` instead. Click
+`Undo` to put it back on the list.
 
 ## Common mistakes
 

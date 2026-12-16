@@ -2,10 +2,12 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Checkbox, Table, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
+import { FinancePageHeader } from "../shared";
 
 import { useMoney } from "./labels";
 import { useAddSalaryVersion, useUpdateStaffProfile } from "./mutations";
@@ -44,18 +46,12 @@ export default function PayrollStaffDetailPage() {
 
   return (
     <div className="payroll">
-      <p>
-        <Link to="/portal/finance/payroll/staff">{t("payroll.nav.staff")}</Link>
-      </p>
-      <div className="payroll__header">
-        <div>
-          <h1>{profile.staff_name}</h1>
-          <p className="payroll__note">
-            {profile.employee_number}
-            {profile.email ? ` · ${profile.email}` : ""}
-          </p>
-        </div>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("payroll-setup")}
+        title={profile.staff_name}
+        description={`${profile.employee_number}${profile.email ? ` · ${profile.email}` : ""}`}
+        backTo="/portal/finance/payroll/staff"
+      />
 
       <ProfileForm key={`${profile.id}-${profile.is_active}`} profile={profile} />
 
@@ -214,7 +210,7 @@ function SalaryHistory({ history }: { history: readonly PayrollSalaryVersion[] }
       .join(" · ");
 
   return (
-    <div className="payroll__table-wrap">
+    <div className="finance-table">
       <Table caption={t("payroll.salary.historyTitle")}>
         <Table.Header>
           <Table.Row>

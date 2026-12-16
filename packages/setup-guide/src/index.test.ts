@@ -6,6 +6,7 @@ import {
   SETUP_STEPS,
   SETUP_STEP_IDS,
   findSetupStep,
+  stepsAddedAfter,
   stepsForRoles,
   summarize,
   totals,
@@ -49,6 +50,9 @@ describe("SETUP_STEPS", () => {
       "students_parents",
       "timetable",
       "finance_access",
+      "einvoicing",
+      "late_fee_rule",
+      "financial_hold",
       "login_slips",
       "first_announcement",
     ]);
@@ -79,13 +83,15 @@ describe("SETUP_STEPS", () => {
       "login_slips",
       "first_announcement",
     ];
-    const [admin] = summarize(previouslyDone, ["finance_access"], ["ORG_ADMIN"]);
+    const [admin] = summarize(previouslyDone, ["finance_access"], ["ORG_ADMIN"], {
+      notApplicableIds: stepsAddedAfter(new Date("2026-12-01T00:00:00Z")),
+    });
     expect(admin!.done).toBe(previouslyDone.length);
     expect(admin!.skipped).toBe(1);
     expect(admin!.nextStep?.id).toBe("attendance_settings");
   });
 
-  test("the principal's and finance's orders are unchanged", () => {
+  test("the principal's order is unchanged", () => {
     expect(stepsForRoles(["PRINCIPAL"]).map((step) => step.id)).toEqual([
       "grading_system",
       "subjects",
@@ -97,13 +103,60 @@ describe("SETUP_STEPS", () => {
       "lesson_plan_approvals",
       "graduation_requirements",
     ]);
+  });
+
+  test("finance: fees first, opening balances before the first invoices, then banking, payroll and budgets", () => {
     expect(stepsForRoles(["FINANCE"]).map((step) => step.id)).toEqual([
       "fee_structure",
       "instalments",
       "discounts",
       "student_ai_billing",
+      "opening_balances",
       "first_invoices",
+      "bank_accounts",
+      "payroll_setup",
+      "budgets",
     ]);
+    // A brand-new school has nothing to carry over; a school with its own payroll or no budget
+    // marks those not needed. Every school has a bank account.
+    const skippable = (id: string) => findSetupStep(id)?.skippable;
+    expect(skippable("opening_balances")).toBe(true);
+    expect(skippable("payroll_setup")).toBe(true);
+    expect(skippable("budgets")).toBe(true);
+    expect(skippable("bank_accounts")).toBe(false);
+  });
+
+  test("the school admin's money rules follow the finance role, and are all optional", () => {
+    const ids = stepsForRoles(["ORG_ADMIN"]).map((step) => step.id);
+    const finance = ids.indexOf("finance_access");
+    expect(ids.slice(finance + 1, finance + 4)).toEqual([
+      "einvoicing",
+      "late_fee_rule",
+      "financial_hold",
+    ]);
+    for (const id of ["einvoicing", "late_fee_rule", "financial_hold"]) {
+      expect(findSetupStep(id)?.skippable).toBe(true);
+    }
+    // Doing the finance yourself is covered by the finance role step's own text.
+    expect(findSetupStep("finance_access")?.why.en).toContain("If you do the finance yourself");
+  });
+
+  test("each new step says when it was added; the original steps do not", () => {
+    const added = SETUP_STEPS.filter((step) => step.addedOn !== undefined).map((step) => step.id);
+    expect(added.sort()).toEqual(
+      [
+        "bank_accounts",
+        "budgets",
+        "einvoicing",
+        "financial_hold",
+        "late_fee_rule",
+        "opening_balances",
+        "payroll_setup",
+      ].sort(),
+    );
+    for (const step of SETUP_STEPS) {
+      if (step.addedOn !== undefined) expect(step.addedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
   });
 
   test("findSetupStep finds by id", () => {
@@ -135,11 +188,15 @@ describe("summarize", () => {
       ["instalments", "todo"],
       ["discounts", "skipped"],
       ["student_ai_billing", "todo"],
+      ["opening_balances", "todo"],
       ["first_invoices", "done"],
+      ["bank_accounts", "todo"],
+      ["payroll_setup", "todo"],
+      ["budgets", "todo"],
     ]);
     expect(finance!.done).toBe(2);
     expect(finance!.skipped).toBe(1);
-    expect(finance!.total).toBe(5);
+    expect(finance!.total).toBe(9);
     expect(finance!.complete).toBe(false);
     expect(finance!.nextStep?.id).toBe("instalments");
   });
@@ -155,7 +212,7 @@ describe("summarize", () => {
   test("not-applicable steps leave the list and the total", () => {
     const [finance] = summarize([], [], ["FINANCE"], { notApplicableIds: ["student_ai_billing"] });
     expect(finance!.steps.map((step) => step.id)).not.toContain("student_ai_billing");
-    expect(finance!.total).toBe(4);
+    expect(finance!.total).toBe(8);
   });
 
   test("a list of only done and skipped steps is complete", () => {
@@ -175,6 +232,43 @@ describe("summarize", () => {
     const sections = summarize(["not_a_step"], ["also_not"], ["FINANCE", "PARENT", "ORG_ADMIN"]);
     expect(sections.map((section) => section.role)).toEqual(["ORG_ADMIN", "FINANCE"]);
     expect(sections.every((section) => section.done === 0 && section.skipped === 0)).toBe(true);
+  });
+});
+
+describe("stepsAddedAfter", () => {
+  test("a school created before the money steps were added: just those steps", () => {
+    expect(stepsAddedAfter(new Date("2026-11-30T09:00:00Z")).sort()).toEqual(
+      [
+        "bank_accounts",
+        "budgets",
+        "einvoicing",
+        "financial_hold",
+        "late_fee_rule",
+        "opening_balances",
+        "payroll_setup",
+      ].sort(),
+    );
+  });
+
+  test("a school created on or after the day they were added: none", () => {
+    expect(stepsAddedAfter(new Date("2026-12-16T00:00:00Z"))).toEqual([]);
+    expect(stepsAddedAfter(new Date("2027-03-01T00:00:00Z"))).toEqual([]);
+  });
+
+  test("a school that finished the checklist it started with stays complete for its emails", () => {
+    const ids = (role: "ORG_ADMIN" | "FINANCE") =>
+      stepsForRoles([role])
+        .filter((step) => step.addedOn === undefined)
+        .map((step) => step.id);
+    const done = [...ids("ORG_ADMIN"), ...ids("FINANCE")];
+    const roles = ["ORG_ADMIN", "FINANCE"];
+    // In the app, the new steps are on the list...
+    expect(totals(summarize(done, [], roles)).complete).toBe(false);
+    // ...but the reminder emails count only the steps the school started with.
+    const forEmails = summarize(done, [], roles, {
+      notApplicableIds: stepsAddedAfter(new Date("2026-10-01T00:00:00Z")),
+    });
+    expect(totals(forEmails).complete).toBe(true);
   });
 });
 

@@ -49,6 +49,13 @@ const WORKFLOWS = rawArticle({
     'title: "Finance workflows"\ndescription: "Set up and run subscription workflows, including refunds."\nkeywords: [refund, invoice]\ntitle_ar: "سير العمل المالي"\ndescription_ar: "إعداد الفواتير والمدفوعات والاسترداد."\nkeywords_ar: [استرداد, فاتورة]\nroles: [FINANCE]\norder: 1',
 });
 
+/**
+ * Setup-guide steps that shipped before their help article. Their checklist row shows no "How to"
+ * link until the article exists and is mapped in setup-step-articles.ts; then remove the step from
+ * here. Empty while every step has its article.
+ */
+const STEPS_AWAITING_ARTICLE: ReadonlySet<string> = new Set<string>([]);
+
 describe("buildArticles", () => {
   test("parses frontmatter, strips the frontmatter block, and derives slug and category", () => {
     const [article] = buildArticles([TIMETABLE]);
@@ -397,6 +404,18 @@ describe("published docs", () => {
       "payment-plans-and-vat",
       "discounts-and-scholarships",
       "student-ai-billing",
+      "opening-balances",
+      "bank-accounts",
+      "petty-cash",
+      "budgets",
+      "payroll-setup",
+      "run-payroll",
+      "my-payslips",
+      "late-fees",
+      "financial-hold",
+      "einvoicing-jofotara",
+      "finance-reports",
+      "finance-activity-log",
       "subscriptions",
     ]);
     for (const article of articles) {
@@ -439,6 +458,18 @@ describe("published docs", () => {
       "payment-plans-and-vat": "add-fee-structure",
       "discounts-and-scholarships": "scholarships",
       "student-ai-billing": "student-ai-billing",
+      "opening-balances": "opening-balances",
+      "bank-accounts": "reconcile-bank",
+      "petty-cash": "petty-cash",
+      budgets: "budgets",
+      "payroll-setup": "payroll-settings",
+      "run-payroll": "payroll",
+      "my-payslips": "my-payslips",
+      "late-fees": "late-fee-settings",
+      "financial-hold": "financial-hold",
+      "einvoicing-jofotara": "einvoicing-settings",
+      "finance-reports": "finance-reports",
+      "finance-activity-log": "finance-activity",
     });
   });
 
@@ -447,8 +478,14 @@ describe("published docs", () => {
       buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
     );
     expect(Object.keys(SETUP_STEP_ARTICLES).sort()).toEqual(
-      SETUP_STEPS.map((step) => step.id).sort(),
+      SETUP_STEPS.map((step) => step.id)
+        .filter((id) => !STEPS_AWAITING_ARTICLE.has(id))
+        .sort(),
     );
+    // A step leaves the waiting list as soon as its article is mapped.
+    for (const id of STEPS_AWAITING_ARTICLE) {
+      expect({ id, step: SETUP_STEPS.some((step) => step.id === id) }).toEqual({ id, step: true });
+    }
     for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
       const article = bySlug.get(slug);
       expect({ step, slug, published: Boolean(article) }).toEqual({ step, slug, published: true });

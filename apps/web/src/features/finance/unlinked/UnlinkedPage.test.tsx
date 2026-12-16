@@ -83,7 +83,7 @@ async function renderAs(roles: string[]) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter initialEntries={["/portal/finance/unlinked"]}>
+          <MemoryRouter initialEntries={["/portal/finance/families/unlinked"]}>
             <Page />
           </MemoryRouter>
         </ToastProvider>

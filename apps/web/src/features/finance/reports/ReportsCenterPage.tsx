@@ -1,6 +1,9 @@
 import { Tabs } from "@studafy/ui";
+import { useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader } from "../shared";
 
 import ArAgingReportPanel from "./ArAgingReportPanel";
 import BudgetVsActualReportPanel from "./BudgetVsActualReportPanel";
@@ -15,6 +18,19 @@ import { STATEMENT_KINDS } from "./statements";
 
 import "./reports.css";
 
+/** Every tab's value, for `?tab=` deep links. */
+export const REPORT_TABS = [
+  "ar_aging",
+  "collections_vs_due",
+  "collections_by_method",
+  "outstanding_by_class",
+  "general_ledger",
+  "family_statement",
+  ...STATEMENT_KINDS,
+  "budget_vs_actual",
+  "carry_over",
+] as const;
+
 /**
  * Report center (`/portal/finance/reports`), gated by `report:viewFinancial` — the same permission
  * the report endpoints themselves require (see `apps/api/src/modules/finance/reports/routes.ts`).
@@ -28,15 +44,36 @@ import "./reports.css";
  * Each tab owns its own filters, preview run, and download independently — switching tabs never
  * interrupts another tab's in-flight export (see `ExportPanel`'s own doc comment on what "long-running
  * reports don't block UI" means in practice here).
+ *
+ * `?tab=<value>` is the selected tab (the finance home's charts and the search bar link to the report
+ * behind them), kept in step both ways; a missing or unknown value shows the aging tab.
  */
 export default function ReportsCenterPage() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get("tab");
+  const tab =
+    requested && (REPORT_TABS as readonly string[]).includes(requested) ? requested : "ar_aging";
+  // The URL is the selected tab: opening another report from search while already here switches
+  // the tab, and a click replaces ?tab= rather than adding a history entry per tab.
+  const selectTab = (next: string) =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        params.set("tab", next);
+        return params;
+      },
+      { replace: true },
+    );
   return (
     <>
-      <h1>{t("financeReports.reports.center.title")}</h1>
-      <p>{t("financeReports.reports.center.description")}</p>
+      <FinancePageHeader
+        helpTo={helpPath("finance-reports")}
+        title={t("financeReports.reports.center.title")}
+        description={t("financeReports.reports.center.description")}
+      />
 
-      <Tabs defaultValue="ar_aging">
+      <Tabs value={tab} defaultValue="ar_aging" onChange={selectTab}>
         <Tabs.List>
           <Tabs.Tab value="ar_aging">{t("financeReports.reports.center.tabs.arAging")}</Tabs.Tab>
           <Tabs.Tab value="collections_vs_due">

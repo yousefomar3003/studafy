@@ -167,7 +167,7 @@ file. Sensitive columns show masked in the preview.
 
 A parent email that already belongs to an account is never matched. The student
 is imported without a parent link, and the preview tells you so. Link the
-parent yourself from the student's `Guardians` tab or from the finance page
-**Unlinked students and parents**.
+parent yourself from the student's `Guardians` tab or from the `Needs linking`
+tab of the finance page **Families & students**.
 Brothers and sisters in the same file who share a new parent email get one new
 parent account between them.

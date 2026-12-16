@@ -1,7 +1,7 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { describe, expect, test } from "bun:test";
 
-import { agingBuckets, formatAmount, reportSummaryCards } from "./queries";
+import { agingBucketRange, agingBuckets, formatReportMoney, reportSummaryCards } from "./queries";
 
 import type { FinanceReportResponse } from "./queries";
 
@@ -83,19 +83,21 @@ describe("agingBuckets", () => {
 });
 
 describe("reportSummaryCards", () => {
-  test("formats numeric values at the report's own currency precision and passes strings through", () => {
+  test("formats money at the report's own currency precision and passes strings through", () => {
     const summaryReport = report({
       report_summary: [
-        { label: "Total Outstanding", value: 1234.5 },
+        { label: "Total Outstanding", value: 14836.99, datatype: "Currency" },
         { label: "Collected", value: "500.000" },
         { value: 42 },
+        { label: "Invoices", value: 1250, datatype: "Int" },
       ],
     });
 
     expect(reportSummaryCards(summaryReport)).toEqual([
-      { label: "Total Outstanding", display: "1234.500" },
+      { label: "Total Outstanding", display: `14,836.990 JOD` },
       { label: "Collected", display: "500.000" },
-      { label: "", display: "42.000" },
+      { label: "", display: `42.000 JOD` },
+      { label: "Invoices", display: "1,250" },
     ]);
   });
 
@@ -112,9 +114,13 @@ describe("reportSummaryCards", () => {
     });
 
     expect(reportSummaryCards(receivables)).toEqual([
-      { label: "", labelKey: "finance.tiles.collections.invoiced", display: "3330.000 JOD" },
-      { label: "", labelKey: "finance.tiles.collections.collected", display: "260.000 JOD" },
-      { label: "", labelKey: "finance.tiles.collections.outstanding", display: "3070.000 JOD" },
+      { label: "", labelKey: "finance.tiles.collections.invoiced", display: `3,330.000 JOD` },
+      { label: "", labelKey: "finance.tiles.collections.collected", display: `260.000 JOD` },
+      {
+        label: "",
+        labelKey: "finance.tiles.collections.outstanding",
+        display: `3,070.000 JOD`,
+      },
     ]);
   });
 
@@ -123,8 +129,27 @@ describe("reportSummaryCards", () => {
   });
 });
 
-describe("formatAmount", () => {
+describe("formatReportMoney", () => {
   test("uses the report's currency_precision rather than a hardcoded exponent", () => {
-    expect(formatAmount(12.3, report({}))).toBe("12.300");
+    expect(formatReportMoney(12.3, report({}))).toBe(`12.300 JOD`);
+  });
+
+  test("keeps the amount left to right in an Arabic report", () => {
+    const arabic = report({});
+    arabic.presentation = { ...arabic.presentation, locale: "ar", direction: "rtl" };
+    expect(formatReportMoney(3400, arabic)).toBe(`\u20663,400.000 JOD\u2069`);
+  });
+});
+
+describe("agingBucketRange", () => {
+  test("reads ERPNext's bucket labels as day ranges", () => {
+    expect(agingBucketRange("0-30")).toEqual({ from: 0, to: 30 });
+    expect(agingBucketRange("31-60")).toEqual({ from: 31, to: 60 });
+    expect(agingBucketRange("121-Above")).toEqual({ over: 120 });
+    expect(agingBucketRange("121-أعلى")).toEqual({ over: 120 });
+  });
+
+  test("gives up on a label without numbers", () => {
+    expect(agingBucketRange("Total")).toBeNull();
   });
 });

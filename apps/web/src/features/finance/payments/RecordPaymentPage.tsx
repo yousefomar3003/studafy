@@ -2,12 +2,15 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Input, Radio, RadioGroup, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { LinkButton } from "../../../components/LinkButton";
+import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { fetchInvoice, invoiceQueryKey } from "../invoices/queries";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import { InvoicePickerField } from "./InvoicePickerField";
 import { useCreatePayment } from "./mutations";
@@ -47,7 +50,11 @@ export default function RecordPaymentPage() {
 
   return (
     <>
-      <h1>{t("finance.payments.record.title")}</h1>
+      <FinancePageHeader
+        title={t("finance.payments.record.title")}
+        description={t("finance.payments.record.intro")}
+        helpTo={helpPath("record-payment")}
+      />
 
       {recorded ? (
         <PaymentSuccess
@@ -73,7 +80,7 @@ interface PaymentFormProps {
 
 function PaymentForm({ onRecorded }: PaymentFormProps) {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
+  const { money, minorMoney } = useMoney();
   const { show } = useToast();
   const createPayment = useCreatePayment();
   const [searchParams] = useSearchParams();
@@ -191,18 +198,20 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
             >
               {exceedsOutstanding
                 ? t("finance.payments.record.exceeds", {
-                    amount: invoice.outstanding_amount,
-                    currency: invoice.currency,
+                    amount: money(
+                      invoice.outstanding_amount,
+                      invoice.currency,
+                      invoice.currency_minor_unit,
+                    ),
                   })
                 : remainingMinor === 0
                   ? t("finance.payments.record.full")
                   : t("finance.payments.record.partial", {
-                      amount: formatNumber(remainingMinor / 10 ** invoice.currency_minor_unit, {
-                        minimumFractionDigits: invoice.currency_minor_unit,
-                        maximumFractionDigits: invoice.currency_minor_unit,
-                        useGrouping: false,
-                      }),
-                      currency: invoice.currency,
+                      amount: minorMoney(
+                        remainingMinor,
+                        invoice.currency_minor_unit,
+                        invoice.currency,
+                      ),
                     })}
             </p>
           ) : null}
@@ -293,7 +302,7 @@ function PaymentForm({ onRecorded }: PaymentFormProps) {
 
           <div className="payments-form__actions">
             <Button type="submit" loading={createPayment.isPending} disabled={!canSubmit}>
-              {t("finance.common.recordPayment")}
+              {t("finance.actions.recordPayment")}
             </Button>
           </div>
         </form>
@@ -325,6 +334,7 @@ const POLL_INTERVAL_MS = 3000;
  */
 function PaymentSuccess({ payment: created, invoice, onReset }: PaymentSuccessProps) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const query = useQuery({
     queryKey: paymentQueryKey(created.id),
     queryFn: () => fetchPayment(created.id),
@@ -342,8 +352,7 @@ function PaymentSuccess({ payment: created, invoice, onReset }: PaymentSuccessPr
       <Card.Body>
         <p role="status" className="payments-success__headline">
           {t("finance.payments.record.recordedHeadline", {
-            amount: payment.amount,
-            currency: payment.currency,
+            amount: money(payment.amount, payment.currency),
           })}
         </p>
 
@@ -407,7 +416,9 @@ function PaymentSuccess({ payment: created, invoice, onReset }: PaymentSuccessPr
           <Button type="button" variant="secondary" onClick={onReset}>
             {t("finance.payments.record.recordAnother")}
           </Button>
-          <Link to="/portal/finance/payments">{t("finance.payments.record.viewHistory")}</Link>
+          <LinkButton href="/portal/finance/payments" variant="tertiary">
+            {t("finance.payments.record.viewHistory")}
+          </LinkButton>
         </div>
       </Card.Body>
     </Card>

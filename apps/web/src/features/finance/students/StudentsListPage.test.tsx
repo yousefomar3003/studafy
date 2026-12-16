@@ -83,7 +83,7 @@ const load = async () => (await import("./StudentsListPage")).default;
 describe("StudentsListPage", () => {
   test("lists students with class, family, the guardian's phone and what they owe", async () => {
     const Page = await load();
-    await renderFinance(<Page />, { path: "/portal/finance/students", routePath: "*" });
+    await renderFinance(<Page />, { path: "/portal/finance/families/students", routePath: "*" });
 
     const grid = await screen.findByRole("table", { name: "Students" });
     expect(within(grid).getByRole("link", { name: "Amina Tazi" }).getAttribute("href")).toBe(
@@ -108,7 +108,7 @@ describe("StudentsListPage", () => {
 
   test("searches by guardian phone on the server and filters by grade and balance", async () => {
     const Page = await load();
-    await renderFinance(<Page />, { path: "/portal/finance/students", routePath: "*" });
+    await renderFinance(<Page />, { path: "/portal/finance/families/students", routePath: "*" });
     await screen.findByRole("table", { name: "Students" });
 
     const search = screen.getByLabelText("Search");

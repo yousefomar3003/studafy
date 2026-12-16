@@ -6,16 +6,18 @@ import { useTranslation } from "../../../lib/i18n";
 import { holdsStaffRole } from "../../records/queries";
 
 import { useMoney, useMonthLabel } from "./labels";
+import { NextStep } from "./NextStep";
 import { PdfButton } from "./PdfButton";
 import { fetchOwnPayslipPdf, fetchOwnPayslips, payrollKeys } from "./queries";
 
 import "./payroll.css";
 
 /**
- * "My payslips" (`/account/payslips`): the signed-in member of staff's own payslips, once finance
- * has approved the month. No permission beyond holding a staff role, the way the rest of
- * `/account` is the caller's own; the API (`GET /api/me/payslips`) and the database's row security
- * return only the caller's own lines.
+ * "My payslips" (`/account/payslips`): the signed-in member of staff's own payslips, when the
+ * school's payslip settings show them (by default once the month is paid). No permission beyond
+ * holding a staff role, the way the rest of `/account` is the caller's own; the API
+ * (`GET /api/me/payslips`) and the database's row security return only the caller's own lines, and
+ * the API applies the school's rule. With none yet, the page says when they will appear.
  */
 export default function MyPayslipsPage() {
   const { t } = useTranslation();
@@ -37,6 +39,10 @@ export default function MyPayslipsPage() {
       </div>
       {!isStaff ? (
         <p role="status">{t("payroll.mine.notStaff")}</p>
+      ) : payslips.isSuccess && payslips.data.payslips.length === 0 ? (
+        <NextStep title={t("payroll.mine.emptyTitle")}>
+          {t(`payroll.mine.empty.${payslips.data.visibility}`)}
+        </NextStep>
       ) : (
         <div className="payroll__table-wrap">
           <Table caption={t("payroll.mine.title")}>
@@ -53,9 +59,9 @@ export default function MyPayslipsPage() {
             <Table.Body
               columnCount={6}
               loading={payslips.isPending}
-              empty={payslips.isError ? t("payroll.mine.loadError") : t("payroll.mine.empty")}
+              empty={payslips.isError ? t("payroll.mine.loadError") : undefined}
             >
-              {(payslips.data ?? []).map((payslip) => {
+              {(payslips.data?.payslips ?? []).map((payslip) => {
                 const format = (minor: number) =>
                   money(minor, payslip.currency, payslip.currency_minor_unit);
                 return (
