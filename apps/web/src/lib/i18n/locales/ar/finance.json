@@ -80,7 +80,8 @@
       "lateFees": "غرامات التأخير ←",
       "einvoices": "الفواتير الإلكترونية ←",
       "lateFeeSettings": "غرامات التأخير",
-      "einvoicing": "الفوترة الإلكترونية الحكومية"
+      "einvoicing": "الفوترة الإلكترونية الحكومية",
+      "activity": "سجل النشاط"
     }
   },
   "overdue": {
@@ -1455,6 +1456,243 @@
         "inconclusive": "ردّ نظام جو فوترة، لكن لم يتضح إن كانت بيانات الربط صحيحة.",
         "unsupported": "لا يتوفر اختبار اتصال لهذا المزوّد.",
         "error": "تعذّر اختبار الاتصال."
+      }
+    }
+  },
+  "activity": {
+    "title": "النشاط المالي",
+    "intro": "من قام بماذا في الشؤون المالية، الأحدث أولًا. يعرض آخر 30 يومًا ما لم تختر تواريخ.",
+    "export": "تصدير (CSV)",
+    "filters": {
+      "from": "من",
+      "to": "إلى",
+      "who": "الشخص",
+      "area": "القسم",
+      "allAreas": "كل الأقسام",
+      "clear": "مسح عوامل التصفية"
+    },
+    "areas": {
+      "payments": "الدفعات",
+      "invoices": "الفواتير",
+      "refunds": "المبالغ المستردة",
+      "fees": "الرسوم والخصومات",
+      "expenses": "المصروفات والموازنات",
+      "bank": "البنك والنثرية",
+      "payroll": "الرواتب",
+      "reports": "التقارير",
+      "settings": "الإعدادات",
+      "subscription": "اشتراك Studafy"
+    },
+    "columns": {
+      "when": "الوقت",
+      "who": "الشخص",
+      "what": "ما الذي حدث",
+      "details": "التفاصيل"
+    },
+    "automatic": "تلقائي",
+    "viewChanges": "عرض التغييرات",
+    "caption": "النشاط المالي",
+    "rowLabel": "{{what}} بواسطة {{who}}",
+    "empty": "لا يوجد نشاط مالي في هذه الفترة.",
+    "emptyHint": "اختر تواريخ أقدم لعرض النشاط السابق.",
+    "emptyFiltered": "جرّب تواريخ أخرى أو شخصًا آخر أو كل الأقسام.",
+    "loadError": "تعذّر تحميل النشاط المالي. حاول مرة أخرى بعد قليل.",
+    "newer": "الأحدث",
+    "older": "الأقدم",
+    "changes": {
+      "title": "ما الذي تغيّر",
+      "description": "{{what}}، بواسطة {{who}} في {{when}}"
+    },
+    "generic": {
+      "insert": "إضافة سجل مالي",
+      "update": "تعديل سجل مالي",
+      "delete": "حذف سجل مالي",
+      "export": "تصدير بيانات مالية",
+      "read": "عرض بيانات مالية",
+      "default": "تعديل سجل مالي"
+    },
+    "events": {
+      "payment_cache": {
+        "insert": "تسجيل دفعة",
+        "default": "تحديث دفعة"
+      },
+      "online_fee_payments": {
+        "insert": "بدء دفعة إلكترونية",
+        "default": "تحديث دفعة إلكترونية"
+      },
+      "refund_requests": {
+        "insert": "طلب استرداد مبلغ",
+        "default": "تحديث طلب استرداد"
+      },
+      "invoice_batches": {
+        "insert": "إصدار فواتير دفعة واحدة",
+        "default": "تحديث إصدار جماعي للفواتير"
+      },
+      "installment_cache": {
+        "default": "تحديث قسط"
+      },
+      "einvoice_documents": {
+        "update": "إعادة إرسال فاتورة إلكترونية",
+        "default": "تحديث فاتورة إلكترونية"
+      },
+      "finance_communications": {
+        "insert": "إرسال رسالة إلى عائلة",
+        "default": "تحديث رسالة إلى عائلة"
+      },
+      "ledger_opening_entries": {
+        "insert": "ترحيل الأرصدة الافتتاحية إلى الحسابات",
+        "default": "تحديث قيد الأرصدة الافتتاحية"
+      },
+      "opening_balance_imports": {
+        "insert": "استيراد الأرصدة الافتتاحية",
+        "default": "تحديث استيراد الأرصدة الافتتاحية"
+      },
+      "fee_structure_cache": {
+        "insert": "إنشاء هيكل رسوم",
+        "delete": "حذف هيكل رسوم",
+        "default": "تعديل هيكل رسوم"
+      },
+      "fee_structure_students": {
+        "default": "تعديل الطلاب المشمولين بهيكل رسوم"
+      },
+      "financial_hold_overrides": {
+        "insert": "استثناء طالب من الحجز المالي",
+        "default": "إنهاء استثناء من الحجز المالي"
+      },
+      "late_fee_charges": {
+        "insert": "احتساب غرامة تأخير",
+        "update": "إعفاء من غرامة تأخير",
+        "default": "تعديل غرامة تأخير"
+      },
+      "late_fee_exclusions": {
+        "insert": "إعفاء طالب من غرامات التأخير",
+        "delete": "إلغاء إعفاء من غرامات التأخير",
+        "default": "تعديل إعفاء من غرامات التأخير"
+      },
+      "scholarships": {
+        "insert": "إنشاء منحة دراسية",
+        "delete": "حذف منحة دراسية",
+        "default": "تعديل منحة دراسية"
+      },
+      "scholarship_awards": {
+        "insert": "طلب منحة دراسية لطالب",
+        "default": "تحديث منحة دراسية لطالب"
+      },
+      "student_ai_fee_items": {
+        "insert": "إضافة رسم الذكاء الاصطناعي للطالب",
+        "delete": "إزالة رسم الذكاء الاصطناعي للطالب",
+        "default": "تعديل رسم الذكاء الاصطناعي للطالب"
+      },
+      "payroll_runs": {
+        "insert": "بدء مسير رواتب",
+        "default": "تحديث مسير رواتب"
+      },
+      "payroll_run_lines": {
+        "default": "تعديل راتب موظف في مسير الرواتب"
+      },
+      "payroll_salary_versions": {
+        "default": "تعديل راتب"
+      },
+      "payroll_staff_profiles": {
+        "insert": "إضافة موظف إلى الرواتب",
+        "default": "تعديل بيانات موظف في الرواتب"
+      },
+      "payroll_settings": {
+        "default": "تعديل إعدادات الرواتب"
+      },
+      "bank_accounts": {
+        "insert": "إضافة حساب بنكي",
+        "default": "تعديل حساب بنكي"
+      },
+      "bank_statement_imports": {
+        "insert": "استيراد كشف حساب بنكي",
+        "default": "تحديث استيراد كشف حساب بنكي"
+      },
+      "bank_statement_lines": {
+        "default": "تحديث مطابقة سطر في كشف الحساب البنكي"
+      },
+      "finance_reconciliation_logs": {
+        "default": "مطابقة الدفعات مع الحسابات"
+      },
+      "petty_cash_boxes": {
+        "insert": "فتح صندوق نثرية",
+        "default": "تعديل صندوق نثرية"
+      },
+      "petty_cash_counts": {
+        "default": "جرد النثرية"
+      },
+      "expense_cache": {
+        "insert": "تسجيل مصروف",
+        "default": "تعديل مصروف"
+      },
+      "finance_budgets": {
+        "insert": "إضافة موازنة",
+        "delete": "حذف موازنة",
+        "default": "تعديل موازنة"
+      },
+      "finance_report_jobs": {
+        "insert": "تصدير تقرير مالي",
+        "export": "تنزيل تقرير مالي",
+        "default": "تحديث تصدير تقرير مالي"
+      },
+      "financial_hold_settings": {
+        "default": "تعديل إعدادات الحجز المالي"
+      },
+      "school_einvoicing_settings": {
+        "default": "تعديل إعدادات الفوترة الإلكترونية"
+      },
+      "school_late_fee_settings": {
+        "default": "تعديل إعدادات غرامات التأخير"
+      },
+      "school_tax_settings": {
+        "default": "تعديل إعدادات ضريبة القيمة المضافة"
+      },
+      "sibling_discount_settings": {
+        "default": "تعديل إعدادات خصم الإخوة"
+      },
+      "student_ai_billing_settings": {
+        "default": "تعديل إعدادات رسوم الذكاء الاصطناعي للطالب"
+      },
+      "license_change_requests": {
+        "insert": "طلب تعديل ترخيص المدرسة",
+        "default": "تحديث طلب تعديل الترخيص"
+      },
+      "license_invoice_instalments": {
+        "default": "تحديث قسط فاتورة الترخيص"
+      },
+      "license_invoices": {
+        "insert": "إصدار فاتورة ترخيص",
+        "default": "تحديث فاتورة ترخيص"
+      },
+      "license_payment_receipts": {
+        "default": "تسجيل إيصال دفع الترخيص"
+      },
+      "license_payments": {
+        "insert": "تسجيل دفعة ترخيص",
+        "default": "تحديث دفعة ترخيص"
+      },
+      "license_price_settings": {
+        "default": "تعديل أسعار الترخيص"
+      },
+      "license_quotes": {
+        "insert": "إنشاء عرض سعر للترخيص",
+        "default": "تحديث عرض سعر للترخيص"
+      },
+      "plan_prices": {
+        "default": "تعديل أسعار الباقات"
+      },
+      "storage_billing_incidents": {
+        "default": "تسجيل مشكلة في فوترة التخزين"
+      },
+      "storage_subscriptions": {
+        "default": "تعديل إضافة التخزين"
+      },
+      "subscription_refund_requests": {
+        "insert": "طلب استرداد مبلغ الاشتراك",
+        "default": "تحديث طلب استرداد الاشتراك"
+      },
+      "subscriptions": {
+        "default": "تعديل اشتراك المدرسة"
       }
     }
   }

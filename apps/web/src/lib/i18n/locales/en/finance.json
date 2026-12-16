@@ -80,7 +80,8 @@
       "lateFees": "Late fees →",
       "einvoices": "E-invoices →",
       "lateFeeSettings": "Late fees",
-      "einvoicing": "Government e-invoicing"
+      "einvoicing": "Government e-invoicing",
+      "activity": "Activity log"
     }
   },
   "overdue": {
@@ -1364,6 +1365,243 @@
         "inconclusive": "JoFotara answered, but whether the credentials work is unclear.",
         "unsupported": "This provider has no connection test.",
         "error": "The connection could not be tested."
+      }
+    }
+  },
+  "activity": {
+    "title": "Finance activity",
+    "intro": "Who did what in finance, newest first. Shows the last 30 days unless you pick dates.",
+    "export": "Export (CSV)",
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "who": "Who",
+      "area": "Area",
+      "allAreas": "All areas",
+      "clear": "Clear filters"
+    },
+    "areas": {
+      "payments": "Payments",
+      "invoices": "Invoices",
+      "refunds": "Refunds",
+      "fees": "Fees and discounts",
+      "expenses": "Expenses and budgets",
+      "bank": "Bank and petty cash",
+      "payroll": "Payroll",
+      "reports": "Reports",
+      "settings": "Settings",
+      "subscription": "Studafy subscription"
+    },
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "what": "What happened",
+      "details": "Details"
+    },
+    "automatic": "Automatic",
+    "viewChanges": "View changes",
+    "caption": "Finance activity",
+    "rowLabel": "{{what}} by {{who}}",
+    "empty": "No finance activity in this period.",
+    "emptyHint": "Pick earlier dates to see older activity.",
+    "emptyFiltered": "Try other dates, another person, or all areas.",
+    "loadError": "Couldn't load the finance activity. Try again in a moment.",
+    "newer": "Newer",
+    "older": "Older",
+    "changes": {
+      "title": "What changed",
+      "description": "{{what}}, by {{who}} on {{when}}"
+    },
+    "generic": {
+      "insert": "Added a finance record",
+      "update": "Changed a finance record",
+      "delete": "Deleted a finance record",
+      "export": "Exported finance data",
+      "read": "Viewed finance data",
+      "default": "Changed a finance record"
+    },
+    "events": {
+      "payment_cache": {
+        "insert": "Recorded a payment",
+        "default": "Updated a payment"
+      },
+      "online_fee_payments": {
+        "insert": "Started an online payment",
+        "default": "Updated an online payment"
+      },
+      "refund_requests": {
+        "insert": "Requested a refund",
+        "default": "Updated a refund"
+      },
+      "invoice_batches": {
+        "insert": "Issued invoices in bulk",
+        "default": "Updated a bulk invoice run"
+      },
+      "installment_cache": {
+        "default": "Updated an instalment"
+      },
+      "einvoice_documents": {
+        "update": "Sent an e-invoice again",
+        "default": "Updated an e-invoice"
+      },
+      "finance_communications": {
+        "insert": "Sent a message to a family",
+        "default": "Updated a message to a family"
+      },
+      "ledger_opening_entries": {
+        "insert": "Posted the opening balances to the accounts",
+        "default": "Updated the opening balances entry"
+      },
+      "opening_balance_imports": {
+        "insert": "Imported opening balances",
+        "default": "Updated an opening balance import"
+      },
+      "fee_structure_cache": {
+        "insert": "Created a fee structure",
+        "delete": "Deleted a fee structure",
+        "default": "Changed a fee structure"
+      },
+      "fee_structure_students": {
+        "default": "Changed the students on a fee structure"
+      },
+      "financial_hold_overrides": {
+        "insert": "Let a student through the financial hold",
+        "default": "Ended a financial hold exception"
+      },
+      "late_fee_charges": {
+        "insert": "Charged a late fee",
+        "update": "Waived a late fee",
+        "default": "Changed a late fee"
+      },
+      "late_fee_exclusions": {
+        "insert": "Excused a student from late fees",
+        "delete": "Removed a late fee exemption",
+        "default": "Changed a late fee exemption"
+      },
+      "scholarships": {
+        "insert": "Created a scholarship",
+        "delete": "Deleted a scholarship",
+        "default": "Changed a scholarship"
+      },
+      "scholarship_awards": {
+        "insert": "Requested a scholarship for a student",
+        "default": "Updated a student's scholarship"
+      },
+      "student_ai_fee_items": {
+        "insert": "Added a Student AI fee",
+        "delete": "Removed a Student AI fee",
+        "default": "Changed a Student AI fee"
+      },
+      "payroll_runs": {
+        "insert": "Started a payroll run",
+        "default": "Updated a payroll run"
+      },
+      "payroll_run_lines": {
+        "default": "Changed one person's pay in a payroll run"
+      },
+      "payroll_salary_versions": {
+        "default": "Changed a salary"
+      },
+      "payroll_staff_profiles": {
+        "insert": "Added a staff member to payroll",
+        "default": "Changed a staff member's payroll details"
+      },
+      "payroll_settings": {
+        "default": "Changed payroll settings"
+      },
+      "bank_accounts": {
+        "insert": "Added a bank account",
+        "default": "Changed a bank account"
+      },
+      "bank_statement_imports": {
+        "insert": "Imported a bank statement",
+        "default": "Updated a bank statement import"
+      },
+      "bank_statement_lines": {
+        "default": "Updated a bank statement match"
+      },
+      "finance_reconciliation_logs": {
+        "default": "Checked payments against the accounts"
+      },
+      "petty_cash_boxes": {
+        "insert": "Opened a petty cash box",
+        "default": "Changed a petty cash box"
+      },
+      "petty_cash_counts": {
+        "default": "Counted petty cash"
+      },
+      "expense_cache": {
+        "insert": "Recorded an expense",
+        "default": "Changed an expense"
+      },
+      "finance_budgets": {
+        "insert": "Added a budget",
+        "delete": "Deleted a budget",
+        "default": "Changed a budget"
+      },
+      "finance_report_jobs": {
+        "insert": "Exported a finance report",
+        "export": "Downloaded a finance report",
+        "default": "Updated a finance report export"
+      },
+      "financial_hold_settings": {
+        "default": "Changed financial hold settings"
+      },
+      "school_einvoicing_settings": {
+        "default": "Changed e-invoicing settings"
+      },
+      "school_late_fee_settings": {
+        "default": "Changed late fee settings"
+      },
+      "school_tax_settings": {
+        "default": "Changed VAT settings"
+      },
+      "sibling_discount_settings": {
+        "default": "Changed sibling discount settings"
+      },
+      "student_ai_billing_settings": {
+        "default": "Changed Student AI billing settings"
+      },
+      "license_change_requests": {
+        "insert": "Requested a change to the school's license",
+        "default": "Updated a license change request"
+      },
+      "license_invoice_instalments": {
+        "default": "Updated a license instalment"
+      },
+      "license_invoices": {
+        "insert": "Issued a license invoice",
+        "default": "Updated a license invoice"
+      },
+      "license_payment_receipts": {
+        "default": "Recorded a license payment receipt"
+      },
+      "license_payments": {
+        "insert": "Recorded a license payment",
+        "default": "Updated a license payment"
+      },
+      "license_price_settings": {
+        "default": "Changed license prices"
+      },
+      "license_quotes": {
+        "insert": "Created a license quote",
+        "default": "Updated a license quote"
+      },
+      "plan_prices": {
+        "default": "Changed plan prices"
+      },
+      "storage_billing_incidents": {
+        "default": "Logged a storage billing issue"
+      },
+      "storage_subscriptions": {
+        "default": "Changed the storage add-on"
+      },
+      "subscription_refund_requests": {
+        "insert": "Requested a subscription refund",
+        "default": "Updated a subscription refund"
+      },
+      "subscriptions": {
+        "default": "Changed the school's subscription"
       }
     }
   }

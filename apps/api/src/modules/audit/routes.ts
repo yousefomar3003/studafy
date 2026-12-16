@@ -51,6 +51,8 @@ function filterFrom(value: {
   action?: string;
   target_table?: string;
   target_id?: string;
+  scope?: string;
+  area?: string;
 }): AuditLogFilterInput {
   return {
     ...(value.from ? { from: value.from } : {}),
@@ -59,6 +61,8 @@ function filterFrom(value: {
     ...(value.action ? { action: value.action } : {}),
     ...(value.target_table ? { targetTable: value.target_table } : {}),
     ...(value.target_id ? { targetId: value.target_id } : {}),
+    ...(value.scope ? { scope: value.scope } : {}),
+    ...(value.area ? { area: value.area } : {}),
   };
 }
 
@@ -70,6 +74,8 @@ function filterResponse(resolved: ResolvedAuditLogFilter) {
     ...(resolved.action ? { action: resolved.action } : {}),
     ...(resolved.targetTable ? { target_table: resolved.targetTable } : {}),
     ...(resolved.targetId ? { target_id: resolved.targetId } : {}),
+    ...(resolved.scope ? { scope: resolved.scope } : {}),
+    ...(resolved.area ? { area: resolved.area } : {}),
   };
 }
 

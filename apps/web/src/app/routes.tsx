@@ -703,6 +703,12 @@ const PayrollSettingsPage = lazyWithCatalogs(
   PAYROLL_CATALOGS,
   () => import("../features/finance/payroll/PayrollSettingsPage"),
 );
+// Finance activity: the school audit log narrowed to finance. It reuses the audit log's actor picker,
+// change viewer and export, whose strings are the school admin's.
+const FinanceActivityPage = lazyWithCatalogs(
+  [...FINANCE_CATALOGS, "adminSchool"],
+  () => import("../features/finance/activity/FinanceActivityPage"),
+);
 // A member of staff's own payslips, under /account.
 const MyPayslipsPage = lazyWithCatalogs(
   [...ONBOARDING_CATALOGS, "payroll"],
@@ -1980,6 +1986,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
                 <PayrollSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Gated on `auditLog:read`, as `GET /api/audit/logs` is (FINANCE and the school admin).
+            path: "finance/activity",
+            element: (
+              <RequirePermission permission={PERMISSIONS.AUDIT_LOG_READ}>
+                <FinanceActivityPage />
               </RequirePermission>
             ),
           },

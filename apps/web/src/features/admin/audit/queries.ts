@@ -6,12 +6,18 @@ import type { CursorPage, DateRangeValue } from "@studafy/ui";
 export type AuditLogEntry = components["schemas"]["AuditLogEntry"];
 export type AuditExportJob = components["schemas"]["AuditExportJob"];
 export type UserWithRoles = components["schemas"]["UserWithRoles"];
+/** One area of the finance activity log (`area` on `GET /api/audit/logs`). */
+export type FinanceAuditArea = NonNullable<components["schemas"]["AuditLogFilter"]["area"]>;
 
 export interface AuditLogFilters {
   actorId: string;
   action: AuditLogEntry["action"] | "";
   targetTable: string;
   dateRange: DateRangeValue;
+  /** "finance" keeps only the finance activity log's rows (the finance activity page). */
+  scope?: "finance";
+  /** One finance area; implies the finance scope. */
+  area?: FinanceAuditArea | "";
 }
 
 export const EMPTY_AUDIT_FILTERS: AuditLogFilters = {
@@ -39,6 +45,8 @@ export function auditFilterQuery(filters: AuditLogFilters) {
     actor_id: filters.actorId || undefined,
     action: filters.action || undefined,
     target_table: filters.targetTable || undefined,
+    scope: filters.scope,
+    area: filters.area || undefined,
     from: toIsoDateBoundary(filters.dateRange.from, "start"),
     to: toIsoDateBoundary(filters.dateRange.to, "end"),
   };
