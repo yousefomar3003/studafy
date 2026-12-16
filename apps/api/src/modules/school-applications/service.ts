@@ -21,11 +21,7 @@
 
 import { randomBytes, randomUUID } from "node:crypto";
 
-import {
-  ERROR_CODES,
-  LEGAL_DOCUMENT_VERSIONS,
-  isServableUploadScanStatus,
-} from "@studafy/constants";
+import { ERROR_CODES, LEGAL_DOCUMENT_VERSIONS } from "@studafy/constants";
 
 import { CodedHttpException } from "../../coded-http-exception";
 import { setTenantScope, withAppTx, withSystemTx } from "../../db/tenant-tx";
@@ -40,6 +36,7 @@ import type { ApplicationStatus } from "./schemas";
 import type { Database } from "../../db/client";
 import type { StorageService } from "../../lib/storage";
 import type { AuditEntry } from "../../middleware/auditEmitter";
+import type { UploadScanStatus } from "@studafy/constants";
 import type { TransactionSql } from "postgres";
 
 /** The reserved "school" segment for application proofs in the storage key scheme. */
@@ -338,10 +335,13 @@ function toSummary(row: ApplicationRow) {
 }
 
 async function toDetail(row: ApplicationRow, storage: StorageService | null) {
-  // No URL until the malware scan has cleared the proof (F-14): an applicant's file reaches a
-  // platform reviewer only once ClamAV has seen it.
+  // Only the platform review routes pass `storage` (getApplication): the super admin has to see the
+  // proof to decide whether the school is real, so it is linked even before its malware scan has
+  // cleared it (F-14 serves other people's uploads only once clean). `scanStatus` goes with it and
+  // the page warns that an unchecked file has not been scanned. A quarantined proof is never
+  // linked: the scanner found a threat and deleted the served copy.
   const proofUrl =
-    storage && isServableUploadScanStatus(row.proof_scan_status)
+    storage && row.proof_scan_status !== "quarantined"
       ? (await storage.presign(row.proof_storage_key, "GET")).url
       : null;
   return {
@@ -362,6 +362,7 @@ async function toDetail(row: ApplicationRow, storage: StorageService | null) {
       contentType: row.proof_content_type,
       sizeBytes: row.proof_size_bytes,
       url: proofUrl,
+      scanStatus: row.proof_scan_status as UploadScanStatus,
     },
     reviewNote: row.review_note,
     reviewedByUserId: row.reviewed_by_user_id,
