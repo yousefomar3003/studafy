@@ -8,6 +8,7 @@ import { ActorFilterField } from "../../admin/audit/ActorFilterField";
 import { AuditDiffModal } from "../../admin/audit/AuditDiffModal";
 import { fetchAuditLogPage } from "../../admin/audit/queries";
 import { AuditExportStatusCard, useAuditExport } from "../../admin/audit/useAuditExport";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader, FinanceToolbar } from "../shared";
 
 import {
@@ -144,6 +145,7 @@ export default function FinanceActivityPage() {
   return (
     <>
       <FinancePageHeader
+        helpTo={helpPath("finance-activity-log")}
         title={t("finance.activity.title")}
         description={t("finance.activity.intro")}
       />

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { usePermissions } from "../../../lib/auth";
 import { useLocale, useTranslation } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/i18n/format";
+import { helpPath } from "../../help/content";
 import { excelRows, majorAmount } from "../export/excel";
 import { formatMinor } from "../reports/statements";
 import { ExportExcelButton, FinancePageHeader, FinanceToolbar } from "../shared";
@@ -297,6 +298,7 @@ export default function BudgetsPage() {
   return (
     <>
       <FinancePageHeader
+        helpTo={helpPath("budgets")}
         title={t("financeReports.budgets.title")}
         description={t("financeReports.budgets.description")}
         links={[{ label: t("financeReports.budgets.seeReport"), to: "/portal/finance/reports" }]}

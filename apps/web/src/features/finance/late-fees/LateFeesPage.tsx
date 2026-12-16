@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { collectOffsetPages, decimalCell, excelRows } from "../export/excel";
 import {
   ExportExcelButton,
@@ -225,6 +226,7 @@ export default function LateFeesPage() {
   return (
     <div className="late-fees">
       <FinancePageHeader
+        helpTo={helpPath("late-fees")}
         title={t("finance.lateFees.title")}
         description={t("finance.lateFees.intro")}
         links={[

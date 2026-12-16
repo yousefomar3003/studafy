@@ -40,7 +40,7 @@ period.
 
 ## Before you start
 
-- You need a **submitted** fee structure (`Finance`, then `Fee structures →`).
+- You need a **published** fee structure (`Finance`, then `Fee structures →`).
   Drafts are not offered.
 - Link students to their parents first where you can. A student with no family
   is still billed, but gets no sibling discount and no parent can see or pay
@@ -51,8 +51,8 @@ period.
 
 ## Start the batch
 
-1. Open `Finance`, click `Invoices →`, then `Generate invoices`. From a
-   submitted fee structure you can also click
+1. On the finance home, click `Create invoices`, or open `Invoices →`, then
+   `Generate invoices`. From a published fee structure you can also click
    `Bill students with this structure`, which preselects it.
 2. Pick the **Fee structure**. Each option shows its total and currency.
 3. Enter a **Period title**, for example "Spring 2026 Term 1", and optionally a
@@ -89,9 +89,8 @@ created or the error for each one.
 When the batch is `Completed` or `Failed`, click `Start another batch` for the
 next one. `Batch history` on the Invoices page lists earlier batches.
 
-The batch creates the invoices in ERPNext but does not submit them there.
-Check their status on the Invoices page: a payment can be recorded only
-against an invoice shown as `Issued` (submitted in ERPNext).
+Each invoice is issued as it is created. Check their status on the Invoices
+page: a payment can be recorded only against an invoice shown as `Issued`.
 
 In the setup guide, the step **Generate the first invoices** ticks itself
 once an invoice that is not cancelled has been issued since the current

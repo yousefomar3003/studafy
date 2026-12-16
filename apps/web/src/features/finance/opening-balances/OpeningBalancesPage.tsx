@@ -1,6 +1,7 @@
 import { Tabs } from "@studafy/ui";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
 
 import { LedgerOpeningPanel } from "./LedgerOpeningPanel";
@@ -19,6 +20,7 @@ export default function OpeningBalancesPage() {
   return (
     <div className="opening-balances">
       <FinancePageHeader
+        helpTo={helpPath("opening-balances")}
         title={t("finance.openingBalances.title")}
         description={t("finance.openingBalances.intro")}
       />

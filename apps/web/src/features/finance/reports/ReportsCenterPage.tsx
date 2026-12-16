@@ -2,6 +2,7 @@ import { Tabs } from "@studafy/ui";
 import { useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
 
 import ArAgingReportPanel from "./ArAgingReportPanel";
@@ -56,6 +57,7 @@ export default function ReportsCenterPage() {
   return (
     <>
       <FinancePageHeader
+        helpTo={helpPath("finance-reports")}
         title={t("financeReports.reports.center.title")}
         description={t("financeReports.reports.center.description")}
       />

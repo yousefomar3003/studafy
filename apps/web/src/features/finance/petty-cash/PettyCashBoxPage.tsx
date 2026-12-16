@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { amountMinor, minorToNumber, typedMinor } from "../banking/amounts";
 import { apiErrorMessage } from "../banking/errors";
 import { BANK_ACCOUNTS_QUERY_KEY, fetchBankAccounts } from "../banking/queries";
@@ -79,6 +80,7 @@ function BoxView({ box }: { box: PettyCashBox }) {
     <>
       {/* The box's ledger ("Petty Cash - <name> - ABC") is not shown: it only repeats the name. */}
       <FinancePageHeader
+        helpTo={helpPath("petty-cash")}
         title={box.name}
         backTo="/portal/finance/petty-cash"
         links={

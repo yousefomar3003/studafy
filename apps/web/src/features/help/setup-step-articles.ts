@@ -1,8 +1,8 @@
 /**
  * The help article that walks through each setup-guide step (`@studafy/setup-guide` step id →
  * article slug, rendered at `/help/<slug>`), in English and Arabic; `content.test.ts` checks both.
- * Every step has one except those on that test's STEPS_AWAITING_ARTICLE list, which show no
- * "How to" link until their article is written and mapped here.
+ * Every step has one; a new step joins that test's STEPS_AWAITING_ARTICLE list until its article is
+ * written and mapped here, and shows no "How to" link meanwhile.
  */
 export const SETUP_STEP_ARTICLES: Readonly<Record<string, string>> = {
   // School admin
@@ -13,6 +13,9 @@ export const SETUP_STEP_ARTICLES: Readonly<Record<string, string>> = {
   students_parents: "import-students",
   teachers_staff: "invite-staff",
   finance_access: "give-finance-role",
+  einvoicing: "einvoicing-jofotara",
+  late_fee_rule: "late-fees",
+  financial_hold: "financial-hold",
   records: "student-and-parent-records",
   timetable: "build-timetable",
   login_slips: "login-slips",
@@ -32,5 +35,9 @@ export const SETUP_STEP_ARTICLES: Readonly<Record<string, string>> = {
   instalments: "payment-plans-and-vat",
   discounts: "discounts-and-scholarships",
   student_ai_billing: "student-ai-billing",
+  opening_balances: "opening-balances",
   first_invoices: "create-invoice-batch",
+  bank_accounts: "bank-accounts",
+  payroll_setup: "payroll-setup",
+  budgets: "budgets",
 };

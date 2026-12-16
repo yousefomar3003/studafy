@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
 
 import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
@@ -67,6 +68,7 @@ export default function PayrollRunsPage() {
   return (
     <div className="payroll">
       <FinancePageHeader
+        helpTo={helpPath("run-payroll")}
         title={t("payroll.runs.title")}
         description={t("payroll.runs.intro")}
         links={[
