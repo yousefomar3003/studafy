@@ -17,14 +17,7 @@ export default function UnlinkedPage() {
   const { t } = useTranslation();
   return (
     <>
-      <FamiliesAreaTabs />
-      <div className="families-header">
-        <div>
-          <h2>{t("finance.unlinked.title")}</h2>
-          <p>{t("finance.unlinked.intro")}</p>
-        </div>
-      </div>
-
+      <FamiliesAreaTabs description={t("finance.unlinked.intro")} />
       <UnlinkedLists />
     </>
   );

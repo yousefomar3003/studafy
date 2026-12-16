@@ -2,6 +2,7 @@ import { Tabs } from "@studafy/ui";
 import { useSearchParams } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader } from "../shared";
 
 import ArAgingReportPanel from "./ArAgingReportPanel";
 import BudgetVsActualReportPanel from "./BudgetVsActualReportPanel";
@@ -54,8 +55,10 @@ export default function ReportsCenterPage() {
     requested && (REPORT_TABS as readonly string[]).includes(requested) ? requested : "ar_aging";
   return (
     <>
-      <h1>{t("financeReports.reports.center.title")}</h1>
-      <p>{t("financeReports.reports.center.description")}</p>
+      <FinancePageHeader
+        title={t("financeReports.reports.center.title")}
+        description={t("financeReports.reports.center.description")}
+      />
 
       <Tabs defaultValue={initialTab}>
         <Tabs.List>

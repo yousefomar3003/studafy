@@ -1,6 +1,9 @@
+import { useMoney } from "../shared";
+
 import "./guardian-contact.css";
 
 import type { FamilyBalance, FamilyGuardian } from "./queries";
+import type { MoneyFormatters } from "../shared";
 import type { TFunction } from "i18next";
 
 /** A phone as a `tel:` link target: digits and a leading +, nothing else. */
@@ -51,27 +54,27 @@ export function MoneyLines({
   balances: readonly FamilyBalance[];
   field: "billed" | "outstanding" | "overdue" | "previous_years_outstanding";
 }) {
+  const { money } = useMoney();
   const lines = balances.filter((balance) => balance[`${field}_minor`] > 0);
   if (lines.length === 0) return <>—</>;
   return (
     <span className="families-money">
       {lines.map((balance) => (
-        <span key={balance.currency}>
-          {balance[field]} {balance.currency}
-        </span>
+        <span key={balance.currency}>{money(balance[field], balance.currency)}</span>
       ))}
     </span>
   );
 }
 
-/** The same lines as text, for places that take a string: "2130.000 JOD + 50.00 AED", or "—". */
+/** The same lines as text, for places that take a string: "2,130.000 JOD + 50.00 AED", or "—". */
 export function moneyText(
   balances: readonly FamilyBalance[],
   field: "billed" | "outstanding" | "overdue" | "previous_years_outstanding",
+  money: MoneyFormatters["money"],
 ): string {
   const lines = balances.filter((balance) => balance[`${field}_minor`] > 0);
   if (lines.length === 0) return "—";
-  return lines.map((balance) => `${balance[field]} ${balance.currency}`).join(" + ");
+  return lines.map((balance) => money(balance[field], balance.currency)).join(" + ");
 }
 
 /** "Eldest", "2nd child", "3rd child", "Child 5". */

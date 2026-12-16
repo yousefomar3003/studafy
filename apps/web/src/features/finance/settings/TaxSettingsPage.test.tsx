@@ -42,7 +42,7 @@ describe("TaxSettingsPage", () => {
     expect(screen.getByText(/needs a rate above 0/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/^Rate/), { target: { value: "5" } });
-    fireEvent.change(screen.getByLabelText(/ERPNext tax account/), {
+    fireEvent.change(screen.getByLabelText(/^Tax account/), {
       target: { value: "VAT 5% - SCH" },
     });
     fireEvent.change(screen.getByLabelText(/Tax registration number/), {

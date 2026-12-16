@@ -1,6 +1,6 @@
 import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
@@ -52,27 +52,29 @@ afterEach(() => {
 });
 
 describe("FamiliesListPage", () => {
-  test("counts the students and parents no family reaches, linking to where they are fixed", async () => {
+  test("leaves the people no family reaches to the Needs linking tab's count, not a banner", async () => {
     await renderPage();
 
-    const notice = await screen.findByText(/Not in any family/);
-    expect(notice.textContent).toContain("enrolled students with no guardian: 3");
-    expect(notice.textContent).toContain("parents with no children: 1");
-    const banner = notice.closest("[role=status]") as HTMLElement;
+    await screen.findByRole("heading", { level: 1, name: "Families & students" });
+    // The tab carries the count (3 students + 1 parent); the list itself no longer repeats it.
     expect(
-      within(banner).getByRole("link", { name: "Review and link them" }).getAttribute("href"),
-    ).toBe("/portal/finance/families/unlinked");
+      await screen.findByRole("link", { name: /^Needs linking\s*,\s*4 records to link$/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Not in any family/)).toBeNull();
   });
 
-  test("shows no count when everyone is linked", async () => {
-    summary = { students: 0, parents: 0 };
+  test("puts the families tab's explanation under the area title, with Remind in the header", async () => {
     await renderPage();
 
-    await screen.findByRole("heading", { name: "Families" });
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith("/api/finance/unlinked/summary"));
-    // Let the summary's response render before asserting it shows nothing.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByText(/Not in any family/)).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: "Families & students" });
+    expect(screen.queryByRole("heading", { level: 2, name: "Families" })).toBeNull();
+    expect(screen.getByText(/Every household with its guardians/)).toBeTruthy();
+    const header = screen.getByRole("group", { name: "Page actions" });
+    expect(
+      within(header).getByRole("button", { name: "Remind all overdue families" }),
+    ).toBeTruthy();
+    const listActions = screen.getByRole("group", { name: "List actions" });
+    expect(within(listActions).getByRole("button", { name: "Export to Excel" })).toBeTruthy();
   });
 
   test("shows the primary guardian's phone as a call link, and no email link without an email", async () => {

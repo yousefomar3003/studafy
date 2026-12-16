@@ -3,30 +3,6 @@
  * other finance feature folders (see `payments/payments.css`'s doc comment).
  */
 
-.overdue-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.overdue-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-.overdue-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
 .overdue-children,
 .overdue-contact {
   display: inline-flex;
@@ -38,20 +14,4 @@
 .overdue-amount {
   color: var(--color-danger-subtle-foreground);
   font-weight: var(--font-weight-medium);
-}
-
-.overdue-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
-}
-
-.overdue-pagination__range {
-  margin: 0;
-  margin-inline-end: auto;
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-sm);
 }

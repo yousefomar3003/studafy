@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import { useLocale, useTranslation } from "../../../lib/i18n";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton } from "../shared";
 
 import { PeriodFilter } from "./PeriodFilter";
 import {
@@ -286,7 +286,7 @@ export default function FinancialStatementPanel({ kind }: FinancialStatementPane
               <Button type="button" variant="secondary" onClick={() => window.print()}>
                 {t("financeReports.statements.print")}
               </Button>
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase={`${FILE_NAMES[kind]}-${statement.from_date}-${statement.to_date}`}
                 undated
                 sheetName={title.slice(0, 31)}

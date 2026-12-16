@@ -10,6 +10,9 @@ export interface AdjustmentConfirmDialogProps {
   description?: string;
   loading: boolean;
   confirmLabel: string;
+  /** The step cancels or reverses something (an invoice cancellation, a payment reversal): the
+   * confirm button is drawn in the danger style. */
+  danger?: boolean;
   /** Surfaced inline rather than as a toast so the dialog stays open with the computed effect still
    * visible — the user can see exactly what they were about to commit while deciding whether to
    * retry or cancel. */
@@ -32,6 +35,7 @@ export function AdjustmentConfirmDialog({
   description,
   loading,
   confirmLabel,
+  danger = false,
   error,
   onConfirm,
   onClose,
@@ -52,7 +56,12 @@ export function AdjustmentConfirmDialog({
         <Button type="button" variant="tertiary" onClick={onClose}>
           {t("financeReports.adjustments.common.cancel")}
         </Button>
-        <Button type="button" variant="primary" loading={loading} onClick={onConfirm}>
+        <Button
+          type="button"
+          variant={danger ? "danger" : "primary"}
+          loading={loading}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </Button>
       </Modal.Footer>

@@ -8,6 +8,7 @@ import { ActorFilterField } from "../../admin/audit/ActorFilterField";
 import { AuditDiffModal } from "../../admin/audit/AuditDiffModal";
 import { fetchAuditLogPage } from "../../admin/audit/queries";
 import { AuditExportStatusCard, useAuditExport } from "../../admin/audit/useAuditExport";
+import { FinancePageHeader, FinanceToolbar } from "../shared";
 
 import {
   describeFinanceActivity,
@@ -142,24 +143,25 @@ export default function FinanceActivityPage() {
 
   return (
     <>
-      <div className="audit-explorer__header">
-        <div>
-          <h1>{t("finance.activity.title")}</h1>
-          <p>{t("finance.activity.intro")}</p>
-        </div>
-        {canExport ? (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => auditExport.start(filters)}
-            loading={auditExport.pending}
-          >
-            {t("finance.activity.export")}
-          </Button>
-        ) : null}
-      </div>
+      <FinancePageHeader
+        title={t("finance.activity.title")}
+        description={t("finance.activity.intro")}
+      />
 
-      <div className="audit-explorer__toolbar">
+      <FinanceToolbar
+        actions={
+          canExport ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => auditExport.start(filters)}
+              loading={auditExport.pending}
+            >
+              {t("finance.activity.export")}
+            </Button>
+          ) : null
+        }
+      >
         <div className="audit-explorer__date-range">
           <DateFilterInput
             label={t("finance.activity.filters.from")}
@@ -190,7 +192,7 @@ export default function FinanceActivityPage() {
             {t("finance.activity.filters.clear")}
           </Button>
         ) : null}
-      </div>
+      </FinanceToolbar>
 
       <AuditExportStatusCard job={auditExport.job} />
 

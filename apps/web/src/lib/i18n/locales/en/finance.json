@@ -2,6 +2,7 @@
   "common": {
     "previous": "Previous",
     "next": "Next",
+    "range": "{{from}}–{{to}} of {{total}}",
     "loading": "Loading…",
     "allStatuses": "All statuses",
     "status": "Status",
@@ -663,7 +664,6 @@
   },
   "familiesArea": {
     "title": "Families & students",
-    "intro": "What each family and student owes, who is overdue, and who still needs linking to a family.",
     "tabsLabel": "Families & students sections",
     "tabs": {
       "families": "Families",
@@ -801,7 +801,7 @@
       "submit": "Record payment",
       "resultLabel": "Payment result",
       "detail": "Detail",
-      "receiptsLater": "Each payment is confirmed by ERPNext within a few seconds. A receipt printed before that says it is provisional.",
+      "receiptsLater": "Each payment is confirmed in the school's accounts within a few seconds. A receipt printed before that says it is provisional.",
       "retry": "Retry the invoices that failed",
       "outcome": {
         "completed": "Payment recorded against every invoice.",
@@ -813,12 +813,8 @@
         "replayed": "Already recorded",
         "failed": "Failed",
         "confirmed": "Confirmed",
-        "awaiting": "Awaiting ERPNext"
+        "awaiting": "Being confirmed"
       }
-    },
-    "unlinked": {
-      "summary": "Not in any family — enrolled students with no guardian: {{students}} · parents with no children: {{parents}}.",
-      "review": "Review and link them"
     },
     "manage": {
       "title": "Manage household",
@@ -921,14 +917,14 @@
     "name": "Tax name on invoices",
     "rate": "Rate",
     "rateInvalid": "Enter a rate between 0 and 100.",
-    "account": "ERPNext tax account",
+    "account": "Tax account",
     "accountHelp": "The account the tax posts to, e.g. VAT 5% - SCH.",
     "registration": "Tax registration number",
     "registrationHelp": "Printed on invoices and receipts.",
     "inclusive": "Fee amounts already include tax",
     "exempt": "Exempt fee categories",
-    "exemptHelp": "One fee category per line (as named in ERPNext). These lines are not taxed.",
-    "needRateAndAccount": "Turning tax on needs a rate above 0 and the ERPNext tax account.",
+    "exemptHelp": "One fee category per line, named exactly as in your accounts. These lines are not taxed.",
+    "needRateAndAccount": "Turning tax on needs a rate above 0 and the tax account.",
     "notRetroactive": "Changes apply to invoices generated from now on. Issued invoices are not changed; correct one with a credit note.",
     "save": "Save tax settings",
     "savedToast": "Tax settings saved",
@@ -1061,11 +1057,9 @@
       "sortOutstanding": "Largest balance first"
     },
     "export": {
-      "button": "Download Excel",
       "admissionNumber": "Admission number",
       "status": "Status",
-      "phones": "Guardian phones",
-      "error": "The students list could not be downloaded."
+      "phones": "Guardian phones"
     }
   },
   "openingBalances": {

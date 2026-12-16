@@ -123,7 +123,7 @@ describe("finance dashboard accessibility", () => {
     });
 
     const { container } = await renderInPortal(await loadOverdueFamiliesPage());
-    await screen.findByRole("heading", { name: "Overdue fees" });
+    await screen.findByRole("heading", { level: 1, name: "Families & students" });
 
     await expectNoA11yViolations(container);
   });

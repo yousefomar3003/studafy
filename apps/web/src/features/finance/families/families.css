@@ -118,6 +118,11 @@
   margin: 0;
 }
 
+/* The page's own gap already separates the header from what follows. */
+.families-detail > .finance-page-header {
+  margin-block-end: 0;
+}
+
 .families-guardians {
   display: flex;
   flex-direction: column;
@@ -208,24 +213,7 @@
   color: var(--color-danger-subtle-foreground);
 }
 
-/* --- Unlinked people (\`unlinked/UnlinkedPage.tsx\`, and the count on the families list) --- */
-
-.families-unlinked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-  margin-bottom: var(--space-16);
-  padding: var(--space-12) var(--space-16);
-  border-radius: var(--radius-md);
-  background-color: var(--color-warning-subtle-bg);
-  color: var(--color-warning-subtle-foreground);
-}
-
-.families-unlinked p {
-  margin: 0;
-}
+/* --- Unlinked people (\`unlinked/UnlinkedLists.tsx\`) --- */
 
 .unlinked-section {
   margin-top: var(--space-24);

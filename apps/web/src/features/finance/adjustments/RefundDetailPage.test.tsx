@@ -70,7 +70,7 @@ describe("RefundDetailPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog", { name: "Approve refund?" });
-    expect(dialog.textContent).toContain("This cancels the invoice in ERPNext");
+    expect(dialog.textContent).toContain("This cancels the invoice in the school's accounts");
 
     fireEvent.click(screen.getByRole("button", { name: "Approve refund" }));
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
@@ -120,5 +120,12 @@ describe("RefundDetailPage", () => {
     await renderPage(["ORG_ADMIN"]);
     const approve = await screen.findByRole("button", { name: "Approve" });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
+    const reject = screen.getByRole("button", { name: "Reject" });
+    expect((reject as HTMLButtonElement).disabled).toBe(true);
+    expect(reject.className).toContain("sf-button--danger");
+    // Said on the page, not only in a hover tooltip a phone never shows.
+    expect(screen.getByRole("note").textContent).toBe(
+      "You asked for this one, so someone else must approve or reject it.",
+    );
   });
 });

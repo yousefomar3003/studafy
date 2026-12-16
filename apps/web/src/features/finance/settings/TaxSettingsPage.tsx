@@ -7,6 +7,8 @@ import { useEffect, useId, useState } from "react";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader } from "../shared";
 
 import "./tax-settings.css";
 
@@ -107,10 +109,11 @@ export default function TaxSettingsPage() {
 
   return (
     <div className="tax-settings">
-      <div>
-        <h1>{t("finance.taxSettings.title")}</h1>
-        <p>{t("finance.taxSettings.intro")}</p>
-      </div>
+      <FinancePageHeader
+        title={t("finance.taxSettings.title")}
+        description={t("finance.taxSettings.intro")}
+        helpTo={helpPath("payment-plans-and-vat")}
+      />
 
       {!canEdit ? <p role="note">{t("finance.taxSettings.readOnly")}</p> : null}
 

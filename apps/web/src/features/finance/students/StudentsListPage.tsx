@@ -1,15 +1,15 @@
-import { Button, DataGrid, Input, Select, useToast } from "@studafy/ui";
+import { DataGrid, Input, Select } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useFormatters, useTranslation } from "../../../lib/i18n";
-import { buildXlsx, downloadXlsx } from "../../../lib/xlsx-write";
 import { familiesAreaPath } from "../families/area";
 import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { GuardianContact } from "../families/family-format";
 import { FinancialHoldTag } from "../financial-hold/FinancialHoldBadge";
 import { useStudentHolds } from "../financial-hold/queries";
+import { ExportExcelButton, FinancePager, FinanceToolbar, useMoney } from "../shared";
 
 import {
   fetchAllStudentAccounts,
@@ -27,6 +27,7 @@ import type {
   StudentAccountFilters,
   StudentStatusFilter,
 } from "./queries";
+import type { MoneyFormatters } from "../shared";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
 import type { TFunction } from "i18next";
 
@@ -52,10 +53,11 @@ const STATUSES: Exclude<StudentStatusFilter, "">[] = [
 function moneyLines(
   balances: readonly StudentAccountBalance[],
   field: "outstanding" | "overdue",
+  money: MoneyFormatters["money"],
 ): string[] {
   return balances
     .filter((balance) => balance[`${field}_minor`] > 0)
-    .map((balance) => `${balance[field]} ${balance.currency}`);
+    .map((balance) => money(balance[field], balance.currency));
 }
 
 function primaryGuardian(row: StudentAccount) {
@@ -82,13 +84,12 @@ function classLabel(t: TFunction, row: StudentAccount): string {
  * finance staff (no `student:read`) can use it.
  */
 export default function StudentsListPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { formatNumber } = useFormatters();
-  const { show } = useToast();
+  const { money } = useMoney();
   const [filters, setFilters] = useState<StudentAccountFilters>(INITIAL_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [offset, setOffset] = useState(0);
-  const [exporting, setExporting] = useState(false);
 
   const query = useQuery({
     queryKey: [...STUDENT_ACCOUNTS_KEY, "list", filters, offset],
@@ -195,14 +196,14 @@ export default function StudentsListPage() {
       id: "outstanding",
       header: t("finance.studentsList.columns.outstanding"),
       align: "end",
-      renderCell: (row) => <MoneyCell lines={moneyLines(row.balances, "outstanding")} />,
+      renderCell: (row) => <MoneyCell lines={moneyLines(row.balances, "outstanding", money)} />,
     },
     {
       id: "overdue",
       header: t("finance.studentsList.columns.overdue"),
       align: "end",
       renderCell: (row) => {
-        const lines = moneyLines(row.balances, "overdue");
+        const lines = moneyLines(row.balances, "overdue", money);
         return lines.length > 0 ? (
           <span className="students-list__overdue">
             <MoneyCell lines={lines} />
@@ -219,116 +220,100 @@ export default function StudentsListPage() {
     },
   ];
 
-  async function exportExcel() {
-    setExporting(true);
-    try {
-      const rows = await fetchAllStudentAccounts(filters);
-      const header = [
-        t("finance.studentsList.columns.student"),
-        t("finance.studentsList.export.admissionNumber"),
-        t("finance.studentsList.export.status"),
-        t("finance.studentsList.columns.class"),
-        t("finance.studentsList.columns.family"),
-        t("finance.studentsList.columns.guardian"),
-        t("finance.studentsList.export.phones"),
-        t("finance.studentsList.columns.outstanding"),
-        t("finance.studentsList.columns.overdue"),
-        t("finance.studentsList.columns.lastPayment"),
-      ];
-      const body = rows.map((row) => [
-        row.name,
-        row.admission_number,
-        t(`finance.studentAccount.status.${row.status}`, row.status),
-        classLabel(t, row),
-        row.family_name ?? "",
-        primaryGuardian(row)?.name ?? "",
-        row.guardians
-          .map((guardian) => guardian.phone?.trim())
-          .filter(Boolean)
-          .join(", "),
-        moneyLines(row.balances, "outstanding").join(" + "),
-        moneyLines(row.balances, "overdue").join(" + "),
-        row.last_payment_date ?? "",
-      ]);
-      downloadXlsx(
-        buildXlsx({
-          name: t("finance.studentsList.title"),
-          rows: [header, ...body],
-          rightToLeft: i18n.dir() === "rtl",
-        }),
-        `students-${new Date().toISOString().slice(0, 10)}.xlsx`,
-      );
-    } catch {
-      show({ variant: "error", title: t("finance.studentsList.export.error") });
-    } finally {
-      setExporting(false);
-    }
+  async function buildExcel() {
+    // Plain "1100.750 JOD" in the sheet: no display-only direction marks inside a cell.
+    const plain: MoneyFormatters["money"] = (amount, currency) => `${amount ?? ""} ${currency}`;
+    const rows = await fetchAllStudentAccounts(filters);
+    const header = [
+      t("finance.studentsList.columns.student"),
+      t("finance.studentsList.export.admissionNumber"),
+      t("finance.studentsList.export.status"),
+      t("finance.studentsList.columns.class"),
+      t("finance.studentsList.columns.family"),
+      t("finance.studentsList.columns.guardian"),
+      t("finance.studentsList.export.phones"),
+      t("finance.studentsList.columns.outstanding"),
+      t("finance.studentsList.columns.overdue"),
+      t("finance.studentsList.columns.lastPayment"),
+    ];
+    const body = rows.map((row) => [
+      row.name,
+      row.admission_number,
+      t(`finance.studentAccount.status.${row.status}`, row.status),
+      classLabel(t, row),
+      row.family_name ?? "",
+      primaryGuardian(row)?.name ?? "",
+      row.guardians
+        .map((guardian) => guardian.phone?.trim())
+        .filter(Boolean)
+        .join(", "),
+      moneyLines(row.balances, "outstanding", plain).join(" + "),
+      moneyLines(row.balances, "overdue", plain).join(" + "),
+      row.last_payment_date ?? "",
+    ]);
+    return { rows: [header, ...body], truncated: false };
   }
 
   return (
     <>
-      <FamiliesAreaTabs />
-      <div className="students-list__header">
-        <div>
-          <h2>{t("finance.studentsList.title")}</h2>
-          <p>{t("finance.studentsList.intro")}</p>
-        </div>
-        <Button
-          variant="secondary"
-          loading={exporting}
-          disabled={total === 0}
-          onClick={() => void exportExcel()}
-        >
-          {t("finance.studentsList.export.button")}
-        </Button>
-      </div>
+      <FamiliesAreaTabs description={t("finance.studentsList.intro")} />
 
       <form
-        className="students-list__toolbar"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           update({ search: searchInput });
         }}
       >
-        <Input
-          label={t("finance.studentsList.filters.search")}
-          type="search"
-          value={searchInput}
-          placeholder={t("finance.studentsList.filters.searchPlaceholder")}
-          onChange={(event) => setSearchInput(event.target.value)}
-          onBlur={() => update({ search: searchInput })}
-        />
-        <Select
-          label={t("finance.studentsList.filters.grade")}
-          options={gradeOptions}
-          value={filters.gradeLevelId}
-          onChange={(gradeLevelId) => update({ gradeLevelId, sectionId: "" })}
-        />
-        <Select
-          label={t("finance.studentsList.filters.section")}
-          options={sectionOptions}
-          value={filters.sectionId}
-          onChange={(sectionId) => update({ sectionId })}
-        />
-        <Select
-          label={t("finance.studentsList.filters.balance")}
-          options={balanceOptions}
-          value={filters.balance}
-          onChange={(balance) => update({ balance })}
-        />
-        <Select
-          label={t("finance.studentsList.filters.status")}
-          options={statusOptions}
-          value={filters.status}
-          onChange={(status) => update({ status })}
-        />
-        <Select
-          label={t("finance.studentsList.filters.sort")}
-          options={sortOptions}
-          value={filters.sort}
-          onChange={(sort) => update({ sort })}
-        />
+        <FinanceToolbar
+          actions={
+            <ExportExcelButton
+              filenameBase="students"
+              sheetName={t("finance.studentsList.title")}
+              build={buildExcel}
+              disabled={total === 0}
+            />
+          }
+        >
+          <Input
+            label={t("finance.studentsList.filters.search")}
+            type="search"
+            value={searchInput}
+            placeholder={t("finance.studentsList.filters.searchPlaceholder")}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onBlur={() => update({ search: searchInput })}
+          />
+          <Select
+            label={t("finance.studentsList.filters.grade")}
+            options={gradeOptions}
+            value={filters.gradeLevelId}
+            onChange={(gradeLevelId) => update({ gradeLevelId, sectionId: "" })}
+          />
+          <Select
+            label={t("finance.studentsList.filters.section")}
+            options={sectionOptions}
+            value={filters.sectionId}
+            onChange={(sectionId) => update({ sectionId })}
+          />
+          <Select
+            label={t("finance.studentsList.filters.balance")}
+            options={balanceOptions}
+            value={filters.balance}
+            onChange={(balance) => update({ balance })}
+          />
+          <Select
+            label={t("finance.studentsList.filters.status")}
+            options={statusOptions}
+            value={filters.status}
+            onChange={(status) => update({ status })}
+          />
+          <Select
+            label={t("finance.studentsList.filters.sort")}
+            options={sortOptions}
+            value={filters.sort}
+            onChange={(sort) => update({ sort })}
+          />
+        </FinanceToolbar>
       </form>
 
       {query.data ? (
@@ -349,22 +334,12 @@ export default function StudentsListPage() {
         }
       />
 
-      <div className="students-list__pagination">
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => setOffset(Math.max(0, offset - STUDENT_ACCOUNTS_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={offset + items.length >= total}
-          onClick={() => setOffset(offset + STUDENT_ACCOUNTS_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={offset > 0}
+        hasNext={offset + items.length < total}
+        onPrevious={() => setOffset(Math.max(0, offset - STUDENT_ACCOUNTS_PAGE_SIZE))}
+        onNext={() => setOffset(offset + STUDENT_ACCOUNTS_PAGE_SIZE)}
+      />
     </>
   );
 }

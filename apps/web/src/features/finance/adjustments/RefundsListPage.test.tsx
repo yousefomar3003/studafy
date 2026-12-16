@@ -146,6 +146,44 @@ describe("RefundsListPage", () => {
     expect(await screen.findByText("Refund rejected")).toBeTruthy();
   });
 
+  test("Reject is a danger action, confirmed in a dialog whose button is danger too", async () => {
+    await renderAs("user-current", await loadPage());
+    await screen.findByText("ACC-SINV-2026-00001");
+
+    const reject = screen.getByRole("button", { name: "Reject" });
+    expect(reject.className).toContain("sf-button--danger");
+    fireEvent.click(reject);
+    const dialog = await screen.findByRole("dialog", { name: "Reject refund" });
+    expect(within(dialog).getByRole("button", { name: "Reject" }).className).toContain(
+      "sf-button--danger",
+    );
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  test("approving a cancellation or a reversal is confirmed in the danger style; a refund is not", async () => {
+    currentRefunds = [
+      makeRefund({ id: "refund-1", kind: "invoice_cancellation" }),
+      makeRefund({ id: "refund-2", erpnext_invoice_id: "ACC-SINV-2026-00002" }),
+    ];
+    await renderAs("user-current", await loadPage());
+
+    const cancellation = (await screen.findByText("ACC-SINV-2026-00001")).closest("tr")!;
+    fireEvent.click(within(cancellation).getByRole("button", { name: "Approve" }));
+    let dialog = await screen.findByRole("dialog", { name: "Approve refund?" });
+    expect(within(dialog).getByRole("button", { name: "Approve refund" }).className).toContain(
+      "sf-button--danger",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    const refund = screen.getByText("ACC-SINV-2026-00002").closest("tr")!;
+    fireEvent.click(within(refund).getByRole("button", { name: "Approve" }));
+    dialog = await screen.findByRole("dialog", { name: "Approve refund?" });
+    expect(within(dialog).getByRole("button", { name: "Approve refund" }).className).toContain(
+      "sf-button--primary",
+    );
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
   test("disables Approve and Reject on a refund the current user requested themselves", async () => {
     currentRefunds = [makeRefund({ maker_id: "user-current" })];
 
