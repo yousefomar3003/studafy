@@ -430,9 +430,9 @@ describe("FinanceDashboardPage", () => {
     openShortcutGroups();
 
     for (const [name, href] of [
-      ["Overdue families", "/portal/finance/overdue"],
+      ["Overdue families", "/portal/finance/families/overdue"],
       ["Invoice runs", "/portal/finance/invoices/batches"],
-      ["Unlinked records", "/portal/finance/unlinked"],
+      ["Needs linking", "/portal/finance/families/unlinked"],
       ["Staff salaries", "/portal/finance/payroll/staff"],
       ["Payroll settings", "/portal/finance/payroll/settings"],
     ] as const) {

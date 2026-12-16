@@ -1,0 +1,89 @@
+/**
+ * The Families & students area's title and tab row (`FamiliesAreaTabs`), above each of its four
+ * tabs. Its own stylesheet because the tabs' pages each load their own (families, students,
+ * overdue); the tab row is drawn like the license area's section nav.
+ */
+
+.families-area__header {
+  margin-block-end: var(--space-8);
+}
+
+.families-area__header h1 {
+  margin: 0;
+}
+
+.families-area__header p {
+  margin-block: var(--space-4) 0;
+  color: var(--color-muted-foreground);
+}
+
+.families-area__tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-block: var(--space-16);
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--color-border);
+  /* Four short tabs fit on a phone; a longer translation scrolls sideways rather than wrapping. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* The open tab's own title sits right under the tab row. */
+.families-area__nav + * h2 {
+  margin-block-start: 0;
+}
+
+.families-area__tabs li {
+  flex-shrink: 0;
+}
+
+.families-area__tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  border-block-end: 2px solid transparent;
+  margin-block-end: -1px;
+}
+
+.families-area__tabs a:hover {
+  color: var(--color-foreground);
+}
+
+.families-area__tabs a[aria-current="page"] {
+  color: var(--color-foreground);
+  border-block-end-color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.families-area__count {
+  min-width: 1.5em;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+}
+
+.families-area__count[data-tone="danger"] {
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-danger-subtle-foreground);
+}
+
+.families-area__count[data-tone="warning"] {
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+/* A phone: tighter tabs, so more of the row shows before it scrolls. */
+@media (max-width: 30rem) {
+  .families-area__tabs a {
+    padding-inline: var(--space-8);
+  }
+}

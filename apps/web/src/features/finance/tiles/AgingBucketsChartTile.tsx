@@ -21,7 +21,7 @@ function toneForBucket(index: number, count: number): BucketTone {
  * Aging buckets chart (ST-200): ERPNext's own `range1..rangeN` columns from the `ar-aging` report
  * ("Accounts Receivable Summary"), summed across every party row and drawn as bars — no chart
  * library, matching the plain CSS treatment `AttendanceHeatMapTile` already uses for its heat map.
- * Each bar drills through to `/portal/finance/overdue?bucket=<fieldname>`, which lists the families
+ * Each bar drills through to `/portal/finance/families/overdue?bucket=<fieldname>`, which lists the families
  * with an invoice overdue by the same day range.
  */
 export function AgingBucketsChartTile() {
@@ -49,7 +49,7 @@ export function AgingBucketsChartTile() {
             <li key={bucket.fieldname}>
               <Link
                 className="finance-aging-chart__row"
-                to={`/portal/finance/overdue?bucket=${bucket.fieldname}`}
+                to={`/portal/finance/families/overdue?bucket=${bucket.fieldname}`}
               >
                 <span className="finance-aging-chart__label">{bucket.label}</span>
                 <span className="finance-aging-chart__track">
@@ -68,7 +68,7 @@ export function AgingBucketsChartTile() {
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/overdue">
+      <Link className="dashboard-tile__link" to="/portal/finance/families/overdue">
         {t("finance.tiles.aging.viewOverdue")}
       </Link>
     </DashboardTile>

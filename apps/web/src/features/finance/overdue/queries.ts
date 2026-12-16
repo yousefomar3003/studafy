@@ -70,10 +70,12 @@ export const OVERDUE_PREVIEW_LIMIT = 5;
 
 /**
  * The finance home's overdue tile and its summary count: the families owing the most past due, and
- * how many families owe anything past due. One query, shared by both.
+ * how many families owe anything past due. One query, shared by both and by the count on the
+ * Families & students area's Overdue tab.
  */
-export function useOverdueFamiliesPreview() {
+export function useOverdueFamiliesPreview({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: [...OVERDUE_KEY, "preview"],
     queryFn: () =>
       fetchOverdueFamiliesPage(

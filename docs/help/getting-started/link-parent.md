@@ -68,8 +68,9 @@ Parent.
 
 Finance keeps a list of everyone who is not in a family yet.
 
-1. Open `Finance`, then `Families →`. When someone is unlinked, a banner shows
-   the counts. Click `Review and link them`.
+1. Open `Finance`, then **Families & students**, then the `Needs linking` tab.
+   When someone is unlinked, the tab shows how many. The `Families` tab shows
+   the same counts in a banner, with a `Review and link them` link.
 2. On **Unlinked students and parents**:
    - For a student with no guardian, click `Add a guardian`. This opens the
      student's Guardians tab: continue from step 3 above.

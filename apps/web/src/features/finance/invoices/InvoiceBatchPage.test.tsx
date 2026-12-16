@@ -237,7 +237,7 @@ describe("InvoiceBatchPage", () => {
     expect(within(listed).getByText("Omar Saleh")).toBeTruthy();
     expect(
       within(dialog).getByRole("link", { name: "Review unlinked students" }).getAttribute("href"),
-    ).toBe("/portal/finance/unlinked");
+    ).toBe("/portal/finance/families/unlinked");
     // A warning, not yet a batch.
     expect(postedTo("/api/finance/invoices/batches")).toEqual([]);
 

@@ -237,7 +237,9 @@ export default function StudentFinancePage() {
             ) : (
               <>
                 {" · "}
-                <Link to="/portal/finance/unlinked">{t("finance.studentAccount.noFamily")}</Link>
+                <Link to="/portal/finance/families/unlinked">
+                  {t("finance.studentAccount.noFamily")}
+                </Link>
               </>
             )}
           </p>

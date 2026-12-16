@@ -118,7 +118,7 @@ export default function FinanceDashboardPage() {
       label: t("finance.tiles.overdue.title"),
       value: formatNumber(overdueCount),
       hint: t("finance.home.stats.overdueHint"),
-      to: "/portal/finance/overdue",
+      to: "/portal/finance/families/overdue",
       attention: overdueCount > 0,
       status: overdueStatus,
       errorMessage: t("finance.tiles.overdue.error"),

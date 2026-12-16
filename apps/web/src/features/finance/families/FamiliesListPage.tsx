@@ -8,6 +8,8 @@ import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { fetchUnlinkedSummary, UNLINKED_KEY } from "../unlinked/queries";
 
+import { familiesAreaPath } from "./area";
+import { FamiliesAreaTabs } from "./FamiliesAreaTabs";
 import { FamiliesExcelButton } from "./FamiliesExcelButton";
 import { childPositionLabel, GuardianContact, MoneyLines } from "./family-format";
 import {
@@ -30,12 +32,13 @@ const INITIAL_FILTERS: FamilyFilters = {
 };
 
 /**
- * Families (`/portal/finance/families`), gated by `billing:read`: every household with its
+ * Families (`/portal/finance/families`, the first tab of Families & students), gated by
+ * `billing:read`: every household with its
  * guardians, its children (eldest first, with the sibling discount each one's next invoice gets)
  * and what it owes across all of them. Finance (`billing:update`) can remind every family with an
  * overdue balance from here; a family's own page records one payment across its children's
  * invoices and sends reminders and statements to that family. Above the list, a count of the
- * students and parents no family reaches links to the unlinked page.
+ * students and parents no family reaches links to the Needs linking tab.
  */
 export default function FamiliesListPage() {
   const { t } = useTranslation();
@@ -56,7 +59,7 @@ export default function FamiliesListPage() {
   });
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
-  // People no family reaches: shown here so the school notices them, fixed from the unlinked page.
+  // People no family reaches: shown here so the school notices them, fixed on the Needs linking tab.
   const unlinked = useQuery({
     queryKey: [...UNLINKED_KEY, "summary"],
     queryFn: fetchUnlinkedSummary,
@@ -177,9 +180,10 @@ export default function FamiliesListPage() {
 
   return (
     <>
+      <FamiliesAreaTabs />
       <div className="families-header">
         <div>
-          <h1>{t("finance.families.list.title")}</h1>
+          <h2>{t("finance.families.list.title")}</h2>
           <p>{t("finance.families.list.intro")}</p>
         </div>
         <div className="families-actions">
@@ -200,7 +204,7 @@ export default function FamiliesListPage() {
               parents: unlinked.data.parents,
             })}
           </p>
-          <Link to="/portal/finance/unlinked">{t("finance.families.unlinked.review")}</Link>
+          <Link to={familiesAreaPath("unlinked")}>{t("finance.families.unlinked.review")}</Link>
         </div>
       ) : null}
 

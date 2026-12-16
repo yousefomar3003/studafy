@@ -1,5 +1,7 @@
 import { PERMISSIONS } from "@studafy/constants";
 
+import { familiesAreaPath } from "../families/area";
+
 import type { Permission } from "@studafy/constants";
 
 export interface FinanceHomeLink {
@@ -48,11 +50,12 @@ export const FINANCE_LINK_GROUPS: readonly FinanceHomeLinkGroup[] = [
   {
     key: "families",
     links: [
-      { key: "families", to: "/portal/finance/families", managementOnly: false },
-      { key: "students", to: "/portal/finance/students", managementOnly: false },
-      { key: "overdue", to: "/portal/finance/overdue", managementOnly: false },
-      // Students with no family and payments with no student: fixing them is finance's work.
-      { key: "unlinked", to: "/portal/finance/unlinked", managementOnly: true },
+      // The Families & students area's four tabs (families/area.ts), each opened directly.
+      { key: "families", to: familiesAreaPath("families"), managementOnly: false },
+      { key: "students", to: familiesAreaPath("students"), managementOnly: false },
+      { key: "overdue", to: familiesAreaPath("overdue"), managementOnly: false },
+      // Students with no family and parents with no children: fixing them is finance's work.
+      { key: "unlinked", to: familiesAreaPath("unlinked"), managementOnly: true },
       { key: "scholarships", to: "/portal/finance/scholarships", managementOnly: false },
       { key: "refunds", to: "/portal/finance/adjustments/refunds", managementOnly: false },
       // What students owed before Studafy, and the ledger's opening entry (000288).

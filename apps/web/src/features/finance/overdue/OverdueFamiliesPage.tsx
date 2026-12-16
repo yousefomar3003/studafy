@@ -8,6 +8,7 @@ import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { collectOffsetPages, excelRows, majorAmount } from "../export/excel";
 import { ExcelExportButton } from "../export/ExcelExportButton";
+import { FamiliesAreaTabs } from "../families/FamiliesAreaTabs";
 import { MoneyLines } from "../families/family-format";
 import { useSendReminder } from "../families/queries";
 
@@ -132,7 +133,8 @@ function overdueExcelColumns(
 }
 
 /**
- * Overdue fees (`/portal/finance/overdue`): every family that owes money past its due date, from
+ * Overdue fees (`/portal/finance/families/overdue`, a tab of Families & students; the old
+ * `/portal/finance/overdue` forwards here): every family that owes money past its due date, from
  * the invoices the school issued (`GET /api/finance/families?balance=overdue`), one row per family
  * with its children, the guardian to call, what is overdue per currency, how long the oldest
  * invoice has waited and when the family was last reminded. Finance (`billing:update`) reminds a
@@ -352,9 +354,10 @@ export default function OverdueFamiliesPage() {
 
   return (
     <>
+      <FamiliesAreaTabs />
       <div className="overdue-header">
         <div>
-          <h1>{t("finance.overdue.title")}</h1>
+          <h2>{t("finance.overdue.title")}</h2>
           <p>{t("finance.overdue.intro")}</p>
         </div>
         <div className="overdue-actions">

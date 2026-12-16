@@ -270,8 +270,8 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.AI_CONTENT_MODERATE,
     ...SCHOOL,
   }),
-  // Linking is the school admin's job: Unlinked only offers it with these three (see UnlinkedPage).
-  entry("link-parent", "action", "/portal/finance/unlinked", {
+  // Linking is the school admin's job: Needs linking only offers it with these three (see UnlinkedPage).
+  entry("link-parent", "action", "/portal/finance/families/unlinked", {
     ...BILLING_READ,
     alsoRequires: [P.STUDENT_UPDATE, P.STUDENT_READ, P.ORGANIZATION_MANAGE_SETTINGS],
   }),
@@ -460,14 +460,14 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
 
   // Tuition finance.
   entry("finance-dashboard", "page", "/portal/finance", FINANCE_REPORTS),
-  entry("finance-overdue", "page", "/portal/finance/overdue", FINANCE_REPORTS),
+  entry("finance-overdue", "page", "/portal/finance/families/overdue", FINANCE_REPORTS),
   entry("add-fee-structure", "action", "/portal/finance/fees", BILLING_UPDATE),
   entry("invoices", "page", "/portal/finance/invoices", BILLING_READ),
   entry("invoice-batches", "page", "/portal/finance/invoices/batches", BILLING_READ),
   entry("create-invoice-batch", "action", "/portal/finance/invoices/batches/new", BILLING_UPDATE),
   entry("families", "page", "/portal/finance/families", BILLING_READ),
-  entry("finance-students", "page", "/portal/finance/students", BILLING_READ),
-  entry("unlinked", "page", "/portal/finance/unlinked", BILLING_READ),
+  entry("finance-students", "page", "/portal/finance/families/students", BILLING_READ),
+  entry("unlinked", "page", "/portal/finance/families/unlinked", BILLING_READ),
   entry("payments", "page", "/portal/finance/payments", BILLING_READ),
   entry("record-payment", "action", "/portal/finance/payments/new", BILLING_UPDATE),
   entry("refunds", "page", "/portal/finance/adjustments/refunds", BILLING_READ),
