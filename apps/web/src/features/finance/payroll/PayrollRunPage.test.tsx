@@ -112,6 +112,53 @@ describe("PayrollRunPage", () => {
     });
   });
 
+  test("cancelling a draft sits behind More and asks first, in danger red", async () => {
+    await render();
+
+    await screen.findByText("Payroll for November 2026");
+    expect(screen.queryByRole("button", { name: "Cancel this month" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const item = screen.getByRole("button", { name: "Cancel this month" });
+    expect(item.getAttribute("data-tone")).toBe("danger");
+    fireEvent.click(item);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Cancel payroll for November 2026?")).toBeTruthy();
+    const confirm = within(dialog).getByRole("button", { name: "Cancel this month" });
+    expect(confirm.className).toContain("sf-button--danger");
+    expect(postMock).not.toHaveBeenCalled();
+
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(postMock.mock.calls.map((call) => call[0])).toContain(
+        "/api/finance/payroll/runs/{runId}/cancel",
+      ),
+    );
+  });
+
+  test("unapproving sits behind More and asks first, in danger red", async () => {
+    run = makeRun({ status: "approved", erpnext_accrual_entry: "ACC-JV-1" });
+    await render();
+
+    await screen.findByText("ACC-JV-1");
+    expect(screen.queryByRole("button", { name: "Unapprove" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unapprove" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Unapprove payroll for November 2026?")).toBeTruthy();
+    const confirm = within(dialog).getByRole("button", { name: "Unapprove" });
+    expect(confirm.className).toContain("sf-button--danger");
+    expect(postMock).not.toHaveBeenCalled();
+
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(postMock.mock.calls.map((call) => call[0])).toContain(
+        "/api/finance/payroll/runs/{runId}/unapprove",
+      ),
+    );
+  });
+
   test("finance gets the payslips and the three spreadsheets", async () => {
     run = makeRun({ status: "approved" });
     await render();

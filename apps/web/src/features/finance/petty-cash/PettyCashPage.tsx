@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { apiErrorMessage } from "../banking/errors";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import {
   BOXES_QUERY_KEY,
@@ -38,9 +39,9 @@ export default function PettyCashPage() {
   const canManage = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const [adding, setAdding] = useState(false);
   const boxes = useQuery({ queryKey: BOXES_QUERY_KEY, queryFn: fetchBoxes });
+  const { money: formatMoney } = useMoney();
 
-  const money = (box: PettyCashBox, value: string | null) =>
-    value === null ? "—" : `${value} ${box.currency}`;
+  const money = (box: PettyCashBox, value: string | null) => formatMoney(value, box.currency);
   const columns: DataGridColumn<PettyCashBox>[] = [
     {
       id: "name",
@@ -71,8 +72,7 @@ export default function PettyCashPage() {
         row.last_count
           ? t("financeBanking.pettyCash.lastCountValue", {
               date: row.last_count.count_date,
-              difference: row.last_count.difference,
-              currency: row.currency,
+              difference: formatMoney(row.last_count.difference, row.currency),
             })
           : t("financeBanking.pettyCash.neverCounted"),
     },
@@ -86,20 +86,20 @@ export default function PettyCashPage() {
 
   return (
     <div className="banking-page">
-      <div className="banking-header">
-        <div>
-          <h1>{t("financeBanking.pettyCash.title")}</h1>
-          <p>{t("financeBanking.pettyCash.intro")}</p>
-        </div>
-        <div className="banking-header__actions">
-          <Link to="/portal/finance/banking">{t("financeBanking.pettyCash.bankAccountsLink")}</Link>
-          {canManage ? (
-            <Button onClick={() => setAdding(true)}>{t("financeBanking.pettyCash.add")}</Button>
-          ) : null}
-        </div>
-      </div>
+      <FinancePageHeader
+        title={t("financeBanking.pettyCash.title")}
+        description={t("financeBanking.pettyCash.intro")}
+        links={[
+          { label: t("financeBanking.pettyCash.bankAccountsLink"), to: "/portal/finance/banking" },
+        ]}
+        primaryAction={
+          canManage
+            ? { label: t("financeBanking.pettyCash.add"), onClick: () => setAdding(true) }
+            : undefined
+        }
+      />
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeBanking.pettyCash.caption")}
         columns={columns}
         rows={boxes.data ?? []}

@@ -8,6 +8,7 @@ import { expectNoA11yViolations } from "../../../lib/test/axe";
 import { renderFinance } from "../test-utils";
 
 import { ExportExcelButton, PrintButton } from "./ExportExcelButton";
+import { FinanceDataGrid } from "./FinanceDataGrid";
 import { FinancePageHeader } from "./FinancePageHeader";
 import { FinancePager, FinanceToolbar } from "./FinanceToolbar";
 
@@ -171,6 +172,30 @@ describe("FinanceToolbar and FinancePager", () => {
     ).toBeTrue();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(next).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FinanceDataGrid", () => {
+  test("is the shared DataGrid inside the kit's table wrapper, so a wide list scrolls in its card", async () => {
+    const { container } = await renderFinance(
+      <FinanceDataGrid
+        caption="Invoices"
+        columns={[{ id: "number", header: "Number", renderCell: (row: { id: string }) => row.id }]}
+        rows={[{ id: "ACC-SINV-1" }]}
+        getRowId={(row) => row.id}
+      />,
+    );
+
+    const wrapper = container.querySelector(".finance-table");
+    expect(wrapper).toBeTruthy();
+    expect(wrapper?.querySelector(".sf-data-grid__scroll")).toBeTruthy();
+    expect(within(wrapper as HTMLElement).getByText("ACC-SINV-1")).toBeTruthy();
+  });
+
+  test("its stylesheet tightens table cells and marks the scroll edge only inside the wrapper", async () => {
+    const css = await Bun.file(new URL("./finance-kit.css", import.meta.url)).text();
+    expect(css).toMatch(/\.finance-table \.sf-table__cell/);
+    expect(css).toMatch(/\.finance-table \.sf-data-grid__scroll/);
   });
 });
 

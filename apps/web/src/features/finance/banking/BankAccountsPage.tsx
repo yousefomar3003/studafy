@@ -1,11 +1,12 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Card, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import { apiErrorMessage } from "./errors";
 import {
@@ -32,6 +33,7 @@ import type { FormEvent, ReactNode } from "react";
  */
 export default function BankAccountsPage() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const canManage = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const [adding, setAdding] = useState(false);
   const accounts = useQuery({ queryKey: BANK_ACCOUNTS_QUERY_KEY, queryFn: fetchBankAccounts });
@@ -44,6 +46,13 @@ export default function BankAccountsPage() {
         <span className="banking-stack">
           <strong>{row.bank_name}</strong>
           <span>{row.account_name}</span>
+          {/* The ledger is named only when it is not simply this account's own, so a shared or
+              older ledger is still visible without a column repeating every account's name. */}
+          {isOwnLedger(row) ? null : (
+            <span className="banking-hint">
+              {t("financeBanking.accounts.ledgerNote", { ledger: row.gl_account })}
+            </span>
+          )}
         </span>
       ),
     },
@@ -58,21 +67,17 @@ export default function BankAccountsPage() {
       renderCell: (row) => row.currency,
     },
     {
-      id: "ledger",
-      header: t("financeBanking.accounts.ledger"),
-      renderCell: (row) => <bdi>{row.gl_account}</bdi>,
-    },
-    {
       id: "statement",
       header: t("financeBanking.accounts.lastStatement"),
       renderCell: (row) =>
-        row.last_import?.last_date
-          ? t("financeBanking.accounts.lastStatementValue", {
-              date: row.last_import.last_date,
-              balance: row.last_import.closing_balance ?? "—",
-              currency: row.currency,
-            })
-          : t("financeBanking.accounts.noStatement"),
+        !row.last_import?.last_date
+          ? t("financeBanking.accounts.noStatement")
+          : row.last_import.closing_balance
+            ? t("financeBanking.accounts.lastStatementValue", {
+                date: row.last_import.last_date,
+                balance: money(row.last_import.closing_balance, row.currency),
+              })
+            : t("financeBanking.accounts.lastStatementDate", { date: row.last_import.last_date }),
     },
     {
       id: "actions",
@@ -94,20 +99,20 @@ export default function BankAccountsPage() {
 
   return (
     <div className="banking-page">
-      <div className="banking-header">
-        <div>
-          <h1>{t("financeBanking.accounts.title")}</h1>
-          <p>{t("financeBanking.accounts.intro")}</p>
-        </div>
-        <div className="banking-header__actions">
-          <Link to="/portal/finance/petty-cash">{t("financeBanking.accounts.pettyCashLink")}</Link>
-          {canManage ? (
-            <Button onClick={() => setAdding(true)}>{t("financeBanking.accounts.add")}</Button>
-          ) : null}
-        </div>
-      </div>
+      <FinancePageHeader
+        title={t("financeBanking.accounts.title")}
+        description={t("financeBanking.accounts.intro")}
+        links={[
+          { label: t("financeBanking.accounts.pettyCashLink"), to: "/portal/finance/petty-cash" },
+        ]}
+        primaryAction={
+          canManage
+            ? { label: t("financeBanking.accounts.add"), onClick: () => setAdding(true) }
+            : undefined
+        }
+      />
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeBanking.accounts.caption")}
         columns={columns}
         rows={accounts.data ?? []}
@@ -131,6 +136,14 @@ export default function BankAccountsPage() {
       ) : null}
     </div>
   );
+}
+
+/**
+ * A bank account added with a new ledger gets one named after it ("Arab Bank - Current - ABC"):
+ * naming that ledger again in the list would only repeat the account.
+ */
+function isOwnLedger(account: BankAccount): boolean {
+  return account.gl_account.startsWith(`${account.bank_name} - ${account.account_name} - `);
 }
 
 /** The ledger select's value for "book it to a new ledger of its own". */

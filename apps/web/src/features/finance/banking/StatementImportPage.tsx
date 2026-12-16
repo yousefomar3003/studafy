@@ -1,9 +1,11 @@
 import { Button, Card, Input, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { LinkButton } from "../../../components/LinkButton";
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader, useMoney } from "../shared";
 
 import { isZero } from "./amounts";
 import { apiErrorMessage } from "./errors";
@@ -58,10 +60,18 @@ export default function StatementImportPage() {
 
   return (
     <div className="banking-page">
-      <p className="banking-back">
-        <Link to="/portal/finance/banking">{t("financeBanking.common.backToAccounts")}</Link>
-      </p>
-      <h1>{t("financeBanking.import.title")}</h1>
+      <FinancePageHeader
+        title={t("financeBanking.import.title")}
+        description={
+          account
+            ? t("financeBanking.import.intro", {
+                bank: account.bank_name,
+                account: account.account_name,
+              })
+            : undefined
+        }
+        backTo="/portal/finance/banking"
+      />
       {accounts.isPending ? (
         <p>{t("financeBanking.common.loading")}</p>
       ) : !account ? (
@@ -79,6 +89,7 @@ export default function StatementImportPage() {
 
 function StatementImport({ account }: { account: BankAccount }) {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { show } = useToast();
   const queryClient = useQueryClient();
   const fileId = useId();
@@ -173,15 +184,14 @@ function StatementImport({ account }: { account: BankAccount }) {
               {t("financeBanking.import.donePeriod", {
                 from: result.first_date ?? result.last_date,
                 to: result.last_date,
-                balance: result.closing_balance ?? "—",
-                currency: account.currency,
+                balance: money(result.closing_balance, account.currency),
               })}
             </p>
           ) : null}
           <div className="banking-actions">
-            <Link to={`/portal/finance/banking/${account.id}/reconcile`}>
+            <LinkButton href={`/portal/finance/banking/${account.id}/reconcile`}>
               {t("financeBanking.import.reconcileNow")}
-            </Link>
+            </LinkButton>
             <Button type="button" variant="secondary" onClick={() => void handleFile(undefined)}>
               {t("financeBanking.import.another")}
             </Button>
@@ -193,13 +203,6 @@ function StatementImport({ account }: { account: BankAccount }) {
 
   return (
     <>
-      <p>
-        {t("financeBanking.import.intro", {
-          bank: account.bank_name,
-          account: account.account_name,
-        })}
-      </p>
-
       <Card as="section" aria-label={t("financeBanking.import.fileLabel")}>
         <Card.Body>
           <div className="sf-field">
@@ -404,6 +407,7 @@ interface PreviewPanelProps {
 
 function PreviewPanel({ preview, currency, importing, onImport }: PreviewPanelProps) {
   const { t } = useTranslation();
+  const { money, amount } = useMoney();
   const hasErrors = preview.errors.length > 0;
   const shown = preview.lines.slice(0, PREVIEW_ROWS);
 
@@ -437,15 +441,15 @@ function PreviewPanel({ preview, currency, importing, onImport }: PreviewPanelPr
           </div>
           <div>
             <dt>{t("financeBanking.import.totalIn")}</dt>
-            <dd>{`${preview.total_deposits} ${currency}`}</dd>
+            <dd>{money(preview.total_deposits, currency)}</dd>
           </div>
           <div>
             <dt>{t("financeBanking.import.totalOut")}</dt>
-            <dd>{`${preview.total_withdrawals} ${currency}`}</dd>
+            <dd>{money(preview.total_withdrawals, currency)}</dd>
           </div>
           <div>
             <dt>{t("financeBanking.import.closingBalance")}</dt>
-            <dd>{preview.closing_balance ? `${preview.closing_balance} ${currency}` : "—"}</dd>
+            <dd>{money(preview.closing_balance, currency)}</dd>
           </div>
         </dl>
         {preview.skipped_rows > 0 ? (
@@ -506,11 +510,15 @@ function PreviewPanel({ preview, currency, importing, onImport }: PreviewPanelPr
                     <td>
                       <bdi>{line.reference ?? ""}</bdi>
                     </td>
-                    <td className="banking-num">{isZero(line.deposit) ? "" : line.deposit}</td>
                     <td className="banking-num">
-                      {isZero(line.withdrawal) ? "" : line.withdrawal}
+                      {isZero(line.deposit) ? "" : amount(line.deposit, currency)}
                     </td>
-                    <td className="banking-num">{line.balance ?? ""}</td>
+                    <td className="banking-num">
+                      {isZero(line.withdrawal) ? "" : amount(line.withdrawal, currency)}
+                    </td>
+                    <td className="banking-num">
+                      {line.balance ? amount(line.balance, currency) : ""}
+                    </td>
                     <td>
                       {line.duplicate
                         ? t("financeBanking.import.alreadyImported")

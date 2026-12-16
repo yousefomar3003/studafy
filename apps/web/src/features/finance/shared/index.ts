@@ -5,6 +5,7 @@
 export { ExportExcelButton, PrintButton } from "./ExportExcelButton";
 export type { ExportExcelButtonProps } from "./ExportExcelButton";
 export { FinanceActionButton } from "./FinanceActionButton";
+export { FinanceDataGrid } from "./FinanceDataGrid";
 export type { FinanceAction, FinanceActionEmphasis } from "./FinanceActionButton";
 export { FinancePageHeader } from "./FinancePageHeader";
 export type { FinancePageHeaderProps } from "./FinancePageHeader";
@@ -15,6 +16,7 @@ export {
   formatAmountNumber,
   formatMinorMoney,
   formatMoney,
+  formatSignedMoney,
   useMoney,
 } from "./money";
 export type { MoneyFormatters } from "./money";

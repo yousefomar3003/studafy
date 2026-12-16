@@ -7,10 +7,13 @@ import type { TFunction } from "i18next";
 // entity). Not a closed enum on the wire: an unrecognized value falls back to itself.
 // ---------------------------------------------------------------------------
 
+// ERPNext calls a posted invoice "submitted"; a school office says it was issued, so that is the
+// word shown (the API value stays "submitted"). Draft and cancelled use the invoice's own words,
+// which agree with "invoice" in Arabic.
 const KNOWN_INVOICE_STATUS_LABEL_KEYS: Record<string, string> = {
-  draft: "finance.docStatus.draft",
-  submitted: "finance.docStatus.submitted",
-  cancelled: "finance.docStatus.cancelled",
+  draft: "finance.invoiceStatus.Draft",
+  submitted: "finance.invoiceStatus.Issued",
+  cancelled: "finance.invoiceStatus.Cancelled",
   // ERPNext Sales Invoice payment statuses, which synced invoices carry once submitted.
   Paid: "finance.invoiceStatus.Paid",
   Unpaid: "finance.invoiceStatus.Unpaid",

@@ -1,4 +1,4 @@
-import { DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
+import { DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +10,7 @@ import { CarryOverTag } from "../financial-hold/CarryOverTag";
 import { todayIsoDate } from "../queries";
 import {
   ExportExcelButton,
+  FinanceDataGrid,
   FinancePageHeader,
   FinancePager,
   FinanceToolbar,
@@ -41,9 +42,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 const STATUS_OPTION_KEYS: { value: string; labelKey: string }[] = [
   { value: "", labelKey: "finance.common.allStatuses" },
-  { value: "draft", labelKey: "finance.docStatus.draft" },
-  { value: "submitted", labelKey: "finance.docStatus.submitted" },
-  { value: "cancelled", labelKey: "finance.docStatus.cancelled" },
+  { value: "draft", labelKey: "finance.invoiceStatus.Draft" },
+  { value: "submitted", labelKey: "finance.invoiceStatus.Issued" },
+  { value: "cancelled", labelKey: "finance.invoiceStatus.Cancelled" },
 ];
 
 const PAYMENT_STATES: readonly InvoicePaymentState[] = ["unpaid", "partly_paid", "paid", "overdue"];
@@ -188,12 +189,17 @@ export default function InvoiceListPage() {
     {
       id: "student_name",
       header: t("finance.common.student"),
-      renderCell: (row) => row.student_name,
-    },
-    {
-      id: "admission_number",
-      header: t("finance.common.admissionNumber"),
-      renderCell: (row) => row.admission_number,
+      // The student's ID sits under the name: one column instead of two, so the list fits a laptop.
+      renderCell: (row) => (
+        <>
+          {row.student_name}
+          {row.admission_number ? (
+            <span className="finance-table__sub">
+              <bdi>{row.admission_number}</bdi>
+            </span>
+          ) : null}
+        </>
+      ),
     },
     {
       id: "family",
@@ -343,7 +349,7 @@ export default function InvoiceListPage() {
         />
       </FinanceToolbar>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.invoices.list.caption")}
         columns={columns}
         rows={items}

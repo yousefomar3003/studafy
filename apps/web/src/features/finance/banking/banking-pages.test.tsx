@@ -384,7 +384,7 @@ describe("StatementImportPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Import new lines (1)" }));
     expect(await screen.findByText("Imported 1 new lines. 0 were already there.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Reconcile now →" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Reconcile now" })).toBeTruthy();
   });
 
   test("without a saved mapping the columns are guessed and the officer previews", async () => {
@@ -487,11 +487,16 @@ describe("ReconciliationPage undo", () => {
     });
     const row = (await screen.findByText("CHQ DEP 0999")).closest("tr")!;
     expect(within(row).getByText("PAY-9")).toBeTruthy();
-    fireEvent.click(within(row).getByRole("button", { name: "Undo match" }));
+    const undo = within(row).getByRole("button", { name: "Undo match" });
+    // Undoing is destructive: drawn in the danger style, on the row and in the confirm dialog.
+    expect(undo.className).toContain("sf-button--danger");
+    fireEvent.click(undo);
 
     const dialog = await screen.findByRole("dialog", { name: "Undo this match?" });
     expect(postMock).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Undo match" }));
+    const confirm = within(dialog).getByRole("button", { name: "Undo match" });
+    expect(confirm.className).toContain("sf-button--danger");
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(
         callTo(

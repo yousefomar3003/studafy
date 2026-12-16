@@ -10,6 +10,11 @@
   gap: var(--space-24);
 }
 
+/* The page's grid already spaces its sections. */
+.opening-balances > .finance-page-header {
+  margin-block-end: 0;
+}
+
 .opening-balances__steps {
   margin-block: var(--space-12);
   padding-inline-start: var(--space-24);

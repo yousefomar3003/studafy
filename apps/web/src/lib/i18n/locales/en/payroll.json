@@ -1,6 +1,5 @@
 {
   "nav": {
-    "label": "Payroll sections",
     "runs": "Payroll months",
     "staff": "Staff and salaries",
     "settings": "Payroll settings"
@@ -73,7 +72,6 @@
   },
   "run": {
     "loadError": "This payroll month could not be loaded.",
-    "back": "All payroll months",
     "title": "Payroll for {{month}}",
     "recalculate": "Recalculate",
     "cancel": "Cancel this month",

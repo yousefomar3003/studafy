@@ -91,7 +91,7 @@ next one. `Batch history` on the Invoices page lists earlier batches.
 
 The batch creates the invoices in ERPNext but does not submit them there.
 Check their status on the Invoices page: a payment can be recorded only
-against a submitted invoice.
+against an invoice shown as `Issued` (submitted in ERPNext).
 
 In the setup guide, the step **Generate the first invoices** ticks itself
 once an invoice that is not cancelled has been issued since the current

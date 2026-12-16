@@ -1,6 +1,6 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +10,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { collectOffsetPages, decimalCell, excelRows } from "../export/excel";
 import {
   ExportExcelButton,
+  FinanceDataGrid,
   FinancePageHeader,
   FinancePager,
   FinanceToolbar,
@@ -245,7 +246,7 @@ export default function LateFeesPage() {
             })}
           </p>
         ) : null}
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.lateFees.preview.title")}
           hideCaption
           columns={previewColumns}
@@ -323,7 +324,7 @@ export default function LateFeesPage() {
             ))}
           </ul>
         ) : null}
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.lateFees.report.title")}
           hideCaption
           columns={chargeColumns}

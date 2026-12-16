@@ -140,6 +140,49 @@
   margin-inline-start: auto;
 }
 
+/* --- Tables (FinanceDataGrid, or a Table inside .finance-table) ---
+   A little tighter than the app's default, and a table still wider than its card shows a shadow at
+   the edge that scrolls: the two "local" layers cover the shadows while that edge is reached, the
+   two "scroll" layers are the shadows. */
+
+.finance-table .sf-table__cell,
+.finance-table .sf-table__header-cell {
+  padding-inline: var(--space-12);
+}
+
+.finance-table .sf-data-grid__scroll,
+.finance-table .sf-table__scroll {
+  --finance-table-shadow: color-mix(in srgb, var(--color-foreground) 16%, transparent);
+
+  /* Both edges at once (0% and 100%), so nothing here needs mirroring. */
+  background:
+    linear-gradient(90deg, var(--color-background) 40%, transparent) 0% 50% / 2.5rem 100% no-repeat
+      local,
+    linear-gradient(270deg, var(--color-background) 40%, transparent) 100% 50% / 2.5rem 100%
+      no-repeat local,
+    linear-gradient(90deg, var(--finance-table-shadow), transparent) 0% 50% / 0.75rem 100% no-repeat
+      scroll,
+    linear-gradient(270deg, var(--finance-table-shadow), transparent) 100% 50% / 0.75rem 100%
+      no-repeat scroll;
+  background-color: var(--color-background);
+}
+
+/* A cell's second, smaller line (a student's ID under the name, who recorded a payment under its
+   date): one column instead of two, so a wide list needs less room. */
+.finance-table__sub {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+/* A row's buttons, side by side in one cell. */
+.finance-table__actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
 /* --- Pager under a list --- */
 
 .finance-pager {

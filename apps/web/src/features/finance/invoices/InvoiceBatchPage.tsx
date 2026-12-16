@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Card, DataGrid, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Card, Input, Modal, Select, useToast } from "@studafy/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,7 +9,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { fetchActiveClasses } from "../../admin/announcements/queries";
 import { helpPath } from "../../help/content";
 import { fetchFeeStructures } from "../fees/queries";
-import { FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
+import { FinanceDataGrid, FinancePageHeader, FinancePager, FinanceToolbar } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
 import {
@@ -547,7 +547,7 @@ export function BatchProgress({ batchId, onReset }: BatchProgressProps) {
         />
       </FinanceToolbar>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.invoices.batch.resultsCaption")}
         columns={columns}
         rows={itemsQuery.data?.items ?? []}

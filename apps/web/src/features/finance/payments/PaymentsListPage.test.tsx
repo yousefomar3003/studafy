@@ -171,8 +171,9 @@ describe("PaymentsListPage", () => {
     const Page = await loadPage();
     await renderFinance(<Page />);
 
-    expect(await screen.findByRole("columnheader", { name: "Recorded by" })).toBeTruthy();
-    expect(screen.getByText("Sara Mahmoud")).toBeTruthy();
+    // Who recorded it sits under the date, not in a column of its own.
+    expect(await screen.findByText("by Sara Mahmoud")).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Recorded by" })).toBeNull();
     expect(screen.getByText("No. 004512")).toBeTruthy();
     // The cheque's receipt link is there while ERPNext's confirmation is pending; the other row has none.
     expect(screen.getAllByRole("button", { name: "Open receipt" })).toHaveLength(1);
@@ -183,7 +184,9 @@ describe("PaymentsListPage", () => {
     const Page = await loadPage();
     await renderFinance(<Page />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Reverse" }));
+    const reverse = await screen.findByRole("button", { name: "Reverse" });
+    expect(reverse.className).toContain("sf-button--danger");
+    fireEvent.click(reverse);
     const dialog = await screen.findByRole("dialog", { name: "Ask to reverse this payment?" });
     expect(dialog.textContent).toContain(
       "Layla Haddad (Haddad family) · 250.000 JOD · Cheque No. 004512",

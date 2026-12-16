@@ -91,21 +91,21 @@ the results by status. `Start another batch` to run it again (for example for
 a second period).
 
 Individual invoices appear on Finance → Invoices, searchable by student or
-invoice number and filterable by `Draft`, `Submitted`, or `Cancelled`.
+invoice number and filterable by `Draft`, `Issued`, or `Cancelled`.
 
 ## 3. Record payments
 
-Finance → `Payments →` → `Record payment`. Step by step:
+Finance → `Payments →` → `Record a payment`. Step by step:
 [Record a payment](/help/record-payment).
 
-1. Search for the **Invoice**. Only submitted invoices with an outstanding
+1. Search for the **Invoice**. Only issued invoices with an outstanding
    balance are payable.
 2. Enter the **Amount**. The form tells you when it is a full payment, a
    partial payment (and what will remain outstanding), or more than the
    outstanding balance. ERPNext rejects an overpayment, so lower the amount.
 3. Pick a **Payment method**: Cash, Bank transfer, or Card (external). ERPNext
    requires a **Reference number** for bank transfer and card.
-4. Optionally set reference/ posting dates and remarks, then `Record payment`.
+4. Optionally set reference/ posting dates and remarks, then `Record a payment`.
 
 Payments are sent to ERPNext and confirmed in the background. The success
 panel shows `Pending` while awaiting confirmation, then `Open receipt` once it

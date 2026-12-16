@@ -2,9 +2,9 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { FinancePageHeader } from "../shared";
 
 import { useSavePayrollSettings } from "./mutations";
 import { PayslipSettingsSection } from "./PayslipSettingsSection";
@@ -159,13 +159,15 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
 
   return (
     <div className="payroll">
-      <p>
-        <Link to="/portal/finance/payroll">{t("payroll.nav.runs")}</Link>
-      </p>
-      <div>
-        <h1>{t("payroll.settings.title")}</h1>
-        <p>{t("payroll.settings.intro")}</p>
-      </div>
+      <FinancePageHeader
+        title={t("payroll.settings.title")}
+        description={t("payroll.settings.intro")}
+        backTo="/portal/finance/payroll"
+        links={[
+          { label: t("payroll.nav.runs"), to: "/portal/finance/payroll" },
+          { label: t("payroll.nav.staff"), to: "/portal/finance/payroll/staff" },
+        ]}
+      />
 
       <p className="payroll__warning" role="note">
         {t("payroll.settings.checkRates")}

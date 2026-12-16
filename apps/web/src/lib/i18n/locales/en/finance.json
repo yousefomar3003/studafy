@@ -20,9 +20,8 @@
     "vendor": "Vendor",
     "issued": "Issued",
     "due": "Due",
-    "erpnextDocument": "ERPNext document",
+    "erpnextDocument": "Document number",
     "openReceipt": "Open receipt",
-    "recordPayment": "Record payment",
     "recordExpense": "Record expense",
     "defaultsToToday": "Defaults to today.",
     "checkFormAndRetry": "Please check the form and try again.",
@@ -356,7 +355,7 @@
   "payments": {
     "list": {
       "title": "Payments",
-      "intro": "Every payment recorded for this school, with a receipt for each one. A receipt printed before ERPNext confirms the payment says it is provisional.",
+      "intro": "Every payment recorded at the school, each with its receipt. A receipt printed before the payment is confirmed is marked provisional.",
       "receipt": "Receipt",
       "caption": "Payments",
       "loadError": "Unable to load payments.",
@@ -369,22 +368,23 @@
       "dateFrom": "Paid from",
       "dateTo": "Paid to",
       "noConfirmedTotal": "No confirmed payments match these filters.",
-      "confirmedTotal_one": "Confirmed: {{amount}} {{currency}} from {{count}} payment",
-      "confirmedTotal_other": "Confirmed: {{amount}} {{currency}} from {{count}} payments",
-      "recordedBy": "Recorded by",
+      "confirmedTotal_one": "Confirmed: {{amount}} from {{count}} payment",
+      "confirmedTotal_other": "Confirmed: {{amount}} from {{count}} payments",
       "chequeNumber": "No. {{number}}",
-      "reverseSummary": "{{student}} ({{family}}) · {{amount}} {{currency}} · {{method}} · {{date}}",
-      "reverseSummaryNoFamily": "{{student}} · {{amount}} {{currency}} · {{method}} · {{date}}"
+      "reverseSummary": "{{student}} ({{family}}) · {{amount}} · {{method}} · {{date}}",
+      "reverseSummaryNoFamily": "{{student}} · {{amount}} · {{method}} · {{date}}",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "recordedByName": "by {{name}}",
+      "payer": "Student and family"
     },
     "record": {
-      "back": "← Back to payments",
       "title": "Record a payment",
       "conflict": "This submission may have already been recorded with different details. Check the payment history before retrying.",
       "error": "Couldn't record the payment",
       "formLabel": "Payment form",
-      "exceeds": "This exceeds the invoice's outstanding balance of {{amount}} {{currency}}. ERPNext will reject an overpayment.",
+      "exceeds": "This is more than the {{amount}} still owed on the invoice. An overpayment will be refused.",
       "full": "Full payment — this invoice will be fully settled.",
-      "partial": "Partial payment — {{amount}} {{currency}} will remain outstanding.",
+      "partial": "Partial payment — {{amount}} will remain outstanding.",
       "method": "Payment method",
       "referenceNumber": "Reference number",
       "referenceRequired": "Required by ERPNext for bank transfer and card payments.",
@@ -393,7 +393,7 @@
       "postingDate": "Posting date (optional)",
       "remarks": "Remarks (optional)",
       "recordedLabel": "Payment recorded",
-      "recordedHeadline": "Payment recorded — {{amount}} {{currency}}",
+      "recordedHeadline": "Payment recorded — {{amount}}",
       "awaiting": "Awaiting confirmation from ERPNext. You can already print a provisional receipt for the family.",
       "rejected": "ERPNext ultimately rejected this payment. Check the payment history for details.",
       "recordAnother": "Record another payment",
@@ -403,13 +403,14 @@
       "chequeDateHelper": "The date written on the cheque. It may be later than today for a post-dated cheque.",
       "draweeBank": "Drawn on (bank)",
       "draweeBankHelper": "The bank the cheque is drawn on, as printed on it.",
-      "printReceipt": "Print receipt"
+      "printReceipt": "Print receipt",
+      "intro": "Pick the invoice, enter what the family paid and how, then print the receipt."
     },
     "picker": {
-      "outstanding": "Outstanding: {{amount}} {{currency}}",
+      "outstanding": "Outstanding: {{amount}}",
       "change": "Change",
-      "helper": "Only submitted invoices with an outstanding balance can be paid.",
-      "resultOutstanding": "Outstanding {{amount}} {{currency}}",
+      "helper": "Only issued invoices with an outstanding balance can be paid.",
+      "resultOutstanding": "Outstanding {{amount}}",
       "empty": "No payable invoices match."
     }
   },
@@ -563,7 +564,8 @@
       "summaryError": "Unable to load the monthly summary.",
       "count": "Count",
       "grandTotal": "Grand total",
-      "summaryEmpty": "No expenses recorded for this month."
+      "summaryEmpty": "No expenses recorded for this month.",
+      "range": "{{from}}–{{to}} of {{total}}"
     },
     "detail": {
       "loadError": "Unable to load this expense.",
@@ -586,12 +588,12 @@
       "selectType": "Select a document type",
       "formLabel": "Expense form",
       "documentType": "Document type",
-      "categoryHelper": "The ERPNext account the expense is booked to.",
+      "categoryHelper": "The account the expense is booked to.",
       "currencyInvalid": "Use a 3-letter currency code.",
       "expenseDate": "Expense date (optional)",
       "receipt": "Receipt (optional)",
       "recordedLabel": "Expense recorded",
-      "recordedHeadline": "Expense recorded — {{amount}} {{currency}}",
+      "recordedHeadline": "Expense recorded — {{amount}}",
       "viewThisPrompt": "<expenseLink>View this expense</expenseLink> to open its receipt, if one was attached.",
       "recordAnother": "Record another expense",
       "viewAll": "View expenses",
@@ -623,7 +625,8 @@
     "Return": "Return",
     "CreditNoteIssued": "Credit Note Issued",
     "Cancelled": "Cancelled",
-    "Draft": "Draft"
+    "Draft": "Draft",
+    "Issued": "Issued"
   },
   "home": {
     "stats": {
@@ -1083,7 +1086,6 @@
       "dueDate": "Original due date",
       "sheet": "Opening balances"
     },
-    "templateError": "The template could not be prepared.",
     "unreadable": "That file could not be read. Upload the template as .xlsx or .csv.",
     "uploadError": "The file could not be checked.",
     "columns": {
@@ -1167,7 +1169,7 @@
     "credit": "Credit",
     "postedHeading": "Opening entry posted",
     "posting": "The opening entry is being posted. Refresh in a moment.",
-    "postedSummary": "Posted on {{date}} for {{total}} (ERPNext document {{document}}).",
+    "postedSummary": "Posted on {{date}} for {{total}} (document {{document}}).",
     "reverse": "Reverse opening entry",
     "reverseTitle": "Reverse the opening entry?",
     "reverseDescription": "This cancels the Journal Entry in ERPNext, so the ledger has no opening balances until you post a corrected entry. Every account's balance changes.",
@@ -1178,7 +1180,7 @@
     "postedToast": "Opening entry posted",
     "postError": "The opening entry could not be posted.",
     "formHeading": "Ledger opening balances",
-    "intro": "Enter each account's balance on the day the school started using Studafy ({{company}}, {{currency}}). Debits must equal credits. It is posted once, as an ERPNext opening Journal Entry.",
+    "intro": "Enter each account's balance on the day the school started using Studafy ({{company}}, {{currency}}). Debits must equal credits. It is posted once, as an opening journal entry.",
     "lastFailed": "The last attempt to post failed. Check the accounts and amounts and post again.",
     "readOnly": "Only finance staff can post the opening entry.",
     "lines": "Opening balance lines",

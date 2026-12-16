@@ -159,7 +159,7 @@ describe("payment screens accessibility", () => {
       target: { value: "500" },
     });
     fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record a payment" }));
 
     await screen.findByRole("button", { name: "Print receipt" });
 
