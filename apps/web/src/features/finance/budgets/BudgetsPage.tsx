@@ -10,7 +10,7 @@ import { formatDate } from "../../../lib/i18n/format";
 import { helpPath } from "../../help/content";
 import { excelRows, majorAmount } from "../export/excel";
 import { formatMinor } from "../reports/statements";
-import { ExportExcelButton, FinancePageHeader, FinanceToolbar } from "../shared";
+import { ExportExcelButton, FinancePageHeader, FinanceToolbar, isolateText } from "../shared";
 
 import {
   BUDGET_OPTIONS_QUERY_KEY,
@@ -330,7 +330,9 @@ export default function BudgetsPage() {
               label={t("financeReports.budgets.fiscalYear")}
               options={(options.data?.fiscal_years ?? []).map((year) => ({
                 value: year.name,
-                label: t("financeReports.statements.period.fiscalYear", { name: year.name }),
+                label: t("financeReports.statements.period.fiscalYear", {
+                  name: isolateText(year.name, locale),
+                }),
               }))}
               value={chosen || undefined}
               onChange={setFiscalYear}
@@ -346,13 +348,17 @@ export default function BudgetsPage() {
             <p role="status">{t("financeReports.budgets.loading")}</p>
           ) : data.budgets.length === 0 ? (
             <p role="status">
-              {t("financeReports.budgets.empty", { year: data.fiscal_year.name })}
+              {t("financeReports.budgets.empty", {
+                year: isolateText(data.fiscal_year.name, locale),
+              })}
             </p>
           ) : (
             <div className="fin-statement__scroll">
               <table className="fin-statement__table">
                 <caption className="sf-visually-hidden">
-                  {t("financeReports.budgets.table.caption", { year: data.fiscal_year.name })}
+                  {t("financeReports.budgets.table.caption", {
+                    year: isolateText(data.fiscal_year.name, locale),
+                  })}
                 </caption>
                 <thead>
                   <tr>

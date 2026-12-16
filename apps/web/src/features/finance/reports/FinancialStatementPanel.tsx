@@ -87,7 +87,8 @@ function StatementTable({
             <th scope="col">{t("financeReports.statements.account")}</th>
             {statement.columns.map((column) => (
               <th key={column.key} scope="col" className="fin-statement__amount">
-                {column.label}
+                {/* A yearly column is named by its fiscal year ("2026-2027"): kept in order in Arabic. */}
+                <bdi>{column.label}</bdi>
               </th>
             ))}
           </tr>

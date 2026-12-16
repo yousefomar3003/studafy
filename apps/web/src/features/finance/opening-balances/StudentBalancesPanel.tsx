@@ -131,12 +131,13 @@ export function StudentBalancesPanel() {
     {
       id: "description",
       header: t("finance.common.description"),
-      renderCell: (row) => row.description || "—",
+      // Isolated: a description such as "Balance 2025-2026" keeps its order in Arabic.
+      renderCell: (row) => <bdi>{row.description || "—"}</bdi>,
     },
     {
       id: "due",
       header: t("finance.openingBalances.columns.originalDue"),
-      renderCell: (row) => row.original_due_date ?? row.due_date_text ?? "—",
+      renderCell: (row) => <bdi>{row.original_due_date ?? row.due_date_text ?? "—"}</bdi>,
     },
     {
       id: "result",
