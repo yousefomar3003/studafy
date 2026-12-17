@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   articleBodyForPage,
+  articleHowTo,
   buildArticles,
   localizeArticle,
   searchArticles,
@@ -497,6 +498,31 @@ describe("published docs", () => {
     }
   });
 
+  test("every setup-guide step shows its exact actions in the guide, in English and Arabic", async () => {
+    const bySlug = new Map(
+      buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
+    );
+    for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
+      const article = bySlug.get(slug)!;
+      const english = articleHowTo(article, "en");
+      const arabic = articleHowTo(article, "ar");
+      expect({ step, language: english.language }).toEqual({ step, language: "en" });
+      expect({ step, language: arabic.language }).toEqual({ step, language: "ar" });
+      // Numbered actions, or (for an article written as steps throughout) its step headings.
+      for (const howTo of [english, arabic]) {
+        expect({ step, actions: /^(1\. |#### )/m.test(howTo.source) }).toEqual({
+          step,
+          actions: true,
+        });
+        expect({ step, title: /^# /m.test(howTo.source) }).toEqual({ step, title: false });
+      }
+      expect({ step, arabicText: /[\u0600-\u06FF]/.test(arabic.source) }).toEqual({
+        step,
+        arabicText: true,
+      });
+    }
+  });
+
   test("an Arabic version has the same headings, in the same order, as its English article", async () => {
     const levels = (body: string) =>
       body
@@ -620,6 +646,31 @@ describe("Arabic articles", () => {
     const articles = buildArticles([source("# الرسوم\n\n## الأقساط الشهرية\n\nقسّم الرسوم")]);
     const [hit] = searchHelpArticles("الأقساط", articles);
     expect(hit?.heading?.slug).toBe("الأقساط-الشهرية");
+  });
+});
+
+describe("articleHowTo", () => {
+  const article = (body: string, bodyAr: string | null): HelpArticle => ({
+    ...articleFrom(TIMETABLE),
+    body,
+    bodyAr,
+  });
+
+  test("takes the How to do it section without its heading, by position in Arabic", () => {
+    const howTo = article(
+      "# T\n\n## What it is\n\nA.\n\n## How to do it\n\n1. Click.\n\n## Common mistakes\n\nB.",
+      "# ت\n\n## ما هي\n\nأ.\n\n## الخطوات\n\n1. اضغط.\n\n## أخطاء\n\nب.",
+    );
+    expect(articleHowTo(howTo, "en")).toEqual({ source: "1. Click.", language: "en" });
+    expect(articleHowTo(howTo, "ar")).toEqual({ source: "1. اضغط.", language: "ar" });
+  });
+
+  test("gives a whole article written as steps, its headings moved down, and English without Arabic", () => {
+    const steps = article("# T\n\nIntro.\n\n## Open it\n\nClick.\n\n### Then\n\nSave.", null);
+    expect(articleHowTo(steps, "ar")).toEqual({
+      source: "Intro.\n\n#### Open it\n\nClick.\n\n##### Then\n\nSave.",
+      language: "en",
+    });
   });
 });
 

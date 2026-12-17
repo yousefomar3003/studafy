@@ -283,3 +283,75 @@ describe("totals", () => {
     expect(totals([]).complete).toBe(true);
   });
 });
+
+describe("prerequisites", () => {
+  test("every prerequisite is a real step, earlier on the same list, and none wait in a circle", () => {
+    for (const step of SETUP_STEPS) {
+      for (const id of step.requires ?? []) {
+        const required = findSetupStep(id);
+        expect(required, `${step.id} requires unknown ${id}`).toBeDefined();
+        expect(id).not.toBe(step.id);
+        if (required!.role === step.role) expect(required!.order).toBeLessThan(step.order);
+      }
+    }
+    // Depth-first walk over every role: reaching a step already on the path is a circle.
+    const visit = (id: string, path: readonly string[]): void => {
+      expect(path, `circle: ${[...path, id].join(" → ")}`).not.toContain(id);
+      for (const next of findSetupStep(id)?.requires ?? []) visit(next, [...path, id]);
+    };
+    for (const step of SETUP_STEPS) visit(step.id, []);
+  });
+
+  test("students wait for grades and sections, which wait for the school year", () => {
+    const [admin] = summarize(["school_profile"], [], ["ORG_ADMIN"]);
+    const byId = new Map(admin!.steps.map((step) => [step.id, step]));
+    expect(byId.get("grades_sections")!.waitingOn.map((step) => step.id)).toEqual([
+      "academic_year",
+    ]);
+    expect(byId.get("students_parents")!.waitingOn.map((step) => step.id)).toEqual([
+      "grades_sections",
+    ]);
+    // Done steps and steps with nothing left to wait on wait on nothing.
+    expect(byId.get("school_profile")!.waitingOn).toEqual([]);
+    expect(byId.get("academic_year")!.waitingOn).toEqual([]);
+    expect(admin!.nextStep?.id).toBe("academic_year");
+  });
+
+  test("the next step is never one that waits on another step", () => {
+    const done = ["school_profile", "academic_year", "attendance_settings", "grades_sections"];
+    const [admin] = summarize(
+      [...done, "teachers_staff", "records", "students_parents"],
+      [],
+      ["ORG_ADMIN"],
+    );
+    // The timetable waits on the principal's teacher assignments, so finance access comes first.
+    const timetable = admin!.steps.find((step) => step.id === "timetable")!;
+    expect(timetable.waitingOn.map((step) => step.id)).toEqual(["teacher_assignments"]);
+    expect(admin!.nextStep?.id).toBe("finance_access");
+  });
+
+  test("a prerequisite marked not needed or not applying holds nothing back", () => {
+    const fees = ["fee_structure", "instalments", "student_ai_billing", "students_parents"];
+    const [finance] = summarize(fees, ["discounts"], ["FINANCE"], {
+      notApplicableIds: ["einvoicing"],
+    });
+    const invoices = finance!.steps.find((step) => step.id === "first_invoices")!;
+    expect(invoices.waitingOn).toEqual([]);
+  });
+
+  test("a list whose every step left waits on another role is not complete and has no next step", () => {
+    const [finance] = summarize([], [], ["FINANCE"]);
+    expect(finance!.complete).toBe(false);
+    // Fees wait on the school admin's grades; the steps that wait on nothing come first.
+    expect(finance!.nextStep?.id).toBe("student_ai_billing");
+    const blocked = summarize(
+      ["student_ai_billing"],
+      ["opening_balances", "payroll_setup", "budgets"],
+      ["FINANCE"],
+      { notApplicableIds: ["bank_accounts"] },
+    )[0]!;
+    expect(blocked.complete).toBe(false);
+    expect(blocked.nextStep).toBeNull();
+    expect(totals([blocked]).complete).toBe(false);
+  });
+});

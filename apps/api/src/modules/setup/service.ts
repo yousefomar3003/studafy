@@ -82,6 +82,12 @@ export async function getSetupProgress(
         status: step.status,
         title: { en: step.title.en, ar: step.title.ar },
         why: { en: step.why.en, ar: step.why.ar },
+        waiting_on: step.waitingOn.map((required) => ({
+          id: required.id,
+          role: required.role,
+          path: required.path,
+          title: { en: required.title.en, ar: required.title.ar },
+        })),
         counts: counts.get(step.id) ?? null,
       })),
     })),

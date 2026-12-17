@@ -6,6 +6,8 @@ import { slugify } from "./content";
 
 import type { ReactNode } from "react";
 
+import "./markdown.css";
+
 /**
  * Markdown renderer for help articles. Heading ids are derived from the heading text via
  * `slugify` so other parts of the app (for example the onboarding wizard's step links) can deep-link

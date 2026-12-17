@@ -44,6 +44,14 @@ export interface SetupStep {
    * reminder emails. The step still shows in the app.
    */
   readonly addedOn?: string;
+  /**
+   * Steps that have to be finished first (done, marked not needed, or not applying to the school),
+   * by id; they may be on another role's checklist, e.g. the timetable waits for the principal's
+   * teacher assignments. While one is still to do, the guide says "Do this first" on this step and
+   * never offers it as the next step. A step on the same checklist always comes earlier in it, and
+   * the steps never wait on each other in a circle (index.test.ts checks both).
+   */
+  readonly requires?: readonly string[];
 }
 
 const ACADEMIC_SETUP = "/portal/principal/academic-setup";
@@ -107,6 +115,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 4,
     path: "/portal/principal/sections",
     skippable: false,
+    requires: ["academic_year"],
     title: {
       en: "Add grades and sections, or import them from Excel",
       ar: "أضف الصفوف والشُّعب، أو استوردها من ملف Excel",
@@ -146,6 +155,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 7,
     path: "/portal/admin/family-links?show=students",
     skippable: false,
+    requires: ["grades_sections"],
     title: {
       en: "Import students and link their parents",
       ar: "استورد الطلبة واربط أولياء أمورهم",
@@ -162,6 +172,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 8,
     path: "/portal/admin/timetable",
     skippable: false,
+    requires: ["attendance_settings", "teacher_assignments"],
     title: { en: "Publish the timetable", ar: "اعتمد الجدول الدراسي" },
     why: {
       en: "Teachers and students see their day, and attendance follows the periods.",
@@ -235,6 +246,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 13,
     path: "/portal/admin/import/slips",
     skippable: false,
+    requires: ["teachers_staff", "students_parents"],
     title: { en: "Hand out login slips", ar: "وزّع بطاقات الدخول" },
     // Done once slips were generated for students, parents and teachers (a group the school has
     // nobody in yet does not hold it back), or once most of them have signed in (000277).
@@ -249,6 +261,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 14,
     path: "/portal/admin/announcements",
     skippable: false,
+    requires: ["login_slips"],
     title: { en: "Send your first announcement", ar: "أرسل أول إعلان" },
     why: {
       en: "It shows families and staff that the school talks to them here now.",
@@ -268,6 +281,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     // the year has a grading scale, however it was made.
     path: `${ACADEMIC_SETUP}?quickSetup=1`,
     skippable: false,
+    requires: ["academic_year"],
     title: {
       en: "Set up grading, or use the quick school setup",
       ar: "أعدّ نظام التقييم، أو استخدم إعداد المدرسة السريع",
@@ -283,6 +297,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 2,
     path: `${ACADEMIC_SETUP}/subjects`,
     skippable: false,
+    requires: ["grades_sections"],
     title: { en: "Add subjects to every grade", ar: "أضف المواد لكل صف" },
     why: {
       en: "Teachers can enter marks only for the subjects a grade has.",
@@ -295,6 +310,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 3,
     path: `${ACADEMIC_SETUP}/subjects`,
     skippable: false,
+    requires: ["subjects"],
     title: {
       en: "Make every subject's weights add up to 100%",
       ar: "اجعل مجموع أوزان كل مادة 100%",
@@ -310,6 +326,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 4,
     path: `${ACADEMIC_SETUP}/sections`,
     skippable: false,
+    requires: ["subjects", "teachers_staff"],
     title: {
       en: "Give every subject in every section a teacher",
       ar: "عيّن معلمًا لكل مادة في كل شعبة",
@@ -325,6 +342,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 5,
     path: `${ACADEMIC_SETUP}/coordinators`,
     skippable: true,
+    requires: ["subjects", "teachers_staff"],
     title: { en: "Choose subject coordinators", ar: "حدّد منسقي المواد" },
     why: {
       en: "A coordinator follows the marks and plans of their subject across sections.",
@@ -337,6 +355,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 6,
     path: `${ACADEMIC_SETUP}/report-cards`,
     skippable: false,
+    requires: ["grading_system"],
     title: { en: "Set up the report card", ar: "اضبط شكل الشهادة المدرسية" },
     why: {
       en: "Choose what parents see on the report card: comments, attendance and conduct.",
@@ -349,6 +368,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 7,
     path: "/portal/principal/exam-weeks",
     skippable: false,
+    requires: ["subjects"],
     title: { en: "Plan the first exam week", ar: "خطّط لأسبوع الامتحانات الأول" },
     why: {
       en: "Students and parents see the exam schedule in good time.",
@@ -373,6 +393,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 9,
     path: `${ACADEMIC_SETUP}/graduation-requirements`,
     skippable: true,
+    requires: ["subjects"],
     title: { en: "Set graduation requirements", ar: "حدّد متطلبات التخرج" },
     why: {
       en: "See early which students are on course to graduate.",
@@ -389,6 +410,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 1,
     path: "/portal/finance/fees",
     skippable: false,
+    requires: ["grades_sections"],
     title: { en: "Set this year's tuition fees", ar: "حدّد الرسوم الدراسية لهذه السنة" },
     why: {
       en: "Every invoice is built from the fee structure.",
@@ -401,6 +423,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 2,
     path: "/portal/finance/fees",
     skippable: false,
+    requires: ["fee_structure"],
     title: { en: "Create a payment schedule", ar: "أنشئ جدول الأقساط" },
     why: {
       en: "Parents see when each instalment is due.",
@@ -413,6 +436,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 3,
     path: "/portal/finance/scholarships",
     skippable: true,
+    requires: ["fee_structure"],
     title: { en: "Set sibling discounts and scholarships", ar: "حدّد خصم الإخوة والمنح" },
     why: {
       en: "Discounts are then applied to invoices automatically.",
@@ -440,6 +464,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 5,
     path: "/portal/finance/opening-balances",
     skippable: true,
+    requires: ["students_parents"],
     addedOn: FINANCE_STEPS_ADDED_ON,
     // Done once student opening balances were posted (an Excel import or one entered by hand) or
     // the opening entry for cash and bank was posted.
@@ -458,6 +483,14 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 6,
     path: "/portal/finance/invoices/batches/new",
     skippable: false,
+    requires: [
+      "fee_structure",
+      "instalments",
+      "discounts",
+      "student_ai_billing",
+      "students_parents",
+      "einvoicing",
+    ],
     title: { en: "Generate the first invoices", ar: "أصدر الفواتير الأولى" },
     why: {
       en: "Parents can pay only once an invoice is issued.",
@@ -483,6 +516,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     order: 8,
     path: "/portal/finance/payroll/settings",
     skippable: true,
+    requires: ["teachers_staff"],
     addedOn: FINANCE_STEPS_ADDED_ON,
     // Done once the payroll settings were saved and someone on payroll has a salary, or a payroll
     // run was approved. Skippable: some schools run payroll elsewhere.

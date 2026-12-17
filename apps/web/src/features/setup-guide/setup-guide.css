@@ -351,3 +351,53 @@
   font-size: var(--font-size-sm);
   white-space: nowrap;
 }
+
+/* "Show me how": the step's exact clicks from its help article, folded away until opened. */
+.setup-guide__how {
+  margin-block-start: var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.setup-guide__how summary {
+  padding: var(--space-8) var(--space-12);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.setup-guide__how[open] summary {
+  border-block-end: 1px solid var(--color-border);
+}
+
+.setup-guide__how > div {
+  padding: var(--space-12) var(--space-16);
+  font-size: var(--font-size-sm);
+}
+
+/* "Do this first": the steps a step still waits on. */
+.setup-guide__waiting {
+  margin-block-start: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+  font-size: var(--font-size-sm);
+}
+
+.setup-guide__waiting p {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.setup-guide__waiting ul,
+.setup-guide__waiting-list {
+  margin: var(--space-4) 0 0;
+  padding-inline-start: var(--space-20);
+}
+
+.setup-guide__waiting a {
+  color: inherit;
+  text-decoration: underline;
+}

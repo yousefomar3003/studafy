@@ -25,6 +25,14 @@ const putMock = mock((_path: string, _init?: unknown) =>
   Promise.resolve<unknown>({ data: current }),
 );
 mock.module("../../lib/api", () => ({ api: { GET: getMock, PUT: putMock } }));
+// The real lookup reads the help articles through Vite's `?raw`, which `bun test` cannot load;
+// content.test.ts checks every step's actions against the real articles.
+mock.module("../help/setup-step-how-to", () => ({
+  setupStepHowTo: (stepId: string, language: string) => ({
+    source: `1. Open the page for ${stepId}.\n2. Click Save.`,
+    language: language.startsWith("ar") ? "ar" : "en",
+  }),
+}));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./SetupGuidePage")).default;
 
@@ -118,11 +126,11 @@ describe("SetupGuidePage", () => {
     const next = await screen.findByRole("region", {
       name: "Add grades and sections, or import them from Excel",
     });
-    expect(within(next).getByRole("link", { name: "How to" }).getAttribute("href")).toBe(
+    expect(within(next).getByRole("link", { name: "Full article" }).getAttribute("href")).toBe(
       "/help/grades-and-sections",
     );
     const howTo = within(section("School admin")).getByRole("link", {
-      name: "How to: Import students and link their parents",
+      name: "Full article: Import students and link their parents",
     });
     expect(howTo.getAttribute("href")).toBe("/help/import-students");
   });
@@ -133,6 +141,8 @@ describe("SetupGuidePage", () => {
       instalments: "done",
       discounts: "skipped",
       student_ai_billing: "done",
+      // The school admin's step that opening balances waits on.
+      students_parents: "done",
     });
     await renderPage(["FINANCE"]);
 
@@ -172,9 +182,77 @@ describe("SetupGuidePage", () => {
     // The money steps link their help articles too.
     expect(
       within(finance)
-        .getByRole("link", { name: "How to: Add the school's bank accounts" })
+        .getByRole("link", { name: "Full article: Add the school's bank accounts" })
         .getAttribute("href"),
     ).toBe("/help/bank-accounts");
+  });
+
+  test("the next step shows exactly what to click; the other steps fold it away", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done" });
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "Create and start the school year" });
+    const how = next.querySelector("details")!;
+    expect(how.open).toBe(true);
+    expect(within(how).getByText("Show me how")).toBeTruthy();
+    expect(within(how).getByText("Open the page for academic_year.")).toBeTruthy();
+    expect(within(how).getAllByRole("listitem")).toHaveLength(2);
+
+    const admin = section("School admin");
+    const folded = [...admin.querySelectorAll("details")];
+    expect(folded.length).toBeGreaterThan(0);
+    expect(folded.every((details) => !details.open)).toBe(true);
+    // A done step has nothing left to show.
+    const done = admin.querySelector(".setup-guide__step--done")!;
+    expect(done.querySelector("details")).toBeNull();
+  });
+
+  test("a step that needs another first says Do this first, and is never the next step", async () => {
+    await renderPage();
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    const students = [...admin.querySelectorAll(".setup-guide__steps > li")].find((item) =>
+      item.textContent?.includes("Import students and link their parents"),
+    )!;
+    expect(students.textContent).toContain("Do this first:");
+    // A step on the person's own list links to its page.
+    expect(
+      within(students as HTMLElement)
+        .getByRole("link", { name: "Add grades and sections, or import them from Excel" })
+        .getAttribute("href"),
+    ).toBe("/portal/principal/sections");
+    // One on another role's list says whose it is, with no link its page would refuse.
+    const timetable = [...admin.querySelectorAll(".setup-guide__steps > li")].find((item) =>
+      item.textContent?.includes("Publish the timetable"),
+    )!;
+    expect(timetable.textContent).toContain(
+      "Give every subject in every section a teacher, on the Principal checklist",
+    );
+    expect(
+      within(timetable as HTMLElement).queryByRole("link", {
+        name: "Give every subject in every section a teacher",
+      }),
+    ).toBeNull();
+    expect(screen.getByRole("region", { name: "Set up the school profile" })).toBeTruthy();
+  });
+
+  test("when every step left waits on someone else's, says what it is waiting for", async () => {
+    current = progressFixture(["FINANCE"], {
+      student_ai_billing: "done",
+      opening_balances: "skipped",
+      bank_accounts: "done",
+      payroll_setup: "skipped",
+      budgets: "skipped",
+    });
+    await renderPage(["FINANCE"]);
+
+    const waiting = await screen.findByRole("region", { name: "Waiting on someone else's steps" });
+    expect(waiting.textContent).toContain(
+      "Add grades and sections, or import them from Excel, on the School admin checklist",
+    );
+    // Not the finance steps that wait in turn on those.
+    expect(waiting.textContent).not.toContain("Finance checklist");
+    expect(screen.queryByText("Your school is set up")).toBeNull();
   });
 
   test("says Start when nothing is done yet", async () => {
@@ -189,7 +267,7 @@ describe("SetupGuidePage", () => {
     await renderPage();
 
     const admin = await screen.findByRole("region", { name: "School admin" });
-    const items = within(admin).getAllByRole("listitem");
+    const items = [...admin.querySelectorAll(".setup-guide__steps > li")];
     expect(items[0]!.textContent).toContain("✓");
     expect(items[0]!.textContent).toContain("Done");
     expect(items[8]!.textContent).toContain("Not needed");
