@@ -6,7 +6,10 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
 import { MemoryRouter } from "react-router-dom";
 
+import { PortalBackLink, PortalBackProvider } from "../../../../layouts/portal/PortalBackLink";
+import { AuthProvider } from "../../../../lib/auth";
 import { expectNoA11yViolations } from "../../../../lib/test/axe";
+import { createTestSessionStore } from "../../../../lib/test/session";
 
 import { structureSheets } from "./queries";
 
@@ -141,19 +144,30 @@ function workbook(sheets: Record<string, string[][]>): ReturnType<typeof zipSync
   return zipSync(files);
 }
 
+/** The bit of the route tree the shell's Back link walks: the page sits under Import data. */
+const ROUTES = [
+  { path: "/portal", children: [{ path: "admin/import" }, { path: "admin/import/structure" }] },
+];
+
 async function renderPage(entry = "/portal/admin/import/structure") {
   const { default: Page } = (await import("./StructureImportPage")) as { default: ComponentType };
+  const store = await createTestSessionStore(["ORG_ADMIN"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <MemoryRouter initialEntries={[entry]}>
-          <main>
-            <Page />
-          </main>
-        </MemoryRouter>
-      </ToastProvider>
-    </QueryClientProvider>,
+    <AuthProvider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[entry]}>
+            <PortalBackProvider>
+              <PortalBackLink routes={() => ROUTES} />
+              <main>
+                <Page />
+              </main>
+            </PortalBackProvider>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    </AuthProvider>,
   );
 }
 
@@ -192,25 +206,26 @@ describe("StructureImportPage", () => {
     );
   });
 
-  test("opened from the Import data hub, the back link returns to the hub", async () => {
+  test("opened from the Import data hub, Back returns to the hub", async () => {
     await renderPage();
-    expect(screen.getByRole("link", { name: "Back to Import data" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe(
       "/portal/admin/import",
     );
   });
 
-  test("opened from Grades & sections, the back link returns there", async () => {
+  test("opened from Grades & sections, Back returns there", async () => {
     await renderPage("/portal/admin/import/structure?from=sections");
-    expect(
-      screen.getByRole("link", { name: "Back to Grades & sections" }).getAttribute("href"),
-    ).toBe("/portal/principal/sections");
-    expect(screen.queryByRole("link", { name: "Back to Import data" })).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe(
+        "/portal/principal/sections",
+      ),
+    );
   });
 
-  test("an unknown `from` is ignored and the back link returns to the hub", async () => {
+  test("an unknown `from` is ignored and Back returns to the hub", async () => {
     for (const from of ["https%3A%2F%2Fevil.example", "%2Fportal%2Fadmin%2Fusers", "toString"]) {
       await renderPage(`/portal/admin/import/structure?from=${from}`);
-      expect(screen.getByRole("link", { name: "Back to Import data" }).getAttribute("href")).toBe(
+      expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe(
         "/portal/admin/import",
       );
       cleanup();

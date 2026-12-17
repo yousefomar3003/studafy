@@ -6,16 +6,15 @@ import { describe, expect, test } from "bun:test";
 
 const financeDir = join(import.meta.dir, "..");
 
-/**
- * Every page and panel under features/finance, tests and the kit itself left out. readdirSync
- * answers with the platform's separator (shared\ on Windows), so the kit folder is matched on `/`.
- */
+/** Every page and panel under features/finance, tests and the kit itself left out. */
 function financeSources(): string[] {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed folder inside this repo, resolved against this file
-  return (readdirSync(financeDir, { recursive: true }) as string[])
-    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-    .filter((file) => !file.replaceAll("\\", "/").startsWith("shared/"))
-    .map((file) => join(financeDir, file));
+  return (
+    (readdirSync(financeDir, { recursive: true }) as string[])
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      // readdirSync gives Windows paths with "\\"; compare with "/" on every system.
+      .filter((file) => !file.replaceAll("\\", "/").startsWith("shared/"))
+      .map((file) => join(financeDir, file))
+  );
 }
 
 describe("finance kit usage", () => {

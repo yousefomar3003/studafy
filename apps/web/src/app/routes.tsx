@@ -192,6 +192,10 @@ const TeachersPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/teachers/TeachersPage"),
 );
+const TeachersImportPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/teachers/TeachersImportPage"),
+);
 // Shows finance's unlinked lists (features/finance/unlinked), with their finance strings.
 const FamilyLinksPage = lazyWithCatalogs(
   [...ADMIN_CATALOGS, "finance"],
@@ -1163,6 +1167,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.AUDIT_LOG_READ}>
                 <AuditLogExplorerPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // A file of teachers on the shared import page; each row is POST /api/teachers.
+            path: "admin/teachers/import",
+            element: (
+              <RequirePermission permission={PERMISSIONS.TEACHER_CREATE}>
+                <TeachersImportPage />
               </RequirePermission>
             ),
           },
