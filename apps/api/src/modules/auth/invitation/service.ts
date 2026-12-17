@@ -28,6 +28,8 @@ export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
 export interface CreateInvitationParams {
   email: string;
   role: Role;
+  /** The person's name as the admin typed it; their display name once they accept. */
+  fullName?: string | null;
   /** Caller-supplied expiry in days. Falls back to DEFAULT_INVITATION_EXPIRY_DAYS. */
   expiryDays?: number;
   /** ID of the user issuing the invitation. */
@@ -74,6 +76,7 @@ export interface ListInvitationsParams {
 export interface InvitationWithStatusRow {
   id: string;
   email: string;
+  fullName: string | null;
   role: Role;
   status: InvitationStatus;
   expiresAt: Date;
@@ -164,6 +167,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           school_id,
           email,
           normalized_email,
+          full_name,
           role,
           token_hash,
           invited_by_user_id,
@@ -172,6 +176,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           current_setting('app.school_id')::uuid,
           ${params.email},
           ${normalizedEmail},
+          ${params.fullName ?? null},
           ${params.role}::app.user_role,
           ${tokenHash}::bytea,
           ${params.invitedByUserId ?? null}::uuid,
@@ -197,6 +202,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
         targetId: row.id,
         newValues: {
           email: params.email,
+          full_name: params.fullName ?? null,
           role: params.role,
           expires_at: expiresAt.toISOString(),
         },
@@ -305,7 +311,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           AND school_id = current_setting('app.school_id')::uuid
           AND revoked_at IS NULL
           AND consumed_at IS NULL
-        RETURNING id, email, normalized_email, role, invited_by_user_id, revoked_at
+        RETURNING id, email, normalized_email, full_name, role, invited_by_user_id, revoked_at
       `;
 
       if (revoked.length === 0) {
@@ -325,6 +331,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           school_id,
           email,
           normalized_email,
+          full_name,
           role,
           token_hash,
           invited_by_user_id,
@@ -333,6 +340,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
           current_setting('app.school_id')::uuid,
           ${old.email},
           ${old.normalized_email},
+          ${old.full_name},
           ${old.role}::app.user_role,
           ${tokenHash}::bytea,
           ${old.invited_by_user_id}::uuid,
@@ -421,7 +429,9 @@ export async function listInvitations(
 
   const roleFilter = params.role ? tx` AND role = ${params.role}::app.user_role` : tx``;
 
-  const searchFilter = params.search ? tx` AND email ILIKE ${likeContains(params.search)}` : tx``;
+  const searchFilter = params.search
+    ? tx` AND (email ILIKE ${likeContains(params.search)} OR full_name ILIKE ${likeContains(params.search)})`
+    : tx``;
 
   const cursorFilter = params.cursor
     ? (() => {
@@ -436,6 +446,7 @@ export async function listInvitations(
     {
       id: string;
       email: string;
+      full_name: string | null;
       role: Role;
       status: InvitationStatus;
       expires_at: Date;
@@ -445,9 +456,10 @@ export async function listInvitations(
       created_at: Date;
     }[]
   >`
-    SELECT id, email, role, status, expires_at, revoked_at, consumed_at, invited_by_user_id, created_at
+    SELECT id, email, full_name, role, status, expires_at, revoked_at, consumed_at, invited_by_user_id,
+           created_at
     FROM (
-      SELECT id, email, role, expires_at, revoked_at, consumed_at, invited_by_user_id, created_at,
+      SELECT id, email, full_name, role, expires_at, revoked_at, consumed_at, invited_by_user_id, created_at,
              CASE
                WHEN revoked_at IS NOT NULL THEN 'revoked'
                WHEN consumed_at IS NOT NULL THEN 'consumed'
@@ -477,6 +489,7 @@ export async function listInvitations(
     rows: sliced.map((row) => ({
       id: row.id,
       email: row.email,
+      fullName: row.full_name,
       role: row.role,
       status: row.status,
       expiresAt: row.expires_at,

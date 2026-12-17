@@ -4,32 +4,20 @@ import { Button, Input, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { ImportCsvButton } from "../../../components/ImportCsvButton";
 import { LinkButton } from "../../../components/LinkButton";
-import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { AddTeacherModal } from "../../principal/classes/AddTeacherModal";
 
-import { TEACHERS_KEY, useTeacherRows, useUpdateTeacher } from "./queries";
+import { EMPLOYMENT_STATUSES, TEACHERS_KEY, useTeacherRows, useUpdateTeacher } from "./queries";
 
 import type { EmploymentStatus, TeacherRow, UpdateTeacherInput } from "./queries";
-import type { ImportSpec } from "../../../lib/data-transfer";
 
 import "../../principal/sections/sections.css";
 import "../../principal/years/years.css";
 import "../users/users.css";
 
 const COLUMN_COUNT = 6;
-const EMPLOYMENT_STATUSES: readonly EmploymentStatus[] = [
-  "pending",
-  "active",
-  "on_leave",
-  "suspended",
-  "terminated",
-  "archived",
-];
-
 /** A `YYYY-MM-DD` value as a local calendar date. */
 function parseIsoDate(value: string): Date {
   // The API sends these `format: date` fields as midnight-UTC timestamps; the date is the first ten.
@@ -157,92 +145,6 @@ function EditTeacherModal({
   );
 }
 
-interface CreateTeacher {
-  display_name: string;
-  employee_number: string;
-  phone: string;
-  email?: string;
-  hire_date?: string;
-  employment_status: EmploymentStatus;
-}
-
-/**
- * Teachers from a file, one `POST /api/teachers` per row: name, employee number and phone number
- * (required, so the school can reach every teacher), optionally an email (teachers without one
- * sign in with their TCH- ID) and a hire date. A new teacher starts
- * active unless the file says otherwise. Unknown columns can be kept as staff record fields for the
- * teachers created.
- */
-function useTeacherImportSpec(): ImportSpec<CreateTeacher> {
-  const { t } = useTranslation();
-  const permissions = usePermissions();
-  return {
-    templateName: "teachers",
-    fields: [
-      {
-        key: "display_name",
-        label: t("adminPeople.teachers.columns.name"),
-        required: true,
-        maxLength: 200,
-        example: "Sara Haddad",
-      },
-      {
-        key: "employee_number",
-        label: t("adminPeople.teachers.employeeNumber"),
-        required: true,
-        maxLength: 100,
-        example: "EMP-001",
-      },
-      {
-        key: "phone",
-        label: t("adminPeople.teachers.phone"),
-        required: true,
-        type: "phone",
-        maxLength: 50,
-        example: "+962 79 123 4567",
-      },
-      {
-        key: "email",
-        label: t("adminPeople.teachers.emailOptional"),
-        type: "email",
-        maxLength: 320,
-        example: "sara.haddad@school.edu.jo",
-      },
-      {
-        key: "hire_date",
-        label: t("adminPeople.teachers.hireDate"),
-        type: "date",
-        example: "2026-09-01",
-      },
-      {
-        key: "employment_status",
-        label: t("adminPeople.teachers.status"),
-        options: EMPLOYMENT_STATUSES,
-        example: "active",
-      },
-    ],
-    toRecord: (values) => ({
-      display_name: String(values.display_name),
-      employee_number: String(values.employee_number),
-      phone: String(values.phone),
-      ...(values.email ? { email: String(values.email) } : {}),
-      ...(values.hire_date ? { hire_date: String(values.hire_date) } : {}),
-      employment_status: (values.employment_status as EmploymentStatus | null) ?? "active",
-    }),
-    create: async (body) => {
-      const { data } = await api.POST("/api/teachers", { body });
-      if (!data) throw new Error("Teacher creation returned no data.");
-      return data;
-    },
-    recordColumns: {
-      subjectKind: "staff",
-      idOf: (created) => (created as { user_id?: string } | undefined)?.user_id ?? null,
-      canKeep: permissions.has(PERMISSIONS.STAFF_RECORD_UPDATE),
-      canCreateField: permissions.has(PERMISSIONS.RECORD_TEMPLATE_MANAGE),
-    },
-  };
-}
-
 /**
  * Teachers (`/portal/admin/teachers`), gated on `organization:manageSettings` (each change also
  * needs `teacher:update` at the API): every teacher's employment record — employee number,
@@ -257,7 +159,6 @@ export default function TeachersPage() {
   const permissions = usePermissions();
   const canReadRecords = permissions.has(PERMISSIONS.STAFF_RECORD_READ);
   const queryClient = useQueryClient();
-  const importSpec = useTeacherImportSpec();
   const [editing, setEditing] = useState<TeacherRow | null>(null);
   const [adding, setAdding] = useState(false);
   const day = (value: string | null) =>
@@ -275,11 +176,9 @@ export default function TeachersPage() {
             <Button type="button" onClick={() => setAdding(true)}>
               {t("adminPeople.teachers.add")}
             </Button>
-            <ImportCsvButton
-              spec={importSpec}
-              title={t("adminPeople.teachers.importTitle")}
-              onImported={() => void queryClient.invalidateQueries({ queryKey: TEACHERS_KEY })}
-            />
+            <LinkButton href="/portal/admin/teachers/import" variant="secondary">
+              {t("dataTransfer.import.button")}
+            </LinkButton>
           </div>
         ) : null}
       </div>

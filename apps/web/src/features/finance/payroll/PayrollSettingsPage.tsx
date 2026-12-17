@@ -3,6 +3,7 @@ import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { Loading } from "../../../components/Loading";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { FinancePageHeader } from "../shared";
@@ -79,7 +80,7 @@ export default function PayrollSettingsPage() {
   const { t } = useTranslation();
   const settings = useQuery({ queryKey: payrollKeys.settings, queryFn: fetchPayrollSettings });
 
-  if (settings.isPending) return <p role="status">{t("payroll.common.loading")}</p>;
+  if (settings.isPending) return <Loading />;
   if (settings.isError || !settings.data) {
     return <p role="alert">{t("payroll.settings.loadError")}</p>;
   }

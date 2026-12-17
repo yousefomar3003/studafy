@@ -2,6 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { usePermissions } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
@@ -35,7 +36,7 @@ export default function StaffRecordPage({ portal = "admin" }: StaffRecordPagePro
   });
 
   if (!staffUserId) return <p role="alert">{t("records.staff.loadError")}</p>;
-  if (staff.isPending) return <p role="status">{t("records.panel.loading")}</p>;
+  if (staff.isPending) return <Loading />;
   if (staff.isError) return <p role="alert">{t("records.staff.loadError")}</p>;
 
   const name = staff.data.display_name ?? staff.data.email ?? t("records.staff.fallback");

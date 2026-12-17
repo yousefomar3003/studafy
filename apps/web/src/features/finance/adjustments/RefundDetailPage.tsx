@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { useAuth, usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { ReceiptButton } from "../ReceiptButton";
@@ -65,7 +66,7 @@ export default function RefundDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["finance", "payments"] });
   }
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) {
     return <p role="alert">{t("financeReports.adjustments.detail.loadError")}</p>;
   }

@@ -197,7 +197,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.STUDENT_IMPORT,
     ...SCHOOL,
   }),
-  entry("login-slips", "action", "/portal/admin/import/slips", {
+  entry("login-slips", "action", "/portal/admin/login-slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
   }),
@@ -209,6 +209,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("import-students", "action", "/portal/admin/students/import", {
     ...ADMIN,
     alsoRequires: [P.STUDENT_IMPORT],
+  }),
+  // Each row is POST /api/teachers, gated on teacher:create like the route.
+  entry("import-teachers", "action", "/portal/admin/teachers/import", {
+    requiredPermission: P.TEACHER_CREATE,
+    ...SCHOOL,
   }),
   // Its API is student:import only, like the import itself.
   entry("import-history", "page", "/portal/admin/students/imports", {
@@ -604,7 +609,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
   }),
   entry("setup-step-timetable", "action", "/portal/admin/timetable", ADMIN),
-  entry("setup-step-login-slips", "action", "/portal/admin/import/slips", {
+  entry("setup-step-login-slips", "action", "/portal/admin/login-slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
   }),

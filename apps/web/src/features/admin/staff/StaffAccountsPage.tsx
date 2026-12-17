@@ -30,7 +30,7 @@ const PILL_STATUS: Record<StaffInvitation["status"], string> = {
 
 /**
  * Admin, principal and finance accounts (`/portal/accounts`, the sidebar item under "Admin"), gated by
- * `organization:manageSettings` like `/portal/admin`. The admin enters an email and a role; the API emails an
+ * `organization:manageSettings` like `/portal/admin`. The admin enters a name, an email and a role; the API emails an
  * invitation link, and the invitee activates the account by signing in with Google or Microsoft
  * (Outlook) on `/invite/:token` — the account only exists once they have.
  */
@@ -43,6 +43,8 @@ export default function StaffAccountsPage() {
   const resend = useResendStaffInvitation();
   const revoke = useRevokeStaffInvitation();
 
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | undefined>();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRole>(STAFF_ROLES[0]);
   const [emailError, setEmailError] = useState<string | undefined>();
@@ -52,12 +54,12 @@ export default function StaffAccountsPage() {
 
   // `?invite=1` (the global search's "Invite staff") lands on the invite form ready to type into.
   // The form is inline rather than a modal, so the parameter is dropped once it has been focused.
-  const emailRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [inviteParam, clearInviteParam] = useSearchParamFlag("invite");
   useEffect(() => {
     if (inviteParam !== "1") return;
-    emailRef.current?.scrollIntoView?.({ block: "center" });
-    emailRef.current?.focus();
+    nameRef.current?.scrollIntoView?.({ block: "center" });
+    nameRef.current?.focus();
     clearInviteParam();
   }, [inviteParam, clearInviteParam]);
 
@@ -96,19 +98,25 @@ export default function StaffAccountsPage() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setExistingInvitation(undefined);
+    const fullName = name.trim();
+    const nameProblem = !fullName
+      ? t("adminPeople.validation.nameRequired")
+      : fullName.length > 200
+        ? t("adminPeople.validation.maxLength200")
+        : undefined;
     const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) {
-      setEmailError(t("adminPeople.validation.emailInvalid"));
-      return;
-    }
+    setNameError(nameProblem);
+    if (!parsed.success) setEmailError(t("adminPeople.validation.emailInvalid"));
+    if (nameProblem || !parsed.success) return;
     invite.mutate(
-      { email: parsed.data, role },
+      { email: parsed.data, full_name: fullName, role },
       {
         onSuccess: () => {
           show({
             variant: "success",
-            title: t("adminPeople.staff.invite.sentToast", { email: parsed.data }),
+            title: t("adminPeople.staff.invite.sentToast", { name: fullName, email: parsed.data }),
           });
+          setName("");
           setEmail("");
         },
         onError: (error) => {
@@ -162,6 +170,12 @@ export default function StaffAccountsPage() {
   }
 
   const columns: DataGridColumn<StaffInvitation>[] = [
+    {
+      id: "name",
+      header: t("adminPeople.staff.list.columns.name"),
+      // Invitations sent before names were asked for have only an email.
+      renderCell: (invitation) => invitation.full_name ?? "—",
+    },
     {
       id: "email",
       header: t("adminPeople.staff.list.columns.email"),
@@ -239,7 +253,18 @@ export default function StaffAccountsPage() {
               aria-label={t("adminPeople.staff.invite.title")}
             >
               <Input
-                ref={emailRef}
+                ref={nameRef}
+                label={t("adminPeople.staff.invite.name")}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setNameError(undefined);
+                }}
+                error={nameError}
+                autoComplete="name"
+                required
+              />
+              <Input
                 label={t("adminPeople.users.form.email")}
                 type="email"
                 value={email}
@@ -281,7 +306,7 @@ export default function StaffAccountsPage() {
         columns={columns}
         rows={data ?? []}
         getRowId={(invitation) => invitation.id}
-        getRowLabel={(invitation) => invitation.email}
+        getRowLabel={(invitation) => invitation.full_name ?? invitation.email}
         loading={isPending}
         empty={isError ? t("adminPeople.staff.list.loadError") : t("adminPeople.staff.list.empty")}
       />

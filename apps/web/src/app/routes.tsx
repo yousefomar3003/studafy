@@ -1,5 +1,6 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { lazy } from "react";
+import { Navigate } from "react-router-dom";
 
 import { RouteError } from "../components/RouteError";
 import { DeletionPendingGate } from "../features/account/privacy/DeletionPendingGate";
@@ -191,6 +192,10 @@ const SchoolSettingsPage = lazyWithCatalogs(
 const TeachersPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/teachers/TeachersPage"),
+);
+const TeachersImportPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/teachers/TeachersImportPage"),
 );
 // Shows finance's unlinked lists (features/finance/unlinked), with their finance strings.
 const FamilyLinksPage = lazyWithCatalogs(
@@ -1010,8 +1015,8 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Where a school starts bringing its people in: grades, students and parents,
-            // teachers, then everyone's login slips (features/admin/import).
+            // Where a school starts bringing its people in: grades, students and parents, then
+            // teachers (features/admin/import). Login slips have their own page below.
             path: "admin/import",
             element: (
               <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
@@ -1046,13 +1051,19 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Issuing codes needs user:update (POST /api/users/member-setup-codes).
-            path: "admin/import/slips",
+            // Login slips, a section of their own. Issuing codes needs user:update
+            // (POST /api/users/member-setup-codes).
+            path: "admin/login-slips",
             element: (
               <RequirePermission permission={PERMISSIONS.USER_UPDATE}>
                 <LoginSlipsPage />
               </RequirePermission>
             ),
+          },
+          {
+            // Login slips used to sit under Import data; old links and bookmarks still land.
+            path: "admin/import/slips",
+            element: <Navigate to="/portal/admin/login-slips" replace />,
           },
           {
             path: "admin/students/import",
@@ -1163,6 +1174,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.AUDIT_LOG_READ}>
                 <AuditLogExplorerPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // A file of teachers on the shared import page; each row is POST /api/teachers.
+            path: "admin/teachers/import",
+            element: (
+              <RequirePermission permission={PERMISSIONS.TEACHER_CREATE}>
+                <TeachersImportPage />
               </RequirePermission>
             ),
           },

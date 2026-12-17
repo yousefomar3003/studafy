@@ -125,8 +125,9 @@
     "invite": {
       "title": "Invite an admin, principal or finance staff member",
       "signInNote": "We email them an invitation link. They open it and sign in with their Google or Microsoft (Outlook) account using this exact email address — there is no password to set.",
+      "name": "Full name",
       "submit": "Send invitation",
-      "sentToast": "Invitation sent to {{email}}.",
+      "sentToast": "Invitation sent to {{name}} at {{email}}.",
       "error": "Couldn't send the invitation.",
       "alreadyMember": "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
       "alreadyInvited": "This email has already been invited and hasn't accepted yet.",
@@ -135,6 +136,7 @@
     "list": {
       "caption": "Admin, principal and finance invitations",
       "columns": {
+        "name": "Name",
         "email": "Email",
         "role": "Role",
         "status": "Status",
@@ -429,7 +431,6 @@
         "validateError": "Couldn't validate that file. Please try again.",
         "applyError": "Couldn't apply the mapping. Please try again.",
         "confirmError": "Couldn't confirm the import. Please try again.",
-        "history": "Import history",
         "downloadExcelTemplate": "Download Excel template",
         "templateHelp": "The Excel template has dropdowns for your grades and sections, and instructions inside. Nobody needs an email: everyone gets a Studafy ID.",
         "excelErrors": {
@@ -831,7 +832,8 @@
     "recordLabel": "Open {{name}}'s staff record",
     "importTitle": "Import teachers",
     "emailOptional": "Email (optional)",
-    "phone": "Phone"
+    "phone": "Phone",
+    "importIntro": "Download the Excel template, fill in one row per teacher with their name, employee number and phone, then upload it. An email is optional: teachers without one sign in with their TCH- ID."
   },
   "importData": {
     "title": "Import data",
@@ -859,21 +861,14 @@
       },
       "teachers": {
         "title": "Import teachers",
-        "body": "On the Teachers page, choose Import file, download the template, and fill in each teacher's name and employee number. An email is optional: teachers get a TCH- ID to sign in with.",
-        "action": "Teachers"
-      },
-      "slips": {
-        "title": "Print login slips",
-        "body": "Print a slip for everyone who hasn't signed in yet, with their ID and a one-time code. They choose their own password the first time they sign in.",
-        "action": "Login slips"
+        "body": "Download the Excel template, fill in each teacher's name, employee number and phone, and upload it. An email is optional: teachers get a TCH- ID to sign in with.",
+        "action": "Import teachers"
       }
     }
   },
   "structureImport": {
     "title": "Import school structure",
     "intro": "Grades, sections, the subjects each grade studies and who teaches what, from one Excel file. You see a preview first. Only what is missing is created: grades, sections, subjects and teachers the school already has are kept exactly as they are.",
-    "back": "Back to Import data",
-    "backToSections": "Back to Grades & sections",
     "upload": {
       "region": "Upload the structure file",
       "downloadTemplate": "Download Excel template",
@@ -959,7 +954,6 @@
       "confirm": "The import could not be confirmed. Try again."
     },
     "history": {
-      "link": "Past imports",
       "title": "Past structure imports",
       "intro": "Every school structure file uploaded, newest first: the year it was for, who uploaded it, whether it was confirmed and what it created. Open one to see its rows.",
       "newImport": "Import school structure",

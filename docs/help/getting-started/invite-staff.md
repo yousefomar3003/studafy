@@ -113,7 +113,7 @@ teachers at once:
    `Import 12 rows`).
 
 Imported teachers do not get a setup code yet. Print their login slips from
-`Import data` (pick `Teachers` under **Slips for**), or click
+`Login slips` on your `Home` page (pick `Teachers` under **Slips for**), or click
 `Issue codes to teachers not signed up` on `School members` to download their
 codes as a file.
 

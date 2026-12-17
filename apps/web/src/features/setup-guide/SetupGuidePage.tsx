@@ -5,7 +5,9 @@ import { Link } from "react-router-dom";
 import { LinkButton } from "../../components/LinkButton";
 import { usePermissions } from "../../lib/auth";
 import { useFormatters, useTranslation } from "../../lib/i18n";
+import { MarkdownContent } from "../help/markdown";
 import { SETUP_STEP_ARTICLES } from "../help/setup-step-articles";
+import { setupStepHowTo } from "../help/setup-step-how-to";
 
 import {
   IMPORT_DATA_STEP_IDS,
@@ -34,6 +36,62 @@ const COUNTS_KEYS: Readonly<Record<string, string>> = {
   students_parents: "setupGuide.counts.studentsParents",
 };
 
+/**
+ * "Show me how": the exact clicks for a step, from its help article, right in the guide. Open from
+ * the start on the next step; folded away on the checklist.
+ */
+function HowTo({ stepId, open = false }: { stepId: string; open?: boolean }) {
+  const { t, i18n } = useTranslation();
+  const howTo = setupStepHowTo(stepId, i18n.language);
+  if (!howTo) return null;
+  return (
+    <details className="setup-guide__how" open={open}>
+      <summary>{t("setupGuide.showHow")}</summary>
+      <div lang={howTo.language} dir={howTo.language === "ar" ? "rtl" : "ltr"}>
+        <MarkdownContent source={howTo.source} />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * "Do this first": the steps a step still waits on. One on a list the person has links to its
+ * page; one on another role's list says whose it is, since its page would refuse them.
+ */
+function WaitingOn({
+  step,
+  heldRoles,
+  language,
+}: {
+  step: SetupStepProgress;
+  heldRoles: ReadonlySet<string>;
+  language: Language;
+}) {
+  const { t } = useTranslation();
+  if (step.waiting_on.length === 0) return null;
+  return (
+    <div className="setup-guide__waiting">
+      <p>{t("setupGuide.waiting.first")}</p>
+      <ul>
+        {step.waiting_on.map((required) => (
+          <li key={required.id}>
+            {heldRoles.has(required.role) ? (
+              // eslint-disable-next-line security/detect-object-injection -- `language` is the closed "en" | "ar" union
+              <Link to={required.path}>{required.title[language]}</Link>
+            ) : (
+              t("setupGuide.waiting.otherRole", {
+                // eslint-disable-next-line security/detect-object-injection -- as above
+                step: required.title[language],
+                role: t(`home.roles.${required.role}`),
+              })
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** How far along a step measured over people is; nothing for other steps, or with nobody yet. */
 function StepCounts({ step }: { step: SetupStepProgress }) {
   const { t } = useTranslation();
@@ -55,8 +113,10 @@ function StepCounts({ step }: { step: SetupStepProgress }) {
  * The guided setup (`/portal/setup`, `setupGuide:use`): one checklist per setup role the signed-in
  * person holds (school admin, principal, finance), from `GET /api/setup/progress`. A step is never
  * ticked here: it is done when the school's data shows it, so each step links to the page that does
- * it. The next step to do sits at the top with one big button; a skippable step can be marked not
- * needed (and undone); the reminder email switches close the page.
+ * it. The next step to do sits at the top with one big button and its "Show me how" open (the
+ * exact clicks, from the step's help article); a step still waiting on another one says "Do this
+ * first" and is never the next step. A skippable step can be marked not needed (and undone); the
+ * reminder email switches close the page.
  *
  * Step titles and "why" lines come with the progress in both languages (`@studafy/setup-guide`), so
  * the page picks the one matching the interface language.
@@ -112,6 +172,7 @@ function SetupGuideContent({
 
   const overall = overallProgress(progress.sections);
   const pendingStepId = skip.isPending ? skip.variables.stepId : null;
+  const heldRoles = new Set(progress.sections.map((section) => section.role));
 
   return (
     <>
@@ -125,7 +186,11 @@ function SetupGuideContent({
         />
       </section>
 
-      {overall.complete || !overall.nextStep ? (
+      {overall.nextStep ? (
+        <NextStep step={overall.nextStep} started={overall.finished > 0} language={language} />
+      ) : !overall.complete ? (
+        <WaitingForOthers sections={progress.sections} heldRoles={heldRoles} language={language} />
+      ) : (
         <section className="setup-guide__complete" role="status" aria-live="polite">
           <span className="setup-guide__complete-mark" aria-hidden="true">
             ✓
@@ -135,8 +200,6 @@ function SetupGuideContent({
             <p>{t("setupGuide.complete.body")}</p>
           </div>
         </section>
-      ) : (
-        <NextStep step={overall.nextStep} started={overall.finished > 0} language={language} />
       )}
 
       {skip.isError ? (
@@ -150,6 +213,7 @@ function SetupGuideContent({
           key={section.role}
           section={section}
           language={language}
+          heldRoles={heldRoles}
           pendingStepId={pendingStepId}
           onSkip={(stepId, skipped) => skip.mutate({ stepId, skipped })}
         />
@@ -224,6 +288,7 @@ function NextStep({
       {/* eslint-disable-next-line security/detect-object-injection -- as above */}
       <p className="setup-guide__next-why">{step.why[language]}</p>
       <StepCounts step={step} />
+      <HowTo stepId={step.id} open />
       <div>
         <LinkButton href={step.path}>
           {started ? t("setupGuide.next.continue") : t("setupGuide.next.start")}
@@ -238,14 +303,57 @@ function NextStep({
   );
 }
 
+/**
+ * Every step left on the person's lists waits on someone else's step (a finance officer whose fees
+ * need the school admin's grades): what they are waiting for, instead of a next step.
+ */
+function WaitingForOthers({
+  sections,
+  heldRoles,
+  language,
+}: {
+  sections: readonly SetupSection[];
+  heldRoles: ReadonlySet<string>;
+  language: Language;
+}) {
+  const { t } = useTranslation();
+  // Only other people's steps: one on the person's own lists waits in turn on one of those.
+  const waiting = new Map<string, SetupStepProgress["waiting_on"][number]>();
+  for (const step of sections.flatMap((section) => section.steps)) {
+    for (const required of step.waiting_on) {
+      if (!heldRoles.has(required.role)) waiting.set(required.id, required);
+    }
+  }
+  return (
+    <section className="setup-guide__next" aria-labelledby="setup-waiting-heading">
+      <p className="setup-guide__next-label">{t("setupGuide.next.label")}</p>
+      <h2 id="setup-waiting-heading">{t("setupGuide.waiting.title")}</h2>
+      <p className="setup-guide__next-why">{t("setupGuide.waiting.body")}</p>
+      <ul className="setup-guide__waiting-list">
+        {[...waiting.values()].map((required) => (
+          <li key={required.id}>
+            {t("setupGuide.waiting.otherRole", {
+              // eslint-disable-next-line security/detect-object-injection -- `language` is the closed "en" | "ar" union
+              step: required.title[language],
+              role: t(`home.roles.${required.role}`),
+            })}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ChecklistSection({
   section,
   language,
+  heldRoles,
   pendingStepId,
   onSkip,
 }: {
   section: SetupSection;
   language: Language;
+  heldRoles: ReadonlySet<string>;
   pendingStepId: string | null;
   onSkip: (stepId: string, skipped: boolean) => void;
 }) {
@@ -282,6 +390,7 @@ function ChecklistSection({
             position={index + 1}
             isNext={step.id === section.next_step_id}
             language={language}
+            heldRoles={heldRoles}
             pending={pendingStepId === step.id}
             onSkip={onSkip}
           />
@@ -296,6 +405,7 @@ function ChecklistStep({
   position,
   isNext,
   language,
+  heldRoles,
   pending,
   onSkip,
 }: {
@@ -303,6 +413,7 @@ function ChecklistStep({
   position: number;
   isNext: boolean;
   language: Language;
+  heldRoles: ReadonlySet<string>;
   pending: boolean;
   onSkip: (stepId: string, skipped: boolean) => void;
 }) {
@@ -315,6 +426,7 @@ function ChecklistStep({
     "setup-guide__step",
     `setup-guide__step--${step.status}`,
     isNext ? "setup-guide__step--next" : "",
+    step.waiting_on.length > 0 ? "setup-guide__step--waiting" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -334,6 +446,8 @@ function ChecklistStep({
         {/* eslint-disable-next-line security/detect-object-injection -- as above */}
         <p className="setup-guide__step-why">{step.why[language]}</p>
         <StepCounts step={step} />
+        <WaitingOn step={step} heldRoles={heldRoles} language={language} />
+        {step.status === "todo" ? <HowTo stepId={step.id} /> : null}
       </div>
       <div className="setup-guide__step-actions">
         <Link

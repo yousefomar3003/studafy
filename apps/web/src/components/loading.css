@@ -1,0 +1,97 @@
+/* The page outline shown while a page loads (Loading.tsx). */
+
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  inline-size: 100%;
+  max-inline-size: 64rem;
+  padding-block: var(--space-8);
+  opacity: 0;
+  animation: page-loading-in 200ms ease-out 150ms forwards;
+}
+
+/* Read out, not shown: the outline already says the page is on its way. */
+.page-loading__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page-loading__title,
+.page-loading__line,
+.page-loading__card {
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 0%,
+    var(--color-border) 50%,
+    var(--color-surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: page-loading-shimmer 1.4s ease-in-out infinite;
+}
+
+.page-loading__title {
+  inline-size: min(18rem, 60%);
+  block-size: 2rem;
+}
+
+.page-loading__line {
+  inline-size: min(36rem, 90%);
+  block-size: 0.875rem;
+}
+
+.page-loading__line--short {
+  inline-size: min(24rem, 70%);
+}
+
+.page-loading__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-16);
+  margin-block-start: var(--space-12);
+}
+
+.page-loading__card {
+  block-size: 7rem;
+  border-radius: var(--radius-lg);
+}
+
+@keyframes page-loading-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-loading-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+[dir="rtl"] .page-loading__title,
+[dir="rtl"] .page-loading__line,
+[dir="rtl"] .page-loading__card {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loading {
+    animation: none;
+    opacity: 1;
+  }
+
+  .page-loading__title,
+  .page-loading__line,
+  .page-loading__card {
+    animation: none;
+    background: var(--color-surface);
+  }
+}

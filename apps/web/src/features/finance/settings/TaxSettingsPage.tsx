@@ -4,6 +4,7 @@ import { Button, Card, Checkbox, Input, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 
+import { Loading } from "../../../components/Loading";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -104,7 +105,7 @@ export default function TaxSettingsPage() {
     save.mutate();
   }
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.taxSettings.loadError")}</p>;
 
   return (

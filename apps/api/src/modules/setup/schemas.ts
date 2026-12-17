@@ -34,6 +34,20 @@ export const setupStepProgressSchema = z
     }),
     title: localizedTextSchema,
     why: localizedTextSchema,
+    waiting_on: z
+      .array(
+        z.object({
+          id: z.string(),
+          role: z.enum(SETUP_ROLES).openapi({ description: "Whose checklist the step is on." }),
+          path: z.string().openapi({ description: "The web portal page that does the step." }),
+          title: localizedTextSchema,
+        }),
+      )
+      .openapi({
+        description:
+          "The steps this one needs first that are still to do, on any role's checklist. Empty " +
+          "unless the step is todo and waits on something; the section's next step never waits.",
+      }),
     counts: setupStepCountsSchema.nullable().openapi({
       description:
         "How far along a step measured over people is: for students_parents, enrolled students " +
@@ -51,9 +65,14 @@ export const setupSectionSchema = z
       description: "Steps on the list. Progress is (done + skipped) / total.",
     }),
     complete: z.boolean().openapi({ description: "Every step is done or skipped." }),
-    next_step_id: z.string().nullable().openapi({
-      description: "The first step still to do; null when the list is complete.",
-    }),
+    next_step_id: z
+      .string()
+      .nullable()
+      .openapi({
+        description:
+          "The first step still to do that waits on no other step; null when the list is " +
+          "complete or every step left waits on another role's step.",
+      }),
     steps: z.array(setupStepProgressSchema),
   })
   .openapi("SetupSection");

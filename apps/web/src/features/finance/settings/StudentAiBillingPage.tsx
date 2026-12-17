@@ -4,6 +4,7 @@ import { Button, Card, Checkbox, Table, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -110,7 +111,7 @@ export default function StudentAiBillingPage() {
     onError: onError(t("finance.studentAi.recalculateError")),
   });
 
-  if (settings.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (settings.isPending) return <Loading />;
   if (settings.isError) return <p role="alert">{t("finance.studentAi.loadError")}</p>;
 
   const money = (minor: number, line: Line) =>

@@ -3,6 +3,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
@@ -67,7 +68,7 @@ export default function EInvoicingSettingsPage() {
     setClearCredentials(false);
   }, [query.data]);
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.einvoicing.settings.loadError")}</p>;
   const settings = query.data;
 

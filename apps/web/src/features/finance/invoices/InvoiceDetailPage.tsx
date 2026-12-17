@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
@@ -67,7 +68,7 @@ export default function InvoiceDetailPage() {
   const guardians = student.data?.guardians ?? [];
 
   if (query.isPending) {
-    return <p role="status">{t("finance.common.loading")}</p>;
+    return <Loading />;
   }
 
   if (query.isError) {

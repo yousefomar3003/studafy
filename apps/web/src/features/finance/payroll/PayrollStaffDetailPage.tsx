@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
@@ -40,7 +41,7 @@ export default function PayrollStaffDetailPage() {
   });
   const settings = useQuery({ queryKey: payrollKeys.settings, queryFn: fetchPayrollSettings });
 
-  if (query.isPending) return <p role="status">{t("payroll.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError || !query.data) return <p role="alert">{t("payroll.staff.loadError")}</p>;
   const profile = query.data;
 
