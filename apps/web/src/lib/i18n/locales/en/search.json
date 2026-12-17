@@ -360,6 +360,11 @@
       "where": "Admin › Students › Import",
       "keywords": "import, csv, excel, spreadsheet, upload students, bulk add, student list file, migrate data"
     },
+    "import-teachers": {
+      "title": "Import teachers",
+      "where": "Admin › Teachers › Import",
+      "keywords": "import teachers, teacher file, excel, csv, upload teachers, bulk add teachers, staff list, employee numbers"
+    },
     "import-history": {
       "title": "Import history",
       "where": "Admin › Students › Import history",

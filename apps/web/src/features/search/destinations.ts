@@ -210,6 +210,11 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...ADMIN,
     alsoRequires: [P.STUDENT_IMPORT],
   }),
+  // Each row is POST /api/teachers, gated on teacher:create like the route.
+  entry("import-teachers", "action", "/portal/admin/teachers/import", {
+    requiredPermission: P.TEACHER_CREATE,
+    ...SCHOOL,
+  }),
   // Its API is student:import only, like the import itself.
   entry("import-history", "page", "/portal/admin/students/imports", {
     ...ADMIN,

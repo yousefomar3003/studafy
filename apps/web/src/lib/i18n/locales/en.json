@@ -385,6 +385,16 @@
       "hint": "Or drag and drop the file here.",
       "active": "Drop the file to use it.",
       "wrongType": "This file can't be imported here. Use a {{types}} file."
+    },
+    "page": {
+      "history": "Past imports",
+      "stepsLabel": "Import steps",
+      "steps": {
+        "upload": "Upload your file",
+        "check": "Check the preview",
+        "import": "Import"
+      },
+      "importAnother": "Import another file"
     }
   },
   "home": {

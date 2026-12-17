@@ -11,8 +11,8 @@ function financeSources(): string[] {
   return (
     (readdirSync(financeDir, { recursive: true }) as string[])
       .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-      // Split on either separator: Windows lists paths with backslashes.
-      .filter((file) => file.split(/[\\/]/u)[0] !== "shared")
+      // readdirSync gives Windows paths with "\\"; compare with "/" on every system.
+      .filter((file) => !file.replaceAll("\\", "/").startsWith("shared/"))
       .map((file) => join(financeDir, file))
   );
 }
