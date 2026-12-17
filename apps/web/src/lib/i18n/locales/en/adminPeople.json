@@ -861,11 +861,6 @@
         "title": "Import teachers",
         "body": "On the Teachers page, choose Import file, download the template, and fill in each teacher's name and employee number. An email is optional: teachers get a TCH- ID to sign in with.",
         "action": "Teachers"
-      },
-      "slips": {
-        "title": "Print login slips",
-        "body": "Print a slip for everyone who hasn't signed in yet, with their ID and a one-time code. They choose their own password the first time they sign in.",
-        "action": "Login slips"
       }
     }
   },

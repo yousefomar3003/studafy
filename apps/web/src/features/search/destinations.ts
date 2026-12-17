@@ -197,7 +197,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.STUDENT_IMPORT,
     ...SCHOOL,
   }),
-  entry("login-slips", "action", "/portal/admin/import/slips", {
+  entry("login-slips", "action", "/portal/admin/login-slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
   }),
@@ -604,7 +604,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
   }),
   entry("setup-step-timetable", "action", "/portal/admin/timetable", ADMIN),
-  entry("setup-step-login-slips", "action", "/portal/admin/import/slips", {
+  entry("setup-step-login-slips", "action", "/portal/admin/login-slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
   }),

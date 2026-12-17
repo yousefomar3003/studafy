@@ -233,7 +233,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     id: "login_slips",
     role: "ORG_ADMIN",
     order: 13,
-    path: "/portal/admin/import/slips",
+    path: "/portal/admin/login-slips",
     skippable: false,
     title: { en: "Hand out login slips", ar: "وزّع بطاقات الدخول" },
     // Done once slips were generated for students, parents and teachers (a group the school has

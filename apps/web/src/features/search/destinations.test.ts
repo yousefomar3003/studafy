@@ -35,6 +35,7 @@ import type { RouteObject } from "react-router-dom";
  */
 const EXEMPT: Readonly<Record<string, string>> = {
   "/portal/search": "the search results page itself",
+  "/portal/admin/import/slips": "only sends old links on to /portal/admin/login-slips",
 };
 
 /** The ids help articles link to; renaming one breaks their "do it now" links. */

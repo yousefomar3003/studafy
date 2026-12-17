@@ -45,6 +45,8 @@ const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[]
       },
       { key: "teachers", to: "/portal/admin/teachers" },
       { key: "importData", to: "/portal/admin/import" },
+      // Printing everyone's sign-in slips (features/admin/import/LoginSlipsPage).
+      { key: "loginSlips", to: "/portal/admin/login-slips", permission: PERMISSIONS.USER_UPDATE },
     ],
   },
   {
