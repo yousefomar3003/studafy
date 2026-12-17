@@ -8,11 +8,13 @@ const financeDir = join(import.meta.dir, "..");
 
 /** Every page and panel under features/finance, tests and the kit itself left out. */
 function financeSources(): string[] {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed folder inside this repo, resolved against this file
-  return (readdirSync(financeDir, { recursive: true }) as string[])
-    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-    .filter((file) => !file.startsWith(`shared/`))
-    .map((file) => join(financeDir, file));
+  return (
+    (readdirSync(financeDir, { recursive: true }) as string[])
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      // Split on either separator: Windows lists paths with backslashes.
+      .filter((file) => file.split(/[\\/]/u)[0] !== "shared")
+      .map((file) => join(financeDir, file))
+  );
 }
 
 describe("finance kit usage", () => {
