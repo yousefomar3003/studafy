@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { api } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
@@ -115,7 +116,7 @@ export default function CustomListPage() {
     clearSettingsParam();
   }, [settingsParam, list.data, canManage, clearSettingsParam]);
 
-  if (list.isPending) return <p role="status">{t("customLists.common.loading")}</p>;
+  if (list.isPending) return <Loading />;
   if (list.isError) return <p role="alert">{t("customLists.list.loadError")}</p>;
 
   const detail = list.data;

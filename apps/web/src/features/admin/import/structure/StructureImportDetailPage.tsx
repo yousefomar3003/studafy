@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../../../components/Loading";
 import { useFormatters, useTranslation } from "../../../../lib/i18n";
 
 import { fetchStructureImport, structureImportDetailKey } from "./queries";
@@ -32,7 +33,7 @@ export default function StructureImportDetailPage() {
   const back = <Link to="/portal/admin/import/structure/history">{t(`${BASE}.detail.back`)}</Link>;
 
   if (record.isPending) {
-    return <p role="status">{t(`${BASE}.loading`)}</p>;
+    return <Loading />;
   }
   if (record.isError || !record.data) {
     return (

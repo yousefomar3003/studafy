@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { Trans, useFormatters, useTranslation } from "../../../lib/i18n";
 import { DATE_TIME_OPTIONS } from "../format";
 
@@ -532,7 +533,7 @@ export default function EvaluationDetailPage() {
   if (evaluationQuery.isPending || templatesQuery.isPending) {
     return (
       <>
-        <p role="status">{t("principal.common.loading")}</p>
+        <Loading />
       </>
     );
   }

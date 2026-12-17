@@ -3,6 +3,7 @@ import { Button, Modal, useToast } from "@studafy/ui";
 import { useEffect, useId, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePortalBack } from "../../../layouts/portal/PortalBackLink";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 
@@ -128,7 +129,7 @@ export default function AiReportDetailPage() {
   const when = (iso: string) =>
     formatDate(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
 
-  if (query.isPending) return <p role="status">{t("adminSchool.aiReports.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (

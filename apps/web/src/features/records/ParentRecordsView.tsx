@@ -1,6 +1,7 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { useQuery } from "@tanstack/react-query";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { usePermissions } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
@@ -34,7 +35,7 @@ export function ParentRecordsView({ parentUserId, back, copy, details }: ParentR
     queryFn: () => fetchParentIdentity(parentUserId),
   });
 
-  if (parent.isPending) return <p role="status">{t("records.panel.loading")}</p>;
+  if (parent.isPending) return <Loading />;
   if (parent.isError) return <p role="alert">{t(copy.loadError)}</p>;
 
   const name = parent.data.display_name ?? parent.data.email ?? t(copy.fallback);
