@@ -125,8 +125,9 @@
     "invite": {
       "title": "Invite an admin, principal or finance staff member",
       "signInNote": "We email them an invitation link. They open it and sign in with their Google or Microsoft (Outlook) account using this exact email address — there is no password to set.",
+      "name": "Full name",
       "submit": "Send invitation",
-      "sentToast": "Invitation sent to {{email}}.",
+      "sentToast": "Invitation sent to {{name}} at {{email}}.",
       "error": "Couldn't send the invitation.",
       "alreadyMember": "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
       "alreadyInvited": "This email has already been invited and hasn't accepted yet.",
@@ -135,6 +136,7 @@
     "list": {
       "caption": "Admin, principal and finance invitations",
       "columns": {
+        "name": "Name",
         "email": "Email",
         "role": "Role",
         "status": "Status",

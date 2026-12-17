@@ -11,6 +11,11 @@ export const createInvitationBodySchema = z
       description: "Email address to send the invitation to.",
       example: "newuser@example.com",
     }),
+    full_name: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "The person's name. Shown on the school's invitation list and used as their display name once they accept, unless they give their own.",
+      example: "Sara Haddad",
+    }),
     role: z
       .enum([
         ROLES.ORG_ADMIN,
@@ -153,6 +158,10 @@ export const invitationWithStatusSchema = z
   .object({
     id: z.string().uuid().openapi({ description: "Unique invitation identifier." }),
     email: z.string().email().openapi({ description: "Invited email address." }),
+    full_name: z
+      .string()
+      .nullable()
+      .openapi({ description: "The invited person's name, null when only an email was given." }),
     role: z.string().openapi({ description: "Role to be assigned on acceptance." }),
     status: invitationStatusSchema,
     expires_at: z.string().datetime().openapi({ description: "Expiry timestamp (ISO 8601)." }),
