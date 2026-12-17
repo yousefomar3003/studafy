@@ -283,9 +283,11 @@ describe("setup reminders", () => {
     const now = new Date();
     await run(schoolId, now);
     expect((await run(schoolId, new Date(now.getTime() + DAY))).sent).toBe(1);
+    // The fees wait on the school admin's grades and sections (and opening balances on its
+    // students), so the email names the first step the finance officer can do now.
     expect((await events(schoolId))[0]).toMatchObject({
       totalCount: 8,
-      nextStepId: "fee_structure",
+      nextStepId: "bank_accounts",
     });
 
     // Fee structure, a fee schedule, an invoice and a bank account; discounts, opening balances,
