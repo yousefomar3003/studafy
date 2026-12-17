@@ -1,14 +1,15 @@
-import { SETUP_STEPS } from "@studafy/setup-guide";
+import { SETUP_STEPS, summarize } from "@studafy/setup-guide";
 
-import type { SetupProgress, SetupSection, SetupStepProgress } from "./queries";
+import type { SetupProgress, SetupStepProgress } from "./queries";
 import type { SetupRole } from "@studafy/setup-guide";
 
 type Status = SetupStepProgress["status"];
 
 /**
- * For tests: a `GET /api/setup/progress` body built from the real checklist (`@studafy/setup-guide`), the way
- * the API builds it: `statuses` sets a step's status by id (default "todo"), `counts` a step's
- * counts by id (default null).
+ * For tests: a `GET /api/setup/progress` body built from the real checklist the way the API builds
+ * it (`summarize` from `@studafy/setup-guide`, so the next step and each step's `waiting_on` are the
+ * real ones): `statuses` sets a step's status by id (default "todo"; any role's step, since a step
+ * may wait on another role's), `counts` a step's counts by id (default null).
  */
 export function progressFixture(
   roles: readonly SetupRole[],
@@ -16,32 +17,34 @@ export function progressFixture(
   reminders: { school?: boolean; mine?: boolean } = {},
   counts: Readonly<Record<string, SetupStepProgress["counts"]>> = {},
 ): SetupProgress {
-  const sections: SetupSection[] = roles.map((role) => {
-    const steps: SetupStepProgress[] = SETUP_STEPS.filter((step) => step.role === role)
-      .sort((a, b) => a.order - b.order)
-      .map((step) => ({
-        id: step.id,
-        order: step.order,
-        path: step.path,
-        skippable: step.skippable,
-        title: step.title,
-        why: step.why,
-        status: statuses[step.id] ?? "todo",
-        counts: counts[step.id] ?? null,
-      }));
-    const done = steps.filter((step) => step.status === "done").length;
-    const skipped = steps.filter((step) => step.status === "skipped").length;
-    const next = steps.find((step) => step.status === "todo") ?? null;
-    return {
-      role,
-      steps,
-      done,
-      skipped,
-      total: steps.length,
-      complete: next === null,
-      next_step_id: next?.id ?? null,
-    };
-  });
+  const withStatus = (status: Status) =>
+    Object.entries(statuses)
+      .filter(([, value]) => value === status)
+      .map(([id]) => id);
+  const sections = summarize(withStatus("done"), withStatus("skipped"), roles).map((section) => ({
+    role: section.role,
+    done: section.done,
+    skipped: section.skipped,
+    total: section.total,
+    complete: section.complete,
+    next_step_id: section.nextStep?.id ?? null,
+    steps: section.steps.map((step) => ({
+      id: step.id,
+      order: step.order,
+      path: step.path,
+      skippable: step.skippable,
+      title: step.title,
+      why: step.why,
+      status: step.status,
+      waiting_on: step.waitingOn.map((required) => ({
+        id: required.id,
+        role: required.role,
+        path: required.path,
+        title: required.title,
+      })),
+      counts: counts[step.id] ?? null,
+    })),
+  }));
   return {
     sections,
     reminders_enabled: reminders.school ?? true,

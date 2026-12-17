@@ -1,0 +1,103 @@
+/* A help article's Markdown (MarkdownContent): on the article page and in the setup guide's
+ * "Show me how". */
+
+.help-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  line-height: 1.6;
+}
+
+.help-content > *:first-child {
+  margin-top: 0;
+}
+
+.help-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.help-content h2 {
+  font-size: var(--font-size-xl);
+  margin: var(--space-32) 0 var(--space-8);
+}
+
+.help-content h3 {
+  font-size: var(--font-size-lg);
+  margin: var(--space-24) 0 var(--space-8);
+}
+
+.help-content h4 {
+  font-size: var(--font-size-base);
+  margin: var(--space-24) 0 var(--space-4);
+}
+
+.help-content h2:target,
+.help-content h3:target,
+.help-content h4:target {
+  scroll-margin-top: var(--space-24);
+  border-inline-start: 3px solid var(--color-primary);
+  padding-inline-start: var(--space-8);
+}
+
+.help-content ul,
+.help-content ol {
+  padding-inline-start: var(--space-16);
+}
+
+.help-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.help-content th,
+.help-content td {
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.help-content th {
+  background-color: var(--color-surface);
+  font-weight: var(--font-weight-medium);
+}
+
+.help-content blockquote {
+  margin: var(--space-8) 0;
+  padding: var(--space-12) var(--space-16);
+  border-inline-start: 3px solid var(--color-muted-foreground);
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+}
+
+.help-content pre {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-16);
+}
+
+.help-content code {
+  font-size: var(--font-size-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.help-content :not(pre) > code {
+  background: var(--color-surface);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-md);
+}
+
+.help-content__link {
+  color: var(--color-primary);
+}
+
+.help-content__link:hover {
+  text-decoration: underline;
+}
+
+.help-content__img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}

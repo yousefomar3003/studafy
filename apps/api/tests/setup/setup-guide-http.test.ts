@@ -53,6 +53,7 @@ interface Step {
   skippable: boolean;
   path: string;
   title: { en: string; ar: string };
+  waiting_on: { id: string; role: string; path: string; title: { en: string; ar: string } }[];
   counts: { done: number; total: number } | null;
 }
 interface Section {
@@ -141,6 +142,18 @@ describeDb("GET /api/setup/progress", () => {
     expect(section!.next_step_id).toBe("school_profile");
     expect(section!.steps[0]!.path).toBe("/portal/admin/settings");
     expect(section!.steps[0]!.title.ar).toMatch(/[؀-ۿ]/);
+    // Grades and sections wait on the school year; the timetable on the principal's assignments.
+    expect(stepOf(body, "grades_sections").waiting_on.map((step) => step.id)).toEqual([
+      "academic_year",
+    ]);
+    const timetable = stepOf(body, "timetable").waiting_on;
+    expect(timetable.map((step) => step.id)).toEqual([
+      "attendance_settings",
+      "teacher_assignments",
+    ]);
+    expect(timetable[1]!.role).toBe("PRINCIPAL");
+    expect(timetable[1]!.title.en).toBe("Give every subject in every section a teacher");
+    expect(stepOf(body, "school_profile").waiting_on).toEqual([]);
     expect(body.reminders_enabled).toBe(true);
     expect(body.my_reminders_enabled).toBe(true);
   });
