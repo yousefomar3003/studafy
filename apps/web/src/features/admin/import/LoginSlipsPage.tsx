@@ -104,7 +104,7 @@ export function slipsWorkbook(
 }
 
 /**
- * Login slips (`/portal/admin/import/slips`): one printable slip per student, parent, teacher or
+ * Login slips (`/portal/admin/login-slips`): one printable slip per student, parent, teacher or
  * attendance officer who has not signed in yet, with their Studafy ID and a one-time setup code --
  * printed, or downloaded as an Excel sheet. They sign in with the two
  * and choose their own password; the code then stops working. Codes are shown only here and only

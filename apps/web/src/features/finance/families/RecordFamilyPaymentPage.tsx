@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { LinkButton } from "../../../components/LinkButton";
+import { Loading } from "../../../components/Loading";
 import { usePortalBack } from "../../../layouts/portal/PortalBackLink";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
@@ -65,7 +66,7 @@ export default function RecordFamilyPaymentPage() {
   });
 
   if (profile.isPending || household.isPending) {
-    return <p role="status">{t("finance.common.loading")}</p>;
+    return <Loading />;
   }
   if (profile.isError || household.isError) {
     return <p role="alert">{t("finance.families.detail.loadError")}</p>;

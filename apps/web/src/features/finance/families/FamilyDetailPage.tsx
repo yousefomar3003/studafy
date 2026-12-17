@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
 import { SummaryStrip } from "../../../components/home/SummaryStrip";
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { CarryOverTag } from "../financial-hold/CarryOverTag";
@@ -86,7 +87,7 @@ export default function FamilyDetailPage() {
     enabled: Boolean(familyId),
   });
 
-  if (profile.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (profile.isPending) return <Loading />;
   if (profile.isError) return <p role="alert">{t("finance.families.detail.loadError")}</p>;
 
   const family = profile.data;

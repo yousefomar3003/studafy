@@ -3,6 +3,7 @@ import { Button, Card, Modal, useToast } from "@studafy/ui";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 
@@ -29,7 +30,7 @@ export default function ApplicationDetailPage() {
   const [decision, setDecision] = useState<Decision | null>(null);
 
   if (isPending) {
-    return <p role="status">{t("site.common.loading")}</p>;
+    return <Loading />;
   }
   if (isError || !application) {
     return (

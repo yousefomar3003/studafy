@@ -77,6 +77,49 @@ describe("invitation routes", () => {
     expect(row).not.toHaveProperty("token");
   });
 
+  integrationTest("a staff invitation keeps the person's name, through a resend", async () => {
+    const auth = { schoolId: school!.id, userId: admin!.id, roles: ["ORG_ADMIN" as const] };
+    const email = `named-${crypto.randomUUID().slice(0, 8)}@test.local`;
+
+    const createRes = await authenticatedRequest(harness!, "POST", "/api/invitations", auth, {
+      body: JSON.stringify({ email, full_name: "  Sara Haddad ", role: "FINANCE" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { invitation: { id: string } };
+
+    const resendRes = await authenticatedRequest(
+      harness!,
+      "POST",
+      `/api/invitations/${created.invitation.id}/regenerate`,
+      auth,
+    );
+    expect(resendRes.status).toBe(201);
+    const resent = (await resendRes.json()) as { invitation: { id: string } };
+
+    // Search matches the name as well as the email.
+    const listRes = await authenticatedRequest(
+      harness!,
+      "GET",
+      "/api/invitations?role=FINANCE&search=haddad",
+      auth,
+    );
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as {
+      invitations: { id: string; email: string; full_name: string | null; status: string }[];
+    };
+    const byId = new Map(list.invitations.map((row) => [row.id, row]));
+    expect(byId.get(created.invitation.id)).toMatchObject({
+      full_name: "Sara Haddad",
+      status: "revoked",
+    });
+    expect(byId.get(resent.invitation.id)).toMatchObject({
+      email,
+      full_name: "Sara Haddad",
+      status: "pending",
+    });
+  });
+
   integrationTest(
     "revoke flips status to revoked and is visible via GET /api/audit/logs",
     async () => {

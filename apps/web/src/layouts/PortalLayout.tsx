@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 
+import { Loading } from "../components/Loading";
 import { PlatformBanners } from "../features/platform/ops/PlatformBanners";
 import { useHeadingTitle } from "../lib/use-heading-title";
 
@@ -21,6 +22,7 @@ const NAV_ID = "portal-nav";
  *   - desktop: an in-grid column, expanded by default, that its own toggle at the top shrinks to an
  *     icon rail (`collapsed`).
  * The state lives here, above the routed page, so it survives navigation between portal pages.
+ * A page whose code is still loading shows the page outline (`Loading`) in the content area only.
  *
  * `routes` (the app's route table, read lazily because it is the table this layout sits in) lets
  * the shared back link find each page's parent page; without it there is no back link.
@@ -50,7 +52,10 @@ export function PortalLayout({ routes }: { routes?: () => readonly RouteObject[]
         <PlatformBanners />
         <PortalBackProvider>
           {routes ? <PortalBackLink routes={routes} /> : null}
-          <Outlet />
+          {/* Its own boundary, so the header and sidebar stay while a page's code loads. */}
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
         </PortalBackProvider>
       </div>
     </div>

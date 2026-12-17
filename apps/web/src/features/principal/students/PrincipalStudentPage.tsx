@@ -3,6 +3,7 @@ import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePortalBack } from "../../../layouts/portal/PortalBackLink";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -46,7 +47,7 @@ export default function PrincipalStudentPage() {
   });
 
   if (!studentId) return <p role="alert">{t("records.principal.studentLoadError")}</p>;
-  if (student.isPending) return <p role="status">{t("principal.common.loading")}</p>;
+  if (student.isPending) return <Loading />;
   if (student.isError) return <p role="alert">{t("records.principal.studentLoadError")}</p>;
 
   const profile = student.data;

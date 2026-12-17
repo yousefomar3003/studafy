@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../../../components/Loading";
 import { useFormatters, useTranslation } from "../../../../lib/i18n";
 
 import { MapColumnPanel } from "./MapColumnPanel";
@@ -37,7 +38,7 @@ export default function ImportDetailPage() {
   });
 
   if (record.isPending) {
-    return <p role="status">{t("adminPeople.students.importHistory.common.loading")}</p>;
+    return <Loading />;
   }
   if (record.isError || !record.data) {
     return <p role="alert">{t(`${base}.loadError`)}</p>;

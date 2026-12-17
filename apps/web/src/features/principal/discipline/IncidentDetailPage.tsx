@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { DATE_TIME_OPTIONS } from "../format";
 
@@ -93,7 +94,7 @@ export default function IncidentDetailPage() {
   if (incidentQuery.isPending) {
     return (
       <>
-        <p role="status">{t("principal.common.loading")}</p>
+        <Loading />
       </>
     );
   }

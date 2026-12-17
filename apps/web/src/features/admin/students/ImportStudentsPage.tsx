@@ -550,7 +550,7 @@ function CompletedPanel({ record, onReset }: CompletedPanelProps) {
         {(summary?.students_created ?? 0) + (summary?.parents_created ?? 0) > 0 ? (
           <p className="students-import__next">
             {t("adminPeople.students.import.completed.slipsHint")}{" "}
-            <Link to="/portal/admin/import/slips">
+            <Link to="/portal/admin/login-slips">
               {t("adminPeople.students.import.completed.printSlips")}
             </Link>
           </p>

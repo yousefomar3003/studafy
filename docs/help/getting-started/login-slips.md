@@ -47,8 +47,8 @@ Students, parents, teachers and attendance officers do not need an email
 address to use Studafy. Each of them signs in to the Studafy mobile app with
 their Studafy ID and a one-time code that you hand them on a printed login
 slip. At that first sign-in they choose their own password, and the code stops
-working. This is the last step of `Import data`, and it is how you get most
-people signed in at least once.
+working. Print them once your people are added (after `Import data`); it is how
+you get most people signed in at least once.
 
 ## What it is
 
@@ -89,24 +89,23 @@ slip is sorted by their first child's name, so a family's slips sit together.
 
 ## How to do it
 
-1. From your `Home` page, click `Import data`. After a student import you can
+1. From your `Home` page, click `Login slips`. After a student import you can
    also click `Print login slips` on the import summary.
-2. In step 4, **Print login slips**, click `Login slips`.
-3. Under **Slips for**, pick `Students`, `Parents`, `Teachers` or
+2. Under **Slips for**, pick `Students`, `Parents`, `Teachers` or
    `Attendance officers`.
-4. For a first print, leave
+3. For a first print, leave
    `Also reprint slips that were printed before but not used yet` unticked.
-5. Click `Prepare slips`. The button shows `Preparing…` while the codes are
+4. Click `Prepare slips`. The button shows `Preparing…` while the codes are
    made, then the page says how many slips are ready.
-6. Click `Print`. Only the slips are printed, three across each page. There is
+5. Click `Print`. Only the slips are printed, three across each page. There is
    no separate PDF download; to keep a PDF, choose to save as PDF in your
    browser's print window.
-7. To work on the list in a spreadsheet, click `Download Excel`. The file has
+6. To work on the list in a spreadsheet, click `Download Excel`. The file has
    one row per person with the columns Name, Class, Parent of, Studafy ID,
    One-time code, Code works until and Sign in with.
-8. Pick the next role under **Slips for** and repeat from step 4. Changing the
+7. Pick the next role under **Slips for** and repeat from step 3. Changing the
    role clears the slips on screen, so print or download first.
-9. Hand out the slips. Each person opens the Studafy mobile app, types the ID
+8. Hand out the slips. Each person opens the Studafy mobile app, types the ID
    in `Your ID` and the code in `Password`, and taps `Sign in`. They then
    choose a new password of at least 8 characters (not the code or their ID)
    and tap `Save and sign in`. Capital letters, spaces and dashes in the code
