@@ -4,8 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { FileDropZone } from "../../../components/FileDropZone";
-import { LinkButton } from "../../../components/LinkButton";
+import { ImportPage, ImportUploadCard } from "../../../components/ImportPage";
 import { buildImportErrorReportCsv, downloadBlob, downloadTextFile } from "../../../lib/csv";
 import { useTranslation } from "../../../lib/i18n";
 import { SheetOffer } from "../../custom-lists/SheetOffer";
@@ -32,7 +31,6 @@ import type { ColumnMapping } from "./columnMapping";
 import type { StudentImport, UploadProgress } from "./queries";
 import type { PendingSheet } from "../../custom-lists/sheet-handoff";
 import type { components } from "@studafy/api-client";
-import type { ChangeEvent } from "react";
 
 type ImportRowError = components["schemas"]["ImportRowError"];
 
@@ -174,12 +172,6 @@ export default function ImportStudentsPage() {
     }
   }
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const picked = event.target.files?.[0];
-    event.target.value = "";
-    if (picked) void handleFile(picked);
-  }
-
   async function handleFile(picked: File) {
     setBanner(null);
     setUnrecognised(null);
@@ -246,61 +238,35 @@ export default function ImportStudentsPage() {
   }
 
   return (
-    <>
-      <div className="students-list__header">
-        <div>
-          <h1>{t("adminPeople.students.import.page.title")}</h1>
-          <p>{t("adminPeople.students.import.page.intro")}</p>
-        </div>
-        <div className="students-list__header-actions">
-          <LinkButton href="/portal/admin/students/imports" variant="secondary">
-            {t("adminPeople.students.import.page.history")}
-          </LinkButton>
-        </div>
-      </div>
-
-      {banner ? (
-        <p role="alert" className="students-import__banner">
-          {banner}
-        </p>
-      ) : null}
-
+    <ImportPage
+      title={t("adminPeople.students.import.page.title")}
+      intro={t("adminPeople.students.import.page.intro")}
+      historyTo="/portal/admin/students/imports"
+      step={step === "upload" ? 1 : step === "review" ? 2 : 3}
+      banner={banner}
+    >
       {step === "upload" ? (
-        <Card as="section" aria-label={t("adminPeople.students.import.page.uploadRegion")}>
-          <Card.Body>
-            <div className="students-import__templates">
+        <ImportUploadCard
+          regionLabel={t("adminPeople.students.import.page.uploadRegion")}
+          templates={
+            <>
               <Button type="button" onClick={() => void handleDownloadWorkbook()}>
                 {t("adminPeople.students.import.page.downloadExcelTemplate")}
               </Button>
               <Button type="button" variant="tertiary" onClick={handleDownloadTemplate}>
                 {t("adminPeople.students.import.page.downloadTemplate")}
               </Button>
-            </div>
-            <p className="students-import__template-help">
-              {t("adminPeople.students.import.page.templateHelp")}
-            </p>
-
-            <FileDropZone
-              accept={STUDENT_FILE_ACCEPT}
-              onFile={(file) => void handleFile(file)}
-              disabled={uploadImport.isPending}
-            >
-              <div className="students-import__upload">
-                <label className="sf-field__label" htmlFor="student-csv-file">
-                  {t("adminPeople.students.import.page.fileLabel")}
-                </label>
-                <input
-                  id="student-csv-file"
-                  type="file"
-                  accept={STUDENT_FILE_ACCEPT}
-                  onChange={handleFileChange}
-                  disabled={uploadImport.isPending}
-                />
-              </div>
-            </FileDropZone>
-
-            {uploadImport.isPending ? (
-              <div className="students-import__progress" aria-live="polite">
+            </>
+          }
+          templateHelp={<p>{t("adminPeople.students.import.page.templateHelp")}</p>}
+          fileLabel={t("adminPeople.students.import.page.fileLabel")}
+          inputId="student-csv-file"
+          accept={STUDENT_FILE_ACCEPT}
+          onFile={(file) => void handleFile(file)}
+          disabled={uploadImport.isPending}
+          busy={
+            uploadImport.isPending ? (
+              <div className="import-page__progress" aria-live="polite">
                 <progress
                   value={uploadProgress?.percent ?? 0}
                   max={100}
@@ -312,9 +278,9 @@ export default function ImportStudentsPage() {
                   })}
                 </span>
               </div>
-            ) : null}
-          </Card.Body>
-        </Card>
+            ) : null
+          }
+        />
       ) : null}
 
       {/* The page is the school admin's (organization:manageSettings), who holds customList:manage. */}
@@ -339,7 +305,7 @@ export default function ImportStudentsPage() {
       {step === "completed" && record ? <CompletedPanel record={record} onReset={reset} /> : null}
 
       {step === "failed" ? <FailedPanel onReset={reset} /> : null}
-    </>
+    </ImportPage>
   );
 }
 
@@ -485,7 +451,7 @@ function ConfirmBar({ validRows, blocker, confirming, onConfirm, onReset }: Conf
           {blocker}
         </p>
       ) : null}
-      <div className="students-import__actions">
+      <div className="import-page__actions">
         <Button
           type="button"
           onClick={onConfirm}
@@ -515,7 +481,7 @@ function ProcessingPanel({ record }: ProcessingPanelProps) {
   return (
     <Card as="section" aria-label={t("adminPeople.students.import.processing.region")}>
       <Card.Body>
-        <div className="students-import__progress" aria-live="polite">
+        <div className="import-page__progress" aria-live="polite">
           <progress aria-label={t("adminPeople.students.import.processing.region")} />
           <span>
             {record.status === "confirmed"
@@ -594,7 +560,7 @@ function CompletedPanel({ record, onReset }: CompletedPanelProps) {
             {t("adminPeople.students.import.completed.leftoverColumns")}
           </Link>
         </p>
-        <div className="students-import__actions">
+        <div className="import-page__actions">
           <Button type="button" onClick={onReset}>
             {t("adminPeople.students.import.completed.importAnother")}
           </Button>

@@ -14,6 +14,16 @@ export interface TeacherRow extends TeacherProfile {
   email: string | null;
 }
 
+/** Every employment status, in the order the status pickers list them. */
+export const EMPLOYMENT_STATUSES: readonly EmploymentStatus[] = [
+  "pending",
+  "active",
+  "on_leave",
+  "suspended",
+  "terminated",
+  "archived",
+];
+
 export const TEACHERS_KEY = ["admin", "teachers"] as const;
 
 /** Every teacher profile joined to its user account's name: a profile carries only the employee

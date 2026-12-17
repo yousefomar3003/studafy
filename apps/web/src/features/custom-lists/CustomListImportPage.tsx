@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { FileDropZone } from "../../components/FileDropZone";
-import { usePortalBack } from "../../layouts/portal/PortalBackLink";
+import { ImportPage } from "../../components/ImportPage";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
@@ -65,7 +65,6 @@ export default function CustomListImportPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileId = useId();
-  usePortalBack(LISTS_PATH);
   const audiences = audiencesFor(roles);
   const [sheet, setSheet] = useState<PendingSheet | null>(() => takePendingSheet());
   const [nameEn, setNameEn] = useState(() => (sheet ? baseName(sheet.fileName) : ""));
@@ -191,10 +190,12 @@ export default function CustomListImportPage() {
   };
 
   return (
-    <>
-      <h1>{t("customLists.import.title")}</h1>
-      <p className="custom-lists__muted">{t("customLists.import.intro")}</p>
-
+    <ImportPage
+      title={t("customLists.import.title")}
+      intro={t("customLists.import.intro")}
+      back={LISTS_PATH}
+      step={result ? 2 : 1}
+    >
       <form
         className="custom-lists__import"
         onSubmit={(event) => void runPreview(event)}
@@ -469,6 +470,6 @@ export default function CustomListImportPage() {
           ) : null}
         </section>
       ) : null}
-    </>
+    </ImportPage>
   );
 }
