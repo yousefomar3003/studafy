@@ -135,6 +135,8 @@
     },
     "list": {
       "caption": "Admin, principal and finance invitations",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search by name or email",
       "columns": {
         "name": "Name",
         "email": "Email",
@@ -149,7 +151,8 @@
       "revokedToast": "Invitation for {{email}} revoked.",
       "actionError": "Couldn't update the invitation.",
       "loadError": "Couldn't load invitations.",
-      "empty": "No admin, principal or finance invitations yet."
+      "empty": "No admin, principal or finance invitations yet.",
+      "noMatches": "No one matches that search."
     },
     "status": {
       "pending": "Waiting for sign-in",
