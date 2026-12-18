@@ -51,6 +51,16 @@ export default function StaffAccountsPage() {
   // The listed invitation a refused invite collided with (409 INVITATION_ALREADY_PENDING), offered
   // for resending in place of a second invitation.
   const [existingInvitation, setExistingInvitation] = useState<StaffInvitation | undefined>();
+  // Filters the loaded list by name or email; a school has only a handful of these accounts.
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLocaleLowerCase();
+  const rows = term
+    ? (data ?? []).filter((invitation) =>
+        [invitation.full_name ?? "", invitation.email].some((value) =>
+          value.toLocaleLowerCase().includes(term),
+        ),
+      )
+    : (data ?? []);
 
   // `?invite=1` (the global search's "Invite staff") lands on the invite form ready to type into.
   // The form is inline rather than a modal, so the parameter is dropped once it has been focused.
@@ -301,14 +311,30 @@ export default function StaffAccountsPage() {
         </Card>
       </div>
 
+      <div className="users-list__toolbar">
+        <Input
+          label={t("adminPeople.staff.list.searchLabel")}
+          placeholder={t("adminPeople.staff.list.searchPlaceholder")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          type="search"
+        />
+      </div>
+
       <DataGrid
         caption={t("adminPeople.staff.list.caption")}
         columns={columns}
-        rows={data ?? []}
+        rows={rows}
         getRowId={(invitation) => invitation.id}
         getRowLabel={(invitation) => invitation.full_name ?? invitation.email}
         loading={isPending}
-        empty={isError ? t("adminPeople.staff.list.loadError") : t("adminPeople.staff.list.empty")}
+        empty={
+          isError
+            ? t("adminPeople.staff.list.loadError")
+            : term
+              ? t("adminPeople.staff.list.noMatches")
+              : t("adminPeople.staff.list.empty")
+        }
       />
     </>
   );

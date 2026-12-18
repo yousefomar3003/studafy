@@ -147,6 +147,30 @@ describe("StaffAccountsPage", () => {
     expect(rows[1]!.textContent).toContain("Active");
   });
 
+  test("the search box finds people by name or email", async () => {
+    await renderPage();
+    const table = await screen.findByRole("table", {
+      name: "Admin, principal and finance invitations",
+    });
+    await within(table).findByText("money@alpha.test");
+    const search = screen.getByRole("searchbox", { name: "Search" });
+
+    fireEvent.change(search, { target: { value: "  mona " } });
+    expect(within(table).queryByText("money@alpha.test")).not.toBeNull();
+    expect(within(table).queryByText("head@alpha.test")).toBeNull();
+
+    fireEvent.change(search, { target: { value: "HEAD@" } });
+    expect(within(table).queryByText("head@alpha.test")).not.toBeNull();
+    expect(within(table).queryByText("money@alpha.test")).toBeNull();
+
+    fireEvent.change(search, { target: { value: "nobody" } });
+    expect(await screen.findByText("No one matches that search.")).toBeDefined();
+
+    fireEvent.change(search, { target: { value: "" } });
+    expect(within(table).queryByText("money@alpha.test")).not.toBeNull();
+    expect(within(table).queryByText("head@alpha.test")).not.toBeNull();
+  });
+
   test("invites a finance staff member by email", async () => {
     await renderPage();
     const form = await screen.findByRole("form", {
