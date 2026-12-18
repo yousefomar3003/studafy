@@ -59,7 +59,7 @@ afterEach(() => {
 /** The exact, per-role visible menu — the "snapshot per role" this ticket's AC calls for. */
 describe.each<[string, string[]]>([
   // A role with a home page of its own sees it as "Home", not as a second item (`withRoleHome`).
-  ["SUPER_ADMIN", ["Home", "Notifications", "Account"]],
+  ["SUPER_ADMIN", ["Home", "Notifications", "Settings", "Account"]],
   [
     "ORG_ADMIN",
     [
@@ -67,13 +67,13 @@ describe.each<[string, string[]]>([
       "Notifications",
       "Staff accounts",
       "School members",
-      "Principal",
       "License",
       "Attendance",
       "Finance",
       "Lists",
       "Approvals",
       "Setup guide",
+      "Settings",
       "Account",
     ],
   ],
@@ -87,16 +87,17 @@ describe.each<[string, string[]]>([
       "Lists",
       "Approvals",
       "Setup guide",
+      "Settings",
       "Account",
     ],
   ],
-  ["ATTENDANCE_OFFICER", ["Home", "Notifications", "Attendance", "Lists", "Account"]],
-  ["INSTRUCTOR", ["Home", "Notifications", "Attendance", "Lists", "Account"]],
-  ["STUDENT", ["Home", "Notifications", "Account"]],
-  ["PARENT", ["Home", "Notifications", "Account"]],
-  ["GUEST", ["Home", "Notifications", "Account"]],
-  ["FINANCE", ["Home", "Notifications", "Lists", "Setup guide", "Account"]],
-  ["SUPPORT_AGENT", ["Home", "Notifications", "Account"]],
+  ["ATTENDANCE_OFFICER", ["Home", "Notifications", "Attendance", "Lists", "Settings", "Account"]],
+  ["INSTRUCTOR", ["Home", "Notifications", "Attendance", "Lists", "Settings", "Account"]],
+  ["STUDENT", ["Home", "Notifications", "Settings", "Account"]],
+  ["PARENT", ["Home", "Notifications", "Settings", "Account"]],
+  ["GUEST", ["Home", "Notifications", "Settings", "Account"]],
+  ["FINANCE", ["Home", "Notifications", "Lists", "Setup guide", "Settings", "Account"]],
+  ["SUPPORT_AGENT", ["Home", "Notifications", "Settings", "Account"]],
 ])("PortalSidebar for %s", (role, expectedLabels) => {
   test(`renders exactly ${expectedLabels.join(", ")}`, async () => {
     await renderSidebarAs([role]);

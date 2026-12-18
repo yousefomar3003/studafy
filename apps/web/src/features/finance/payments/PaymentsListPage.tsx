@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { TileLink, ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
@@ -87,7 +88,9 @@ function reversalSummary(
 export default function PaymentsListPage() {
   const { t } = useTranslation();
   const { money } = useMoney();
-  const canRequestReversal = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
+  // On the admin's view-only finance pages payments are followed, not recorded or reversed.
+  const viewOnly = useViewOnly();
+  const canRequestReversal = usePermissions().has(PERMISSIONS.BILLING_UPDATE) && !viewOnly;
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<PaymentStatus | "">("");
   const [mode, setMode] = useState<PaymentMode | "">("");
@@ -162,10 +165,10 @@ export default function PaymentsListPage() {
       // column instead of two, so the list fits a laptop.
       renderCell: (row) => {
         const student = row.student_name ? (
-          <Link to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</Link>
+          <TileLink to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</TileLink>
         ) : null;
         const family = row.family_id ? (
-          <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
+          <TileLink to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</TileLink>
         ) : null;
         if (!student) return family ?? "—";
         return (
@@ -245,11 +248,13 @@ export default function PaymentsListPage() {
         title={t("finance.payments.list.title")}
         description={t("finance.payments.list.intro")}
         helpTo={helpPath("record-payment")}
-        primaryAction={{
-          label: t("finance.actions.recordPayment"),
-          to: "/portal/finance/payments/new",
-        }}
+        primaryAction={
+          viewOnly
+            ? undefined
+            : { label: t("finance.actions.recordPayment"), to: "/portal/finance/payments/new" }
+        }
       />
+      <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
 
       <FinanceToolbar>
         <Input

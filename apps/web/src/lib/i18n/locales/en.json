@@ -27,6 +27,7 @@
     "lists": "Lists",
     "approvals": "Approvals",
     "setupGuide": "Setup guide",
+    "settings": "Settings",
     "account": "Account"
   },
   "rootNav": {
@@ -55,6 +56,7 @@
   },
   "userMenu": {
     "ariaLabel": "Account menu",
+    "settings": "Settings",
     "devicesAndSessions": "Devices & sessions",
     "signOut": "Sign out",
     "goToPortal": "Go to portal"
@@ -420,6 +422,60 @@
       "label": "Setup progress",
       "progress": "Setup {{percent}} done",
       "continue": "Continue"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "intro": "Your own preferences for Studafy. They apply to you only, not to anyone else in your school.",
+    "saveChanges": "Save changes",
+    "saveFailed": "Couldn't save your changes",
+    "profile": {
+      "title": "Profile",
+      "description": "How you show up to other staff, students, and parents across the portal.",
+      "name": "Display name",
+      "email": "Email",
+      "role": "Role",
+      "school": "School",
+      "nameHelp": "Shown instead of your email wherever your name appears in the portal.",
+      "nameReadOnly": "Your school sets your name. Ask a school admin to change it.",
+      "nameRequired": "Enter your name.",
+      "nameTooLong": "Use 200 characters or fewer.",
+      "emailHelp": "Your sign-in email. Changing it isn't supported from this screen.",
+      "roleHelp": "Assigned by your school, not editable here.",
+      "updated": "Profile updated"
+    },
+    "language": {
+      "title": "Language",
+      "description": "The language Studafy shows you on this device.",
+      "label": "Language",
+      "help": "The same choice as the language button in the top bar.",
+      "updated": "Language updated"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "description": "Light or dark colours, or match your device. Saved on this device.",
+      "label": "Theme",
+      "system": "Match my device",
+      "light": "Light",
+      "dark": "Dark",
+      "updated": "Appearance updated"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose what you are notified about, how, and your quiet hours.",
+      "manage": "Manage notification preferences"
+    },
+    "security": {
+      "title": "Devices & security",
+      "description": "See where you are signed in and sign other devices out."
+    },
+    "account": {
+      "title": "Account",
+      "description": "Your account and the records the school keeps about you.",
+      "open": "Open my account",
+      "staffRecord": "My staff record",
+      "payslips": "My payslips",
+      "delete": "Delete my account"
     }
   }
 }

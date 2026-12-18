@@ -8,6 +8,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { prepareLocale } from "./lib/i18n";
 import { i18next } from "./lib/i18n/i18next";
 import { initMonitoring, triggerTestErrorFromQueryParam } from "./lib/monitoring";
+import { applyStoredTheme } from "./lib/theme";
 
 import "@fontsource-variable/inter";
 import "@studafy/ui/styles.css";
@@ -17,6 +18,8 @@ import "./layouts/portal/portal-shell.css";
 import "./routes/marketing/marketing-pages.css";
 import "./styles/global.css";
 
+// Before the first render, so a forced light or dark scheme never flashes the other one.
+applyStoredTheme();
 initMonitoring();
 triggerTestErrorFromQueryParam(window.location.search);
 

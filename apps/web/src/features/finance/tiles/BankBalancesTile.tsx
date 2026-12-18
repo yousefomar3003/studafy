@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { amountMinor } from "../banking/amounts";
 import { BANK_ACCOUNTS_QUERY_KEY, fetchBankAccounts } from "../banking/queries";
@@ -75,9 +75,7 @@ export function BankBalancesTile() {
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/banking">
-        {t("finance.tiles.banks.open")}
-      </Link>
+      <TileFooterLink to="/portal/finance/banking">{t("finance.tiles.banks.open")}</TileFooterLink>
     </DashboardTile>
   );
 }

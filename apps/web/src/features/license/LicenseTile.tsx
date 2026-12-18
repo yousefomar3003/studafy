@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../components/DashboardTile";
+import { TileFooterLink } from "../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 
 import { AUDIENCES, useSchoolLicenseQuery } from "./queries";
@@ -48,9 +47,7 @@ export function LicenseTile() {
           </ul>
         </>
       )}
-      <Link className="dashboard-tile__link" to="/portal/license">
-        {t("schoolLicense.tile.link")}
-      </Link>
+      <TileFooterLink to="/portal/license">{t("schoolLicense.tile.link")}</TileFooterLink>
     </DashboardTile>
   );
 }

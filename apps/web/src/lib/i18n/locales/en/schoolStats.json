@@ -1,0 +1,76 @@
+{
+  "heading": "School statistics",
+  "people": {
+    "label": "People in the school",
+    "users": "Users",
+    "students": "Students",
+    "parents": "Parents",
+    "teachers": "Teachers",
+    "error": "Couldn't load this count",
+    "joined_one": "+{{joined}} joined in this period",
+    "joined_other": "+{{joined}} joined in this period",
+    "noneJoined": "No one joined in this period"
+  },
+  "filters": {
+    "label": "Statistics filters",
+    "period": "Period",
+    "periods": {
+      "7": "Last 7 days",
+      "30": "Last 30 days",
+      "90": "Last 90 days",
+      "365": "Last 12 months"
+    },
+    "class": "Class",
+    "allClasses": "All classes",
+    "wholeSchool": "whole school",
+    "interval": "Group by",
+    "intervals": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "reset": "Reset filters"
+  },
+  "trend": {
+    "title": "Attendance rate — {{scope}}",
+    "chartLabel": "Attendance rate over time",
+    "caption_one": "attended, across {{records}} attendance record",
+    "caption_other": "attended, across {{records}} attendance records",
+    "point": "{{date}}: {{rate}}",
+    "noRecords": "{{date}}: no attendance recorded",
+    "threshold": "Red marks a rate below the school's alert threshold of {{threshold}}.",
+    "empty": "No attendance was recorded in this period.",
+    "error": "Couldn't load attendance over time.",
+    "showLongest": "Show the last 12 months"
+  },
+  "byClass": {
+    "title": "Attendance by class",
+    "hint": "Lowest rate first. Select a class to filter the charts.",
+    "empty": "No class has attendance recorded in this period.",
+    "error": "Couldn't load attendance by class."
+  },
+  "breakdown": {
+    "title": "Attendance breakdown — {{scope}}",
+    "label": "Attendance records by status",
+    "present": "Present",
+    "late": "Late",
+    "excused": "Excused",
+    "absent": "Absent",
+    "value": "{{records}} ({{percent}})"
+  },
+  "accounts": {
+    "title": "Accounts by status",
+    "active": "Active",
+    "invited": "Invited",
+    "suspended": "Suspended",
+    "archived": "Archived"
+  },
+  "roles": {
+    "title": "People by role",
+    "total": "people",
+    "students": "Students",
+    "parents": "Parents",
+    "teachers": "Teachers",
+    "officers": "Attendance officers"
+  }
+}

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { RECENT_PAYMENTS_QUERY_KEY, fetchRecentPayments } from "../queries";
@@ -64,9 +64,9 @@ export function RecentPaymentsFeedTile() {
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/payments">
+      <TileFooterLink to="/portal/finance/payments" more={(data?.total ?? 0) > payments.length}>
         {t("finance.tiles.payments.viewAll")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

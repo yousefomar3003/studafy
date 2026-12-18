@@ -1,0 +1,474 @@
+/* School statistics on the admin and principal home pages (features/school-stats). */
+
+/* People cards: one card each, not a joined strip. */
+
+.school-stats-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--space-12);
+  margin: 0 0 var(--space-20);
+  padding: 0;
+  list-style: none;
+}
+
+.school-stats-people__card {
+  display: flex;
+  min-inline-size: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  border-block-start-width: 3px;
+  background-color: var(--color-background);
+  overflow: hidden;
+}
+
+.school-stats-people__card[data-kind="users"] {
+  border-block-start-color: var(--color-accent);
+}
+
+.school-stats-people__card[data-kind="students"] {
+  border-block-start-color: var(--color-success);
+}
+
+.school-stats-people__card[data-kind="parents"] {
+  border-block-start-color: var(--color-warning);
+}
+
+.school-stats-people__card[data-kind="teachers"] {
+  border-block-start-color: var(--color-muted-foreground);
+}
+
+.school-stats-people__cell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-16) var(--space-20);
+  color: inherit;
+  text-decoration: none;
+}
+
+.school-stats-people__cell--link {
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.school-stats-people__cell--link:hover {
+  background-color: var(--color-surface);
+}
+
+.school-stats-people__cell--link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.school-stats-people__label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+}
+
+.school-stats-people__value {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.school-stats-people__value[data-muted] {
+  color: var(--color-muted-foreground);
+}
+
+.school-stats-people__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+}
+
+.school-stats-people__hint[data-error] {
+  color: var(--color-danger);
+}
+
+/* Filters */
+
+.school-stats-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12) var(--space-16);
+  margin-block-end: var(--space-16);
+}
+
+.school-stats-filters > :not(button) {
+  inline-size: min(220px, 100%);
+}
+
+/* Chart tiles */
+
+.school-stats {
+  /* One palette for every mark, so a ring can name the same colours in a gradient. */
+  --school-stats-accent: var(--color-accent);
+  --school-stats-success: var(--color-success);
+  --school-stats-warning: var(--color-warning);
+  --school-stats-danger: var(--color-danger);
+  --school-stats-neutral: var(--color-muted-foreground);
+}
+
+.school-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-16);
+}
+
+.school-stats-grid > * {
+  min-inline-size: 0;
+}
+
+.school-stats-grid__span-2 {
+  grid-column: span 2;
+}
+
+@media (max-width: 1100px) {
+  .school-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .school-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-stats-grid__span-2 {
+    grid-column: auto;
+  }
+}
+
+.school-stats-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-12);
+  margin: 0 0 var(--space-12);
+}
+
+.school-stats-headline__value {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.school-stats-headline__caption {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+/* Tones shared by every mark */
+
+.school-stats [data-tone="accent"] {
+  background-color: var(--color-accent);
+}
+
+.school-stats [data-tone="success"] {
+  background-color: var(--color-success);
+}
+
+.school-stats [data-tone="warning"] {
+  background-color: var(--color-warning);
+}
+
+.school-stats [data-tone="danger"] {
+  background-color: var(--color-danger);
+}
+
+.school-stats [data-tone="neutral"] {
+  background-color: var(--color-muted-foreground);
+}
+
+/* An empty chart keeps its axis, with the reason laid over it. */
+
+.school-stats-empty {
+  position: relative;
+}
+
+.school-stats-empty__overlay {
+  position: absolute;
+  inset: 0 0 1.6em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.school-stats-empty__overlay > p {
+  margin: 0;
+}
+
+/* Donut (people by role) */
+
+.school-stats-donut {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-20);
+}
+
+.school-stats-donut__ring {
+  display: grid;
+  place-items: center;
+  inline-size: 140px;
+  block-size: 140px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+
+.school-stats-donut__hole {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  inline-size: 92px;
+  block-size: 92px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-background);
+}
+
+.school-stats-donut__value {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.school-stats-donut__caption {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+}
+
+@media (max-width: 420px) {
+  .school-stats-donut {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+/* Column chart (rate over time) */
+
+.school-stats-columns {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  block-size: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-stats-columns[data-density="dense"] {
+  gap: 1px;
+}
+
+.school-stats-columns[data-density="packed"] {
+  gap: 0;
+}
+
+.school-stats-columns[data-density] .school-stats-columns__track,
+.school-stats-columns[data-density] .school-stats-columns__fill {
+  border-radius: 0;
+}
+
+.school-stats-columns__item {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.school-stats-columns__track {
+  position: relative;
+  flex: 1;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.school-stats-columns__fill {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-radius: var(--radius-sm);
+  transition: block-size var(--duration-base) var(--easing-standard);
+}
+
+.school-stats-columns__item:hover .school-stats-columns__fill {
+  opacity: 0.8;
+}
+
+.school-stats-columns__label {
+  block-size: 1.2em;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* The end labels hug the chart's edges so they never spill past them. */
+.school-stats-columns__item:first-child .school-stats-columns__label {
+  text-align: start;
+}
+
+.school-stats-columns__item:last-child:not(:first-child) .school-stats-columns__label {
+  direction: rtl;
+  text-align: end;
+}
+
+[dir="rtl"] .school-stats-columns__item:last-child:not(:first-child) .school-stats-columns__label {
+  direction: ltr;
+}
+
+/* Horizontal bars */
+
+.school-stats-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+.school-stats-bars__row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 7rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-8);
+  inline-size: 100%;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.school-stats-bars__row--button {
+  cursor: pointer;
+}
+
+.school-stats-bars__row--button:hover,
+.school-stats-bars__row--button[aria-pressed="true"] {
+  background-color: var(--color-surface);
+}
+
+.school-stats-bars__row--button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.school-stats-bars__label {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.school-stats-bars__row[aria-pressed="true"] .school-stats-bars__label {
+  color: var(--color-foreground);
+  font-weight: var(--font-weight-semibold);
+}
+
+.school-stats-bars__track {
+  block-size: 10px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.school-stats-bars__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-full);
+  transition: inline-size var(--duration-base) var(--easing-standard);
+}
+
+.school-stats-bars__value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Stacked bar and legend */
+
+.school-stats-stack__bar {
+  display: flex;
+  gap: 2px;
+  block-size: 14px;
+  margin-block: var(--space-8) var(--space-16);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.school-stats-stack__segment {
+  display: block;
+  block-size: 100%;
+}
+
+.school-stats-legend {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-stats-legend__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--font-size-sm);
+}
+
+.school-stats-legend__swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.school-stats-legend__label {
+  color: var(--color-muted-foreground);
+}
+
+.school-stats-legend__value {
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .school-stats-columns__fill,
+  .school-stats-bars__fill {
+    transition: none;
+  }
+}
+
+/* Cards coloured by meaning rather than by kind (the finance statistics' money cards). */
+.school-stats-people__card[data-accent="accent"] {
+  border-block-start-color: var(--color-accent);
+}
+
+.school-stats-people__card[data-accent="success"] {
+  border-block-start-color: var(--color-success);
+}
+
+.school-stats-people__card[data-accent="warning"] {
+  border-block-start-color: var(--color-warning);
+}
+
+.school-stats-people__card[data-accent="danger"] {
+  border-block-start-color: var(--color-danger);
+}

@@ -2,8 +2,9 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
+import { TileLink, ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { collectOffsetPages, excelRows, majorAmount } from "../export/excel";
@@ -147,7 +148,9 @@ export default function OverdueFamiliesPage() {
   const { formatDate } = useFormatters();
   const { show } = useToast();
   const permissions = usePermissions();
-  const canManage = permissions.has(PERMISSIONS.BILLING_UPDATE);
+  // On the admin's view-only finance pages the list is for following, not for reminding.
+  const viewOnly = useViewOnly();
+  const canManage = permissions.has(PERMISSIONS.BILLING_UPDATE) && !viewOnly;
   const [searchParams, setSearchParams] = useSearchParams();
   const bucketParam = searchParams.get("bucket");
   const bucket: OverdueBucket | "" = isOverdueBucket(bucketParam) ? bucketParam : "";
@@ -249,7 +252,7 @@ export default function OverdueFamiliesPage() {
       id: "family",
       header: t("finance.overdue.columns.family"),
       renderCell: (row) => (
-        <Link to={`/portal/finance/families/${row.id}`}>{row.display_name}</Link>
+        <TileLink to={`/portal/finance/families/${row.id}`}>{row.display_name}</TileLink>
       ),
     },
     {
@@ -261,9 +264,9 @@ export default function OverdueFamiliesPage() {
         ) : (
           <span className="overdue-children">
             {row.children.map((child) => (
-              <Link key={child.student_id} to={`/portal/finance/students/${child.student_id}`}>
+              <TileLink key={child.student_id} to={`/portal/finance/students/${child.student_id}`}>
                 {child.name}
-              </Link>
+              </TileLink>
             ))}
           </span>
         ),
@@ -366,6 +369,7 @@ export default function OverdueFamiliesPage() {
             : undefined
         }
       />
+      <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
 
       <form
         role="search"

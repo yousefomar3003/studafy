@@ -23,6 +23,7 @@ import {
   partyLabels,
   reportParties,
 } from "./outstanding-by-class";
+import { financeOverview, financeOverviewRoute } from "./overview";
 import {
   arAgingQuerySchema,
   collectionsQuerySchema,
@@ -218,6 +219,7 @@ export function financeReportRoutes(
     "/api/finance/reports/collections-vs-due",
     "/api/finance/reports/collections-by-method",
     "/api/finance/reports/outstanding-by-class",
+    "/api/finance/reports/overview",
   ]) {
     routes.use(path, requirePermission(PERMISSIONS.REPORT_VIEW_FINANCIAL));
   }
@@ -267,6 +269,17 @@ export function financeReportRoutes(
       outstandingByClass(tx, auth.schoolId),
     );
     return c.json(report, 200);
+  });
+
+  routes.openapi(financeOverviewRoute, async (c) => {
+    const auth = requireAuth(c);
+    const query = c.req.valid("query");
+    // The grade filter and groups read placements, academics data finance's role cannot read;
+    // only sums leave here.
+    const overview = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
+      financeOverview(tx, auth.schoolId, query),
+    );
+    return c.json(overview, 200);
   });
 
   routes.openapi(arAgingRoute, async (c) => {

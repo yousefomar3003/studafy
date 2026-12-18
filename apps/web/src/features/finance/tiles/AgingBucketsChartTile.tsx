@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink, TileLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { AR_AGING_QUERY_KEY, agingBucketRange, agingBuckets, fetchArAgingReport } from "../queries";
 import { useMoney } from "../shared/money";
@@ -60,7 +60,7 @@ export function AgingBucketsChartTile() {
         <ul className="finance-aging-chart" role="list">
           {buckets.map((bucket, index) => (
             <li key={bucket.fieldname}>
-              <Link
+              <TileLink
                 className="finance-aging-chart__row"
                 to={`/portal/finance/families/overdue?bucket=${bucket.fieldname}`}
               >
@@ -79,15 +79,15 @@ export function AgingBucketsChartTile() {
                     report.presentation.currency_precision,
                   )}
                 </span>
-              </Link>
+              </TileLink>
             </li>
           ))}
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/families/overdue">
+      <TileFooterLink to="/portal/finance/families/overdue">
         {t("finance.tiles.aging.viewOverdue")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }
