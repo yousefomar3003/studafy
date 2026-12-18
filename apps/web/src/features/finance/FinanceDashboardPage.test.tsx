@@ -383,18 +383,67 @@ describe("FinanceDashboardPage", () => {
     }
   });
 
-  test("gives a school admin a read-only overview with refunds and reports only", async () => {
+  test("gives a school admin a view-only dashboard: the figures, no way into finance's pages", async () => {
     getMock.mockImplementation(emptyResponsesFor);
 
     await renderPage(await loadFinanceDashboardPage(), "ORG_ADMIN");
-    openShortcutGroups();
 
-    expect(screen.getByRole("link", { name: "Refunds" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Reports" })).toBeTruthy();
-    for (const name of MANAGEMENT_LINKS) {
-      expect(screen.queryByRole("link", { name })).toBeNull();
-    }
     expect(await screen.findByText("No payments recorded yet.")).toBeTruthy();
+    expect(screen.getByText(/^View only\./)).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Shortcuts" })).toBeNull();
+    // With nothing beyond what the tiles show, only the help guide stays a link.
+    const links = screen.queryAllByRole("link").map((link) => link.getAttribute("href") ?? "");
+    expect(links.filter((href) => href.startsWith("/portal/finance"))).toEqual([]);
+    // The aging tile repeats the statistics' "How late is what's owed", so the admin does not get it.
+    expect(screen.queryByRole("region", { name: "Aging buckets" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Overdue families" })).toBeTruthy();
+  });
+
+  test("still links a school admin to the full list when a tile shows only part of it", async () => {
+    getMock.mockImplementation((path: string) =>
+      path === "/api/finance/families"
+        ? Promise.resolve({
+            data: {
+              // One family shown, three owing: the rest are on the overdue page.
+              total: 3,
+              families: [
+                {
+                  id: "family-1",
+                  display_name: "Nour Family",
+                  guardians: [],
+                  children: [],
+                  balances: [
+                    {
+                      currency: "JOD",
+                      currency_minor_unit: 3,
+                      billed: "500.000",
+                      billed_minor: 500000,
+                      outstanding: "120.000",
+                      outstanding_minor: 120000,
+                      overdue: "120.000",
+                      overdue_minor: 120000,
+                    },
+                  ],
+                  overdue_invoice_count: 1,
+                  oldest_overdue_due_date: "2026-07-01",
+                  days_overdue: 48,
+                  last_payment_date: null,
+                  last_reminder_at: null,
+                },
+              ],
+            },
+          })
+        : emptyResponsesFor(path),
+    );
+
+    await renderPage(await loadFinanceDashboardPage(), "ORG_ADMIN");
+
+    const more = await screen.findByRole("link", { name: /View all overdue families/ });
+    expect(more.getAttribute("href")).toBe("/portal/finance/families/overdue");
+    // The family's name stays text: the list page is where to open one.
+    expect(screen.queryByRole("link", { name: "Nour Family" })).toBeNull();
+    // Every payment is already shown (none), so there is nothing more to link to.
+    expect(screen.queryByRole("link", { name: /View all payments/ })).toBeNull();
   });
 
   test("gives the finance officer quick actions and a student finder", async () => {
@@ -415,14 +464,14 @@ describe("FinanceDashboardPage", () => {
     expect(within(actions).getByRole("combobox", { name: "Find a student" })).toBeTruthy();
   });
 
-  test("gives a school admin the student finder but no quick actions", async () => {
+  test("gives a school admin the view-only dashboard: no quick actions or student finder", async () => {
     getMock.mockImplementation(emptyResponsesFor);
 
     await renderPage(await loadFinanceDashboardPage(), "ORG_ADMIN");
 
-    const actions = screen.getByRole("region", { name: "Quick actions" });
-    expect(within(actions).queryByRole("link")).toBeNull();
-    expect(within(actions).getByRole("combobox", { name: "Find a student" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Finance statistics" });
+    expect(screen.queryByRole("region", { name: "Quick actions" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Find a student" })).toBeNull();
   });
 
   test("lists the overdue, invoice-run and unlinked pages among the finance officer's links", async () => {

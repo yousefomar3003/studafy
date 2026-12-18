@@ -8,8 +8,9 @@ import { DeviceSessionsPanel } from "./DeviceSessionsPanel";
 import { useDisclosure } from "./use-disclosure";
 
 /**
- * User menu: devices/sessions and sign-out, both against the real session-lifecycle endpoints, plus a
- * shortcut back into the portal when it is opened from a public page.
+ * User menu: the person's settings, devices/sessions and sign-out (the last two against the real
+ * session-lifecycle endpoints), plus a shortcut back into the portal when it is opened from a
+ * public page.
  */
 export function UserMenu() {
   const { t } = useTranslation();
@@ -64,6 +65,9 @@ export function UserMenu() {
               {t("userMenu.goToPortal")}
             </Link>
           )}
+          <Link to="/portal/settings" className="portal-user-menu__item" onClick={close}>
+            {t("userMenu.settings")}
+          </Link>
           <button
             type="button"
             className="portal-user-menu__item"

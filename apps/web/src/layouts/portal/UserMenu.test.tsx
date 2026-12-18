@@ -67,6 +67,21 @@ describe("UserMenu", () => {
     expect(screen.getByText("Sign out")).toBeTruthy();
   });
 
+  test("Settings sits just above devices & sessions and opens the settings page", async () => {
+    await renderMenu(async () => undefined);
+
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    const settings = screen.getByRole("link", { name: "Settings" });
+    const devices = screen.getByText("Devices & sessions");
+    expect(
+      settings.compareDocumentPosition(devices) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(settings);
+    expect(screen.getByTestId("location").textContent).toBe("/portal/settings");
+    expect(screen.queryByText("Sign out")).toBeNull();
+  });
+
   test("opening devices & sessions closes the menu and shows the panel dialog", async () => {
     await renderMenu(async () => undefined);
 

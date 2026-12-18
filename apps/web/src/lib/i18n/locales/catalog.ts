@@ -28,6 +28,7 @@ import arPrincipal from "./ar/principal.json";
 import arRecords from "./ar/records.json";
 import arRecordTemplates from "./ar/recordTemplates.json";
 import arSchoolLicense from "./ar/schoolLicense.json";
+import arSchoolStats from "./ar/schoolStats.json";
 import arSearch from "./ar/search.json";
 import arSetupGuide from "./ar/setupGuide.json";
 import arSite from "./ar/site.json";
@@ -50,6 +51,7 @@ import enPrincipal from "./en/principal.json";
 import enRecords from "./en/records.json";
 import enRecordTemplates from "./en/recordTemplates.json";
 import enSchoolLicense from "./en/schoolLicense.json";
+import enSchoolStats from "./en/schoolStats.json";
 import enSearch from "./en/search.json";
 import enSetupGuide from "./en/setupGuide.json";
 import enSite from "./en/site.json";
@@ -72,6 +74,7 @@ export const enCatalog = {
   academicGrading: enAcademicGrading,
   records: enRecords,
   recordTemplates: enRecordTemplates,
+  schoolStats: enSchoolStats,
   search: enSearch,
   setupGuide: enSetupGuide,
   customLists: enCustomLists,
@@ -97,6 +100,7 @@ export const arCatalog = {
   academicGrading: arAcademicGrading,
   records: arRecords,
   recordTemplates: arRecordTemplates,
+  schoolStats: arSchoolStats,
   search: arSearch,
   setupGuide: arSetupGuide,
   customLists: arCustomLists,

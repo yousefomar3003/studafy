@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { EVALUATION_TYPE_LABEL_KEYS } from "../evaluations/labels";
 import { useDraftEvaluationsQuery } from "../queries";
@@ -35,9 +34,9 @@ export function DraftEvaluationsTile() {
         </ul>
       ) : null}
 
-      <Link className="dashboard-tile__link" to="/portal/principal/evaluations">
+      <TileFooterLink to="/portal/principal/evaluations" more={total > evaluations.length}>
         {t("principal.tiles.draftEvaluations.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

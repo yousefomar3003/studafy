@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import "./home.css";
 
 /** Most- to least-privileged. A multi-role session is labelled by the first role it holds here. */
-const ROLE_PRIORITY = [
+export const ROLE_PRIORITY = [
   "SUPER_ADMIN",
   "ORG_ADMIN",
   "PRINCIPAL",

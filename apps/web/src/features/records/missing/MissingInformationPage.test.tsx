@@ -142,12 +142,14 @@ describe("MissingInformationPage", () => {
 });
 
 describe("missing information on the dashboards", () => {
-  test("the admin dashboard counts people with missing information, with the permission", async () => {
+  test("the admin dashboard links to missing information, with the permission", async () => {
     const Page = (await import("../../admin/AdminDashboardPage")).default;
     wrap(<Page />, await createTestSessionStore(["ORG_ADMIN"]));
-    const link = await screen.findByRole("link", { name: /Missing information/ });
-    expect(link.getAttribute("href")).toBe("/portal/admin/records/missing");
-    await waitFor(() => expect(within(link).getByText("4")).toBeTruthy());
+    // The link sits in the home's "Users & students" shortcut group.
+    fireEvent.click(await screen.findByRole("button", { name: /Users & students/ }));
+    expect(screen.getByRole("link", { name: "Missing information" }).getAttribute("href")).toBe(
+      "/portal/admin/records/missing",
+    );
   });
 
   test("without studentRecord:read the admin dashboard neither shows nor fetches it", async () => {
@@ -181,8 +183,6 @@ describe("missing information on the dashboards", () => {
     wrap(<Page />, await createTestSessionStore(["ATTENDANCE_OFFICER"]));
     await screen.findAllByRole("heading");
     expect(screen.queryByRole("region", { name: "Missing information" })).toBeNull();
-    // Open the group, so the link is checked as absent rather than merely folded away.
-    fireEvent.click(screen.getByRole("button", { name: /Students & families/ }));
     expect(screen.queryByRole("link", { name: "School records" })).toBeNull();
   });
 });

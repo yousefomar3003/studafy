@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { api } from "../../../lib/api";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { DATE_TIME_OPTIONS } from "../format";
@@ -54,9 +54,9 @@ export function RecentAnnouncementsTile() {
           ))}
         </ul>
       )}
-      <Link className="dashboard-tile__link" to="/portal/admin/announcements">
+      <TileFooterLink to="/portal/admin/announcements" more={Boolean(data?.next_cursor)}>
         {t("principal.tiles.recentAnnouncements.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

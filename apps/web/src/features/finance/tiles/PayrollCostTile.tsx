@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { fetchPayrollRuns, payrollKeys } from "../payroll/queries";
 
@@ -72,12 +72,11 @@ export function PayrollCostTile() {
         </>
       )}
 
-      <Link
-        className="dashboard-tile__link"
+      <TileFooterLink
         to={run ? `/portal/finance/payroll/runs/${run.id}` : "/portal/finance/payroll"}
       >
         {run ? t("finance.tiles.payroll.openRun") : t("finance.tiles.payroll.open")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

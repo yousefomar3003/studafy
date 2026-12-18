@@ -5,6 +5,7 @@ import { Navigate } from "react-router-dom";
 import { RouteError } from "../components/RouteError";
 import { DeletionPendingGate } from "../features/account/privacy/DeletionPendingGate";
 import { familiesAreaRedirects } from "../features/finance/families/area";
+import { FinanceViewOnly } from "../features/finance/FinanceViewOnly";
 import { AccountLayout } from "../layouts/AccountLayout";
 import { HelpLayout } from "../layouts/HelpLayout";
 import { MarketingLayout } from "../layouts/MarketingLayout";
@@ -97,7 +98,8 @@ const PortalPage = lazyWithCatalogs(
   () => import("../routes/portal/PortalPage"),
 );
 const AdminDashboardPage = lazyWithCatalogs(
-  [...ADMIN_CATALOGS, ...LICENSE_CATALOGS, "recordTemplates"],
+  // The principal's shortcut groups sit on the admin home too (features/principal/link-groups).
+  [...ADMIN_CATALOGS, ...PRINCIPAL_CATALOGS, ...LICENSE_CATALOGS, "recordTemplates", "schoolStats"],
   () => import("../features/admin/AdminDashboardPage"),
 );
 const UsersListPage = lazyWithCatalogs(
@@ -357,7 +359,7 @@ const PlatformInvoicePage = lazyWithCatalogs(
   () => import("../features/platform/licensing/InvoicePage"),
 );
 const PrincipalDashboardPage = lazyWithCatalogs(
-  [...PRINCIPAL_CATALOGS, ...LICENSE_CATALOGS, "recordTemplates"],
+  [...PRINCIPAL_CATALOGS, ...LICENSE_CATALOGS, "recordTemplates", "schoolStats"],
   () => import("../features/principal/PrincipalDashboardPage"),
 );
 const LicensePage = lazyWithCatalogs(
@@ -529,11 +531,14 @@ const ApprovalQueuePage = lazyWithCatalogs(
   () => import("../features/principal/approvals/ApprovalQueuePage"),
 );
 const NotificationInboxPage = lazy(() => import("../features/notifications/NotificationInboxPage"));
+// Its strings live in the shell catalog (`settings`), loaded with the portal itself.
+const SettingsPage = lazy(() => import("../features/settings/SettingsPage"));
 const NotificationPreferencesPage = lazy(
   () => import("../features/notifications/NotificationPreferencesPage"),
 );
+// The finance statistics reuse the home statistics' filter and chart strings.
 const FinanceDashboardPage = lazyWithCatalogs(
-  FINANCE_CATALOGS,
+  [...FINANCE_CATALOGS, "schoolStats"],
   () => import("../features/finance/FinanceDashboardPage"),
 );
 const OverdueFamiliesPage = lazyWithCatalogs(
@@ -1581,6 +1586,12 @@ export const routes: RouteObject[] = [
             element: <NotificationPreferencesPage />,
           },
           {
+            // Every person's own preferences; nothing on it reaches past the caller's own account,
+            // so every authenticated session sees it regardless of role.
+            path: "settings",
+            element: <SettingsPage />,
+          },
+          {
             // Gated on the same permission the finance report endpoints themselves require
             // (`REPORT_VIEW_FINANCIAL` — see apps/api/src/modules/finance/reports/routes.ts), which
             // the FINANCE role and ORG_ADMIN both hold.
@@ -1597,7 +1608,9 @@ export const routes: RouteObject[] = [
             path: "finance/families/overdue",
             element: (
               <RequirePermission permission={PERMISSIONS.REPORT_VIEW_FINANCIAL}>
-                <OverdueFamiliesPage />
+                <FinanceViewOnly>
+                  <OverdueFamiliesPage />
+                </FinanceViewOnly>
               </RequirePermission>
             ),
           },
@@ -1709,7 +1722,9 @@ export const routes: RouteObject[] = [
             path: "finance/payments",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
-                <PaymentsListPage />
+                <FinanceViewOnly>
+                  <PaymentsListPage />
+                </FinanceViewOnly>
               </RequirePermission>
             ),
           },
@@ -1898,7 +1913,9 @@ export const routes: RouteObject[] = [
             path: "finance/budgets",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
-                <BudgetsPage />
+                <FinanceViewOnly>
+                  <BudgetsPage />
+                </FinanceViewOnly>
               </RequirePermission>
             ),
           },

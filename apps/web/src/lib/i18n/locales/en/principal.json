@@ -5,11 +5,13 @@
   },
   "dashboard": {
     "title": "Leadership overview",
+    "viewOnly": "View only. The principal runs this area; here you can follow its figures.",
     "description": "Everything you oversee as principal: grades, the school calendar, timetable, classes and students, plus what needs your attention today.",
     "groups": {
       "academics": "Academics",
       "studentsFamilies": "Students & families",
-      "oversight": "Oversight"
+      "oversight": "Oversight",
+      "schoolYear": "School year & grades"
     },
     "links": {
       "grades": "Grades →",

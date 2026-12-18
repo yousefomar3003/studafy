@@ -36,6 +36,8 @@ import {
   userDeactivateResponseSchema,
   userListItemSchema,
   userMemberSummarySchema,
+  userPeopleStatsQuerySchema,
+  userPeopleStatsSchema,
   userStatusCountsSchema,
   userWithRolesSchema,
 } from "../schemas";
@@ -46,6 +48,7 @@ import {
   deactivateUser,
   getUser,
   getUserMemberSummary,
+  getUserPeopleStats,
   getUserStatusCounts,
   listUsers,
   updateUser as updateUserService,
@@ -117,6 +120,29 @@ const getUserStatusCountsRoute = createRoute({
       },
     },
     [401, 403, 429, 500],
+  ),
+});
+
+const getUserPeopleStatsRoute = createRoute({
+  method: "get",
+  path: "/api/users/people-stats",
+  tags: ["Users"],
+  operationId: "getUserPeopleStats",
+  summary: "Get headcounts for the school dashboard",
+  description:
+    "How many users, students, parents, teachers and attendance officers the school has, for " +
+    "the whole school or one class, and how many of each joined within a date range. Powers the " +
+    "admin and principal home statistics.",
+  security: [{ bearerAuth: [] }],
+  request: { query: userPeopleStatsQuerySchema },
+  responses: standardResponses(
+    {
+      200: {
+        description: "Headcounts in scope.",
+        schema: userPeopleStatsSchema,
+      },
+    },
+    [400, 401, 403, 404, 429, 500],
   ),
 });
 
@@ -334,6 +360,7 @@ export function userRoutes(
   routes.use("/api/users", channelGuard);
   routes.use("/api/users/status-counts", channelGuard);
   routes.use("/api/users/member-summary", channelGuard);
+  routes.use("/api/users/people-stats", channelGuard);
   routes.use("/api/users/:userId", channelGuard);
   routes.use("/api/users/:userId/role", channelGuard);
   routes.use("/api/users/:userId/deactivate", channelGuard);
@@ -345,6 +372,7 @@ export function userRoutes(
   routes.use("/api/users", onlyMethods(["POST"], requirePermission(PERMISSIONS.USER_CREATE)));
   routes.use("/api/users/status-counts", requirePermission(PERMISSIONS.USER_READ));
   routes.use("/api/users/member-summary", requirePermission(PERMISSIONS.USER_READ));
+  routes.use("/api/users/people-stats", requirePermission(PERMISSIONS.USER_READ));
   routes.use("/api/users/:userId", requirePermission(PERMISSIONS.USER_READ));
   routes.use(
     "/api/users/:userId",
@@ -387,6 +415,21 @@ export function userRoutes(
     );
 
     return c.json(counts, 200);
+  });
+
+  routes.openapi(getUserPeopleStatsRoute, async (c) => {
+    const auth = requireAuth(c);
+    const query = c.req.valid("query");
+
+    const stats = await withTenantTx(database, tenantFrom(c), (tx) =>
+      getUserPeopleStats(tx, auth.schoolId, {
+        classId: query.class_id,
+        startDate: query.start_date,
+        endDate: query.end_date,
+      }),
+    );
+
+    return c.json(stats, 200);
   });
 
   routes.openapi(getUserMemberSummaryRoute, async (c) => {

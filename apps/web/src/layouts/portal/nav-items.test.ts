@@ -16,7 +16,7 @@ const idsFor = (roles: readonly string[]) =>
 
 describe("visiblePortalNavItems", () => {
   test.each<[string, string[]]>([
-    ["SUPER_ADMIN", ["home", "notifications", "platform", "account"]],
+    ["SUPER_ADMIN", ["home", "notifications", "platform", "settings", "account"]],
     [
       "ORG_ADMIN",
       [
@@ -25,13 +25,13 @@ describe("visiblePortalNavItems", () => {
         "admin",
         "staff",
         "members",
-        "principal",
         "license",
         "attendance",
         "finance",
         "lists",
         "approvals",
         "setupGuide",
+        "settings",
         "account",
       ],
     ],
@@ -46,22 +46,23 @@ describe("visiblePortalNavItems", () => {
         "lists",
         "approvals",
         "setupGuide",
+        "settings",
         "account",
       ],
     ],
-    ["ATTENDANCE_OFFICER", ["home", "notifications", "attendance", "lists", "account"]],
-    ["FINANCE", ["home", "notifications", "finance", "lists", "setupGuide", "account"]],
-    ["INSTRUCTOR", ["home", "notifications", "attendance", "lists", "account"]],
-    ["STUDENT", ["home", "notifications", "account"]],
-    ["PARENT", ["home", "notifications", "account"]],
-    ["GUEST", ["home", "notifications", "account"]],
-    ["SUPPORT_AGENT", ["home", "notifications", "account"]],
+    ["ATTENDANCE_OFFICER", ["home", "notifications", "attendance", "lists", "settings", "account"]],
+    ["FINANCE", ["home", "notifications", "finance", "lists", "setupGuide", "settings", "account"]],
+    ["INSTRUCTOR", ["home", "notifications", "attendance", "lists", "settings", "account"]],
+    ["STUDENT", ["home", "notifications", "settings", "account"]],
+    ["PARENT", ["home", "notifications", "settings", "account"]],
+    ["GUEST", ["home", "notifications", "settings", "account"]],
+    ["SUPPORT_AGENT", ["home", "notifications", "settings", "account"]],
   ])("renders exactly %s's menu", (role, expected) => {
     expect(idsFor([role])).toEqual(expected);
   });
 
   test("a session with no roles still sees the unconditional items", () => {
-    expect(idsFor([])).toEqual(["home", "notifications", "account"]);
+    expect(idsFor([])).toEqual(["home", "notifications", "settings", "account"]);
   });
 
   test("a multi-role session sees the union", () => {
@@ -71,13 +72,13 @@ describe("visiblePortalNavItems", () => {
       "admin",
       "staff",
       "members",
-      "principal",
       "license",
       "attendance",
       "finance",
       "lists",
       "approvals",
       "setupGuide",
+      "settings",
       "account",
     ]);
   });

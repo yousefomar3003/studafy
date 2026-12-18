@@ -29,7 +29,8 @@
     "searchByStudentOrInvoice": "Search by student or invoice number",
     "cancel": "Cancel",
     "receiptError": "The receipt could not be opened. Try again.",
-    "family": "Family"
+    "family": "Family",
+    "recordPayment": "Record payment"
   },
   "actions": {
     "recordPayment": "Record a payment",
@@ -100,7 +101,8 @@
       "unlinked": "Needs linking",
       "payrollStaff": "Staff salaries",
       "payrollSettings": "Payroll settings"
-    }
+    },
+    "viewOnly": "View only. The finance team runs this area; here you can follow its figures."
   },
   "overdue": {
     "title": "Overdue fees",
@@ -149,7 +151,8 @@
   },
   "excelExport": {
     "error": "The Excel file could not be prepared. Try again.",
-    "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest."
+    "truncated": "Only the first {{rows}} rows were downloaded. Narrow the filters to get the rest.",
+    "button": "Download Excel"
   },
   "tiles": {
     "aging": {
@@ -294,7 +297,8 @@
       "corrections": "Refunds and corrections",
       "familyChildren_one": "{{count}} child",
       "familyChildren_other": "{{count}} children",
-      "guardians": "Guardians"
+      "guardians": "Guardians",
+      "print": "Print / Save as PDF"
     },
     "batch": {
       "title": "Generate invoices",
@@ -353,7 +357,11 @@
         "review": "Review unlinked students",
         "back": "Go back",
         "confirm": "Generate anyway"
-      }
+      },
+      "targetClasses": "Students actively enrolled in specific classes",
+      "classes": "Classes",
+      "loadingClasses": "Loading classes…",
+      "noClasses": "No active classes."
     },
     "history": {
       "title": "Invoice batch history",
@@ -394,7 +402,8 @@
       "reverseSummaryNoFamily": "{{student}} · {{amount}} · {{method}} · {{date}}",
       "range": "{{from}}–{{to}} of {{total}}",
       "recordedByName": "by {{name}}",
-      "payer": "Student and family"
+      "payer": "Student and family",
+      "recordedBy": "Recorded by"
     },
     "record": {
       "title": "Record a payment",
@@ -423,7 +432,8 @@
       "draweeBank": "Drawn on (bank)",
       "draweeBankHelper": "The bank the cheque is drawn on, as printed on it.",
       "printReceipt": "Print receipt",
-      "intro": "Pick the invoice, enter what the family paid and how, then print the receipt."
+      "intro": "Pick the invoice, enter what the family paid and how, then print the receipt.",
+      "back": "← Back to payments"
     },
     "picker": {
       "outstanding": "Outstanding: {{amount}}",
@@ -782,7 +792,8 @@
       "noPhone": "No phone recorded",
       "guardians": "Guardians",
       "childrenCount_one": "{{count}} child",
-      "childrenCount_other": "{{count}} children"
+      "childrenCount_other": "{{count}} children",
+      "recordPayment": "Record family payment"
     },
     "messages": {
       "kind": "Message",
@@ -858,7 +869,11 @@
       "removedToast": "Link removed",
       "removeError": "The link could not be removed."
     },
-    "noGuardian": "No guardian linked"
+    "noGuardian": "No guardian linked",
+    "unlinked": {
+      "summary": "Not in any family — enrolled students with no guardian: {{students}} · parents with no children: {{parents}}.",
+      "review": "Review and link them"
+    }
   },
   "unlinked": {
     "title": "Unlinked students and parents",
@@ -1079,7 +1094,9 @@
     "export": {
       "admissionNumber": "Admission number",
       "status": "Status",
-      "phones": "Guardian phones"
+      "phones": "Guardian phones",
+      "button": "Download Excel",
+      "error": "The students list could not be downloaded."
     }
   },
   "openingBalances": {
@@ -1171,7 +1188,8 @@
       "addedToast": "Opening balance added",
       "existsToast": "This balance was already added",
       "error": "The opening balance could not be added."
-    }
+    },
+    "templateError": "The template could not be prepared."
   },
   "ledgerOpening": {
     "loadError": "Unable to load the ledger accounts.",
@@ -2014,6 +2032,74 @@
         "interest": "Interest",
         "other": "Other"
       }
+    }
+  },
+  "stats": {
+    "heading": "Finance statistics",
+    "error": "Unable to load the finance statistics.",
+    "noActivity": "No billing or payments yet",
+    "filters": {
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "currency": "Currency"
+    },
+    "cards": {
+      "label": "Money",
+      "invoiced": "Invoiced",
+      "collected": "Collected",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "invoicedHint_one": "{{invoices}} invoice issued in this period",
+      "invoicedHint_other": "{{invoices}} invoices issued in this period",
+      "collectedHint_one": "{{payments}} payment received in this period",
+      "collectedHint_other": "{{payments}} payments received in this period",
+      "collectedRate": "{{rate}} of what was invoiced in this period",
+      "studentsOwing_one": "Owed today by {{students}} student",
+      "studentsOwing_other": "Owed today by {{students}} students",
+      "studentsLate_one": "Past due for {{students}} student",
+      "studentsLate_other": "Past due for {{students}} students"
+    },
+    "trend": {
+      "title": "Collections — {{scope}}",
+      "chartLabel": "Money collected over time",
+      "point": "{{date}}: {{amount}} collected",
+      "none": "{{date}}: nothing collected",
+      "empty": "No payments were confirmed in this period."
+    },
+    "states": {
+      "title": "Invoices by status",
+      "total_one": "invoice",
+      "total_other": "invoices",
+      "paid": "Paid",
+      "partly_paid": "Partly paid",
+      "unpaid": "Unpaid, not yet due",
+      "overdue": "Overdue"
+    },
+    "aging": {
+      "title": "How late is what's owed",
+      "empty": "Nothing is owed right now.",
+      "value": "{{amount}} ({{percent}})",
+      "not_due": "Not yet due",
+      "days_1_30": "1–30 days late",
+      "days_31_60": "31–60 days late",
+      "days_61_90": "61–90 days late",
+      "days_90_plus": "Over 90 days late"
+    },
+    "byGrade": {
+      "title": "Owed by grade — {{scope}}",
+      "empty": "No grade owes anything right now.",
+      "hint": "Pick a grade to see only its figures.",
+      "unplaced": "Not in a class",
+      "viewAll": "See every grade in Reports"
+    },
+    "methods": {
+      "title": "How money came in",
+      "empty": "No payments were confirmed in this period.",
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer",
+      "card_external": "Card",
+      "cheque": "Cheque",
+      "other": "Other"
     }
   }
 }

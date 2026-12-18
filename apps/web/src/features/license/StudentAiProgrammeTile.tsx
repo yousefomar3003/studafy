@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../components/DashboardTile";
+import { TileFooterLink } from "../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 import { useCurrencyMoney, usePercent } from "../ai-programme/components";
 import { useSchoolProgrammeQuery } from "../ai-programme/queries";
@@ -63,9 +62,7 @@ export function StudentAiProgrammeTile() {
           ) : null}
         </>
       )}
-      <Link className="dashboard-tile__link" to="/portal/license/student-ai/results">
-        {t(`${P}.link`)}
-      </Link>
+      <TileFooterLink to="/portal/license/student-ai/results">{t(`${P}.link`)}</TileFooterLink>
     </DashboardTile>
   );
 }

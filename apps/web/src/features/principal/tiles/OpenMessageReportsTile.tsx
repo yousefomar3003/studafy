@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import {
   MESSAGE_REPORT_PRIORITY_LABEL_KEYS,
@@ -52,9 +51,9 @@ export function OpenMessageReportsTile() {
         </ul>
       ) : null}
 
-      <Link className="dashboard-tile__link" to="/portal/principal/message-reports">
+      <TileFooterLink to="/portal/principal/message-reports" more={total > reports.length}>
         {t("principal.tiles.openMessageReports.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

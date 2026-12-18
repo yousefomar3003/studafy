@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 
 import { useMissingSummaryQuery } from "./queries";
@@ -57,9 +56,15 @@ export function MissingRecordsTile() {
           </li>
         </ul>
       )}
-      <Link className="dashboard-tile__link" to="/portal/principal/records/missing">
+      {/* The tile counts; the page names who and what is missing. */}
+      <TileFooterLink
+        to="/portal/principal/records/missing"
+        more={
+          people > 0 || (data?.expired_documents ?? 0) > 0 || (data?.expiring_documents ?? 0) > 0
+        }
+      >
         {t("recordTemplates.tile.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

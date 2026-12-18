@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { DISCIPLINE_SEVERITY_LABEL_KEYS, severityTone } from "../labels";
 import { useOpenIncidentsPreviewQuery } from "../queries";
@@ -40,9 +39,9 @@ export function OpenDisciplineIncidentsTile() {
         </ul>
       ) : null}
 
-      <Link className="dashboard-tile__link" to="/portal/principal/discipline">
+      <TileFooterLink to="/portal/principal/discipline" more={total > items.length}>
         {t("principal.tiles.openIncidents.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

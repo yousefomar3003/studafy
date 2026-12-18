@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
-
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink, TileLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { useOverdueFamiliesPreview } from "../overdue/queries";
 import { useMoney } from "../shared/money";
@@ -31,7 +30,9 @@ export function OverdueInstallmentsListTile() {
             <li key={family.id} className="finance-overdue-list__item">
               <div>
                 <p className="finance-overdue-list__party">
-                  <Link to={`/portal/finance/families/${family.id}`}>{family.display_name}</Link>
+                  <TileLink to={`/portal/finance/families/${family.id}`}>
+                    {family.display_name}
+                  </TileLink>
                 </p>
                 {family.oldest_overdue_due_date ? (
                   <p className="dashboard-tile__caption">
@@ -53,9 +54,12 @@ export function OverdueInstallmentsListTile() {
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/finance/families/overdue">
+      <TileFooterLink
+        to="/portal/finance/families/overdue"
+        more={(data?.total ?? 0) > families.length}
+      >
         {t("finance.tiles.overdue.viewAll")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

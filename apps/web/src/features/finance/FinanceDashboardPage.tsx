@@ -2,6 +2,7 @@ import { PERMISSIONS, ROLES } from "@studafy/constants";
 
 import { HomeHeader, useSummarySentence } from "../../components/home/HomeHeader";
 import { HomeShortcutGroups, SummaryStrip } from "../../components/home/SummaryStrip";
+import { ViewOnlyProvider } from "../../components/ViewOnly";
 import { useAuth, usePermissions } from "../../lib/auth";
 import { useFormatters, useLocale, useTranslation } from "../../lib/i18n";
 import { helpPath } from "../help/content";
@@ -12,6 +13,7 @@ import { FinanceQuickActions } from "./home/FinanceQuickActions";
 import { visibleLinkGroups, visibleQuickActions } from "./home/links";
 import { useOverdueFamiliesPreview } from "./overdue/queries";
 import { reportSummaryCards, useCollectionsVsDueQuery } from "./queries";
+import { FinanceStatsSection } from "./stats/FinanceStatsSection";
 import { AgingBucketsChartTile } from "./tiles/AgingBucketsChartTile";
 import { BankBalancesTile } from "./tiles/BankBalancesTile";
 import { BudgetSpendTile } from "./tiles/BudgetSpendTile";
@@ -50,6 +52,12 @@ import "./finance-dashboard.css";
  * the first two and the strip); the overdue tile and count read Studafy's own family balances; the
  * payments feed, bank balances and payroll read Studafy's own records. Each figure and tile owns
  * its own loading/error state, and each opens the page or report behind it.
+ *
+ * Day-to-day finance work belongs to the FINANCE role, so only it gets the quick actions, the
+ * shortcut menus, the setup banner and ERPNext's summary strip. Everyone else who reaches this page
+ * (the school admin) gets a view-only dashboard (`ViewOnlyProvider`): the finance statistics and
+ * the tiles they do not already cover, without links into the pages that change things. This is a
+ * UX split, not an authorization boundary — the routes keep their own permission checks.
  */
 export default function FinanceDashboardPage() {
   const { t } = useTranslation();
@@ -57,6 +65,7 @@ export default function FinanceDashboardPage() {
   const money = useMinorMoney();
   const { roles } = useAuth();
   const canManage = roles.includes(ROLES.FINANCE);
+  const viewOnly = !canManage;
   const permissions = usePermissions();
   const has = (permission: Permission) => permissions.has(permission);
 
@@ -86,7 +95,7 @@ export default function FinanceDashboardPage() {
           label: card.labelKey ? t(card.labelKey) : card.label || "—",
           value: card.display,
           hint: t("finance.home.stats.thisTerm"),
-          to: "/portal/finance/reports?tab=collections_vs_due",
+          to: viewOnly ? undefined : "/portal/finance/reports?tab=collections_vs_due",
           status,
         }))
       : [
@@ -95,7 +104,7 @@ export default function FinanceDashboardPage() {
             label: t("finance.home.stats.collections"),
             value: "—",
             hint: t("finance.tiles.collections.empty"),
-            to: "/portal/finance/reports?tab=collections_vs_due",
+            to: viewOnly ? undefined : "/portal/finance/reports?tab=collections_vs_due",
             status,
             errorMessage: t("finance.tiles.collections.error"),
           },
@@ -110,7 +119,7 @@ export default function FinanceDashboardPage() {
         ? money(yearSummary.months.at(-1)?.minor ?? 0, yearSummary.unit, yearSummary.currency)
         : formatNumber(0),
       hint: t("finance.home.stats.collectedThisMonthHint"),
-      to: "/portal/finance/payments",
+      to: viewOnly ? undefined : "/portal/finance/payments",
       status: year.isPending ? "pending" : year.isError ? "error" : "ready",
       errorMessage: t("finance.tiles.collectedByMonth.error"),
     },
@@ -119,7 +128,7 @@ export default function FinanceDashboardPage() {
       label: t("finance.tiles.overdue.title"),
       value: formatNumber(overdueCount),
       hint: t("finance.home.stats.overdueHint"),
-      to: "/portal/finance/families/overdue",
+      to: viewOnly ? undefined : "/portal/finance/families/overdue",
       attention: overdueCount > 0,
       status: overdueStatus,
       errorMessage: t("finance.tiles.overdue.error"),
@@ -127,41 +136,53 @@ export default function FinanceDashboardPage() {
   ];
 
   return (
-    <>
+    <ViewOnlyProvider value={viewOnly}>
       <HomeHeader title={t("finance.dashboard.title")} summary={summary}>
+        {viewOnly ? <p className="view-only-note">{t("finance.dashboard.viewOnly")}</p> : null}
         <p className="finance-home__guide">
           <HelpLink to={helpPath("workflows")}>{t("finance.dashboard.readGuide")}</HelpLink>
         </p>
       </HomeHeader>
 
-      <SetupProgressBanner />
+      {viewOnly ? null : (
+        <>
+          <SetupProgressBanner />
 
-      <FinanceQuickActions
-        actions={visibleQuickActions(canManage, has)}
-        showFinder={has(PERMISSIONS.BILLING_READ)}
-      />
+          <FinanceQuickActions
+            actions={visibleQuickActions(canManage, has)}
+            showFinder={has(PERMISSIONS.BILLING_READ)}
+          />
 
-      <HomeShortcutGroups
-        groups={visibleLinkGroups(canManage, has).map((group) => ({
-          key: group.key,
-          label: t(`finance.dashboard.groups.${group.key}`),
-          links: group.links.map((link) => ({
-            key: link.key,
-            to: link.to,
-            label: t(`finance.dashboard.nav.${link.key}`),
-          })),
-        }))}
-      />
+          <HomeShortcutGroups
+            groups={visibleLinkGroups(canManage, has).map((group) => ({
+              key: group.key,
+              label: t(`finance.dashboard.groups.${group.key}`),
+              links: group.links.map((link) => ({
+                key: link.key,
+                to: link.to,
+                label: t(`finance.dashboard.nav.${link.key}`),
+              })),
+            }))}
+          />
+        </>
+      )}
 
-      <SummaryStrip items={items} />
+      {/* The finance statistics' cards cover the summary strip's figures, from Studafy's own
+          records; the strip's ERPNext summary stays on the finance team's working view. */}
+      {viewOnly ? null : <SummaryStrip items={items} />}
 
+      <FinanceStatsSection />
+
+      {/* On the view-only dashboard the finance statistics above already chart collections by
+          month, payment methods, the aging buckets and what each grade owes, so those tiles are
+          left to the finance team's working view. */}
       <section className="home-section" aria-labelledby="finance-home-in">
         <h2 id="finance-home-in" className="home-section-heading">
           {t("finance.home.sections.moneyIn")}
         </h2>
         <div className="finance-dashboard-grid">
-          <CollectionsByMonthTile />
-          <PaymentMethodsTile />
+          {viewOnly ? null : <CollectionsByMonthTile />}
+          {viewOnly ? null : <PaymentMethodsTile />}
           <RecentPaymentsFeedTile />
         </div>
       </section>
@@ -172,8 +193,8 @@ export default function FinanceDashboardPage() {
         </h2>
         <div className="finance-dashboard-grid">
           <OverdueInstallmentsListTile />
-          <AgingBucketsChartTile />
-          <OutstandingByClassTile />
+          {viewOnly ? null : <AgingBucketsChartTile />}
+          {viewOnly ? null : <OutstandingByClassTile />}
         </div>
       </section>
 
@@ -187,6 +208,6 @@ export default function FinanceDashboardPage() {
           {has(PERMISSIONS.PAYROLL_MANAGE) ? <PayrollCostTile /> : null}
         </div>
       </section>
-    </>
+    </ViewOnlyProvider>
   );
 }

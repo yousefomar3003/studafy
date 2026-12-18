@@ -29,7 +29,8 @@
     "searchByStudentOrInvoice": "ابحث باسم الطالب أو رقم الفاتورة",
     "cancel": "إلغاء",
     "receiptError": "تعذّر فتح الإيصال. حاول مرة أخرى.",
-    "family": "العائلة"
+    "family": "العائلة",
+    "recordPayment": "تسجيل دفعة"
   },
   "actions": {
     "recordPayment": "تسجيل دفعة",
@@ -100,7 +101,8 @@
       "unlinked": "بحاجة إلى ربط",
       "payrollStaff": "رواتب الموظفين",
       "payrollSettings": "إعدادات الرواتب"
-    }
+    },
+    "viewOnly": "للعرض فقط. يدير فريق المالية هذا القسم، ويمكنك هنا متابعة أرقامه."
   },
   "overdue": {
     "title": "الرسوم المتأخرة",
@@ -153,7 +155,8 @@
   },
   "excelExport": {
     "error": "تعذّر تجهيز ملف Excel. حاول مرة أخرى.",
-    "truncated": "تم تنزيل أول {{rows}} صف فقط. ضيّق عوامل التصفية للحصول على الباقي."
+    "truncated": "تم تنزيل أول {{rows}} صف فقط. ضيّق عوامل التصفية للحصول على الباقي.",
+    "button": "تنزيل ملف Excel"
   },
   "tiles": {
     "aging": {
@@ -310,7 +313,8 @@
       "familyChildren_few": "{{count}} أبناء",
       "familyChildren_many": "{{count}} ابنًا",
       "familyChildren_other": "{{count}} ابن",
-      "guardians": "أولياء الأمور"
+      "guardians": "أولياء الأمور",
+      "print": "طباعة / حفظ بصيغة PDF"
     },
     "batch": {
       "title": "إنشاء الفواتير",
@@ -384,7 +388,11 @@
         "review": "مراجعة الطلاب غير المرتبطين",
         "back": "رجوع",
         "confirm": "إنشاء الفواتير على أي حال"
-      }
+      },
+      "targetClasses": "الطلاب المسجلون حاليًا في صفوف محددة",
+      "classes": "الصفوف",
+      "loadingClasses": "جارٍ تحميل الصفوف…",
+      "noClasses": "لا توجد صفوف نشطة."
     },
     "history": {
       "title": "سجل دفعات الفواتير",
@@ -429,7 +437,8 @@
       "reverseSummaryNoFamily": "{{student}} · {{amount}} · {{method}} · {{date}}",
       "range": "{{from}}–{{to}} من {{total}}",
       "recordedByName": "سجّلها {{name}}",
-      "payer": "الطالب والعائلة"
+      "payer": "الطالب والعائلة",
+      "recordedBy": "سجّلها"
     },
     "record": {
       "title": "تسجيل دفعة",
@@ -458,7 +467,8 @@
       "draweeBank": "البنك المسحوب عليه",
       "draweeBankHelper": "البنك المسحوب عليه الشيك كما هو مطبوع عليه.",
       "printReceipt": "طباعة الإيصال",
-      "intro": "اختر الفاتورة، وأدخل المبلغ الذي دفعته العائلة وطريقة الدفع، ثم اطبع الإيصال."
+      "intro": "اختر الفاتورة، وأدخل المبلغ الذي دفعته العائلة وطريقة الدفع، ثم اطبع الإيصال.",
+      "back": "→ العودة إلى الدفعات"
     },
     "picker": {
       "outstanding": "المستحق: {{amount}}",
@@ -865,7 +875,8 @@
       "childrenCount_two": "ابنان",
       "childrenCount_few": "{{count}} أبناء",
       "childrenCount_many": "{{count}} ابنًا",
-      "childrenCount_other": "{{count}} ابن"
+      "childrenCount_other": "{{count}} ابن",
+      "recordPayment": "تسجيل دفعة العائلة"
     },
     "messages": {
       "kind": "الرسالة",
@@ -941,7 +952,11 @@
       "removedToast": "تمت إزالة الارتباط",
       "removeError": "تعذّرت إزالة الارتباط."
     },
-    "noGuardian": "لا يوجد ولي أمر مرتبط"
+    "noGuardian": "لا يوجد ولي أمر مرتبط",
+    "unlinked": {
+      "summary": "خارج أي عائلة: طلاب مسجّلون بلا ولي أمر: {{students}} · أولياء أمور بلا أبناء: {{parents}}.",
+      "review": "مراجعتهم وربطهم"
+    }
   },
   "unlinked": {
     "title": "طلاب وأولياء أمور غير مرتبطين",
@@ -1178,7 +1193,9 @@
     "export": {
       "admissionNumber": "رقم القيد",
       "status": "الحالة",
-      "phones": "هواتف أولياء الأمور"
+      "phones": "هواتف أولياء الأمور",
+      "button": "تنزيل Excel",
+      "error": "تعذّر تنزيل قائمة الطلاب."
     }
   },
   "openingBalances": {
@@ -1274,7 +1291,8 @@
       "addedToast": "تمت إضافة الرصيد الافتتاحي",
       "existsToast": "هذا الرصيد مضاف سابقاً",
       "error": "تعذّرت إضافة الرصيد الافتتاحي."
-    }
+    },
+    "templateError": "تعذّر تجهيز النموذج."
   },
   "ledgerOpening": {
     "loadError": "تعذّر تحميل حسابات دفتر الأستاذ.",
@@ -2125,6 +2143,94 @@
         "interest": "فوائد",
         "other": "أخرى"
       }
+    }
+  },
+  "stats": {
+    "heading": "إحصاءات المالية",
+    "error": "تعذّر تحميل إحصاءات المالية.",
+    "noActivity": "لا توجد فواتير أو دفعات بعد",
+    "filters": {
+      "grade": "الصف",
+      "allGrades": "كل الصفوف",
+      "currency": "العملة"
+    },
+    "cards": {
+      "label": "الأموال",
+      "invoiced": "المفوتر",
+      "collected": "المحصّل",
+      "outstanding": "المستحق",
+      "overdue": "المتأخر",
+      "invoicedHint_zero": "لم تصدر فواتير في هذه الفترة",
+      "invoicedHint_one": "فاتورة واحدة صدرت في هذه الفترة",
+      "invoicedHint_two": "فاتورتان صدرتا في هذه الفترة",
+      "invoicedHint_few": "{{invoices}} فواتير صدرت في هذه الفترة",
+      "invoicedHint_many": "{{invoices}} فاتورة صدرت في هذه الفترة",
+      "invoicedHint_other": "{{invoices}} فاتورة صدرت في هذه الفترة",
+      "collectedHint_zero": "لم تُستلم دفعات في هذه الفترة",
+      "collectedHint_one": "دفعة واحدة استُلمت في هذه الفترة",
+      "collectedHint_two": "دفعتان استُلمتا في هذه الفترة",
+      "collectedHint_few": "{{payments}} دفعات استُلمت في هذه الفترة",
+      "collectedHint_many": "{{payments}} دفعة استُلمت في هذه الفترة",
+      "collectedHint_other": "{{payments}} دفعة استُلمت في هذه الفترة",
+      "collectedRate": "{{rate}} مما فوتر في هذه الفترة",
+      "studentsOwing_zero": "لا يوجد طالب عليه مبلغ اليوم",
+      "studentsOwing_one": "مستحق اليوم على طالب واحد",
+      "studentsOwing_two": "مستحق اليوم على طالبين",
+      "studentsOwing_few": "مستحق اليوم على {{students}} طلاب",
+      "studentsOwing_many": "مستحق اليوم على {{students}} طالبًا",
+      "studentsOwing_other": "مستحق اليوم على {{students}} طالب",
+      "studentsLate_zero": "لا يوجد طالب متأخر",
+      "studentsLate_one": "متأخر على طالب واحد",
+      "studentsLate_two": "متأخر على طالبين",
+      "studentsLate_few": "متأخر على {{students}} طلاب",
+      "studentsLate_many": "متأخر على {{students}} طالبًا",
+      "studentsLate_other": "متأخر على {{students}} طالب"
+    },
+    "trend": {
+      "title": "التحصيل — {{scope}}",
+      "chartLabel": "الأموال المحصّلة عبر الزمن",
+      "point": "{{date}}: حُصّل {{amount}}",
+      "none": "{{date}}: لم يُحصّل شيء",
+      "empty": "لم تُؤكَّد أي دفعة في هذه الفترة."
+    },
+    "states": {
+      "title": "الفواتير حسب الحالة",
+      "total_zero": "فاتورة",
+      "total_one": "فاتورة",
+      "total_two": "فاتورتان",
+      "total_few": "فواتير",
+      "total_many": "فاتورة",
+      "total_other": "فاتورة",
+      "paid": "مدفوعة",
+      "partly_paid": "مدفوعة جزئيًا",
+      "unpaid": "غير مدفوعة، لم يحن موعدها",
+      "overdue": "متأخرة"
+    },
+    "aging": {
+      "title": "مدى تأخر المستحقات",
+      "empty": "لا توجد مبالغ مستحقة الآن.",
+      "value": "{{amount}} ({{percent}})",
+      "not_due": "لم يحن موعدها",
+      "days_1_30": "متأخرة 1–30 يومًا",
+      "days_31_60": "متأخرة 31–60 يومًا",
+      "days_61_90": "متأخرة 61–90 يومًا",
+      "days_90_plus": "متأخرة أكثر من 90 يومًا"
+    },
+    "byGrade": {
+      "title": "المستحق حسب الصف — {{scope}}",
+      "empty": "لا يوجد صف عليه مستحقات الآن.",
+      "hint": "اختر صفًا لعرض أرقامه فقط.",
+      "unplaced": "غير مسجل في شعبة",
+      "viewAll": "عرض كل الصفوف في التقارير"
+    },
+    "methods": {
+      "title": "طرق استلام الأموال",
+      "empty": "لم تُؤكَّد أي دفعة في هذه الفترة.",
+      "cash": "نقدًا",
+      "bank_transfer": "تحويل بنكي",
+      "card_external": "بطاقة",
+      "cheque": "شيك",
+      "other": "أخرى"
     }
   }
 }

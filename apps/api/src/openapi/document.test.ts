@@ -423,6 +423,7 @@ describe("structure", () => {
         "/api/finance/reports/general-ledger",
         "/api/finance/reports/joinvoice/{invoiceId}",
         "/api/finance/reports/outstanding-by-class",
+        "/api/finance/reports/overview",
         "/api/finance/class-options",
         // ST-121. Public by design: authenticated by HMAC over the raw body, so it is absent from the
         // authentication-boundary list below.
@@ -921,6 +922,7 @@ describe("structure", () => {
         "/api/users",
         "/api/users/member-setup-codes",
         "/api/users/member-summary",
+        "/api/users/people-stats",
         "/api/users/status-counts",
         "/api/users/{userId}",
         "/api/users/{userId}/deactivate",
@@ -1368,6 +1370,7 @@ describe("security", () => {
         "GET /api/finance/reports/general-ledger",
         "GET /api/finance/reports/joinvoice/{invoiceId}",
         "GET /api/finance/reports/outstanding-by-class",
+        "GET /api/finance/reports/overview",
         "GET /api/finance/fiscal-years",
         "GET /api/finance/reports/statements/{statement}",
         "GET /api/finance/budgets",
@@ -1590,6 +1593,7 @@ describe("security", () => {
         "GET /api/teachers/{teacherId}",
         "GET /api/users",
         "GET /api/users/member-summary",
+        "GET /api/users/people-stats",
         "GET /api/users/status-counts",
         "GET /api/users/{userId}",
         "GET /api/schools/{schoolId}/provisioning-status",

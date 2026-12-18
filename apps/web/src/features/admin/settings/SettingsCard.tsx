@@ -10,8 +10,10 @@ export interface SettingsCardProps {
    * each field carries, since "what does this section change" and "what does this one control do"
    * are different questions. */
   description: string;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  saving: boolean;
+  /** Omitted for a section with nothing to save (read-only details or links): the card then has no
+   * form and no save footer, and otherwise looks like every other section. */
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  saving?: boolean;
   saveLabel?: string;
   children: ReactNode;
 }
@@ -37,14 +39,20 @@ export function SettingsCard({
         <h2 className="settings-card__title">{title}</h2>
         <p className="settings-card__description">{description}</p>
       </Card.Header>
-      <form className="settings-card__form" onSubmit={onSubmit} noValidate aria-label={title}>
-        <Card.Body>{children}</Card.Body>
-        <Card.Footer>
-          <Button type="submit" loading={saving}>
-            {saveLabel ?? t("adminSchool.settings.saveChanges")}
-          </Button>
-        </Card.Footer>
-      </form>
+      {onSubmit ? (
+        <form className="settings-card__form" onSubmit={onSubmit} noValidate aria-label={title}>
+          <Card.Body>{children}</Card.Body>
+          <Card.Footer>
+            <Button type="submit" loading={saving}>
+              {saveLabel ?? t("adminSchool.settings.saveChanges")}
+            </Button>
+          </Card.Footer>
+        </form>
+      ) : (
+        <div className="settings-card__form">
+          <Card.Body>{children}</Card.Body>
+        </div>
+      )}
     </Card>
   );
 }
