@@ -106,6 +106,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("home", "page", "/portal"),
   entry("notifications", "page", "/portal/notifications"),
   entry("notification-preferences", "page", "/portal/notifications/preferences"),
+  entry("settings", "page", "/portal/settings"),
   entry("account", "page", "/account"),
   entry("account-sessions", "page", "/account/sessions"),
   entry("delete-account", "action", "/account/delete"),

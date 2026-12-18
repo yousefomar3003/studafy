@@ -145,6 +145,11 @@
       "where": "Notifications › Preferences",
       "keywords": "notification settings, email alerts, push notifications, mute, unsubscribe, alert preferences, stop emails"
     },
+    "settings": {
+      "title": "Settings",
+      "where": "Settings",
+      "keywords": "settings, preferences, language, theme, dark mode, light mode, appearance, my profile, notifications, devices"
+    },
     "account": {
       "title": "My account",
       "where": "Account",

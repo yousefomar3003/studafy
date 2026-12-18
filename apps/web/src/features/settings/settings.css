@@ -1,0 +1,14 @@
+/* Settings (features/settings). The page uses the school settings page's grid and cards
+ * (admin/settings/settings.css); only the account card's link list is its own. */
+
+.my-settings__links {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-settings__danger {
+  color: var(--color-danger);
+}

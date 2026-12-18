@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink, TileLink } from "../../../components/ViewOnly";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { WHOLE_PERCENT_OPTIONS } from "../format";
 import { fetchClassAttendanceSummary, lastNDaysRange } from "../queries";
@@ -58,7 +58,7 @@ export function AttendanceHeatMapTile() {
         <ul className="principal-heat-map" role="list">
           {classes.map((klass) => (
             <li key={klass.class_id}>
-              <Link
+              <TileLink
                 className="principal-heat-map__cell"
                 data-tone={toneFor(klass.present_percent)}
                 to={`/portal/principal/attendance?class_id=${klass.class_id}`}
@@ -67,15 +67,15 @@ export function AttendanceHeatMapTile() {
                 <span className="principal-heat-map__percent">
                   {formatNumber(klass.present_percent / 100, WHOLE_PERCENT_OPTIONS)}
                 </span>
-              </Link>
+              </TileLink>
             </li>
           ))}
         </ul>
       )}
 
-      <Link className="dashboard-tile__link" to="/portal/principal/attendance">
+      <TileFooterLink to="/portal/principal/attendance">
         {t("principal.tiles.attendanceHeatMap.link")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

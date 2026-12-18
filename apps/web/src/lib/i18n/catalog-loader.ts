@@ -31,6 +31,7 @@ export type CatalogArea =
   | "academicGrading"
   | "records"
   | "recordTemplates"
+  | "schoolStats"
   | "search"
   | "customLists"
   | "examWeeks"
@@ -69,6 +70,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     academicGrading: () => import("./locales/en/academicGrading.json"),
     records: () => import("./locales/en/records.json"),
     recordTemplates: () => import("./locales/en/recordTemplates.json"),
+    schoolStats: () => import("./locales/en/schoolStats.json"),
     search: () => import("./locales/en/search.json"),
     customLists: () => import("./locales/en/customLists.json"),
     examWeeks: () => import("./locales/en/examWeeks.json"),
@@ -91,6 +93,7 @@ const AREA_LOADERS: Record<Locale, Record<CatalogArea, () => CatalogModule>> = {
     academicGrading: () => import("./locales/ar/academicGrading.json"),
     records: () => import("./locales/ar/records.json"),
     recordTemplates: () => import("./locales/ar/recordTemplates.json"),
+    schoolStats: () => import("./locales/ar/schoolStats.json"),
     search: () => import("./locales/ar/search.json"),
     customLists: () => import("./locales/ar/customLists.json"),
     examWeeks: () => import("./locales/ar/examWeeks.json"),

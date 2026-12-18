@@ -18,7 +18,15 @@ export const SCROLL_ROOT_ATTR = "data-scroll-root";
  * Shared by every shell header (marketing, portal, root nav), which expose it as `data-scrolled`.
  */
 export function useScrolled(): boolean {
+  const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
+  // A route change can remove the region that last scrolled (leaving the portal for /account drops
+  // its scroll container) without any scroll event to say so; re-read the regions still mounted, or
+  // the header stays a floating pill on a page that is at its top.
+  useEffect(() => {
+    const roots = document.querySelectorAll(`[${SCROLL_ROOT_ATTR}]`);
+    setScrolled([...roots].some((root) => root.scrollTop > SCROLLED_OFFSET));
+  }, [pathname]);
   useEffect(() => {
     const update = (event: Event) => {
       const target = event.target;

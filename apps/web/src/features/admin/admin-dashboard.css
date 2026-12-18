@@ -4,8 +4,15 @@
  * This stylesheet only holds the layout classes specific to this page.
  */
 
+/* Wrapping flex rather than a grid: the tiles always share the full row, and one that wraps onto a
+ * row of its own stretches across it instead of leaving blank space beside it. */
 .admin-dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-16);
+}
+
+.admin-dashboard-grid > * {
+  flex: 1 1 min(320px, 100%);
+  min-inline-size: 0;
 }

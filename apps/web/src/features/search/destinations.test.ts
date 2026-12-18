@@ -368,6 +368,7 @@ describe("permission filtering", () => {
       "home",
       "notifications",
       "notification-preferences",
+      "settings",
       "account",
       "account-sessions",
       "delete-account",

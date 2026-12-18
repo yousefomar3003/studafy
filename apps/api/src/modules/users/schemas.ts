@@ -251,6 +251,77 @@ export const userMemberSummarySchema = z
   .openapi("UserMemberSummary");
 
 // ---------------------------------------------------------------------------
+// People statistics (home page dashboards)
+// ---------------------------------------------------------------------------
+
+export const userPeopleStatsQuerySchema = z
+  .object({
+    class_id: uuidSchema.optional().openapi({
+      description:
+        "Narrow the counts to one class: its actively enrolled students, their parents, and the " +
+        "class's lead teacher and the teachers on its approved timetable.",
+    }),
+    start_date: z.string().date().optional().openapi({
+      description: "Inclusive first day for `joined` counts, in the school's timezone.",
+    }),
+    end_date: z.string().date().optional().openapi({
+      description: "Inclusive last day for `joined` counts, in the school's timezone.",
+    }),
+  })
+  .superRefine((value, context) => {
+    if ((value.start_date === undefined) !== (value.end_date === undefined)) {
+      context.issues.push({
+        code: "custom",
+        input: value,
+        message: "Provide both start_date and end_date, or neither.",
+      });
+    } else if (value.start_date && value.end_date && value.end_date < value.start_date) {
+      context.issues.push({
+        code: "custom",
+        input: value,
+        message: "end_date must not be before start_date.",
+      });
+    }
+  })
+  .openapi("UserPeopleStatsQuery");
+
+const peopleCountSchema = z
+  .object({
+    total: z.number().int().nonnegative().openapi({
+      description: "People in scope today whose account is not archived.",
+    }),
+    joined: z.number().int().nonnegative().openapi({
+      description: "Of `total`, accounts created within the date range; 0 when no range is given.",
+    }),
+  })
+  .openapi("UserPeopleCount");
+
+export const userPeopleStatsSchema = z
+  .object({
+    class_id: uuidSchema.nullable(),
+    start_date: dateSchema.nullable(),
+    end_date: dateSchema.nullable(),
+    users: peopleCountSchema
+      .extend({
+        by_status: userStatusCountsSchema.openapi({
+          description: "Every account in scope by status, archived included.",
+        }),
+      })
+      .openapi({
+        description:
+          "Accounts in scope: the whole school's (Studafy staff excepted), or with `class_id` " +
+          "everyone counted below.",
+      }),
+    students: peopleCountSchema,
+    parents: peopleCountSchema,
+    teachers: peopleCountSchema,
+    attendance_officers: peopleCountSchema.openapi({
+      description: "School-wide only: always zero with `class_id`, as they serve no one class.",
+    }),
+  })
+  .openapi("UserPeopleStats");
+
+// ---------------------------------------------------------------------------
 // Setup codes (QA-11)
 // ---------------------------------------------------------------------------
 

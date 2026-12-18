@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
+import { FinanceViewOnly } from "../FinanceViewOnly";
 import { renderFinance } from "../test-utils";
 
 function family(overrides: Record<string, unknown> = {}) {
@@ -151,5 +152,19 @@ describe("OverdueFamiliesPage", () => {
     await renderFinance(<Page />, { roles: ["PRINCIPAL"] });
     await screen.findByRole("link", { name: "Saleh Family" });
     expect(screen.queryByRole("button", { name: /reminder/i })).toBeNull();
+  });
+
+  test("an admin outside finance sees the list read-only, with no family links", async () => {
+    const Page = await loadPage();
+    await renderFinance(
+      <FinanceViewOnly>
+        <Page />
+      </FinanceViewOnly>,
+      { roles: ["ORG_ADMIN"] },
+    );
+    await screen.findByText("Saleh Family");
+    expect(screen.getByText(/^View only\./)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Saleh Family" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /remind/i })).toBeNull();
   });
 });

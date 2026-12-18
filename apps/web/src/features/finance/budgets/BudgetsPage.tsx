@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useLocale, useTranslation } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/i18n/format";
@@ -232,7 +233,9 @@ export default function BudgetsPage() {
   const { locale } = useLocale();
   const { show } = useToast();
   const permissions = usePermissions();
-  const canEdit = permissions.has(PERMISSIONS.BILLING_UPDATE);
+  // On the admin's view-only finance pages budgets are followed, not set.
+  const viewOnly = useViewOnly();
+  const canEdit = permissions.has(PERMISSIONS.BILLING_UPDATE) && !viewOnly;
   const [fiscalYear, setFiscalYear] = useState("");
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
   const [removing, setRemoving] = useState<Budget | null>(null);
@@ -302,6 +305,7 @@ export default function BudgetsPage() {
         {t("financeReports.budgets.description")}{" "}
         <Link to="/portal/finance/reports">{t("financeReports.budgets.seeReport")}</Link>
       </p>
+      <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
 
       <Card as="section" aria-label={t("financeReports.budgets.title")}>
         <Card.Body>

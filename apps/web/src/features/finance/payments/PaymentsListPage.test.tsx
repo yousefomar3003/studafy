@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
+import { FinanceViewOnly } from "../FinanceViewOnly";
 import { callTo, renderFinance } from "../test-utils";
 
 const PAYMENT = {
@@ -208,5 +209,21 @@ describe("PaymentsListPage", () => {
 
     await screen.findByText("Omar Saleh");
     expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
+  });
+
+  test("an admin outside finance sees payments read-only: no recording or reversing", async () => {
+    const Page = await loadPage();
+    await renderFinance(
+      <FinanceViewOnly>
+        <Page />
+      </FinanceViewOnly>,
+      { roles: ["ORG_ADMIN"] },
+    );
+    await screen.findByText("Omar Saleh");
+    expect(screen.getByText(/^View only\./)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Omar Saleh" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /record payment/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /record payment/i })).toBeNull();
   });
 });

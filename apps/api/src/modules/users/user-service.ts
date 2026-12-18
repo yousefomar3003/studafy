@@ -295,6 +295,141 @@ export async function getUserMemberSummary(
   return row;
 }
 
+export interface PeopleCount {
+  total: number;
+  joined: number;
+}
+
+export interface UserPeopleStats {
+  class_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  users: PeopleCount & { by_status: Record<UserStatus, number> };
+  students: PeopleCount;
+  parents: PeopleCount;
+  teachers: PeopleCount;
+  attendance_officers: PeopleCount;
+}
+
+/** The role each home-dashboard card counts, keyed by the response field it fills. */
+const PEOPLE_KINDS = {
+  students: "STUDENT",
+  parents: "PARENT",
+  teachers: "INSTRUCTOR",
+  attendance_officers: "ATTENDANCE_OFFICER",
+} as const satisfies Record<string, Role>;
+
+/**
+ * Headcounts for the admin and principal home dashboards, optionally narrowed to one class and
+ * with how many of each joined (account created) within a date range in the school's timezone.
+ *
+ * School-wide, a person is counted by the role they hold (as the member summary does) and "users"
+ * is every account but Studafy's own staff. For a class, students are those actively enrolled,
+ * parents are linked to one of them, and teachers lead the class or teach it on an approved
+ * timetable (the reach `message_profile_teacher_classes` uses); "users" is those people together.
+ * Archived accounts are left out of every total but are still reported in `users.by_status`.
+ */
+export async function getUserPeopleStats(
+  tx: TransactionSql,
+  schoolId: string,
+  scope: { classId?: string; startDate?: string; endDate?: string },
+): Promise<UserPeopleStats> {
+  const classId = scope.classId ?? null;
+  const range = scope.startDate && scope.endDate ? [scope.startDate, scope.endDate] : null;
+
+  if (classId) {
+    const [found] = await tx`
+      SELECT 1 FROM app.classes WHERE school_id = ${schoolId} AND id = ${classId}
+    `;
+    if (!found) throw new HTTPException(404, { message: "Class not found" });
+  }
+
+  const roles = Object.values(PEOPLE_KINDS);
+  const scoped = classId
+    ? tx`
+        SELECT s.user_id, 'STUDENT'::text AS kind
+        FROM app.enrollments e
+        JOIN app.students s ON s.id = e.student_id AND s.school_id = e.school_id
+        WHERE e.school_id = ${schoolId} AND e.class_id = ${classId} AND e.status = 'active'
+        UNION
+        SELECT l.parent_user_id, 'PARENT'
+        FROM app.parent_child_links l
+        JOIN app.enrollments e ON e.school_id = l.school_id AND e.student_id = l.student_id
+        WHERE e.school_id = ${schoolId} AND e.class_id = ${classId} AND e.status = 'active'
+        UNION
+        SELECT t.user_id, 'INSTRUCTOR'
+        FROM app.classes c
+        JOIN app.teachers t ON t.id = c.lead_teacher_id AND t.school_id = c.school_id
+        WHERE c.school_id = ${schoolId} AND c.id = ${classId}
+        UNION
+        SELECT t.user_id, 'INSTRUCTOR'
+        FROM app.timetable_slots ts
+        JOIN app.timetable_versions tv
+          ON tv.id = ts.timetable_version_id AND tv.school_id = ts.school_id
+        JOIN app.teachers t ON t.id = ts.teacher_id AND t.school_id = ts.school_id
+        WHERE ts.school_id = ${schoolId} AND ts.class_id = ${classId} AND tv.status = 'approved'
+      `
+    : tx`
+        SELECT ur.user_id, ur.role::text AS kind
+        FROM app.user_roles ur
+        WHERE ur.school_id = ${schoolId} AND ur.role = ANY(${roles}::app.user_role[])
+      `;
+  // With a class, "users" is the people counted above; school-wide it is every account.
+  const accounts = classId
+    ? tx`SELECT DISTINCT user_id AS id FROM scoped`
+    : tx`SELECT id FROM app.users WHERE school_id = ${schoolId}`;
+  const joined = range
+    ? tx`(u.created_at AT TIME ZONE (SELECT name FROM tz))::date BETWEEN ${range[0]}::date AND ${range[1]}::date`
+    : tx`false`;
+
+  const rows = await tx<
+    { kind: string | null; status: UserStatus; total: number; joined: number }[]
+  >`
+    WITH scoped AS (${scoped}),
+    tz AS (
+      SELECT COALESCE(
+        (SELECT timezone FROM app.school_settings WHERE school_id = ${schoolId}),
+        'Africa/Casablanca'
+      ) AS name
+    )
+    SELECT sc.kind, u.status, count(DISTINCT u.id)::int AS total,
+           count(DISTINCT u.id) FILTER (WHERE ${joined})::int AS joined
+    FROM scoped sc
+    JOIN app.users u ON u.id = sc.user_id AND u.school_id = ${schoolId}
+    WHERE ${notPlatformStaff(tx)}
+    GROUP BY sc.kind, u.status
+    UNION ALL
+    SELECT NULL, u.status, count(*)::int, count(*) FILTER (WHERE ${joined})::int
+    FROM (${accounts}) a
+    JOIN app.users u ON u.id = a.id AND u.school_id = ${schoolId}
+    WHERE ${notPlatformStaff(tx)}
+    GROUP BY u.status
+  `;
+
+  const count = (kind: string | null): PeopleCount =>
+    rows
+      .filter((row) => row.kind === kind && row.status !== "archived")
+      .reduce((sum, row) => ({ total: sum.total + row.total, joined: sum.joined + row.joined }), {
+        total: 0,
+        joined: 0,
+      });
+  const byStatus = { ...ZERO_STATUS_COUNTS };
+  for (const row of rows) if (row.kind === null) byStatus[row.status] = row.total;
+
+  return {
+    class_id: classId,
+    start_date: range?.[0] ?? null,
+    end_date: range?.[1] ?? null,
+    users: { ...count(null), by_status: byStatus },
+    students: count(PEOPLE_KINDS.students),
+    parents: count(PEOPLE_KINDS.parents),
+    teachers: count(PEOPLE_KINDS.teachers),
+    attendance_officers: classId
+      ? { total: 0, joined: 0 }
+      : count(PEOPLE_KINDS.attendance_officers),
+  };
+}
+
 export async function getUser(
   tx: TransactionSql,
   schoolId: string,

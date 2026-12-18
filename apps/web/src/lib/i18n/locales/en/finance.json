@@ -51,6 +51,7 @@
   },
   "dashboard": {
     "title": "Finance overview",
+    "viewOnly": "View only. The finance team runs this area; here you can follow its figures.",
     "intro": "Collections vs due this term, receivables aging, overdue installments, and recent payments.",
     "readGuide": "Read the guide",
     "groups": {
@@ -1365,6 +1366,74 @@
         "unsupported": "This provider has no connection test.",
         "error": "The connection could not be tested."
       }
+    }
+  },
+  "stats": {
+    "heading": "Finance statistics",
+    "error": "Unable to load the finance statistics.",
+    "noActivity": "No billing or payments yet",
+    "filters": {
+      "grade": "Grade",
+      "allGrades": "All grades",
+      "currency": "Currency"
+    },
+    "cards": {
+      "label": "Money",
+      "invoiced": "Invoiced",
+      "collected": "Collected",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "invoicedHint_one": "{{invoices}} invoice issued in this period",
+      "invoicedHint_other": "{{invoices}} invoices issued in this period",
+      "collectedHint_one": "{{payments}} payment received in this period",
+      "collectedHint_other": "{{payments}} payments received in this period",
+      "collectedRate": "{{rate}} of what was invoiced in this period",
+      "studentsOwing_one": "Owed today by {{students}} student",
+      "studentsOwing_other": "Owed today by {{students}} students",
+      "studentsLate_one": "Past due for {{students}} student",
+      "studentsLate_other": "Past due for {{students}} students"
+    },
+    "trend": {
+      "title": "Collections — {{scope}}",
+      "chartLabel": "Money collected over time",
+      "point": "{{date}}: {{amount}} collected",
+      "none": "{{date}}: nothing collected",
+      "empty": "No payments were confirmed in this period."
+    },
+    "states": {
+      "title": "Invoices by status",
+      "total_one": "invoice",
+      "total_other": "invoices",
+      "paid": "Paid",
+      "partly_paid": "Partly paid",
+      "unpaid": "Unpaid, not yet due",
+      "overdue": "Overdue"
+    },
+    "aging": {
+      "title": "How late is what's owed",
+      "empty": "Nothing is owed right now.",
+      "value": "{{amount}} ({{percent}})",
+      "not_due": "Not yet due",
+      "days_1_30": "1–30 days late",
+      "days_31_60": "31–60 days late",
+      "days_61_90": "61–90 days late",
+      "days_90_plus": "Over 90 days late"
+    },
+    "byGrade": {
+      "title": "Owed by grade — {{scope}}",
+      "empty": "No grade owes anything right now.",
+      "hint": "Pick a grade to see only its figures.",
+      "unplaced": "Not in a class",
+      "viewAll": "See every grade in Reports"
+    },
+    "methods": {
+      "title": "How money came in",
+      "empty": "No payments were confirmed in this period.",
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer",
+      "card_external": "Card",
+      "cheque": "Cheque",
+      "other": "Other"
     }
   }
 }

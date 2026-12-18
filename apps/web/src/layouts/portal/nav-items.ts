@@ -15,6 +15,8 @@ export interface PortalNavItem {
    * permission, but operates the platform from `/portal/platform/*`, not any one school.
    */
   readonly schoolScoped?: true;
+  /** Hidden from a session holding this permission, even when it holds `requiredPermission`. */
+  readonly hiddenWith?: Permission;
 }
 
 /**
@@ -65,12 +67,14 @@ export const PORTAL_NAV_ITEMS: readonly PortalNavItem[] = [
   },
   {
     // School leadership view — approvals, attendance, discipline, evaluations, announcements —
-    // rather than the ops-facing admin console (users/timetable/settings). Held by
-    // PRINCIPAL and ORG_ADMIN; gated on the same permission as every /portal/principal route.
+    // rather than the ops-facing admin console (users/timetable/settings). Gated on the same
+    // permission as every /portal/principal route (PRINCIPAL and ORG_ADMIN), but not shown to the
+    // school admin: the principal's shortcut groups are on the admin home instead.
     id: "principal",
     labelKey: "nav.principal",
     to: "/portal/principal",
     requiredPermission: PERMISSIONS.PRINCIPAL_DASHBOARD_VIEW,
+    hiddenWith: PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS,
     schoolScoped: true,
   },
   {
@@ -128,6 +132,9 @@ export const PORTAL_NAV_ITEMS: readonly PortalNavItem[] = [
     requiredPermission: PERMISSIONS.SETUP_GUIDE_USE,
     schoolScoped: true,
   },
+  // Every person's own preferences (language, appearance, notifications, devices), whatever their
+  // role -- so, like "Home" and "Account", no `requiredPermission`.
+  { id: "settings", labelKey: "nav.settings", to: "/portal/settings" },
   { id: "account", labelKey: "nav.account", to: "/account" },
 ];
 
@@ -142,6 +149,7 @@ export function visiblePortalNavItems(
   return PORTAL_NAV_ITEMS.filter(
     (item) =>
       (item.requiredPermission === undefined || permissions.has(item.requiredPermission)) &&
+      !(item.hiddenWith && permissions.has(item.hiddenWith)) &&
       !(isPlatformOperator && item.schoolScoped),
   );
 }

@@ -13,6 +13,22 @@ when it required the `version-bump` label.
 
 ### Added
 
+- Finance dashboard statistics: `getFinanceOverview` (`GET /api/finance/reports/overview`,
+  `report:viewFinancial`), query `{from_date, to_date, interval?, grade_level_id?, section_id?}`
+  (at most 400 days; `interval` `day` | `week` | `month`, default `day`) -> `FinanceOverview`
+  `{from_date, to_date, interval, currencies}`, one `FinanceOverviewCurrency` per currency:
+  `invoiced` and `collected` in the range, `outstanding` and `overdue` today, the collections
+  `trend`, `by_method`, `invoice_states` `{paid, partly_paid, unpaid, overdue}`, `aging` (minor
+  units by days past due) and `by_grade` (per section within a chosen grade). Read from Studafy's
+  invoice and payment records, so it answers while ERPNext is unavailable; drafts, cancelled
+  invoices and unconfirmed payments are left out.
+- Home dashboard headcounts: `getUserPeopleStats` (`GET /api/users/people-stats`, `user:read`),
+  query `UserPeopleStatsQuery` `{class_id?, start_date?, end_date?}` (both dates or neither) ->
+  `UserPeopleStats`: `users` (with `by_status`), `students`, `parents`, `teachers` and
+  `attendance_officers`, each a `UserPeopleCount` `{total, joined}`. `total` leaves out archived
+  accounts; `joined` counts accounts created in the range, in the school's timezone. With
+  `class_id`, counts that class's actively enrolled students, their parents and its lead or
+  timetabled teachers (404 for a class outside the school).
 - Import marks from Excel (migration 000282), under
   `/api/grading/sections/{sectionId}/subjects/{subjectId}/mark-imports`:
   `downloadMarksImportTemplate` (`GET .../template?term_id=&lang=`, the .xlsx template),

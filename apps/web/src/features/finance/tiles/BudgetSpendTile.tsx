@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
+import { TileFooterLink } from "../../../components/ViewOnly";
 import { useLocale, useTranslation } from "../../../lib/i18n";
 import { fetchVariance, varianceQueryKey } from "../budgets/queries";
 import { formatMinor } from "../reports/statements";
@@ -64,9 +64,10 @@ export function BudgetSpendTile() {
           </p>
         </>
       )}
-      <Link className="dashboard-tile__link" to="/portal/finance/budgets">
+      {/* The meter sums every budget line; the page shows them one by one. */}
+      <TileFooterLink to="/portal/finance/budgets" more={Boolean(expense)}>
         {t("financeReports.budgets.tile.manage")}
-      </Link>
+      </TileFooterLink>
     </DashboardTile>
   );
 }

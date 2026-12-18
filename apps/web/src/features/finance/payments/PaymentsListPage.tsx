@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { TileLink, ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
@@ -74,7 +75,9 @@ function reversalSummary(row: PaymentListItem, t: TFunction): string {
  */
 export default function PaymentsListPage() {
   const { t } = useTranslation();
-  const canRequestReversal = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
+  // On the admin's view-only finance pages payments are followed, not recorded or reversed.
+  const viewOnly = useViewOnly();
+  const canRequestReversal = usePermissions().has(PERMISSIONS.BILLING_UPDATE) && !viewOnly;
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<PaymentStatus | "">("");
   const [mode, setMode] = useState<PaymentMode | "">("");
@@ -133,7 +136,7 @@ export default function PaymentsListPage() {
       header: t("finance.common.student"),
       renderCell: (row) =>
         row.student_name ? (
-          <Link to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</Link>
+          <TileLink to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</TileLink>
         ) : (
           "—"
         ),
@@ -143,7 +146,7 @@ export default function PaymentsListPage() {
       header: t("finance.common.family"),
       renderCell: (row) =>
         row.family_id ? (
-          <Link to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</Link>
+          <TileLink to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</TileLink>
         ) : (
           "—"
         ),
@@ -217,10 +220,13 @@ export default function PaymentsListPage() {
         <div>
           <h1>{t("finance.payments.list.title")}</h1>
           <p>{t("finance.payments.list.intro")}</p>
+          <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
         </div>
-        <Link to="/portal/finance/payments/new">
-          <Button>{t("finance.common.recordPayment")}</Button>
-        </Link>
+        {viewOnly ? null : (
+          <Link to="/portal/finance/payments/new">
+            <Button>{t("finance.common.recordPayment")}</Button>
+          </Link>
+        )}
       </div>
 
       <div className="payments-list__toolbar">

@@ -2,20 +2,19 @@ import { PERMISSIONS } from "@studafy/constants";
 
 import { useApprovalQueueQuery } from "../../components/ApprovalQueueBadge";
 import { HomeHeader, useSummarySentence } from "../../components/home/HomeHeader";
-import { HomeShortcutGroups, SummaryStrip } from "../../components/home/SummaryStrip";
+import { HomeShortcutGroups } from "../../components/home/SummaryStrip";
 import { usePermissions } from "../../lib/auth";
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useTranslation } from "../../lib/i18n";
 import { LicenseTile } from "../license/LicenseTile";
 import { StudentAiProgrammeTile } from "../license/StudentAiProgrammeTile";
-import { useMissingSummaryQuery } from "../records/missing/queries";
+import { PRINCIPAL_LINK_GROUPS } from "../principal/link-groups";
+import { SchoolStatsSection } from "../school-stats/SchoolStatsSection";
 import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
-import { useAttendanceTodayQuery, useUserStatusCountsQuery } from "./queries";
+import { useUserStatusCountsQuery } from "./queries";
 import { StorageUsageTile } from "./tiles/StorageUsageTile";
 
-import type { SummaryItem } from "../../components/home/SummaryStrip";
 import type { Permission } from "@studafy/constants";
-import type { UseQueryResult } from "@tanstack/react-query";
 
 import "../../components/dashboard-tile.css";
 import "./admin-dashboard.css";
@@ -28,6 +27,8 @@ interface AdminLink {
    * admin console's `organization:manageSettings`.
    */
   readonly permission?: Permission;
+  /** A translation key outside `adminSchool.dashboard.links`, for links owned by another area. */
+  readonly labelKey?: string;
 }
 
 // The admin home's shortcuts, sorted into three groups so they fit on one line.
@@ -42,6 +43,13 @@ const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[]
         key: "familyLinks",
         to: "/portal/admin/family-links",
         permission: PERMISSIONS.PARENT_LINK,
+      },
+      // School-defined records still missing information (features/records).
+      {
+        key: "missingRecords",
+        to: "/portal/admin/records/missing",
+        permission: PERMISSIONS.STUDENT_RECORD_READ,
+        labelKey: "recordTemplates.links.missing",
       },
       { key: "teachers", to: "/portal/admin/teachers" },
       { key: "importData", to: "/portal/admin/import" },
@@ -69,31 +77,26 @@ const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[]
   },
 ];
 
-const statusOf = (query: UseQueryResult) =>
-  query.isPending ? "pending" : query.isError ? "error" : "ready";
-
 /**
  * Admin home (`/portal/admin`), gated by `organization:manageSettings` (see `RequirePermission`
  * in `app/routes.tsx`) — the same permission `SetupWizardPage` uses, since both are org-admin-only
  * surfaces. Opens with who is signed in, a one-line summary of what needs attention, and the
- * headline figures; the school's storage use follows. Every figure owns its own
- * query and loading/error state, so one failing endpoint never blocks the others from rendering.
+ * school's statistics (people counts and charts, features/school-stats); the school's storage use
+ * follows. Every figure owns its own query and loading/error state, so one failing endpoint never
+ * blocks the others from rendering.
+ *
+ * The admin has no Principal item in the sidebar, so the principal's three shortcut groups
+ * (`PRINCIPAL_LINK_GROUPS`) sit beside the admin's own. The principal's "Academics" is named
+ * "School year & grades" here, so the row never shows two groups with the same name.
  */
 export default function AdminDashboardPage() {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
   const permissions = usePermissions();
   const userCounts = useUserStatusCountsQuery();
-  const attendance = useAttendanceTodayQuery();
   const approvals = useApprovalQueueQuery();
-  const canReadRecords = permissions.has(PERMISSIONS.STUDENT_RECORD_READ);
-  const missingRecords = useMissingSummaryQuery(canReadRecords);
 
   const invited = userCounts.data?.invited ?? 0;
-  const active = userCounts.data?.active ?? 0;
   const pendingApprovals = approvals.data?.total ?? 0;
-  const totals = attendance.data?.totals;
-  const hasAttendance = Boolean(totals && totals.total_records > 0);
 
   const summary = useSummarySentence(
     [
@@ -108,77 +111,6 @@ export default function AdminDashboardPage() {
     },
   );
 
-  const items: SummaryItem[] = [
-    {
-      key: "active",
-      label: t("adminSchool.home.stats.active"),
-      value: formatNumber(active),
-      hint: t("adminSchool.home.stats.activeHint"),
-      to: "/portal/admin/users",
-      status: statusOf(userCounts),
-      errorMessage: t("adminSchool.tiles.activation.error"),
-    },
-    {
-      key: "invited",
-      label: t("adminSchool.tiles.activation.invited"),
-      value: formatNumber(invited),
-      hint: t("adminSchool.home.stats.invitedHint"),
-      to: "/portal/admin/users",
-      attention: invited > 0,
-      status: statusOf(userCounts),
-      errorMessage: t("adminSchool.tiles.activation.error"),
-    },
-    {
-      key: "attendance",
-      label: t("adminSchool.tiles.attendance.title"),
-      // Nothing marked yet today reads as a dash, not "0%": nothing was measured.
-      value:
-        hasAttendance && totals
-          ? formatNumber(Math.round(totals.present_percent) / 100, { style: "percent" })
-          : "—",
-      hint:
-        hasAttendance && totals
-          ? t("adminSchool.tiles.attendance.summary", {
-              count: totals.total_records,
-              present: formatNumber(totals.present_count),
-              total: formatNumber(totals.total_records),
-            })
-          : t("adminSchool.tiles.attendance.empty"),
-      status: statusOf(attendance),
-      errorMessage: t("adminSchool.tiles.attendance.error"),
-    },
-    {
-      key: "approvals",
-      label: t("adminSchool.tiles.approvals.title"),
-      value: formatNumber(pendingApprovals),
-      hint:
-        pendingApprovals === 0
-          ? t("adminSchool.tiles.approvals.empty")
-          : t("adminSchool.home.stats.approvalsHint"),
-      to: "/portal/approvals",
-      attention: pendingApprovals > 0,
-      status: statusOf(approvals),
-      errorMessage: t("adminSchool.tiles.approvals.error"),
-    },
-  ];
-
-  // School-defined records: how many people still have missing information (features/records).
-  if (canReadRecords) {
-    const people = (missingRecords.data?.students ?? 0) + (missingRecords.data?.parents ?? 0);
-    items.push({
-      key: "missingRecords",
-      label: t("recordTemplates.dashboard.missing"),
-      value: formatNumber(people),
-      hint: t("recordTemplates.dashboard.missingHint", {
-        count: missingRecords.data?.expired_documents ?? 0,
-      }),
-      to: "/portal/admin/records/missing",
-      attention: people > 0,
-      status: statusOf(missingRecords),
-      errorMessage: t("recordTemplates.tile.error"),
-    });
-  }
-
   return (
     <>
       <HomeHeader title={t("adminSchool.dashboard.title")} summary={summary} />
@@ -186,20 +118,44 @@ export default function AdminDashboardPage() {
       <SetupProgressBanner />
 
       <HomeShortcutGroups
-        groups={ADMIN_LINK_GROUPS.map((group) => ({
-          key: group.key,
-          label: t(`adminSchool.dashboard.groups.${group.key}`),
-          links: group.links
-            .filter((link) => !link.permission || permissions.has(link.permission))
-            .map(({ key, to }) => ({
-              key,
-              to,
-              label: t(`adminSchool.dashboard.links.${key}`),
-            })),
-        }))}
+        groups={[
+          ...ADMIN_LINK_GROUPS.map((group) => ({
+            key: group.key,
+            label: t(`adminSchool.dashboard.groups.${group.key}`),
+            links: group.links
+              .filter((link) => !link.permission || permissions.has(link.permission))
+              .map(({ key, to, labelKey }) => ({
+                key,
+                to,
+                label: t(labelKey ?? `adminSchool.dashboard.links.${key}`),
+              })),
+          })),
+          ...PRINCIPAL_LINK_GROUPS.map((group) => ({
+            key: `principal-${group.key}`,
+            label: t(
+              group.key === "academics"
+                ? "principal.dashboard.groups.schoolYear"
+                : `principal.dashboard.groups.${group.key}`,
+            ),
+            links: group.links
+              .filter((link) => !link.permission || permissions.has(link.permission))
+              .map(({ key, to, labelKey }) => ({
+                key,
+                to,
+                label: t(labelKey ?? `principal.dashboard.links.${key}`),
+              })),
+          })),
+        ]}
       />
 
-      <SummaryStrip items={items} />
+      <SchoolStatsSection
+        links={{
+          users: "/portal/admin/users",
+          students: "/portal/admin/students",
+          teachers: "/portal/admin/teachers",
+          parents: permissions.has(PERMISSIONS.USER_READ) ? "/portal/principal/parents" : undefined,
+        }}
+      />
 
       <section className="home-section" aria-labelledby="admin-account-heading">
         <h2 id="admin-account-heading" className="home-section-heading">

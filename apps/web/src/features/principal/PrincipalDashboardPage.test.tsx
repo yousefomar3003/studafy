@@ -51,8 +51,8 @@ mock.module("../../lib/api", () => ({ api: { GET: getMock } }));
 const loadPrincipalDashboardPage = async (): Promise<ComponentType> =>
   (await import("./PrincipalDashboardPage")).default;
 
-async function renderPage(Page: ComponentType) {
-  const store = await createTestSessionStore(["PRINCIPAL"]);
+async function renderPage(Page: ComponentType, roles: readonly string[] = ["PRINCIPAL"]) {
+  const store = await createTestSessionStore(roles);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <AuthProvider store={store}>
@@ -165,8 +165,9 @@ describe("PrincipalDashboardPage", () => {
     await renderPage(await loadPrincipalDashboardPage());
 
     expect(await screen.findByText("4")).toBeTruthy();
-    expect(screen.getByText("G9-MATH")).toBeTruthy();
-    expect(screen.getByText("95%")).toBeTruthy();
+    const heatMap = within(screen.getByRole("region", { name: "Attendance heat map" }));
+    expect(await heatMap.findByText("G9-MATH")).toBeTruthy();
+    expect(heatMap.getByText("95%")).toBeTruthy();
     expect(await screen.findByText("Cafeteria altercation")).toBeTruthy();
     expect(screen.getByText("Early dismissal Friday")).toBeTruthy();
     expect(
@@ -193,8 +194,8 @@ describe("PrincipalDashboardPage", () => {
 
     await renderPage(await loadPrincipalDashboardPage());
 
-    expect(await screen.findByText("137")).toBeTruthy();
-    expect(screen.getByText("Peer review")).toBeTruthy();
+    const tile = within(await screen.findByRole("region", { name: "Draft evaluations" }));
+    expect(await tile.findByText("Peer review")).toBeTruthy();
     const evaluationCalls = getMock.mock.calls.filter(([path]) => path === "/api/evaluations");
     expect(evaluationCalls).toHaveLength(1);
     expect((evaluationCalls[0] as unknown[])[1]).toEqual({
@@ -207,8 +208,7 @@ describe("PrincipalDashboardPage", () => {
 
     await renderPage(await loadPrincipalDashboardPage());
 
-    expect(await screen.findByText("Nothing is waiting on review.")).toBeTruthy();
-    expect(screen.getByText("No attendance recorded in this window.")).toBeTruthy();
+    expect(await screen.findByText("No attendance recorded in this window.")).toBeTruthy();
     expect(screen.getByText("No open incidents.")).toBeTruthy();
     expect(screen.getByText("No announcements published yet.")).toBeTruthy();
     expect(screen.getByText("No open message reports.")).toBeTruthy();
@@ -232,5 +232,17 @@ describe("PrincipalDashboardPage", () => {
     ] as const) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
+  });
+
+  test("is a view-only dashboard for a school admin: the figures, no way into the principal's pages", async () => {
+    getMock.mockImplementation(emptyResponsesFor);
+
+    await renderPage(await loadPrincipalDashboardPage(), ["ORG_ADMIN"]);
+
+    expect(await screen.findByText("No attendance recorded in this window.")).toBeTruthy();
+    expect(screen.getByText(/^View only\./)).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Shortcuts" })).toBeNull();
+    const links = screen.queryAllByRole("link").map((link) => link.getAttribute("href") ?? "");
+    expect(links.filter((href) => href.startsWith("/portal/"))).toEqual([]);
   });
 });

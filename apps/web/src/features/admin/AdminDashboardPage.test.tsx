@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
@@ -101,6 +101,23 @@ describe("AdminDashboardPage", () => {
           return Promise.resolve({ data: { items: [], total: 3 } });
         case "/api/users/status-counts":
           return Promise.resolve({ data: { invited: 9, active: 12, suspended: 0, archived: 0 } });
+        case "/api/users/people-stats":
+          return Promise.resolve({
+            data: {
+              class_id: null,
+              start_date: "2026-11-17",
+              end_date: "2026-12-16",
+              users: {
+                total: 21,
+                joined: 2,
+                by_status: { invited: 9, active: 12, suspended: 0, archived: 0 },
+              },
+              students: { total: 15, joined: 0 },
+              parents: { total: 4, joined: 0 },
+              teachers: { total: 1, joined: 0 },
+              attendance_officers: { total: 0, joined: 0 },
+            },
+          });
         case "/api/attendance/reports/summary":
           return Promise.resolve({
             data: {
@@ -142,13 +159,11 @@ describe("AdminDashboardPage", () => {
 
     await renderPage(await loadAdminDashboardPage());
 
-    expect(await screen.findByText("3")).toBeTruthy();
-    expect(screen.getByText("Invited")).toBeTruthy();
-    expect(screen.getByText("9")).toBeTruthy();
-    expect(screen.getByText("12")).toBeTruthy();
-    expect(screen.getByText("80%")).toBeTruthy();
-    expect(screen.getByText("8 present of 10 records")).toBeTruthy();
-    expect(screen.getByText("500.0 MB of 1000.0 MB used")).toBeTruthy();
+    // The headline figures are the school statistics' cards.
+    const people = within(await screen.findByRole("list", { name: "People in the school" }));
+    expect(await people.findByText("21")).toBeTruthy();
+    expect(people.getByText("+2 joined in this period")).toBeTruthy();
+    expect(await screen.findByText("500.0 MB of 1000.0 MB used")).toBeTruthy();
     expect(
       screen.getByText(
         "3 grade approvals are waiting on you and 9 invited users haven't activated yet.",
@@ -161,9 +176,12 @@ describe("AdminDashboardPage", () => {
 
     await renderPage(await loadAdminDashboardPage());
 
-    expect(await screen.findByText("Nothing is waiting on your review.")).toBeTruthy();
-    expect(screen.getByText("No attendance recorded yet today.")).toBeTruthy();
     expect(await screen.findByText("Nothing needs your attention right now.")).toBeTruthy();
+    expect(
+      await screen.findByText("No class has attendance recorded in this period."),
+    ).toBeTruthy();
+    // The row of headline figures above the statistics is gone; the cards replace it.
+    expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
   });
 
   test("has no accessibility violations, with data and with empty tiles", async () => {
@@ -224,5 +242,29 @@ describe("AdminDashboardPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Users & students/ }));
     expect(screen.getByRole("link", { name: "Manage students" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Family links" })).toBeNull();
+  });
+
+  test("puts the principal's three groups beside the admin's own", async () => {
+    getMock.mockImplementation(emptyResponsesFor);
+    await renderPage(await loadAdminDashboardPage());
+    await screen.findByText("Nothing needs your attention right now.");
+
+    const nav = screen.getByRole("navigation", { name: "Shortcuts" });
+    const labels = within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent?.replace(/\d+$/, "").trim());
+    expect(labels).toEqual([
+      "Users & students",
+      "Academics",
+      "Administration",
+      "School year & grades",
+      "Students & families",
+      "Oversight",
+    ]);
+
+    fireEvent.click(within(nav).getByRole("button", { name: /School year & grades/ }));
+    expect(screen.getByRole("link", { name: "Academic setup" }).getAttribute("href")).toBe(
+      "/portal/principal/academic-setup",
+    );
   });
 });
