@@ -1,12 +1,11 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Input, Radio, RadioGroup, Select, useToast } from "@studafy/ui";
+import { Input, Radio, RadioGroup, Select, useToast } from "@studafy/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ROLE_PRIORITY, useAccountProfileQuery } from "../../components/home/HomeHeader";
-import { DeviceSessionsPanel } from "../../layouts/portal/DeviceSessionsPanel";
 import { useAuth, usePermissions } from "../../lib/auth";
 import { LOCALE_LABELS, useLocale, useTranslation } from "../../lib/i18n";
 import { THEME_PREFERENCES, useThemePreference } from "../../lib/theme";
@@ -198,7 +197,6 @@ function AppearanceSection() {
 export default function SettingsPage() {
   const { t } = useTranslation();
   const { roles } = useAuth();
-  const [devicesOpen, setDevicesOpen] = useState(false);
   const isStaff = holdsStaffRole(roles);
 
   return (
@@ -222,11 +220,10 @@ export default function SettingsPage() {
           title={t("settings.security.title")}
           description={t("settings.security.description")}
         >
-          <div>
-            <Button variant="secondary" onClick={() => setDevicesOpen(true)}>
-              {t("userMenu.devicesAndSessions")}
-            </Button>
-          </div>
+          {/* A link to the sessions page rather than the profile menu's panel: importing that panel
+              here too made the bundler split shared UI code out of every page's first load, which
+              took the public home over its Lighthouse LCP budget. */}
+          <Link to="/account/sessions">{t("userMenu.devicesAndSessions")}</Link>
         </SettingsCard>
 
         <SettingsCard
@@ -255,8 +252,6 @@ export default function SettingsPage() {
           </ul>
         </SettingsCard>
       </div>
-
-      <DeviceSessionsPanel open={devicesOpen} onClose={() => setDevicesOpen(false)} />
     </>
   );
 }

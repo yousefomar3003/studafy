@@ -108,7 +108,9 @@ async function payment(
               (SELECT id FROM app.currencies WHERE code = 'JOD'), ${crypto.randomUUID()},
               'Submitted', ${money.amount}, ${money.date}::date, now(), ${money.mode},
               ${money.status ?? "confirmed"},
-              ${(money.status ?? "confirmed") === "confirmed" ? new Date() : null})
+              -- The database's clock, as created_at's default is: a confirmed_at from the test
+              -- runner's clock can land before created_at (ck_payment_cache_confirmed_after_created).
+              CASE WHEN ${money.status ?? "confirmed"} = 'confirmed' THEN now() END)
     `;
   });
 }

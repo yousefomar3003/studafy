@@ -96,15 +96,16 @@ describe("SettingsPage", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
-  test("links to notification preferences and opens devices & sessions", async () => {
+  test("links to notification preferences and devices & sessions", async () => {
     await renderSettings(["STUDENT"]);
 
     expect(
       screen.getByRole("link", { name: "Manage notification preferences" }).getAttribute("href"),
     ).toBe("/portal/notifications/preferences");
 
-    fireEvent.click(screen.getByRole("button", { name: "Devices & sessions" }));
-    expect(await screen.findByRole("dialog", { name: "Devices & sessions" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Devices & sessions" }).getAttribute("href")).toBe(
+      "/account/sessions",
+    );
   });
 
   test("staff see their staff record and payslips; students do not", async () => {
