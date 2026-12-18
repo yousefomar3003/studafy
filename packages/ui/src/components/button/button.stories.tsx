@@ -9,7 +9,7 @@ const meta: Meta<typeof Button> = {
   tags: ["autodocs"],
   args: { children: "Save changes" },
   argTypes: {
-    variant: { control: "inline-radio", options: ["primary", "secondary", "tertiary"] },
+    variant: { control: "inline-radio", options: ["primary", "secondary", "tertiary", "danger"] },
     loading: { control: "boolean" },
     disabled: { control: "boolean" },
     fullWidth: { control: "boolean" },
@@ -48,6 +48,9 @@ export const Variants: Story = {
       <Button {...args} variant="tertiary">
         Tertiary
       </Button>
+      <Button {...args} variant="danger">
+        Danger
+      </Button>
     </Row>
   ),
 };
@@ -71,6 +74,9 @@ export const Disabled: Story = {
       </Button>
       <Button {...args} variant="tertiary">
         Tertiary
+      </Button>
+      <Button {...args} variant="danger">
+        Danger
       </Button>
     </Row>
   ),
@@ -116,6 +122,9 @@ export const DarkTheme: Story = {
       </Button>
       <Button {...args} variant="tertiary">
         Tertiary
+      </Button>
+      <Button {...args} variant="danger">
+        Danger
       </Button>
     </Row>
   ),

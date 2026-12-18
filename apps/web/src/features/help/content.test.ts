@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   articleBodyForPage,
+  articleHowTo,
   buildArticles,
   localizeArticle,
   searchArticles,
@@ -48,6 +49,13 @@ const WORKFLOWS = rawArticle({
   frontmatter:
     'title: "Finance workflows"\ndescription: "Set up and run subscription workflows, including refunds."\nkeywords: [refund, invoice]\ntitle_ar: "سير العمل المالي"\ndescription_ar: "إعداد الفواتير والمدفوعات والاسترداد."\nkeywords_ar: [استرداد, فاتورة]\nroles: [FINANCE]\norder: 1',
 });
+
+/**
+ * Setup-guide steps that shipped before their help article. Their checklist row shows no "How to"
+ * link until the article exists and is mapped in setup-step-articles.ts; then remove the step from
+ * here. Empty while every step has its article.
+ */
+const STEPS_AWAITING_ARTICLE: ReadonlySet<string> = new Set<string>([]);
 
 describe("buildArticles", () => {
   test("parses frontmatter, strips the frontmatter block, and derives slug and category", () => {
@@ -397,6 +405,18 @@ describe("published docs", () => {
       "payment-plans-and-vat",
       "discounts-and-scholarships",
       "student-ai-billing",
+      "opening-balances",
+      "bank-accounts",
+      "petty-cash",
+      "budgets",
+      "payroll-setup",
+      "run-payroll",
+      "my-payslips",
+      "late-fees",
+      "financial-hold",
+      "einvoicing-jofotara",
+      "finance-reports",
+      "finance-activity-log",
       "subscriptions",
     ]);
     for (const article of articles) {
@@ -439,6 +459,18 @@ describe("published docs", () => {
       "payment-plans-and-vat": "add-fee-structure",
       "discounts-and-scholarships": "scholarships",
       "student-ai-billing": "student-ai-billing",
+      "opening-balances": "opening-balances",
+      "bank-accounts": "reconcile-bank",
+      "petty-cash": "petty-cash",
+      budgets: "budgets",
+      "payroll-setup": "payroll-settings",
+      "run-payroll": "payroll",
+      "my-payslips": "my-payslips",
+      "late-fees": "late-fee-settings",
+      "financial-hold": "financial-hold",
+      "einvoicing-jofotara": "einvoicing-settings",
+      "finance-reports": "finance-reports",
+      "finance-activity-log": "finance-activity",
     });
   });
 
@@ -447,8 +479,14 @@ describe("published docs", () => {
       buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
     );
     expect(Object.keys(SETUP_STEP_ARTICLES).sort()).toEqual(
-      SETUP_STEPS.map((step) => step.id).sort(),
+      SETUP_STEPS.map((step) => step.id)
+        .filter((id) => !STEPS_AWAITING_ARTICLE.has(id))
+        .sort(),
     );
+    // A step leaves the waiting list as soon as its article is mapped.
+    for (const id of STEPS_AWAITING_ARTICLE) {
+      expect({ id, step: SETUP_STEPS.some((step) => step.id === id) }).toEqual({ id, step: true });
+    }
     for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
       const article = bySlug.get(slug);
       expect({ step, slug, published: Boolean(article) }).toEqual({ step, slug, published: true });
@@ -456,6 +494,31 @@ describe("published docs", () => {
         step,
         slug,
         arabic: true,
+      });
+    }
+  });
+
+  test("every setup-guide step shows its exact actions in the guide, in English and Arabic", async () => {
+    const bySlug = new Map(
+      buildArticles(await readPublishedDocs()).map((article) => [article.slug, article]),
+    );
+    for (const [step, slug] of Object.entries(SETUP_STEP_ARTICLES)) {
+      const article = bySlug.get(slug)!;
+      const english = articleHowTo(article, "en");
+      const arabic = articleHowTo(article, "ar");
+      expect({ step, language: english.language }).toEqual({ step, language: "en" });
+      expect({ step, language: arabic.language }).toEqual({ step, language: "ar" });
+      // Numbered actions, or (for an article written as steps throughout) its step headings.
+      for (const howTo of [english, arabic]) {
+        expect({ step, actions: /^(1\. |#### )/m.test(howTo.source) }).toEqual({
+          step,
+          actions: true,
+        });
+        expect({ step, title: /^# /m.test(howTo.source) }).toEqual({ step, title: false });
+      }
+      expect({ step, arabicText: /[\u0600-\u06FF]/.test(arabic.source) }).toEqual({
+        step,
+        arabicText: true,
       });
     }
   });
@@ -583,6 +646,31 @@ describe("Arabic articles", () => {
     const articles = buildArticles([source("# الرسوم\n\n## الأقساط الشهرية\n\nقسّم الرسوم")]);
     const [hit] = searchHelpArticles("الأقساط", articles);
     expect(hit?.heading?.slug).toBe("الأقساط-الشهرية");
+  });
+});
+
+describe("articleHowTo", () => {
+  const article = (body: string, bodyAr: string | null): HelpArticle => ({
+    ...articleFrom(TIMETABLE),
+    body,
+    bodyAr,
+  });
+
+  test("takes the How to do it section without its heading, by position in Arabic", () => {
+    const howTo = article(
+      "# T\n\n## What it is\n\nA.\n\n## How to do it\n\n1. Click.\n\n## Common mistakes\n\nB.",
+      "# ت\n\n## ما هي\n\nأ.\n\n## الخطوات\n\n1. اضغط.\n\n## أخطاء\n\nب.",
+    );
+    expect(articleHowTo(howTo, "en")).toEqual({ source: "1. Click.", language: "en" });
+    expect(articleHowTo(howTo, "ar")).toEqual({ source: "1. اضغط.", language: "ar" });
+  });
+
+  test("gives a whole article written as steps, its headings moved down, and English without Arabic", () => {
+    const steps = article("# T\n\nIntro.\n\n## Open it\n\nClick.\n\n### Then\n\nSave.", null);
+    expect(articleHowTo(steps, "ar")).toEqual({
+      source: "Intro.\n\n#### Open it\n\nClick.\n\n##### Then\n\nSave.",
+      language: "en",
+    });
   });
 });
 

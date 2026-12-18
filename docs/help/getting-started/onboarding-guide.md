@@ -59,7 +59,7 @@ settings. Fields:
 | Field                                                            | What it does                                                                                 | Default             |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------- |
 | **Default language**                                             | Interface language for the school (English, Francais, Arabic, Espanol, Portuguese, Deutsch). | English             |
-| **Timezone**                                                     | IANA timezone, e.g. `Africa/Casablanca`. Used for scheduling and dates.                      | `Africa/Casablanca` |
+| **Timezone**                                                     | The city whose clock the school follows, e.g. `Africa/Casablanca`. Used for dates.           | `Africa/Casablanca` |
 | **Attendance alert threshold (%)**                               | Below this attendance rate, alerts fire. 0–100.                                              | 75                  |
 | **Absence alert threshold (%)**                                  | Above this absence rate, alerts fire. 0–100.                                                 | 25                  |
 | **Attendance correction window (hours)**                         | How long an attendance record can be corrected. 1–8760.                                      | 48                  |

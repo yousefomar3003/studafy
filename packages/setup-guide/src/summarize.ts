@@ -1,4 +1,4 @@
-import { SETUP_ROLES, SETUP_STEPS, isSetupRole } from "./steps";
+import { SETUP_ROLES, SETUP_STEPS, findSetupStep, isSetupRole } from "./steps";
 
 import type { SetupRole, SetupStep } from "./steps";
 
@@ -11,6 +11,11 @@ export type SetupStepStatus = "done" | "skipped" | "todo";
 
 export interface SetupStepProgress extends SetupStep {
   readonly status: SetupStepStatus;
+  /**
+   * The steps this one `requires` that are still to do, on any role's checklist, in `requires`
+   * order. Empty for a step that is done or skipped, and for one whose prerequisites are finished.
+   */
+  readonly waitingOn: readonly SetupStep[];
 }
 
 /** One role's checklist. */
@@ -26,7 +31,10 @@ export interface SetupSection {
   readonly total: number;
   /** Every step is done or skipped. */
   readonly complete: boolean;
-  /** The first step still to do, or null when the list is complete. */
+  /**
+   * The first step still to do that waits on nothing, or null: when the list is complete, or when
+   * every step left waits on a step of another role's checklist.
+   */
   readonly nextStep: SetupStepProgress | null;
 }
 
@@ -69,22 +77,37 @@ export function summarize(
   const skipped = new Set(skippedIds);
   const notApplicable = new Set(options.notApplicableIds ?? []);
   const held = new Set([...roles].filter(isSetupRole));
+  // Every role's steps still to do, the caller's or not: a prerequisite may be on another list.
+  const open = new Set(
+    SETUP_STEPS.filter(
+      (step) => !notApplicable.has(step.id) && statusOf(step, done, skipped) === "todo",
+    ).map((step) => step.id),
+  );
 
   return SETUP_ROLES.filter((role) => held.has(role)).map((role) => {
-    const steps = stepsForRoles([role])
+    const steps: SetupStepProgress[] = stepsForRoles([role])
       .filter((step) => !notApplicable.has(step.id))
-      .map((step) => ({ ...step, status: statusOf(step, done, skipped) }));
+      .map((step) => {
+        const status = statusOf(step, done, skipped);
+        const waitingOn =
+          status === "todo"
+            ? (step.requires ?? [])
+                .filter((id) => open.has(id))
+                .map((id) => findSetupStep(id))
+                .filter((required): required is SetupStep => required !== undefined)
+            : [];
+        return { ...step, status, waitingOn };
+      });
     const doneCount = steps.filter((step) => step.status === "done").length;
     const skippedCount = steps.filter((step) => step.status === "skipped").length;
-    const nextStep = steps.find((step) => step.status === "todo") ?? null;
     return {
       role,
       steps,
       done: doneCount,
       skipped: skippedCount,
       total: steps.length,
-      complete: nextStep === null,
-      nextStep,
+      complete: steps.every((step) => step.status !== "todo"),
+      nextStep: steps.find((step) => step.status === "todo" && step.waitingOn.length === 0) ?? null,
     };
   });
 }
@@ -95,7 +118,7 @@ export interface SetupTotals {
   readonly skipped: number;
   readonly total: number;
   readonly complete: boolean;
-  /** The first step still to do, in section order, or null. */
+  /** The first section's next step (one that waits on nothing), in section order, or null. */
   readonly nextStep: SetupStepProgress | null;
 }
 
@@ -105,7 +128,7 @@ export function totals(sections: readonly SetupSection[]): SetupTotals {
     done: sections.reduce((sum, section) => sum + section.done, 0),
     skipped: sections.reduce((sum, section) => sum + section.skipped, 0),
     total: sections.reduce((sum, section) => sum + section.total, 0),
-    complete: nextStep === null,
+    complete: sections.every((section) => section.complete),
     nextStep,
   };
 }

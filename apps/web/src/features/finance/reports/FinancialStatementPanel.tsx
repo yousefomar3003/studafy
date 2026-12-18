@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import { useLocale, useTranslation } from "../../../lib/i18n";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton } from "../shared";
 
 import { PeriodFilter } from "./PeriodFilter";
 import {
@@ -87,7 +87,8 @@ function StatementTable({
             <th scope="col">{t("financeReports.statements.account")}</th>
             {statement.columns.map((column) => (
               <th key={column.key} scope="col" className="fin-statement__amount">
-                {column.label}
+                {/* A yearly column is named by its fiscal year ("2026-2027"): kept in order in Arabic. */}
+                <bdi>{column.label}</bdi>
               </th>
             ))}
           </tr>
@@ -286,7 +287,7 @@ export default function FinancialStatementPanel({ kind }: FinancialStatementPane
               <Button type="button" variant="secondary" onClick={() => window.print()}>
                 {t("financeReports.statements.print")}
               </Button>
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase={`${FILE_NAMES[kind]}-${statement.from_date}-${statement.to_date}`}
                 undated
                 sheetName={title.slice(0, 31)}

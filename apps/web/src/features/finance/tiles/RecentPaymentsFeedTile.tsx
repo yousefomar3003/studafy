@@ -5,11 +5,16 @@ import { TileFooterLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { RECENT_PAYMENTS_QUERY_KEY, fetchRecentPayments } from "../queries";
+import { useMoney } from "../shared/money";
 
 import type { Payment } from "../queries";
+import type { TFunction } from "i18next";
 
-function formatPaymentAmount(payment: Payment): string {
-  return `${payment.amount} ${payment.currency}`;
+/** The method's name, or "Method not recorded" for none (or one this app has no name for). */
+function paymentModeLabel(mode: Payment["payment_mode"], t: TFunction): string {
+  // eslint-disable-next-line security/detect-object-injection -- a closed union key, checked below
+  const key = mode ? PAYMENT_MODE_LABEL_KEYS[mode] : undefined;
+  return t(key ?? "finance.paymentMode.unknown");
 }
 
 /**
@@ -20,6 +25,7 @@ function formatPaymentAmount(payment: Payment): string {
  */
 export function RecentPaymentsFeedTile() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { data, isPending, isError } = useQuery({
     queryKey: RECENT_PAYMENTS_QUERY_KEY,
     queryFn: fetchRecentPayments,
@@ -40,12 +46,11 @@ export function RecentPaymentsFeedTile() {
           {payments.map((payment) => (
             <li key={payment.id} className="finance-payments-feed__item">
               <div>
-                <p className="finance-payments-feed__amount">{formatPaymentAmount(payment)}</p>
+                <p className="finance-payments-feed__amount">
+                  {money(payment.amount, payment.currency)}
+                </p>
                 <p className="dashboard-tile__caption">
-                  {payment.payment_mode
-                    ? t(PAYMENT_MODE_LABEL_KEYS[payment.payment_mode])
-                    : t("finance.paymentMode.unknown")}{" "}
-                  · {payment.payment_date}
+                  {paymentModeLabel(payment.payment_mode, t)} · {payment.payment_date}
                 </p>
               </div>
               <span

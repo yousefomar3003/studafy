@@ -2,6 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { usePermissions } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
@@ -33,7 +34,7 @@ export default function ClassRecordPage(_props: ClassRecordPageProps) {
   });
 
   if (!classId) return <p role="alert">{t("records.class.loadError")}</p>;
-  if (cls.isPending) return <p role="status">{t("records.panel.loading")}</p>;
+  if (cls.isPending) return <Loading />;
   if (cls.isError) return <p role="alert">{t("records.class.loadError")}</p>;
 
   return (

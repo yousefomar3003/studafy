@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { UPLOAD_SCAN_STATUSES } from "@studafy/constants";
 
 /**
  * Contracts for school sign-up applications.
@@ -146,10 +147,17 @@ export const platformApplicationSchema = platformApplicationSummarySchema
       contentType: z.string(),
       sizeBytes: z.number().int(),
       /**
-       * Short-lived pre-signed GET; null when object storage is not configured, or until the file
-       * has passed its malware scan.
+       * Short-lived pre-signed GET, for the platform reviewer even before the malware scan has
+       * cleared the file (see `scanStatus`); null when object storage is not configured or the
+       * scan quarantined the file.
        */
       url: z.string().url().nullable(),
+      /**
+       * The proof's malware scan state: `clean` or `unscanned` (served as usual), `scanning`
+       * (waiting for the scan) or `failed` (the scan could not finish), both linked with a warning,
+       * and `quarantined` (infected: never linked).
+       */
+      scanStatus: z.enum(UPLOAD_SCAN_STATUSES),
     }),
     reviewNote: z.string().nullable(),
     reviewedByUserId: z.string().uuid().nullable(),

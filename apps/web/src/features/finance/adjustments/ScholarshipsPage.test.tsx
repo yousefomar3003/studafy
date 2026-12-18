@@ -177,6 +177,21 @@ describe("ScholarshipsPage", () => {
     expect(postMock).not.toHaveBeenCalled();
   });
 
+  test("rejecting an award is a danger action, confirmed in the danger style", async () => {
+    await renderAs("ORG_ADMIN");
+    const row = (await screen.findByText("Lina Haddad")).closest("tr")!;
+    const reject = within(row).getByRole("button", { name: "Reject" });
+    expect(reject.className).toContain("sf-button--danger");
+    expect(within(row).getByRole("button", { name: "Approve" }).className).not.toContain(
+      "sf-button--danger",
+    );
+    fireEvent.click(reject);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Reject" }).className).toContain(
+      "sf-button--danger",
+    );
+  });
+
   test("finance can request awards but not decide them", async () => {
     await renderAs("FINANCE");
     const row = (await screen.findByText("Lina Haddad")).closest("tr")!;
@@ -202,9 +217,14 @@ describe("ScholarshipsPage", () => {
       },
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Sibling discount" }));
+    const remove = screen.getByRole("button", { name: "Delete Sibling discount" });
+    expect(remove.className).toContain("sf-button--danger");
+    fireEvent.click(remove);
     const confirm = await screen.findByRole("dialog", { name: "Delete Sibling discount?" });
-    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    expect(deleteMock).not.toHaveBeenCalled();
+    const confirmDelete = within(confirm).getByRole("button", { name: "Delete" });
+    expect(confirmDelete.className).toContain("sf-button--danger");
+    fireEvent.click(confirmDelete);
     await waitFor(() => expect(deleteMock).toHaveBeenCalledTimes(1));
     expect(deleteMock.mock.calls[0]).toEqual([
       "/api/finance/scholarships/{scholarshipId}",

@@ -5,9 +5,12 @@ import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader } from "../shared";
 
 import { RUN_STATUS_TONE, useMoney, useMonthLabel } from "./labels";
 import { useCreatePayrollRun } from "./mutations";
+import { NextStep } from "./NextStep";
 import {
   defaultPayrollPeriod,
   fetchPayrollRuns,
@@ -61,31 +64,43 @@ export default function PayrollRunsPage() {
 
   const notConfigured = settings.data && !settings.data.configured;
   const noStaff = staff.data && staff.data.length === 0;
+  // One main button per page: the first setup step still open, else Prepare payroll.
+  const setupOpen = Boolean(notConfigured || noStaff);
 
   return (
     <div className="payroll">
-      <div className="payroll__header">
-        <div>
-          <h1>{t("payroll.runs.title")}</h1>
-          <p>{t("payroll.runs.intro")}</p>
-        </div>
-        <nav className="payroll__nav" aria-label={t("payroll.nav.label")}>
-          <Link to="/portal/finance/payroll/staff">{t("payroll.nav.staff")}</Link>
-          <Link to="/portal/finance/payroll/settings">{t("payroll.nav.settings")}</Link>
-        </nav>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("run-payroll")}
+        title={t("payroll.runs.title")}
+        description={t("payroll.runs.intro")}
+        links={[
+          { label: t("payroll.nav.staff"), to: "/portal/finance/payroll/staff" },
+          { label: t("payroll.nav.settings"), to: "/portal/finance/payroll/settings" },
+        ]}
+      />
 
       {notConfigured ? (
-        <p className="payroll__warning" role="note">
-          {t("payroll.runs.notConfigured")}{" "}
-          <Link to="/portal/finance/payroll/settings">{t("payroll.nav.settings")}</Link>
-        </p>
+        <NextStep
+          title={t("payroll.runs.setup.settingsTitle")}
+          action={{
+            label: t("payroll.runs.setup.settingsAction"),
+            href: "/portal/finance/payroll/settings",
+          }}
+        >
+          {t("payroll.runs.setup.settingsBody")}
+        </NextStep>
       ) : null}
       {noStaff ? (
-        <p className="payroll__warning" role="note">
-          {t("payroll.runs.noStaff")}{" "}
-          <Link to="/portal/finance/payroll/staff">{t("payroll.nav.staff")}</Link>
-        </p>
+        <NextStep
+          title={t("payroll.runs.setup.staffTitle")}
+          emphasis={notConfigured ? "secondary" : "primary"}
+          action={{
+            label: t("payroll.runs.setup.staffAction"),
+            href: "/portal/finance/payroll/staff?add=1",
+          }}
+        >
+          {t("payroll.runs.setup.staffBody")}
+        </NextStep>
       ) : null}
 
       <Card as="section" aria-label={t("payroll.runs.startTitle")}>
@@ -100,7 +115,12 @@ export default function PayrollRunsPage() {
               value={period}
               onChange={(event) => setPeriod(event.target.value)}
             />
-            <Button type="submit" loading={create.isPending} disabled={Boolean(noStaff)}>
+            <Button
+              type="submit"
+              variant={setupOpen ? "secondary" : "primary"}
+              loading={create.isPending}
+              disabled={Boolean(noStaff)}
+            >
               {t("payroll.runs.start")}
             </Button>
           </form>
@@ -108,7 +128,7 @@ export default function PayrollRunsPage() {
         </Card.Body>
       </Card>
 
-      <div className="payroll__table-wrap">
+      <div className="finance-table">
         <Table caption={t("payroll.runs.listTitle")}>
           <Table.Header>
             <Table.Row>
@@ -123,7 +143,13 @@ export default function PayrollRunsPage() {
           <Table.Body
             columnCount={6}
             loading={runs.isPending}
-            empty={runs.isError ? t("payroll.runs.loadError") : t("payroll.runs.empty")}
+            empty={
+              runs.isError
+                ? t("payroll.runs.loadError")
+                : noStaff
+                  ? t("payroll.runs.empty")
+                  : t("payroll.runs.emptyNext")
+            }
           >
             {(runs.data ?? []).map((run) => (
               <Table.Row key={run.id}>

@@ -30,7 +30,11 @@ const appliesToSchema = z
   .openapi("FinancePayrollRuleAppliesTo");
 
 const ruleFields = {
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80).openapi({ description: "The English name." }),
+  name_ar: z.string().trim().max(80).nullable().optional().openapi({
+    description:
+      "The Arabic name, printed on Arabic and bilingual payslips; empty or absent for none.",
+  }),
   employee_rate: rate.openapi({ description: "Percent deducted from the employee, e.g. 7.5." }),
   employer_rate: rate.openapi({ description: "Percent the school pays on top, e.g. 14.25." }),
   base_includes_housing: z.boolean(),
@@ -50,6 +54,7 @@ export const payrollStatutoryRuleSchema = z
   .object({
     id: uuidSchema.nullable(),
     ...ruleFields,
+    name_ar: z.string().nullable(),
     employee_rate: z.string(),
     employer_rate: z.string(),
     cap_minor: z.number().int().nullable(),
@@ -90,6 +95,51 @@ export const savePayrollSettingsBodySchema = z
     rules: z.array(z.object(ruleFields).openapi("FinancePayrollStatutoryRuleInput")).max(10),
   })
   .openapi("FinancePayrollSettingsBody");
+
+// ---------------------------------------------------------------------------
+// Payslip settings (000302)
+// ---------------------------------------------------------------------------
+
+export const payslipVisibilitySchema = z
+  .enum(["paid", "approved", "hidden"])
+  .openapi("FinancePayslipVisibility", {
+    description:
+      "When a member of staff sees their own payslip: once the month is paid (the default), once " +
+      "it is approved, or never in Studafy (finance still prints them).",
+  });
+
+const payslipSettingsFields = {
+  staff_visibility: payslipVisibilitySchema,
+  show_employer_contributions: z.boolean().openapi({
+    description: "Print the employer's statutory contributions (paid by the school, not deducted).",
+  }),
+  show_bank_details: z.boolean().openapi({
+    description: "Print the bank name and the last four characters of the IBAN.",
+  }),
+  show_year_to_date: z.boolean().openapi({
+    description: "Print gross, deductions and net pay since January of the same year.",
+  }),
+  language: z.enum(["reader", "en", "ar", "bilingual"]).openapi({
+    description:
+      "The language payslips print in: reader (whoever opens it, the default), en, ar, or " +
+      "bilingual (English and Arabic on one page).",
+  }),
+  footer_note: z.string().trim().max(300).nullable().openapi({
+    description: "A short note printed at the foot of every payslip; null or empty for none.",
+  }),
+};
+
+export const payslipSettingsSchema = z
+  .object({
+    configured: z.boolean().openapi({ description: "False until finance first saves them." }),
+    ...payslipSettingsFields,
+    updated_at: dateTimeSchema.nullable(),
+  })
+  .openapi("FinancePayslipSettings");
+
+export const savePayslipSettingsBodySchema = z
+  .object(payslipSettingsFields)
+  .openapi("FinancePayslipSettingsBody");
 
 const ledgerAccountSchema = z
   .object({
@@ -321,6 +371,15 @@ const payItemSchema = z
     label: z.string().nullable().openapi({
       description: "Null means the reader's language names the item by its code.",
     }),
+    label_ar: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Statutory rows: the contribution's Arabic name, when the school gave one. Absent on " +
+          "payslips computed before 000302.",
+      }),
     amount_minor: z.number().int(),
     ledger: z.enum(["absence", "statutory", "tax", "advance", "other"]).optional(),
     rule_id: z.string().optional(),
@@ -469,7 +528,7 @@ export const ownPayslipSummarySchema = z
   .openapi("FinancePayrollOwnPayslipSummary");
 
 export const ownPayslipListSchema = z
-  .object({ payslips: z.array(ownPayslipSummarySchema) })
+  .object({ payslips: z.array(ownPayslipSummarySchema), visibility: payslipVisibilitySchema })
   .openapi("FinancePayrollOwnPayslipList");
 
 export const ownPayslipSchema = z

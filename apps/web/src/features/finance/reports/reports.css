@@ -206,9 +206,12 @@
   font-size: var(--font-size-sm);
 }
 
+/* A report's Excel button sits at the end of the line, where every finance list keeps its list
+   actions (the finance kit's toolbar). */
 .reports-panel__downloads {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-8);
 }
 

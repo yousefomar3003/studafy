@@ -4,16 +4,6 @@
  * throughout so the screens mirror in Arabic.
  */
 
-.banking-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-block-end: var(--space-16);
-}
-
-.banking-header__actions,
 .banking-actions,
 .banking-row-actions {
   display: flex;
@@ -24,18 +14,6 @@
 
 .banking-actions {
   margin-block-start: var(--space-16);
-}
-
-.banking-back {
-  margin-block-end: var(--space-8);
-}
-
-.banking-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-block-end: var(--space-16);
 }
 
 .banking-stack {
@@ -137,6 +115,11 @@
   color: var(--color-muted-foreground);
 }
 
+/* Dates and voucher numbers stay on one line; the description column takes the wrapping. */
+.banking-table .banking-nowrap {
+  white-space: nowrap;
+}
+
 .banking-table .banking-num {
   text-align: end;
   font-variant-numeric: tabular-nums;
@@ -189,7 +172,12 @@
   gap: var(--space-16);
 }
 
-.banking-page > h1,
 .banking-page > p {
   margin: 0;
+}
+
+/* The page already spaces its sections; the kit's header keeps the usual 24px to the content. */
+.banking-page > .finance-page-header,
+.banking-page > .finance-toolbar {
+  margin-block-end: var(--space-8);
 }

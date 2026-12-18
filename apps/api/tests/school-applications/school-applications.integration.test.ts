@@ -141,8 +141,11 @@ describe("school applications", () => {
     const permanentKey = proofKey.replace(/^temp\//, "permanent/");
     expect(uploadedKeys).toEqual([permanentKey]);
 
-    // A reviewer gets no URL until the malware scan clears the proof (F-14) ...
-    expect((await getApplication(database, storage, submitted.id)).proof.url).toBeNull();
+    // The super admin reviewing it sees the proof while its malware scan is still running, told
+    // so by its scan status, to decide whether the school is real ...
+    const waiting = await getApplication(database, storage, submitted.id);
+    expect(waiting.proof.scanStatus).toBe("scanning");
+    expect(waiting.proof.url).toContain("permanent/school-applications/");
     const setProofScan = (status: string) =>
       db.sql.begin(async (tx) => {
         await tx.unsafe("SET LOCAL ROLE studafy_admin");
@@ -152,9 +155,11 @@ describe("school applications", () => {
           WHERE id = ${submitted.id}::uuid
         `;
       });
-    // ... never for an infected one ...
+    // ... never an infected one ...
     await setProofScan("quarantined");
-    expect((await getApplication(database, storage, submitted.id)).proof.url).toBeNull();
+    const infected = await getApplication(database, storage, submitted.id);
+    expect(infected.proof.url).toBeNull();
+    expect(infected.proof.scanStatus).toBe("quarantined");
     // ... and a short-lived one once it is clean.
     await setProofScan("clean");
 

@@ -31,71 +31,6 @@
   color: var(--color-muted-foreground);
 }
 
-/* --- List --- */
-
-.expenses-list__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.expenses-list__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-}
-
-.expenses-list__toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.expenses-list__search {
-  flex: 1;
-  max-width: 320px;
-  min-width: 200px;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font: inherit;
-  color: var(--color-foreground);
-  background-color: var(--color-background);
-}
-
-.expenses-list__month {
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font: inherit;
-  color: var(--color-foreground);
-  background-color: var(--color-background);
-}
-
-/* Same size as the shared filter controls on Payments and Invoices (14px text, input height). */
-.expenses-list__search,
-.expenses-list__month {
-  font-size: var(--font-size-sm);
-  min-block-size: calc(var(--line-height-sm) + 2 * var(--space-8) + 2px);
-  box-sizing: border-box;
-}
-
-.expenses-list__search:focus-visible,
-.expenses-list__month:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.expenses-list__pagination {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
-}
-
 /* --- Monthly summary (list page) --- */
 
 .expenses-summary {
@@ -118,6 +53,12 @@
   padding: var(--space-8);
   text-align: start;
   font-size: var(--font-size-sm);
+}
+
+/* Count and total are figures: they line up at the end, like the list's amounts. */
+.expenses-summary__table th:not(:first-child),
+.expenses-summary__table td:not(:first-child) {
+  text-align: end;
 }
 
 .expenses-summary__table thead th {
@@ -206,23 +147,6 @@
 }
 
 /* --- Detail --- */
-
-.expenses-detail__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.expenses-detail__header h1 {
-  margin: 0 0 var(--space-4);
-}
-
-.expenses-detail__header p {
-  margin: 0;
-  color: var(--color-muted-foreground);
-}
 
 .expenses-detail__summary {
   display: flex;

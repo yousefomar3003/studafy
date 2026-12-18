@@ -31,7 +31,8 @@
       "privacy": "Privacy requests →",
       "aiReports": "AI content reports →",
       "teachers": "Teachers' employment →",
-      "importData": "Import data"
+      "importData": "Import data",
+      "loginSlips": "Login slips"
     }
   },
   "tiles": {
@@ -503,7 +504,9 @@
       "field": "Field",
       "before": "Before",
       "after": "After",
-      "close": "Close"
+      "close": "Close",
+      "technical": "Technical details",
+      "onlyTechnical": "Only reference numbers changed. Open Technical details to see them."
     }
   },
   "privacy": {

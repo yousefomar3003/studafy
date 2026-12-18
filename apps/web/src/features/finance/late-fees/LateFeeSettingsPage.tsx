@@ -1,12 +1,14 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
+import { Button, Card, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { FamilyPickerField } from "../reports/FamilyPickerField";
+import { FinancePageHeader } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
 import {
@@ -53,6 +55,8 @@ export default function LateFeeSettingsPage() {
   const save = useSaveLateFeeSettings();
   const addExclusion = useAddLateFeeExclusion();
   const removeExclusion = useRemoveLateFeeExclusion();
+  // The exclusion whose removal (charging them late fees again) is awaiting confirmation.
+  const [removing, setRemoving] = useState<LateFeeSettings["exclusions"][number] | null>(null);
 
   const [enabled, setEnabled] = useState(false);
   const [method, setMethod] = useState<Method>("fixed");
@@ -81,7 +85,7 @@ export default function LateFeeSettingsPage() {
     setCap(settings.max_per_invoice ?? "");
   }, [query.data]);
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.lateFees.settings.loadError")}</p>;
   const settings = query.data;
 
@@ -165,13 +169,14 @@ export default function LateFeeSettingsPage() {
 
   return (
     <div className="late-fee-settings">
-      <div>
-        <h1>{t("finance.lateFees.settings.title")}</h1>
-        <p>{t("finance.lateFees.settings.intro")}</p>
-        <p>
-          <Link to="/portal/finance/late-fees">{t("finance.lateFees.settings.reportLink")}</Link>
-        </p>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("late-fees")}
+        title={t("finance.lateFees.settings.title")}
+        description={t("finance.lateFees.settings.intro")}
+        links={[
+          { label: t("finance.lateFees.settings.reportLink"), to: "/portal/finance/late-fees" },
+        ]}
+      />
 
       {!canEdit ? <p role="note">{t("finance.lateFees.settings.readOnly")}</p> : null}
 
@@ -281,23 +286,14 @@ export default function LateFeeSettingsPage() {
                   {canExclude ? (
                     <Button
                       type="button"
-                      variant="tertiary"
+                      variant="danger"
                       loading={
                         removeExclusion.isPending && removeExclusion.variables === exclusion.id
                       }
                       aria-label={t("finance.lateFees.exclusions.removeFor", {
                         name: exclusion.name,
                       })}
-                      onClick={() =>
-                        removeExclusion.mutate(exclusion.id, {
-                          onError: (error) =>
-                            show({
-                              variant: "error",
-                              title: t("finance.lateFees.exclusions.removeError"),
-                              description: errorDescription(error),
-                            }),
-                        })
-                      }
+                      onClick={() => setRemoving(exclusion)}
                     >
                       {t("finance.lateFees.exclusions.remove")}
                     </Button>
@@ -344,6 +340,40 @@ export default function LateFeeSettingsPage() {
           ) : null}
         </Card.Body>
       </Card>
+
+      <Modal
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={t("finance.lateFees.exclusions.confirmTitle", { name: removing?.name ?? "" })}
+        description={t("finance.lateFees.exclusions.confirmBody", { name: removing?.name ?? "" })}
+      >
+        <Modal.Footer>
+          <Button type="button" variant="tertiary" onClick={() => setRemoving(null)}>
+            {t("finance.lateFees.exclusions.keep")}
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            loading={removeExclusion.isPending}
+            onClick={() => {
+              if (!removing) return;
+              removeExclusion.mutate(removing.id, {
+                onSuccess: () => setRemoving(null),
+                onError: (error) => {
+                  setRemoving(null);
+                  show({
+                    variant: "error",
+                    title: t("finance.lateFees.exclusions.removeError"),
+                    description: errorDescription(error),
+                  });
+                },
+              });
+            }}
+          >
+            {t("finance.lateFees.exclusions.confirm")}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 }

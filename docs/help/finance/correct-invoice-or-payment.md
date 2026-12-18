@@ -37,8 +37,9 @@ order: 5
 
 Every correction needs two people, as refunds do. Finance staff ask for it,
 and a **different** user with refund approval rights (the school admin)
-approves it in `Finance`, `Refunds →`. Nothing changes in ERPNext until then.
-You always give a reason; the approver sees it and it stays in the audit trail.
+approves it in `Finance`, `Refunds →`. Nothing changes in the school's books
+until then. You always give a reason; the approver sees it and it stays in the
+request's `History`.
 
 ## Which correction to use
 
@@ -57,7 +58,7 @@ You always give a reason; the approver sees it and it stays in the audit trail.
    the invoice. Once money or a credit note is against it, use a credit note.
 3. Enter the reason and click `Ask to cancel`.
 
-When it is approved, ERPNext cancels the invoice and the family no longer owes
+When it is approved, the invoice is cancelled and the family no longer owes
 it.
 
 ## Issue a credit note or write off a balance
@@ -71,9 +72,11 @@ it.
 
 1. Open `Finance`, `Payments` and find the payment. Search by payment or
    invoice number, or by the student's name.
-2. Click `Reverse` on its row, enter the reason, then click `Ask to reverse`.
+2. Click `Reverse` on its row. For a cheque, choose what happened:
+   `Recorded by mistake` or `The cheque bounced (returned unpaid by the bank)`.
+3. Enter the reason, then click `Ask to reverse`.
 
-When it is approved, ERPNext cancels the payment, it shows as `Reversed`, and
+When it is approved, the payment is cancelled, it shows as `Reversed`, and
 its invoice is owed again.
 
 ## Follow a request

@@ -305,6 +305,41 @@ export function articleBodyForPage(body: string): string {
   return body.replace(/^\s*# [^\n]*(?:\r?\n|$)/, "");
 }
 
+/** What the setup guide's "Show me how" shows for a step: Markdown, and the language it is in. */
+export interface ArticleHowTo {
+  readonly source: string;
+  readonly language: "en" | "ar";
+}
+
+/** The English heading of the section that lists what to click. The Arabic body has the same `##`
+ * sections in the same order, so its section is found by position, whatever its wording. */
+const HOW_TO_HEADING = /^## How to do it\s*$/;
+
+/** A body cut before each `## ` heading; the first piece is the title and intro. */
+function sectionsOf(body: string): string[] {
+  return body.split(/^(?=## )/m);
+}
+
+/**
+ * The exact actions an article gives, for the setup guide's "Show me how": its "How to do it"
+ * section without the heading, or, for an article written as steps from start to finish (importing
+ * students, building the timetable, ...), the whole body with its headings two levels down so they
+ * sit under the step's own heading. Arabic readers get the Arabic body when the article has one.
+ */
+export function articleHowTo(article: HelpArticle, language: string): ArticleHowTo {
+  const arabic = language.toLowerCase().startsWith("ar") && article.bodyAr !== null;
+  const body = arabic ? (article.bodyAr ?? article.body) : article.body;
+  const english = sectionsOf(article.body);
+  const index = english.findIndex((part) => HOW_TO_HEADING.test(part.split("\n", 1)[0] ?? ""));
+  const sections = sectionsOf(body);
+  // eslint-disable-next-line security/detect-object-injection -- a numeric index into a local array
+  const section = index > 0 && sections.length === english.length ? sections[index] : undefined;
+  const source = section
+    ? section.replace(/^## [^\n]*\n/, "").trim()
+    : articleBodyForPage(body).replace(/^### /gm, "##### ").replace(/^## /gm, "#### ").trim();
+  return { source, language: arabic ? "ar" : "en" };
+}
+
 /** Web path for an article, e.g. `/help/onboarding-guide`. */
 export function helpPath(slug: string): string {
   return `/help/${slug}`;

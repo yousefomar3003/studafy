@@ -1,4 +1,5 @@
 import { useFormatters } from "../../../lib/i18n";
+import { useMoney as useFinanceMoney } from "../shared";
 
 import type { PayrollRunStatus } from "./queries";
 
@@ -12,14 +13,14 @@ export const RUN_STATUS_TONE: Record<PayrollRunStatus, StatusTone> = {
   cancelled: "danger",
 };
 
-/** Formats minor units in a currency at its own precision (JOD has three decimals). */
+/**
+ * Formats minor units in a currency at its own precision (JOD has three decimals), in the finance
+ * kit's one money format: "2,850.000 JOD", the same as every other finance page.
+ */
 export function useMoney() {
-  const { formatCurrency } = useFormatters();
+  const { minorMoney } = useFinanceMoney();
   return (minor: number, currency: string, minorUnit: number) =>
-    formatCurrency(minor / 10 ** minorUnit, currency, {
-      minimumFractionDigits: minorUnit,
-      maximumFractionDigits: minorUnit,
-    });
+    minorMoney(minor, minorUnit, currency);
 }
 
 /** "2026-11" as the month's name in the reader's language ("November 2026", "تشرين الثاني ٢٠٢٦"). */

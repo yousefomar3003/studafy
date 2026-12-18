@@ -96,23 +96,10 @@ afterEach(() => {
 });
 
 describe("TeachersPage", () => {
-  test("imports teachers from a file, with no email needed", async () => {
+  test("Import file opens the teachers' import page", async () => {
     await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Import file" }));
-    const dialog = await screen.findByRole("dialog", { name: "Import teachers" });
-    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;
-    const csv = "display_name,employee_number,phone,email\nRana Khaled,EMP-7,٠٥٠١٢٣٤٥٦٧,\n";
-    fireEvent.change(input, { target: { files: [new File([csv], "teachers.csv")] } });
-
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Import 1 row" }));
-    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
-    expect(postMock.mock.calls[0]![0]).toBe("/api/teachers");
-    expect(postMock.mock.calls[0]![1].body).toEqual({
-      display_name: "Rana Khaled",
-      employee_number: "EMP-7",
-      phone: "0501234567",
-      employment_status: "active",
-    });
+    const link = await screen.findByRole("link", { name: "Import file" });
+    expect(link.getAttribute("href")).toBe("/portal/admin/teachers/import");
   });
 
   test("adds one teacher by hand", async () => {
@@ -141,19 +128,6 @@ describe("TeachersPage", () => {
       }),
     );
     await screen.findByText("Teacher added");
-  });
-
-  test("a teacher's phone is required", async () => {
-    await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Import file" }));
-    const dialog = await screen.findByRole("dialog", { name: "Import teachers" });
-    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;
-    const csv = "display_name,employee_number,phone\nRana Khaled,EMP-7,\nSami Aziz,EMP-8,call me\n";
-    fireEvent.change(input, { target: { files: [new File([csv], "teachers.csv")] } });
-
-    expect(await within(dialog).findByText(/Phone is required/)).toBeTruthy();
-    expect(within(dialog).getByText(/Phone must be a phone number/)).toBeTruthy();
-    expect(postMock).not.toHaveBeenCalled();
   });
 
   test("refuses an end date without a hire date, then saves the record", async () => {

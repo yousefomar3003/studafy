@@ -14,7 +14,7 @@ describe("Button", () => {
     expect(button.getAttribute("type")).toBe("button");
   });
 
-  test.each([["primary"], ["secondary"], ["tertiary"]] as const)(
+  test.each([["primary"], ["secondary"], ["tertiary"], ["danger"]] as const)(
     "applies the %s variant class",
     (variant) => {
       render(<Button variant={variant}>Save</Button>);

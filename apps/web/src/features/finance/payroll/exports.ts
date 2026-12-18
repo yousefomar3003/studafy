@@ -1,5 +1,7 @@
 import { EXCEL_ROW_CAP, excelRows, majorAmount } from "../export/excel";
 
+import { payItemLabel } from "./queries";
+
 import type { PayrollLine, PayrollPayItem, PayrollRunDetail } from "./queries";
 import type { ExcelColumn, ExcelTable } from "../export/excel";
 
@@ -120,8 +122,14 @@ interface SocialSecurityRow {
   employer: number;
 }
 
-/** Statutory rows per person and scheme, the employee and employer shares side by side. */
-export function socialSecurityRows(run: PayrollRunDetail): SocialSecurityRow[] {
+/**
+ * Statutory rows per person and scheme, the employee and employer shares side by side, each scheme
+ * named by `nameOf` (the reader's language).
+ */
+export function socialSecurityRows(
+  run: PayrollRunDetail,
+  nameOf: (item: PayrollPayItem) => string = (item) => item.label ?? item.code,
+): SocialSecurityRow[] {
   const rows: SocialSecurityRow[] = [];
   for (const line of run.lines) {
     const byScheme = new Map<string, SocialSecurityRow>();
@@ -129,7 +137,7 @@ export function socialSecurityRows(run: PayrollRunDetail): SocialSecurityRow[] {
       const key = item.rule_id ?? item.label ?? item.code;
       const row = byScheme.get(key) ?? {
         line,
-        scheme: item.label ?? item.code,
+        scheme: nameOf(item),
         base: item.base_minor ?? 0,
         employee: 0,
         employer: 0,
@@ -145,7 +153,11 @@ export function socialSecurityRows(run: PayrollRunDetail): SocialSecurityRow[] {
   return rows;
 }
 
-export function socialSecurityTable(run: PayrollRunDetail, t: Translate): ExcelTable {
+export function socialSecurityTable(
+  run: PayrollRunDetail,
+  t: Translate,
+  locale = "en",
+): ExcelTable {
   const money = (minor: number) => majorAmount(minor, run.currency_minor_unit);
   const columns: ExcelColumn<SocialSecurityRow>[] = [
     { header: t("payroll.excel.employeeNumber"), cell: (row) => row.line.employee_number },
@@ -157,7 +169,7 @@ export function socialSecurityTable(run: PayrollRunDetail, t: Translate): ExcelT
     { header: t("payroll.excel.employerShare"), cell: (row) => money(row.employer) },
     { header: t("payroll.excel.totalShare"), cell: (row) => money(row.employee + row.employer) },
   ];
-  const rows = socialSecurityRows(run);
+  const rows = socialSecurityRows(run, (item) => payItemLabel(item, t, locale));
   const sheet = excelRows(columns, rows);
   const employee = rows.reduce((sum, row) => sum + row.employee, 0);
   const employer = rows.reduce((sum, row) => sum + row.employer, 0);

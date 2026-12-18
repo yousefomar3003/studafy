@@ -221,6 +221,7 @@ export function invitationRoutes(db: Database, _logger: Logger): OpenAPIHono<App
         invitations: rows.map((row) => ({
           id: row.id,
           email: row.email,
+          full_name: row.fullName,
           role: row.role,
           status: row.status,
           expires_at: row.expiresAt.toISOString(),
@@ -264,6 +265,7 @@ export function invitationRoutes(db: Database, _logger: Logger): OpenAPIHono<App
           tx,
           {
             email: body.email,
+            fullName: body.full_name ?? null,
             role: body.role,
             expiryDays: body.expiry_days,
             invitedByUserId: auth.userId,

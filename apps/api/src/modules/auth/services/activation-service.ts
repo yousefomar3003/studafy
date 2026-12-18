@@ -74,7 +74,10 @@ export interface ActivateAccountParams {
   channel: AuthChannel;
   device?: DeviceContext;
   requestId?: string;
-  /** Display name to seed a newly provisioned user with. Optional. */
+  /**
+   * Display name to seed a newly provisioned user with. Optional: without it the user gets the
+   * name the school typed on the invitation, if any.
+   */
   displayName?: string | null;
   logger?: Logger;
 }
@@ -93,6 +96,8 @@ interface InvitationLockRow {
   role: string;
   email: string;
   normalizedEmail: string;
+  /** The name the school typed when inviting (000305); null when only an email was given. */
+  fullName: string | null;
   expiresAt: Date;
   revokedAt: Date | null;
   consumedAt: Date | null;
@@ -183,6 +188,7 @@ export async function activateAccount(
         invitation.role,
         invitation.email,
         invitation.normalized_email AS "normalizedEmail",
+        invitation.full_name AS "fullName",
         invitation.expires_at AS "expiresAt",
         invitation.revoked_at AS "revokedAt",
         invitation.consumed_at AS "consumedAt",
@@ -252,7 +258,7 @@ export async function activateAccount(
           current_setting('app.school_id')::uuid,
           ${invite.email},
           ${invite.normalizedEmail},
-          ${params.displayName ?? null},
+          ${params.displayName ?? invite.fullName ?? null},
           'active',
           CURRENT_TIMESTAMP
         )

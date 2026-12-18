@@ -4,9 +4,12 @@ import { Button, Card, Checkbox, Input, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 
+import { Loading } from "../../../components/Loading";
 import { api } from "../../../lib/api";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader } from "../shared";
 
 import "./tax-settings.css";
 
@@ -102,15 +105,16 @@ export default function TaxSettingsPage() {
     save.mutate();
   }
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.taxSettings.loadError")}</p>;
 
   return (
     <div className="tax-settings">
-      <div>
-        <h1>{t("finance.taxSettings.title")}</h1>
-        <p>{t("finance.taxSettings.intro")}</p>
-      </div>
+      <FinancePageHeader
+        title={t("finance.taxSettings.title")}
+        description={t("finance.taxSettings.intro")}
+        helpTo={helpPath("payment-plans-and-vat")}
+      />
 
       {!canEdit ? <p role="note">{t("finance.taxSettings.readOnly")}</p> : null}
 

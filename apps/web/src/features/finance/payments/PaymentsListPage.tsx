@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, DateFilterInput, Input, Select } from "@studafy/ui";
+import { Button, DateFilterInput, Input, Select } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -7,9 +7,17 @@ import { Link } from "react-router-dom";
 import { TileLink, ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { ReceiptButton } from "../ReceiptButton";
+import {
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import { PAYMENTS_PAGE_SIZE, fetchPaymentsPage } from "./queries";
 
@@ -17,6 +25,7 @@ import "./payments.css";
 
 import type { PaymentFilters, PaymentMode, PaymentStatus } from "./queries";
 import type { PaymentListItem } from "../queries";
+import type { MoneyFormatters } from "../shared";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
 import type { TFunction } from "i18next";
 
@@ -39,7 +48,11 @@ const MODE_OPTION_KEYS: { value: PaymentMode | ""; labelKey: string }[] = [
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** Whose payment is being reversed, in words finance recognises: the student, not a docname. */
-function reversalSummary(row: PaymentListItem, t: TFunction): string {
+function reversalSummary(
+  row: PaymentListItem,
+  t: TFunction,
+  money: MoneyFormatters["money"],
+): string {
   const method = row.payment_mode
     ? t(PAYMENT_MODE_LABEL_KEYS[row.payment_mode]) +
       (row.payment_mode === "cheque" && row.reference_no
@@ -49,8 +62,7 @@ function reversalSummary(row: PaymentListItem, t: TFunction): string {
   const values = {
     student: row.student_name || "—",
     family: row.family_name ?? "",
-    amount: row.amount,
-    currency: row.currency,
+    amount: money(row.amount, row.currency),
     method,
     date: row.payment_date,
   };
@@ -75,6 +87,7 @@ function reversalSummary(row: PaymentListItem, t: TFunction): string {
  */
 export default function PaymentsListPage() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   // On the admin's view-only finance pages payments are followed, not recorded or reversed.
   const viewOnly = useViewOnly();
   const canRequestReversal = usePermissions().has(PERMISSIONS.BILLING_UPDATE) && !viewOnly;
@@ -130,26 +143,41 @@ export default function PaymentsListPage() {
   );
 
   const columns: DataGridColumn<PaymentListItem>[] = [
-    { id: "payment_date", header: t("finance.common.date"), renderCell: (row) => row.payment_date },
     {
-      id: "student",
-      header: t("finance.common.student"),
-      renderCell: (row) =>
-        row.student_name ? (
-          <TileLink to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</TileLink>
-        ) : (
-          "—"
-        ),
+      id: "payment_date",
+      header: t("finance.common.date"),
+      // Who recorded it sits under the date: one column instead of two, so the list fits a laptop.
+      renderCell: (row) => (
+        <>
+          {row.payment_date}
+          {row.recorded_by_name ? (
+            <span className="finance-table__sub">
+              {t("finance.payments.list.recordedByName", { name: row.recorded_by_name })}
+            </span>
+          ) : null}
+        </>
+      ),
     },
     {
-      id: "family",
-      header: t("finance.common.family"),
-      renderCell: (row) =>
-        row.family_id ? (
+      id: "payer",
+      header: t("finance.payments.list.payer"),
+      // The student, with the family under it (or the family alone for a family payment): one
+      // column instead of two, so the list fits a laptop.
+      renderCell: (row) => {
+        const student = row.student_name ? (
+          <TileLink to={`/portal/finance/students/${row.student_id}`}>{row.student_name}</TileLink>
+        ) : null;
+        const family = row.family_id ? (
           <TileLink to={`/portal/finance/families/${row.family_id}`}>{row.family_name}</TileLink>
-        ) : (
-          "—"
-        ),
+        ) : null;
+        if (!student) return family ?? "—";
+        return (
+          <>
+            {student}
+            {family ? <span className="finance-table__sub">{family}</span> : null}
+          </>
+        );
+      },
     },
     {
       id: "invoice",
@@ -160,7 +188,7 @@ export default function PaymentsListPage() {
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "mode",
@@ -180,11 +208,6 @@ export default function PaymentsListPage() {
         ),
     },
     {
-      id: "recorded_by",
-      header: t("finance.payments.list.recordedBy"),
-      renderCell: (row) => row.recorded_by_name ?? "—",
-    },
-    {
       id: "status",
       header: t("finance.common.status"),
       renderCell: (row) => (
@@ -194,42 +217,46 @@ export default function PaymentsListPage() {
       ),
     },
     {
-      id: "receipt",
-      header: t("finance.payments.list.receipt"),
-      renderCell: (row) => (row.receipt_url ? <ReceiptButton paymentId={row.id} /> : "—"),
+      // The receipt and, for those who may ask for one, the reversal share a column.
+      id: "actions",
+      header: canRequestReversal
+        ? t("finance.payments.list.actions")
+        : t("finance.payments.list.receipt"),
+      renderCell: (row) => {
+        const receipt = row.receipt_url ? <ReceiptButton paymentId={row.id} /> : null;
+        const reverse =
+          canRequestReversal && row.status === "confirmed" && row.erpnext_invoice_id ? (
+            // Opens the reversal request form first: nothing changes until it is sent.
+            <Button type="button" variant="danger" onClick={() => setReverseTarget(row)}>
+              {t("finance.payments.list.reverse")}
+            </Button>
+          ) : null;
+        if (!receipt && !reverse) return "—";
+        return (
+          <span className="finance-table__actions">
+            {receipt}
+            {reverse}
+          </span>
+        );
+      },
     },
-    ...(canRequestReversal
-      ? [
-          {
-            id: "actions",
-            header: t("finance.payments.list.actions"),
-            renderCell: (row: PaymentListItem) =>
-              row.status === "confirmed" && row.erpnext_invoice_id ? (
-                <Button type="button" variant="tertiary" onClick={() => setReverseTarget(row)}>
-                  {t("finance.payments.list.reverse")}
-                </Button>
-              ) : null,
-          },
-        ]
-      : []),
   ];
 
   return (
     <>
-      <div className="payments-list__header">
-        <div>
-          <h1>{t("finance.payments.list.title")}</h1>
-          <p>{t("finance.payments.list.intro")}</p>
-          <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
-        </div>
-        {viewOnly ? null : (
-          <Link to="/portal/finance/payments/new">
-            <Button>{t("finance.common.recordPayment")}</Button>
-          </Link>
-        )}
-      </div>
+      <FinancePageHeader
+        title={t("finance.payments.list.title")}
+        description={t("finance.payments.list.intro")}
+        helpTo={helpPath("record-payment")}
+        primaryAction={
+          viewOnly
+            ? undefined
+            : { label: t("finance.actions.recordPayment"), to: "/portal/finance/payments/new" }
+        }
+      />
+      <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
 
-      <div className="payments-list__toolbar">
+      <FinanceToolbar>
         <Input
           type="search"
           label={t("finance.payments.list.search")}
@@ -261,7 +288,7 @@ export default function PaymentsListPage() {
           min={dateFrom || undefined}
           onCommit={changeFilter(setDateTo)}
         />
-      </div>
+      </FinanceToolbar>
 
       <p className="payments-list__totals" role="status">
         {totals.length === 0
@@ -272,15 +299,14 @@ export default function PaymentsListPage() {
           : totals
               .map((sum) =>
                 t("finance.payments.list.confirmedTotal", {
-                  amount: sum.amount,
-                  currency: sum.currency,
+                  amount: money(sum.amount, sum.currency),
                   count: sum.count,
                 }),
               )
               .join(" · ")}
       </p>
 
-      <DataGrid
+      <FinanceDataGrid
         caption={t("finance.payments.list.caption")}
         columns={columns}
         rows={items}
@@ -292,29 +318,28 @@ export default function PaymentsListPage() {
         }
       />
 
-      <div className="payments-list__pagination">
-        <Button
-          variant="secondary"
-          disabled={!hasPreviousPage}
-          onClick={() => setOffset(Math.max(0, offset - PAYMENTS_PAGE_SIZE))}
-        >
-          {t("finance.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!hasNextPage}
-          onClick={() => setOffset(offset + PAYMENTS_PAGE_SIZE)}
-        >
-          {t("finance.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        range={
+          total > 0
+            ? t("finance.payments.list.range", {
+                from: offset + 1,
+                to: offset + items.length,
+                total,
+              })
+            : null
+        }
+        hasPrevious={hasPreviousPage}
+        hasNext={hasNextPage}
+        onPrevious={() => setOffset(Math.max(0, offset - PAYMENTS_PAGE_SIZE))}
+        onNext={() => setOffset(offset + PAYMENTS_PAGE_SIZE)}
+      />
 
       <CorrectionRequestModal
         key={reverseTarget?.id ?? "closed"}
         kind="payment_reversal"
         targetId={reverseTarget?.id ?? null}
         allowBouncedCheque={reverseTarget?.payment_mode === "cheque"}
-        summary={reverseTarget ? reversalSummary(reverseTarget, t) : ""}
+        summary={reverseTarget ? reversalSummary(reverseTarget, t, money) : ""}
         onClose={() => setReverseTarget(null)}
         onRequested={() => {
           setReverseTarget(null);

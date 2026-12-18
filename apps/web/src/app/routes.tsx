@@ -1,8 +1,10 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { lazy } from "react";
+import { Navigate } from "react-router-dom";
 
 import { RouteError } from "../components/RouteError";
 import { DeletionPendingGate } from "../features/account/privacy/DeletionPendingGate";
+import { familiesAreaRedirects } from "../features/finance/families/area";
 import { FinanceViewOnly } from "../features/finance/FinanceViewOnly";
 import { AccountLayout } from "../layouts/AccountLayout";
 import { HelpLayout } from "../layouts/HelpLayout";
@@ -192,6 +194,10 @@ const SchoolSettingsPage = lazyWithCatalogs(
 const TeachersPage = lazyWithCatalogs(
   ADMIN_CATALOGS,
   () => import("../features/admin/teachers/TeachersPage"),
+);
+const TeachersImportPage = lazyWithCatalogs(
+  ADMIN_CATALOGS,
+  () => import("../features/admin/teachers/TeachersImportPage"),
 );
 // Shows finance's unlinked lists (features/finance/unlinked), with their finance strings.
 const FamilyLinksPage = lazyWithCatalogs(
@@ -708,6 +714,13 @@ const PayrollSettingsPage = lazyWithCatalogs(
   PAYROLL_CATALOGS,
   () => import("../features/finance/payroll/PayrollSettingsPage"),
 );
+// Finance activity: the school audit log narrowed to finance. It reuses the audit log's actor picker,
+// change viewer and export, whose strings are the school admin's, and names payroll statuses in
+// payroll's own words.
+const FinanceActivityPage = lazyWithCatalogs(
+  [...FINANCE_CATALOGS, "adminSchool", "payroll"],
+  () => import("../features/finance/activity/FinanceActivityPage"),
+);
 // A member of staff's own payslips, under /account.
 const MyPayslipsPage = lazyWithCatalogs(
   [...ONBOARDING_CATALOGS, "payroll"],
@@ -1007,8 +1020,8 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Where a school starts bringing its people in: grades, students and parents,
-            // teachers, then everyone's login slips (features/admin/import).
+            // Where a school starts bringing its people in: grades, students and parents, then
+            // teachers (features/admin/import). Login slips have their own page below.
             path: "admin/import",
             element: (
               <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
@@ -1043,13 +1056,19 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Issuing codes needs user:update (POST /api/users/member-setup-codes).
-            path: "admin/import/slips",
+            // Login slips, a section of their own. Issuing codes needs user:update
+            // (POST /api/users/member-setup-codes).
+            path: "admin/login-slips",
             element: (
               <RequirePermission permission={PERMISSIONS.USER_UPDATE}>
                 <LoginSlipsPage />
               </RequirePermission>
             ),
+          },
+          {
+            // Login slips used to sit under Import data; old links and bookmarks still land.
+            path: "admin/import/slips",
+            element: <Navigate to="/portal/admin/login-slips" replace />,
           },
           {
             path: "admin/students/import",
@@ -1160,6 +1179,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.AUDIT_LOG_READ}>
                 <AuditLogExplorerPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // A file of teachers on the shared import page; each row is POST /api/teachers.
+            path: "admin/teachers/import",
+            element: (
+              <RequirePermission permission={PERMISSIONS.TEACHER_CREATE}>
+                <TeachersImportPage />
               </RequirePermission>
             ),
           },
@@ -1575,7 +1603,9 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            path: "finance/overdue",
+            // The Overdue tab of Families & students (features/finance/families/area.ts), gated
+            // like the finance home whose overdue tile and aging chart drill through to it.
+            path: "finance/families/overdue",
             element: (
               <RequirePermission permission={PERMISSIONS.REPORT_VIEW_FINANCIAL}>
                 <FinanceViewOnly>
@@ -1584,6 +1614,9 @@ export const routes: RouteObject[] = [
               </RequirePermission>
             ),
           },
+          // The area's tabs' old addresses (/finance/students, /finance/overdue, /finance/unlinked)
+          // forward to the tab, query string kept, for bookmarks, emails and older links.
+          ...familiesAreaRedirects(),
           {
             // Gated on `billing:update`, matching the fee-structure gateway routes themselves
             // (apps/api/src/modules/finance/fee-structures/routes.ts) rather than the dashboard's
@@ -1644,8 +1677,10 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            // Families & students (features/finance/families/area.ts): its first tab, Families.
             // Gated on `billing:read`, matching the family finance API's read routes
-            // (apps/api/src/modules/finance/family-accounts/routes.ts).
+            // (apps/api/src/modules/finance/family-accounts/routes.ts). The other tabs are static
+            // paths under it, which React Router ranks ahead of `finance/families/:familyId`.
             path: "finance/families",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
@@ -1654,9 +1689,9 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Gated on `billing:read`, like the families list it complements and the read routes
-            // behind it (apps/api/src/modules/finance/unlinked/routes.ts).
-            path: "finance/unlinked",
+            // The Needs linking tab. Gated on `billing:read`, like the families list it complements
+            // and the read routes behind it (apps/api/src/modules/finance/unlinked/routes.ts).
+            path: "finance/families/unlinked",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <UnlinkedPage />
@@ -1739,9 +1774,9 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            // Every student with class, family, guardian phones and balance. Gated on
-            // `billing:read`, as `GET /api/finance/student-accounts` behind it.
-            path: "finance/students",
+            // The Students tab: every student with class, family, guardian phones and balance.
+            // Gated on `billing:read`, as `GET /api/finance/student-accounts` behind it.
+            path: "finance/families/students",
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_READ}>
                 <FinanceStudentsListPage />
@@ -1997,6 +2032,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.PAYROLL_MANAGE}>
                 <PayrollSettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Gated on `auditLog:read`, as `GET /api/audit/logs` is (FINANCE and the school admin).
+            path: "finance/activity",
+            element: (
+              <RequirePermission permission={PERMISSIONS.AUDIT_LOG_READ}>
+                <FinanceActivityPage />
               </RequirePermission>
             ),
           },

@@ -3,6 +3,7 @@ import { Button, Card, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { Loading } from "../../components/Loading";
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { useFormatters, useTranslation } from "../../lib/i18n";
 
@@ -40,7 +41,7 @@ export default function SchoolDetailPage() {
   const [target, setTarget] = useState<PlatformSchoolStatus | null>(null);
 
   if (isPending) {
-    return <p role="status">{t("site.common.loading")}</p>;
+    return <Loading />;
   }
   if (isError || !school) {
     return (

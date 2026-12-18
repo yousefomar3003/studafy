@@ -7,10 +7,13 @@ import type { TFunction } from "i18next";
 // entity). Not a closed enum on the wire: an unrecognized value falls back to itself.
 // ---------------------------------------------------------------------------
 
+// ERPNext calls a posted invoice "submitted"; a school office says it was issued, so that is the
+// word shown (the API value stays "submitted"). Draft and cancelled use the invoice's own words,
+// which agree with "invoice" in Arabic.
 const KNOWN_INVOICE_STATUS_LABEL_KEYS: Record<string, string> = {
-  draft: "finance.docStatus.draft",
-  submitted: "finance.docStatus.submitted",
-  cancelled: "finance.docStatus.cancelled",
+  draft: "finance.invoiceStatus.Draft",
+  submitted: "finance.invoiceStatus.Issued",
+  cancelled: "finance.invoiceStatus.Cancelled",
   // ERPNext Sales Invoice payment statuses, which synced invoices carry once submitted.
   Paid: "finance.invoiceStatus.Paid",
   Unpaid: "finance.invoiceStatus.Unpaid",
@@ -125,4 +128,47 @@ export function invoiceBatchItemStatusTone(
   if (status === "failed") return "danger";
   if (status === "pending") return "neutral";
   return "neutral";
+}
+
+// ---------------------------------------------------------------------------
+// Batch target — who a batch billed, as stored on it: grades and sections by name, or (an older
+// target) a count of teaching classes. A batch that billed every student or picked students
+// stores no target, so it has no summary.
+// ---------------------------------------------------------------------------
+
+export function invoiceBatchTargetSummary(
+  batch: Pick<InvoiceBatch, "target_grades" | "target_sections" | "target_class_ids">,
+  t: TFunction,
+  arabic: boolean,
+): string | null {
+  const name = (item: { name: string; name_ar: string | null }) =>
+    (arabic && item.name_ar) || item.name;
+  const parts: string[] = [];
+  if (batch.target_grades && batch.target_grades.length > 0) {
+    parts.push(
+      t("finance.invoices.batch.targetSummary.grades", {
+        names: batch.target_grades.map(name).join(arabic ? "، " : ", "),
+      }),
+    );
+  }
+  if (batch.target_sections && batch.target_sections.length > 0) {
+    parts.push(
+      t("finance.invoices.batch.targetSummary.sections", {
+        names: batch.target_sections
+          .map((section) =>
+            t("finance.invoices.batch.targetSummary.sectionName", {
+              grade: (arabic && section.grade_name_ar) || section.grade_name,
+              section: name(section),
+            }),
+          )
+          .join(arabic ? "، " : ", "),
+      }),
+    );
+  }
+  if (parts.length === 0 && batch.target_class_ids && batch.target_class_ids.length > 0) {
+    parts.push(
+      t("finance.invoices.batch.targetSummary.classes", { count: batch.target_class_ids.length }),
+    );
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
 }

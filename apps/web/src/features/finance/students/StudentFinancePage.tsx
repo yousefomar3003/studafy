@@ -1,9 +1,10 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { SummaryStrip } from "../../../components/home/SummaryStrip";
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
@@ -15,6 +16,7 @@ import { invoiceStatusLabel, invoiceStatusTone } from "../invoices/labels";
 import { PAYMENT_MODE_LABEL_KEYS, PAYMENT_STATUS_LABEL_KEYS, paymentStatusTone } from "../labels";
 import { AddOpeningBalanceModal } from "../opening-balances/AddOpeningBalanceModal";
 import { fetchPaymentsPage } from "../payments/queries";
+import { FinanceDataGrid, FinancePageHeader, useMoney } from "../shared";
 
 import {
   fetchFinanceStudent,
@@ -26,16 +28,22 @@ import {
 import "./student-finance.css";
 
 import type { Installment } from "./queries";
+import type { SummaryItem } from "../../../components/home/SummaryStrip";
 import type { Refund } from "../adjustments/queries";
 import type { Invoice } from "../invoices/queries";
 import type { PaymentListItem } from "../queries";
+import type { MoneyFormatters } from "../shared";
 import type { DataGridColumn } from "@studafy/ui";
 
 /**
  * Outstanding per currency over invoices still owed (not drafts, not cancelled); with
  * `previousYearsOnly`, only what is carried over from earlier years or opening balances (000290).
  */
-function outstandingByCurrency(invoices: readonly Invoice[], previousYearsOnly = false): string {
+function outstandingByCurrency(
+  invoices: readonly Invoice[],
+  minorMoney: MoneyFormatters["minorMoney"],
+  previousYearsOnly = false,
+): string {
   const sums = new Map<string, { minor: number; unit: number }>();
   for (const invoice of invoices) {
     if (invoice.erpnext_status !== "submitted") continue;
@@ -48,10 +56,10 @@ function outstandingByCurrency(invoices: readonly Invoice[], previousYearsOnly =
   // other amount on the page; a bare "0" only when there is no invoice to take a currency from.
   if (sums.size === 0) {
     const first = invoices[0];
-    return first ? `${(0).toFixed(first.currency_minor_unit)} ${first.currency}` : "0";
+    return first ? minorMoney(0, first.currency_minor_unit, first.currency) : "0";
   }
   return [...sums.entries()]
-    .map(([currency, sum]) => `${(sum.minor / 10 ** sum.unit).toFixed(sum.unit)} ${currency}`)
+    .map(([currency, sum]) => minorMoney(sum.minor, sum.unit, currency))
     .join(" · ");
 }
 
@@ -64,6 +72,7 @@ function outstandingByCurrency(invoices: readonly Invoice[], previousYearsOnly =
 export default function StudentFinancePage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money, minorMoney } = useMoney();
   const { studentId = "" } = useParams<{ studentId: string }>();
   const enabled = studentId !== "";
   const canEdit = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
@@ -95,7 +104,7 @@ export default function StudentFinancePage() {
     enabled,
   });
 
-  if (student.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (student.isPending) return <Loading />;
   if (student.isError) return <p role="alert">{t("finance.studentAccount.loadError")}</p>;
   const identity = student.data;
 
@@ -123,13 +132,13 @@ export default function StudentFinancePage() {
       id: "total",
       header: t("finance.common.total"),
       align: "end",
-      renderCell: (row) => `${row.total_amount} ${row.currency}`,
+      renderCell: (row) => money(row.total_amount, row.currency),
     },
     {
       id: "outstanding",
       header: t("finance.common.outstanding"),
       align: "end",
-      renderCell: (row) => `${row.outstanding_amount} ${row.currency}`,
+      renderCell: (row) => money(row.outstanding_amount, row.currency),
     },
     { id: "due", header: t("finance.common.due"), renderCell: (row) => row.due_date ?? "—" },
   ];
@@ -140,13 +149,13 @@ export default function StudentFinancePage() {
       id: "total",
       header: t("finance.common.total"),
       align: "end",
-      renderCell: (row) => `${row.total_amount} ${row.currency}`,
+      renderCell: (row) => money(row.total_amount, row.currency),
     },
     {
       id: "outstanding",
       header: t("finance.common.outstanding"),
       align: "end",
-      renderCell: (row) => `${row.outstanding_amount} ${row.currency}`,
+      renderCell: (row) => money(row.outstanding_amount, row.currency),
     },
     {
       id: "status",
@@ -166,7 +175,7 @@ export default function StudentFinancePage() {
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "method",
@@ -208,7 +217,7 @@ export default function StudentFinancePage() {
       id: "amount",
       header: t("finance.common.amount"),
       align: "end",
-      renderCell: (row) => `${row.amount} ${row.currency}`,
+      renderCell: (row) => money(row.amount, row.currency),
     },
     {
       id: "status",
@@ -217,80 +226,93 @@ export default function StudentFinancePage() {
     },
   ];
 
+  const owesPreviousYears = invoices.data?.some(
+    (invoice) =>
+      invoice.is_previous_year &&
+      invoice.erpnext_status === "submitted" &&
+      invoice.outstanding_amount_minor > 0,
+  );
+  const invoicesStatus = invoices.isPending ? "pending" : invoices.isError ? "error" : "ready";
+  const summary: SummaryItem[] = [
+    {
+      key: "owed",
+      label: t("finance.studentAccount.owed"),
+      value: invoices.data ? outstandingByCurrency(invoices.data, minorMoney) : "",
+      status: invoicesStatus,
+    },
+    ...(invoices.data && owesPreviousYears
+      ? [
+          {
+            key: "previousYears",
+            label: t("finance.carryOver.previousYearsBalance"),
+            value: outstandingByCurrency(invoices.data, minorMoney, true),
+            hint: t("finance.carryOver.previousYearsHint"),
+            status: "ready" as const,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="student-finance">
-      <div className="student-finance__header">
-        <div>
-          <h1>{identity.name}</h1>
-          <p>
+      <FinancePageHeader
+        title={identity.name}
+        description={
+          <>
             {identity.admission_number}
             {identity.status !== "enrolled"
               ? ` · ${t(`finance.studentAccount.status.${identity.status}`, identity.status)}`
               : ""}
+            {" · "}
             {identity.family_id ? (
-              <>
-                {" · "}
-                <Link to={`/portal/finance/families/${identity.family_id}`}>
-                  {identity.family_name}
-                </Link>
-              </>
+              <Link to={`/portal/finance/families/${identity.family_id}`}>
+                {identity.family_name}
+              </Link>
             ) : (
-              <>
-                {" · "}
-                <Link to="/portal/finance/unlinked">{t("finance.studentAccount.noFamily")}</Link>
-              </>
+              <Link to="/portal/finance/families/unlinked">
+                {t("finance.studentAccount.noFamily")}
+              </Link>
             )}
-          </p>
-          {identity.guardians.length > 0 ? (
-            <ul
-              className="student-finance__guardians"
-              aria-label={t("finance.studentAccount.guardians")}
-            >
-              {identity.guardians.map((guardian) => (
-                <li key={guardian.user_id}>
-                  <GuardianContact guardian={guardian} />
-                  {guardian.is_primary ? (
-                    <span className="student-finance__pill">
-                      {t("finance.families.detail.primary")}
-                    </span>
-                  ) : null}
-                  {!guardian.phone ? (
-                    <span className="student-finance__muted">
-                      {t("finance.families.detail.noPhone")}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : identity.family_id ? (
-            <p className="student-finance__muted">{t("finance.families.noGuardian")}</p>
-          ) : null}
-        </div>
-        <div className="student-finance__side">
-          <dl className="student-finance__balance">
-            <dt>{t("finance.studentAccount.owed")}</dt>
-            <dd>{invoices.data ? outstandingByCurrency(invoices.data) : "…"}</dd>
-            {invoices.data?.some(
-              (invoice) =>
-                invoice.is_previous_year &&
-                invoice.erpnext_status === "submitted" &&
-                invoice.outstanding_amount_minor > 0,
-            ) ? (
-              <>
-                <dt>{t("finance.carryOver.previousYearsBalance")}</dt>
-                <dd className="student-finance__secondary">
-                  {outstandingByCurrency(invoices.data, true)}
-                </dd>
-              </>
-            ) : null}
-          </dl>
-          {canEdit ? (
-            <Button type="button" variant="secondary" onClick={() => setAddingOpening(true)}>
-              {t("finance.openingBalances.manual.open")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+          </>
+        }
+        secondaryActions={
+          canEdit
+            ? [
+                {
+                  label: t("finance.openingBalances.manual.open"),
+                  onClick: () => setAddingOpening(true),
+                },
+              ]
+            : []
+        }
+      >
+        {identity.guardians.length > 0 ? (
+          <ul
+            className="student-finance__guardians"
+            aria-label={t("finance.studentAccount.guardians")}
+          >
+            {identity.guardians.map((guardian) => (
+              <li key={guardian.user_id}>
+                <GuardianContact guardian={guardian} />
+                {guardian.is_primary ? (
+                  <span className="student-finance__pill">
+                    {t("finance.families.detail.primary")}
+                  </span>
+                ) : null}
+                {!guardian.phone ? (
+                  <span className="student-finance__muted">
+                    {t("finance.families.detail.noPhone")}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : identity.family_id ? (
+          <p className="student-finance__muted">{t("finance.families.noGuardian")}</p>
+        ) : null}
+      </FinancePageHeader>
+
+      <SummaryStrip items={summary} />
 
       <FinancialHoldPanel studentId={studentId} />
       <AddOpeningBalanceModal
@@ -301,7 +323,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.invoices")}>
         <h2>{t("finance.studentAccount.invoices")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.invoices")}
           columns={invoiceColumns}
           rows={invoices.data ?? []}
@@ -318,7 +340,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.installments")}>
         <h2>{t("finance.studentAccount.installments")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.installments")}
           columns={installmentColumns}
           rows={installments.data ?? []}
@@ -335,7 +357,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.payments")}>
         <h2>{t("finance.studentAccount.payments")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.payments")}
           columns={paymentColumns}
           rows={payments.data?.items ?? []}
@@ -352,7 +374,7 @@ export default function StudentFinancePage() {
 
       <section aria-label={t("finance.studentAccount.corrections")}>
         <h2>{t("finance.studentAccount.corrections")}</h2>
-        <DataGrid
+        <FinanceDataGrid
           caption={t("finance.studentAccount.corrections")}
           columns={correctionColumns}
           rows={corrections.data ?? []}

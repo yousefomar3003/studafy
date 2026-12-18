@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, DataGrid, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -7,6 +7,14 @@ import { apiErrorDescription } from "../../../lib/api-error";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { useSearchParamFlag } from "../../../lib/use-search-param-flag";
+import { helpPath } from "../../help/content";
+import {
+  FinanceDataGrid,
+  FinancePageHeader,
+  FinancePager,
+  FinanceToolbar,
+  useMoney,
+} from "../shared";
 
 import { AwardScholarshipModal } from "./AwardScholarshipModal";
 import { DecideAwardModal } from "./DecideAwardModal";
@@ -46,6 +54,7 @@ const STATUS_TONE: Record<AwardStatus, "warning" | "success" | "danger" | undefi
 export default function ScholarshipsPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
+  const { money } = useMoney();
   const { show } = useToast();
   const permissions = usePermissions();
   const canManage = permissions.has(PERMISSIONS.BILLING_UPDATE);
@@ -145,7 +154,7 @@ export default function ScholarshipsPage() {
     {
       id: "discount",
       header: t("financeReports.adjustments.scholarships.columns.discount"),
-      renderCell: (row) => discountSummary(t, row),
+      renderCell: (row) => discountSummary(t, row, money),
     },
     {
       id: "requested",
@@ -183,7 +192,7 @@ export default function ScholarshipsPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant="tertiary"
+                  variant="danger"
                   onClick={() => setDecision({ award: row, kind: "reject" })}
                 >
                   {t("financeReports.adjustments.scholarships.reject")}
@@ -193,7 +202,7 @@ export default function ScholarshipsPage() {
             {row.status === "approved" ? (
               <Button
                 type="button"
-                variant="tertiary"
+                variant="danger"
                 onClick={() => setDecision({ award: row, kind: "revoke" })}
               >
                 {t("financeReports.adjustments.scholarships.revoke")}
@@ -213,7 +222,7 @@ export default function ScholarshipsPage() {
     {
       id: "discount",
       header: t("financeReports.adjustments.scholarships.columns.discount"),
-      renderCell: (row) => discountSummary(t, row),
+      renderCell: (row) => discountSummary(t, row, money),
     },
     {
       id: "students",
@@ -264,7 +273,7 @@ export default function ScholarshipsPage() {
             </Button>
             <Button
               type="button"
-              variant="tertiary"
+              variant="danger"
               aria-label={t("financeReports.adjustments.scholarships.deleteLabel", {
                 name: row.name,
               })}
@@ -279,27 +288,35 @@ export default function ScholarshipsPage() {
 
   return (
     <>
-      <div className="adjustments-list__header">
-        <div>
-          <h1>{t("financeReports.adjustments.scholarships.title")}</h1>
-          <p>{t("financeReports.adjustments.scholarships.description")}</p>
-        </div>
-        {canManage ? (
-          <div className="adjustments-list__row-actions">
-            <Button variant="secondary" onClick={() => setFormOpen(true)}>
-              {t("financeReports.adjustments.scholarships.newScholarship")}
-            </Button>
-            <Button onClick={() => setAwardOpen(true)} disabled={!canAward}>
-              {t("financeReports.adjustments.scholarships.awardStudent")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <FinancePageHeader
+        title={t("financeReports.adjustments.scholarships.title")}
+        description={t("financeReports.adjustments.scholarships.description")}
+        helpTo={helpPath("discounts-and-scholarships")}
+        secondaryActions={
+          canManage
+            ? [
+                {
+                  label: t("financeReports.adjustments.scholarships.newScholarship"),
+                  onClick: () => setFormOpen(true),
+                },
+              ]
+            : []
+        }
+        primaryAction={
+          canManage
+            ? {
+                label: t("financeReports.adjustments.scholarships.awardStudent"),
+                onClick: () => setAwardOpen(true),
+                disabled: !canAward,
+              }
+            : undefined
+        }
+      />
 
       <SiblingDiscountPanel />
 
       <h2>{t("financeReports.adjustments.scholarships.awardsHeading")}</h2>
-      <div className="adjustments-list__toolbar">
+      <FinanceToolbar>
         <Select
           label={t("financeReports.adjustments.common.status")}
           options={statusOptions}
@@ -309,8 +326,8 @@ export default function ScholarshipsPage() {
             setOffset(0);
           }}
         />
-      </div>
-      <DataGrid
+      </FinanceToolbar>
+      <FinanceDataGrid
         caption={t("financeReports.adjustments.scholarships.awardsCaption")}
         columns={awardColumns}
         rows={awardItems}
@@ -323,25 +340,15 @@ export default function ScholarshipsPage() {
             : t("financeReports.adjustments.scholarships.awardsEmpty")
         }
       />
-      <div className="adjustments-list__pagination">
-        <Button
-          variant="secondary"
-          disabled={offset === 0}
-          onClick={() => setOffset(Math.max(0, offset - AWARDS_PAGE_SIZE))}
-        >
-          {t("financeReports.adjustments.common.previous")}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={offset + awardItems.length >= awardTotal}
-          onClick={() => setOffset(offset + AWARDS_PAGE_SIZE)}
-        >
-          {t("financeReports.adjustments.common.next")}
-        </Button>
-      </div>
+      <FinancePager
+        hasPrevious={offset > 0}
+        hasNext={offset + awardItems.length < awardTotal}
+        onPrevious={() => setOffset(Math.max(0, offset - AWARDS_PAGE_SIZE))}
+        onNext={() => setOffset(offset + AWARDS_PAGE_SIZE)}
+      />
 
       <h2>{t("financeReports.adjustments.scholarships.catalogHeading")}</h2>
-      <DataGrid
+      <FinanceDataGrid
         caption={t("financeReports.adjustments.scholarships.catalogCaption")}
         columns={scholarshipColumns}
         rows={scholarships.data ?? []}
@@ -385,7 +392,12 @@ export default function ScholarshipsPage() {
               <Button type="button" variant="tertiary" onClick={() => setDeleting(null)}>
                 {t("financeReports.adjustments.common.cancel")}
               </Button>
-              <Button type="button" loading={deleteScholarship.isPending} onClick={confirmDelete}>
+              <Button
+                type="button"
+                variant="danger"
+                loading={deleteScholarship.isPending}
+                onClick={confirmDelete}
+              >
                 {t("financeReports.adjustments.scholarships.delete")}
               </Button>
             </>

@@ -136,7 +136,7 @@ test.describe("refund", () => {
 
     const dialog = page.getByRole("dialog", { name: "Request refund?" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("100.000 JOD")).toBeVisible();
+    await expect(dialog.getByText("100.000 JOD", { exact: true })).toBeVisible();
 
     const initiateRequest = page.waitForRequest(
       (req) => req.url().includes("/api/finance/refunds/initiate") && req.method() === "POST",

@@ -192,3 +192,15 @@
 .audit-explorer__diff-value[data-status="empty"] {
   color: var(--color-muted-foreground);
 }
+
+/* Reference numbers and ids, folded away under the readable changes (the finance activity log). */
+.audit-explorer__technical {
+  margin-block-start: var(--space-16);
+}
+
+.audit-explorer__technical > summary {
+  cursor: pointer;
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+  margin-block-end: var(--space-8);
+}

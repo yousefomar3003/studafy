@@ -1,44 +1,23 @@
-import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import {
-  Button,
-  Card,
-  DataGrid,
-  DateFilterInput,
-  Input,
-  Select,
-  useCursorPagination,
-  useToast,
-} from "@studafy/ui";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, DataGrid, DateFilterInput, Input, Select, useCursorPagination } from "@studafy/ui";
+import { useCallback, useEffect, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 
 import { ActorFilterField } from "./ActorFilterField";
 import { AuditDiffModal } from "./AuditDiffModal";
-import { useCreateAuditExport } from "./mutations";
-import { auditExportJobQueryKey, fetchAuditExportJob, fetchAuditLogPage } from "./queries";
+import { fetchAuditLogPage } from "./queries";
 import { ACTION_LABEL_KEYS, ACTION_OPTION_KEYS } from "./schema";
+import { AuditExportStatusCard, useAuditExport } from "./useAuditExport";
 
 import "./audit.css";
 
-import type { AuditExportJob, AuditLogEntry, AuditLogFilters, UserWithRoles } from "./queries";
+import type { AuditLogEntry, AuditLogFilters, UserWithRoles } from "./queries";
 import type { AuditAction } from "./schema";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
 
 const SEARCH_DEBOUNCE_MS = 300;
-const EXPORT_POLL_MS = 1500;
-const EXPORT_PENDING_STATUSES = new Set<AuditExportJob["status"]>(["queued", "processing"]);
-
-/** Translation keys, resolved with `t()` at render time. */
-const EXPORT_STATUS_LABEL_KEYS: Record<AuditExportJob["status"], string> = {
-  queued: "adminSchool.audit.exportStatus.queued",
-  processing: "adminSchool.audit.exportStatus.processing",
-  completed: "adminSchool.audit.exportStatus.completed",
-  failed: "adminSchool.audit.exportStatus.failed",
-};
 
 /** Same fields `Date#toLocaleString()` shows, but in the active app locale rather than the browser's. */
 const TIMESTAMP_FORMAT: Intl.DateTimeFormatOptions = {
@@ -49,10 +28,6 @@ const TIMESTAMP_FORMAT: Intl.DateTimeFormatOptions = {
   minute: "numeric",
   second: "numeric",
 };
-
-function apiErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? (error.detail ?? error.title) : fallback;
-}
 
 /** `target_id`'s full UUID would blow past DataGrid's single-line cell clipping; the shortened form
  * carries the full value in `title` for anyone who needs to copy it. */
@@ -80,7 +55,6 @@ function hasSnapshot(entry: AuditLogEntry): boolean {
 export default function AuditLogExplorerPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
-  const { show } = useToast();
   const permissions = usePermissions();
   const canExport = permissions.has(PERMISSIONS.AUDIT_LOG_EXPORT);
 
@@ -147,62 +121,7 @@ export default function AuditLogExplorerPage() {
   // CSV export
   // ---------------------------------------------------------------------------
 
-  const createExport = useCreateAuditExport();
-  const [exportJob, setExportJob] = useState<AuditExportJob | null>(null);
-  const notifiedJobIdRef = useRef<string | null>(null);
-
-  const exportPollQuery = useQuery({
-    queryKey: auditExportJobQueryKey(exportJob?.id ?? "none"),
-    queryFn: () => fetchAuditExportJob(exportJob?.id as string),
-    enabled: exportJob !== null && EXPORT_PENDING_STATUSES.has(exportJob.status),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status && EXPORT_PENDING_STATUSES.has(status) ? EXPORT_POLL_MS : false;
-    },
-  });
-
-  useEffect(() => {
-    if (exportPollQuery.data) setExportJob(exportPollQuery.data);
-  }, [exportPollQuery.data]);
-
-  useEffect(() => {
-    if (!exportJob || notifiedJobIdRef.current === exportJob.id) return;
-    if (exportJob.status === "completed") {
-      notifiedJobIdRef.current = exportJob.id;
-      show({
-        variant: "success",
-        title: t("adminSchool.audit.export.ready"),
-        description: t("adminSchool.audit.export.readyDescription"),
-      });
-    } else if (exportJob.status === "failed") {
-      notifiedJobIdRef.current = exportJob.id;
-      show({
-        variant: "error",
-        title: t("adminSchool.audit.export.failed"),
-        description: exportJob.failure_message ?? undefined,
-      });
-    }
-  }, [exportJob, show, t]);
-
-  function handleExport() {
-    createExport.mutate(filters, {
-      onSuccess: (job) => {
-        setExportJob(job);
-        show({
-          variant: "info",
-          title: t("adminSchool.audit.export.queued"),
-          description: t("adminSchool.audit.export.queuedDescription"),
-        });
-      },
-      onError: (error) => {
-        show({
-          variant: "error",
-          title: t("adminSchool.audit.export.startFailed"),
-          description: apiErrorMessage(error, t("adminSchool.audit.export.tryAgain")),
-        });
-      },
-    });
-  }
+  const auditExport = useAuditExport();
 
   // ---------------------------------------------------------------------------
   // Grid
@@ -268,7 +187,11 @@ export default function AuditLogExplorerPage() {
           <p>{t("adminSchool.audit.intro")}</p>
         </div>
         {canExport ? (
-          <Button type="button" onClick={handleExport} loading={createExport.isPending}>
+          <Button
+            type="button"
+            onClick={() => auditExport.start(filters)}
+            loading={auditExport.pending}
+          >
             {t("adminSchool.audit.exportCsv")}
           </Button>
         ) : null}
@@ -310,27 +233,7 @@ export default function AuditLogExplorerPage() {
         ) : null}
       </div>
 
-      {exportJob ? (
-        <Card as="section" aria-label={t("adminSchool.audit.export.statusLabel")}>
-          <Card.Body>
-            <div className="audit-explorer__export-status">
-              <span className="audit-explorer__export-status-pill" data-status={exportJob.status}>
-                {t(EXPORT_STATUS_LABEL_KEYS[exportJob.status])}
-              </span>
-              {exportJob.status === "completed" && exportJob.download_url ? (
-                <a href={exportJob.download_url} target="_blank" rel="noreferrer">
-                  {t("adminSchool.audit.export.download")}
-                </a>
-              ) : null}
-              {exportJob.status === "failed" ? (
-                <span>
-                  {exportJob.failure_message ?? t("adminSchool.audit.export.failedFallback")}
-                </span>
-              ) : null}
-            </div>
-          </Card.Body>
-        </Card>
-      ) : null}
+      <AuditExportStatusCard job={auditExport.job} />
 
       <DataGrid
         caption={t("adminSchool.audit.caption")}

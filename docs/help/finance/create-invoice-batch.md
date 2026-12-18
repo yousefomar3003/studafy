@@ -1,6 +1,6 @@
 ---
 title: "Create an invoice batch"
-description: "Bill a whole school, some classes, or chosen students from one fee structure in a single background batch."
+description: "Bill a whole school, chosen grades or sections, or chosen students from one fee structure in a single background batch."
 keywords:
   [
     "invoice batch",
@@ -11,9 +11,11 @@ keywords:
     "period title",
     "due date",
     "already existed",
+    "grade",
+    "section",
   ]
 title_ar: "إنشاء دفعة فواتير"
-description_ar: "أصدر فواتير لكل المدرسة أو لصفوف محددة أو لطلاب مختارين من هيكل رسوم واحد في دفعة تعمل في الخلفية."
+description_ar: "أصدر فواتير لكل المدرسة أو لصفوف أو شعب محددة أو لطلاب مختارين من هيكل رسوم واحد في دفعة تعمل في الخلفية."
 keywords_ar:
   [
     "دفعة فواتير",
@@ -26,6 +28,8 @@ keywords_ar:
     "الفصل الدراسي",
     "فاتورة",
     "فواتير",
+    "الصف",
+    "الشعبة",
   ]
 roles: [FINANCE]
 action: create-invoice-batch
@@ -40,7 +44,7 @@ period.
 
 ## Before you start
 
-- You need a **submitted** fee structure (`Finance`, then `Fee structures →`).
+- You need a **published** fee structure (`Finance`, then `Fee structures →`).
   Drafts are not offered.
 - Link students to their parents first where you can. A student with no family
   is still billed, but gets no sibling discount and no parent can see or pay
@@ -51,15 +55,16 @@ period.
 
 ## Start the batch
 
-1. Open `Finance`, click `Invoices →`, then `Generate invoices`. From a
-   submitted fee structure you can also click
+1. On the finance home, click `Create invoices`, or open `Invoices →`, then
+   `Generate invoices`. From a published fee structure you can also click
    `Bill students with this structure`, which preselects it.
 2. Pick the **Fee structure**. Each option shows its total and currency.
 3. Enter a **Period title**, for example "Spring 2026 Term 1", and optionally a
    **Due date (optional)**.
 4. Under **Target students**, choose who to bill:
    - `Every enrolled student in the school` (the default),
-   - `Students actively enrolled in specific classes`, then tick the classes,
+   - `Chosen grades or sections`, then tick a whole grade (`All of Grade 5`)
+     or only some of its sections. Studafy shows how many students that bills,
    - or `Specific students`, then pick each student in **Students to bill**.
 5. Click `Start batch`.
 
@@ -68,8 +73,12 @@ If the structure has its student saved on it, the target switches to
 
 `Every enrolled student in the school` bills every enrolled student with the
 structure you picked, whatever their grade. For a structure made for one
-grade, choose `Students actively enrolled in specific classes` and tick that
-grade's classes. One batch can bill up to 5,000 students.
+grade, choose `Chosen grades or sections` and tick that grade. Grades and
+sections are this school year's: a student who is not placed in a section
+this year is not billed by grade, so bill them as `Specific students`. One
+batch can bill up to 5,000 students.
+
+`Batch history` shows the grades and sections each batch billed.
 
 ## If some students have no family
 
@@ -89,9 +98,8 @@ created or the error for each one.
 When the batch is `Completed` or `Failed`, click `Start another batch` for the
 next one. `Batch history` on the Invoices page lists earlier batches.
 
-The batch creates the invoices in ERPNext but does not submit them there.
-Check their status on the Invoices page: a payment can be recorded only
-against a submitted invoice.
+Each invoice is issued as it is created. Check their status on the Invoices
+page: a payment can be recorded only against an invoice shown as `Issued`.
 
 In the setup guide, the step **Generate the first invoices** ticks itself
 once an invoice that is not cancelled has been issued since the current

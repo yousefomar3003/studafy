@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { AUDIT_ACTIONS } from "@studafy/audit-reporting";
+import { AUDIT_ACTIONS, AUDIT_LOG_SCOPES, FINANCE_AUDIT_AREA_KEYS } from "@studafy/audit-reporting";
 import { dateTimeSchema, uuidSchema } from "@studafy/shared-schemas";
 
 const auditFilterFields = {
@@ -16,6 +16,12 @@ const auditFilterFields = {
   }),
   target_id: uuidSchema.optional().openapi({
     description: "Restrict to rows whose target UUID matches.",
+  }),
+  scope: z.enum(AUDIT_LOG_SCOPES).optional().openapi({
+    description: "Restrict to one activity log: `finance` keeps only the finance tables' rows.",
+  }),
+  area: z.enum(FINANCE_AUDIT_AREA_KEYS).optional().openapi({
+    description: "Restrict to one area of the finance activity log (implies `scope=finance`).",
   }),
 };
 
@@ -75,6 +81,8 @@ export const auditLogFilterResponseSchema = z
     action: auditLogActionSchema.optional(),
     target_table: z.string().optional(),
     target_id: uuidSchema.optional(),
+    scope: z.enum(AUDIT_LOG_SCOPES).optional(),
+    area: z.enum(FINANCE_AUDIT_AREA_KEYS).optional(),
   })
   .openapi("AuditLogFilter");
 
@@ -86,6 +94,17 @@ export const auditLogPageResponseSchema = z
     items: z.array(auditLogEntrySchema),
     next_cursor: z.string().nullable(),
     has_more: z.boolean(),
+    school_currency: z
+      .object({
+        code: z.string().openapi({ description: "ISO 4217 code.", example: "JOD" }),
+        minor_unit: z.number().int().openapi({ description: "Decimal places.", example: 3 }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The school's own currency, for reading the `*_minor` amounts in `old_values` and " +
+          "`new_values` that do not name their currency.",
+      }),
   })
   .openapi("AuditLogPage");
 

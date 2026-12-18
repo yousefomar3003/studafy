@@ -2,10 +2,12 @@ import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
+import { FinancePageHeader } from "../shared";
 
 import {
   useEInvoicingSettings,
@@ -66,7 +68,7 @@ export default function EInvoicingSettingsPage() {
     setClearCredentials(false);
   }, [query.data]);
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.einvoicing.settings.loadError")}</p>;
   const settings = query.data;
 
@@ -137,15 +139,17 @@ export default function EInvoicingSettingsPage() {
 
   return (
     <div className="einvoicing-settings">
-      <div>
-        <h1>{t("finance.einvoicing.settings.title")}</h1>
-        <p>{t("finance.einvoicing.settings.intro")}</p>
-        <p>
-          <Link to="/portal/finance/einvoices">
-            {t("finance.einvoicing.settings.documentsLink")}
-          </Link>
-        </p>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("einvoicing-jofotara")}
+        title={t("finance.einvoicing.settings.title")}
+        description={t("finance.einvoicing.settings.intro")}
+        links={[
+          {
+            label: t("finance.einvoicing.settings.documentsLink"),
+            to: "/portal/finance/einvoices",
+          },
+        ]}
+      />
 
       {!canEdit ? <p role="note">{t("finance.einvoicing.settings.readOnly")}</p> : null}
 

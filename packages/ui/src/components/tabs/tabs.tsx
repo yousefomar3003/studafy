@@ -1,4 +1,4 @@
-import { forwardRef, useId, useRef } from "react";
+import { forwardRef, useEffect, useId, useRef } from "react";
 
 import { cx } from "../../internal/cx";
 import { mergeRefs } from "../../internal/merge-refs";
@@ -41,8 +41,52 @@ export const TabList = forwardRef<HTMLDivElement, TabListProps>(function TabList
   { children, ...rest },
   ref,
 ) {
-  const { orientation, select } = useTabs();
+  const { orientation, select, value: selected } = useTabs();
   const listRef = useRef<HTMLDivElement>(null);
+
+  // A horizontal list too wide for its screen scrolls sideways. Mark the side(s) that have more
+  // tabs so the CSS can fade that edge: a tab cut in half by the edge reads as "there is more".
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || orientation !== "horizontal") {
+      return;
+    }
+    const update = () => {
+      const max = list.scrollWidth - list.clientWidth;
+      // In a right-to-left page scrollLeft runs from 0 (start) to negative values (end).
+      const position = Math.abs(list.scrollLeft);
+      list.toggleAttribute("data-more-start", max > 1 && position > 1);
+      list.toggleAttribute("data-more-end", max > 1 && position < max - 1);
+    };
+    update();
+    list.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(list);
+    return () => {
+      list.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [orientation]);
+
+  // Keep the selected tab in view (also on first render: a deep link can open the last tab). Only
+  // the list scrolls, never the page.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || orientation !== "horizontal") {
+      return;
+    }
+    const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!tab) {
+      return;
+    }
+    const listBox = list.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
+    if (tabBox.left < listBox.left) {
+      list.scrollLeft -= listBox.left - tabBox.left;
+    } else if (tabBox.right > listBox.right) {
+      list.scrollLeft += tabBox.right - listBox.right;
+    }
+  }, [orientation, selected]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const list = listRef.current;

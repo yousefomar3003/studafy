@@ -25,7 +25,12 @@ import {
   auditLogPageResponseSchema,
   auditLogQuerySchema,
 } from "./schemas";
-import { createAuditExportJob, failAuditExportJob, getAuditExportJob } from "./service";
+import {
+  createAuditExportJob,
+  failAuditExportJob,
+  getAuditExportJob,
+  getSchoolCurrency,
+} from "./service";
 
 import type { AuditExportJobRow } from "./service";
 import type { Database } from "../../db/client";
@@ -51,6 +56,8 @@ function filterFrom(value: {
   action?: string;
   target_table?: string;
   target_id?: string;
+  scope?: string;
+  area?: string;
 }): AuditLogFilterInput {
   return {
     ...(value.from ? { from: value.from } : {}),
@@ -59,6 +66,8 @@ function filterFrom(value: {
     ...(value.action ? { action: value.action } : {}),
     ...(value.target_table ? { targetTable: value.target_table } : {}),
     ...(value.target_id ? { targetId: value.target_id } : {}),
+    ...(value.scope ? { scope: value.scope } : {}),
+    ...(value.area ? { area: value.area } : {}),
   };
 }
 
@@ -70,6 +79,8 @@ function filterResponse(resolved: ResolvedAuditLogFilter) {
     ...(resolved.action ? { action: resolved.action } : {}),
     ...(resolved.targetTable ? { target_table: resolved.targetTable } : {}),
     ...(resolved.targetId ? { target_id: resolved.targetId } : {}),
+    ...(resolved.scope ? { scope: resolved.scope } : {}),
+    ...(resolved.area ? { area: resolved.area } : {}),
   };
 }
 
@@ -181,7 +192,7 @@ export function auditRoutes(
           clientIp: clientIpFrom(c),
           userAgent: c.req.header("user-agent"),
         });
-        return { resolved, page };
+        return { resolved, page, currency: await getSchoolCurrency(tx, auth.schoolId) };
       });
       return c.json(
         {
@@ -192,6 +203,7 @@ export function auditRoutes(
           items: result.page.items.map((item) => scopeAuditEntry(item, auth.roles)),
           next_cursor: result.page.nextCursor,
           has_more: result.page.hasMore,
+          school_currency: result.currency,
         },
         200,
       );

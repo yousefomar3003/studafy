@@ -135,9 +135,9 @@ describe("RecordPaymentPage", () => {
     // Partial payment math, live: 1000.000 outstanding minus a 500 payment.
     await screen.findByText(/Partial payment — 500.000 JOD will remain outstanding\./);
 
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record a payment" }));
 
-    expect(await screen.findByText("Payment recorded — 500 JOD")).toBeTruthy();
+    expect(await screen.findByText("Payment recorded — 500.000 JOD")).toBeTruthy();
 
     const [, init] = postMock.mock.calls[0] as [
       string,
@@ -185,11 +185,11 @@ describe("RecordPaymentPage", () => {
 
     await fillOutForm();
 
-    const submitButton = screen.getByRole("button", { name: "Record payment" });
+    const submitButton = screen.getByRole("button", { name: "Record a payment" });
     fireEvent.click(submitButton);
     fireEvent.click(submitButton);
 
-    await screen.findByText("Payment recorded — 500 JOD");
+    await screen.findByText("Payment recorded — 500.000 JOD");
 
     expect(createPaymentCalls).toBe(1);
   });
@@ -199,7 +199,7 @@ describe("RecordPaymentPage", () => {
 
     await fillOutForm();
     fireEvent.click(screen.getByRole("radio", { name: "Cheque" }));
-    const submit = screen.getByRole("button", { name: "Record payment" });
+    const submit = screen.getByRole("button", { name: "Record a payment" });
     expect(submit.hasAttribute("disabled")).toBe(true);
 
     fireEvent.change(screen.getByLabelText("Cheque number", { exact: false }), {
@@ -215,7 +215,7 @@ describe("RecordPaymentPage", () => {
     expect(submit.hasAttribute("disabled")).toBe(false);
     fireEvent.click(submit);
 
-    await screen.findByText("Payment recorded — 500 JOD");
+    await screen.findByText("Payment recorded — 500.000 JOD");
     const [, init] = postMock.mock.calls[0] as [string, { body: Record<string, unknown> }];
     expect(init.body).toMatchObject({
       payment_mode: "cheque",

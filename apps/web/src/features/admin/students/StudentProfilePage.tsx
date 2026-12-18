@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
 import { LinkedListsPanel } from "../../custom-lists/LinkedListsPanel";
@@ -574,7 +575,7 @@ export default function StudentProfilePage() {
   }
 
   if (studentQuery.isPending) {
-    return <p role="status">{t("adminPeople.common.loading")}</p>;
+    return <Loading />;
   }
 
   if (studentQuery.isError || !studentQuery.data) {

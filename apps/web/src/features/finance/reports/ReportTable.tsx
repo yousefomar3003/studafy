@@ -1,8 +1,8 @@
-import { DataGrid } from "@studafy/ui";
 import { Link } from "react-router-dom";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocale, useTranslation } from "../../../lib/i18n";
 import { reportSummaryCards } from "../queries";
+import { FinanceDataGrid } from "../shared";
 
 import { reportDisplayColumns } from "./erp-report";
 
@@ -47,6 +47,7 @@ export function ReportTable({
   idleMessage,
 }: ReportTableProps) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
 
   if (!hasRun) {
     return (
@@ -94,7 +95,9 @@ export function ReportTable({
     renderCell: (row) => column.display(row.index),
   }));
   const rows: ReportRow[] = report.rows.map((_, index) => ({ id: String(index), index }));
-  const summary = reportSummaryCards(report);
+  // The cards' figures in the reader's language, like every other number on the page; the table
+  // keeps the report's own direction below.
+  const summary = reportSummaryCards(report, locale);
 
   return (
     <div className="reports-panel__results" dir={report.presentation.direction}>
@@ -109,7 +112,7 @@ export function ReportTable({
         </dl>
       ) : null}
 
-      <DataGrid
+      <FinanceDataGrid
         caption={caption}
         columns={gridColumns}
         rows={rows}

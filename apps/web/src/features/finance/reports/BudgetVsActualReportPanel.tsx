@@ -7,7 +7,7 @@ import { useLocale, useTranslation } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/i18n/format";
 import { fetchVariance, varianceQueryKey } from "../budgets/queries";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
+import { ExportExcelButton, isolateText } from "../shared";
 
 import { FISCAL_YEARS_QUERY_KEY, fetchFiscalYears, formatMinor } from "./statements";
 
@@ -102,7 +102,9 @@ export default function BudgetVsActualReportPanel() {
   ];
   const yearOptions: SelectOption<string>[] = (years.data?.fiscal_years ?? []).map((candidate) => ({
     value: candidate.name,
-    label: t("financeReports.statements.period.fiscalYear", { name: candidate.name }),
+    label: t("financeReports.statements.period.fiscalYear", {
+      name: isolateText(candidate.name, locale),
+    }),
   }));
 
   function handleSubmit(event: FormEvent) {
@@ -126,7 +128,11 @@ export default function BudgetVsActualReportPanel() {
         view === "month"
           ? "financeReports.budgets.report.periodMonth"
           : "financeReports.budgets.report.periodYearToDate",
-        { month: throughLabel, year: report.fiscal_year, currency: report.currency },
+        {
+          month: throughLabel,
+          year: isolateText(report.fiscal_year, locale),
+          currency: report.currency,
+        },
       )
     : "";
 
@@ -223,7 +229,7 @@ export default function BudgetVsActualReportPanel() {
               <Button type="button" variant="secondary" onClick={() => window.print()}>
                 {t("financeReports.statements.print")}
               </Button>
-              <ExcelExportButton
+              <ExportExcelButton
                 filenameBase={`budget-vs-actual-${report.fiscal_year}-${view}`}
                 sheetName={title.slice(0, 31)}
                 build={() => ({

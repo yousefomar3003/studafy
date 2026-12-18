@@ -1,8 +1,8 @@
 import { DashboardTile } from "../../../components/DashboardTile";
 import { TileFooterLink, TileLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
-import { moneyText } from "../families/family-format";
 import { useOverdueFamiliesPreview } from "../overdue/queries";
+import { useMoney } from "../shared/money";
 
 /**
  * Overdue families (ST-200): the families owing the most past due, from the same Studafy balances
@@ -12,6 +12,7 @@ import { useOverdueFamiliesPreview } from "../overdue/queries";
  */
 export function OverdueInstallmentsListTile() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { data, isPending, isError } = useOverdueFamiliesPreview();
   const families = data?.items ?? [];
 
@@ -43,14 +44,20 @@ export function OverdueInstallmentsListTile() {
                 ) : null}
               </div>
               <span className="finance-overdue-list__amount">
-                {moneyText(family.balances, "overdue")}
+                {family.balances
+                  .filter((balance) => balance.overdue_minor > 0)
+                  .map((balance) => money(balance.overdue, balance.currency))
+                  .join(" + ") || "—"}
               </span>
             </li>
           ))}
         </ul>
       )}
 
-      <TileFooterLink to="/portal/finance/overdue" more={(data?.total ?? 0) > families.length}>
+      <TileFooterLink
+        to="/portal/finance/families/overdue"
+        more={(data?.total ?? 0) > families.length}
+      >
         {t("finance.tiles.overdue.viewAll")}
       </TileFooterLink>
     </DashboardTile>

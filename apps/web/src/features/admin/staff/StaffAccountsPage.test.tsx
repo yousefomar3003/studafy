@@ -19,10 +19,18 @@ import type { ComponentType } from "react";
 const PENDING_ID = "11111111-1111-4111-8111-111111111111";
 const ACCEPTED_ID = "22222222-2222-4222-8222-222222222222";
 
-function invitation(id: string, email: string, role: string, status: string, createdAt: string) {
+function invitation(
+  id: string,
+  email: string,
+  role: string,
+  status: string,
+  createdAt: string,
+  fullName: string | null = null,
+) {
   return {
     id,
     email,
+    full_name: fullName,
     role,
     status,
     expires_at: "2026-12-01T00:00:00.000Z",
@@ -56,6 +64,7 @@ const getMock = mock((path: string, init: { params: { query: { role: string } } 
               "FINANCE",
               "pending",
               "2026-10-01T00:00:00.000Z",
+              "Mona Saleh",
             ),
           ];
   return Promise.resolve({ data: { invitations: rows, next_cursor: null } });
@@ -110,7 +119,9 @@ async function submitInvite(email: string) {
   });
   // The list must have loaded for a refused invite to find the invitation it collided with.
   await screen.findByText("money@alpha.test");
-  fireEvent.change(within(form).getByRole("textbox"), { target: { value: email } });
+  const [name, emailField] = within(form).getAllByRole("textbox");
+  fireEvent.change(name!, { target: { value: "Sara Haddad" } });
+  fireEvent.change(emailField!, { target: { value: email } });
   fireEvent.submit(form);
   return form;
 }
@@ -129,6 +140,7 @@ describe("StaffAccountsPage", () => {
     });
     await within(table).findByText("money@alpha.test");
     const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]!.textContent).toContain("Mona Saleh");
     expect(rows[0]!.textContent).toContain("money@alpha.test");
     expect(rows[0]!.textContent).toContain("Waiting for sign-in");
     expect(rows[1]!.textContent).toContain("head@alpha.test");
@@ -140,6 +152,9 @@ describe("StaffAccountsPage", () => {
     const form = await screen.findByRole("form", {
       name: "Invite an admin, principal or finance staff member",
     });
+    fireEvent.change(within(form).getByLabelText(/Full name/), {
+      target: { value: " Omar Khalil " },
+    });
     fireEvent.change(within(form).getByLabelText(/Email/), {
       target: { value: " new@alpha.test " },
     });
@@ -150,7 +165,7 @@ describe("StaffAccountsPage", () => {
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
     expect(postMock.mock.calls[0]).toEqual([
       "/api/invitations",
-      { body: { email: "new@alpha.test", role: "FINANCE" } },
+      { body: { email: "new@alpha.test", full_name: "Omar Khalil", role: "FINANCE" } },
     ]);
   });
 
@@ -158,6 +173,9 @@ describe("StaffAccountsPage", () => {
     await renderPage();
     const form = await screen.findByRole("form", {
       name: "Invite an admin, principal or finance staff member",
+    });
+    fireEvent.change(within(form).getByLabelText(/Full name/), {
+      target: { value: "Lina Odeh" },
     });
     fireEvent.change(within(form).getByLabelText(/Email/), {
       target: { value: "deputy@alpha.test" },
@@ -169,8 +187,21 @@ describe("StaffAccountsPage", () => {
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
     expect(postMock.mock.calls[0]).toEqual([
       "/api/invitations",
-      { body: { email: "deputy@alpha.test", role: "ORG_ADMIN" } },
+      { body: { email: "deputy@alpha.test", full_name: "Lina Odeh", role: "ORG_ADMIN" } },
     ]);
+  });
+
+  test("asks for the person's name before sending", async () => {
+    await renderPage();
+    const form = await screen.findByRole("form", {
+      name: "Invite an admin, principal or finance staff member",
+    });
+    fireEvent.change(within(form).getByLabelText(/Email/), {
+      target: { value: "new@alpha.test" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Send invitation" }));
+    expect(await within(form).findByText("Name is required")).toBeTruthy();
+    expect(postMock).not.toHaveBeenCalled();
   });
 
   test("rejects an invalid email without calling the API", async () => {
@@ -197,19 +228,19 @@ describe("StaffAccountsPage", () => {
     );
   });
 
-  test("?invite=1 focuses the invite form's email field, then drops the parameter", async () => {
+  test("?invite=1 focuses the invite form's first field, then drops the parameter", async () => {
     await renderPage("/portal/accounts?invite=1");
 
-    const email = await screen.findByRole("textbox", { name: /email/i });
-    await waitFor(() => expect(document.activeElement).toBe(email));
+    const name = await screen.findByRole("textbox", { name: /full name/i });
+    await waitFor(() => expect(document.activeElement).toBe(name));
     await waitFor(() => expect(screen.getByTestId("location-search").textContent).toBe(""));
   });
 
-  test("without ?invite the email field is not focused", async () => {
+  test("without ?invite the form is not focused", async () => {
     await renderPage();
 
-    const email = await screen.findByRole("textbox", { name: /email/i });
-    expect(document.activeElement).not.toBe(email);
+    const name = await screen.findByRole("textbox", { name: /full name/i });
+    expect(document.activeElement).not.toBe(name);
   });
 
   describe("an email the school already has", () => {

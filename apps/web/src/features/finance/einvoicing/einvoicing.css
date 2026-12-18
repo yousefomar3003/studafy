@@ -47,23 +47,6 @@
   gap: var(--space-8);
 }
 
-.einvoices-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
-.einvoices-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-16);
-  margin-bottom: var(--space-16);
-}
-
 .einvoices-counts {
   display: flex;
   flex-wrap: wrap;
@@ -76,22 +59,6 @@
 .einvoices-error {
   white-space: normal;
   color: var(--color-danger-subtle-foreground);
-  font-size: var(--font-size-sm);
-}
-
-.einvoices-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
-}
-
-.einvoices-pagination__range {
-  margin: 0;
-  margin-inline-end: auto;
-  color: var(--color-muted-foreground);
   font-size: var(--font-size-sm);
 }
 

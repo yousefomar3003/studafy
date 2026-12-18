@@ -15,7 +15,7 @@ function useInvalidateOnSettled() {
 export function useInviteStaff() {
   const onSettled = useInvalidateOnSettled();
   return useMutation({
-    mutationFn: async (body: { email: string; role: StaffRole }) => {
+    mutationFn: async (body: { email: string; full_name: string; role: StaffRole }) => {
       const { data } = await api.POST("/api/invitations", { body });
       return data;
     },

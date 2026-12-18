@@ -23,8 +23,15 @@
   },
   "open": "Open",
   "openLabel": "Open: {{step}}",
-  "help": "How to",
-  "helpLabel": "How to: {{step}}",
+  "help": "Full article",
+  "helpLabel": "Full article: {{step}}",
+  "showHow": "Show me how",
+  "waiting": {
+    "first": "Do this first:",
+    "otherRole": "{{step}}, on the {{role}} checklist",
+    "title": "Waiting on someone else's steps",
+    "body": "Every step left on your list needs one of these done first. You'll see your next step here as soon as they are."
+  },
   "skip": "Not needed",
   "skipLabel": "Mark \"{{step}}\" as not needed",
   "undo": "Undo",

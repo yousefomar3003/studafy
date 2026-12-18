@@ -1,23 +1,28 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card } from "@studafy/ui";
+import { Card } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import { CorrectionRequestModal } from "../adjustments/CorrectionRequestModal";
 import { REFUND_KIND_LABEL_KEYS, REFUND_STATUS_LABEL_KEYS } from "../adjustments/labels";
 import { fetchStudentRefunds } from "../adjustments/queries";
 import { InvoiceEInvoiceStatus } from "../einvoicing/InvoiceEInvoiceStatus";
 import { GuardianContact } from "../families/family-format";
 import { CarryOverTag } from "../financial-hold/CarryOverTag";
+import { FinancePageHeader, PrintButton, useMoney } from "../shared";
 import { fetchFinanceStudent, financeStudentQueryKey } from "../students/queries";
 
 import { invoiceStatusLabel, invoiceStatusTone } from "./labels";
 import { fetchInvoice, invoiceQueryKey } from "./queries";
 
 import "./invoices.css";
+
+import type { FinanceAction } from "../shared";
 
 /**
  * Invoice detail (`/portal/finance/invoices/:invoiceId`), gated by `billing:read`. Line items are
@@ -36,6 +41,7 @@ import "./invoices.css";
  */
 export default function InvoiceDetailPage() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { invoiceId } = useParams<{ invoiceId: string }>();
   const canCorrect = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
   const queryClient = useQueryClient();
@@ -61,13 +67,8 @@ export default function InvoiceDetailPage() {
   });
   const guardians = student.data?.guardians ?? [];
 
-  function handlePrint() {
-    if (!query.data) return;
-    window.print();
-  }
-
   if (query.isPending) {
-    return <p role="status">{t("finance.common.loading")}</p>;
+    return <Loading />;
   }
 
   if (query.isError) {
@@ -79,9 +80,7 @@ export default function InvoiceDetailPage() {
   }
 
   const invoice = query.data;
-  // Not permission-gated client-side, same as `InvoiceListPage`'s "Generate invoices" link — the
-  // route itself (`finance/payments/new`) is the actual `billing:update` boundary via
-  // `RequirePermission`; this just decides whether a payment is even possible to record.
+  // Whether a payment is even possible to record (see the primary action below).
   const canRecordPayment =
     invoice.erpnext_status === "submitted" && invoice.outstanding_amount_minor > 0;
   const submitted = invoice.erpnext_status === "submitted";
@@ -94,95 +93,104 @@ export default function InvoiceDetailPage() {
     (request) => request.erpnext_invoice_id === invoice.erpnext_docname,
   );
 
+  const correctionActions: FinanceAction[] =
+    canCorrect && submitted
+      ? [
+          ...(canCancel
+            ? [
+                {
+                  label: t("finance.invoices.detail.cancelInvoice"),
+                  danger: true,
+                  onClick: () => setCancelling(true),
+                },
+              ]
+            : []),
+          {
+            label: t("finance.invoices.detail.creditNote"),
+            to: `/portal/finance/adjustments/refunds/new?invoiceId=${invoice.id}&reason=error_correction`,
+          },
+          ...(canWriteOff
+            ? [
+                {
+                  label: t("finance.invoices.detail.writeOff"),
+                  danger: true,
+                  to: `/portal/finance/adjustments/refunds/new?invoiceId=${invoice.id}&reason=write_off`,
+                },
+              ]
+            : []),
+        ]
+      : [];
+  // Every amount on this invoice at its own currency precision.
+  const invoiceMoney = (amount: number | string | null) =>
+    money(amount, invoice.currency, invoice.currency_minor_unit);
+
   return (
     <div className="invoices-detail">
-      <div className="invoices-detail__header">
-        <div>
-          <h1>
+      <FinancePageHeader
+        title={
+          <>
             {t("finance.invoices.detail.title", { number: invoice.erpnext_docname })}
             <CarryOverTag invoice={invoice} />
-          </h1>
-          <p>
-            <Link to={`/portal/finance/students/${invoice.student_id}`}>
-              {invoice.student_name}
-            </Link>{" "}
-            &middot; {invoice.admission_number}
-            {invoice.family_id ? (
-              <>
-                {" "}
-                &middot;{" "}
-                <Link to={`/portal/finance/families/${invoice.family_id}`}>
-                  {invoice.family_name}
-                </Link>
-                {invoice.family_child_count ? (
-                  <>
-                    {" "}
-                    (
-                    {t("finance.invoices.detail.familyChildren", {
-                      count: invoice.family_child_count,
-                    })}
-                    )
-                  </>
-                ) : null}
-              </>
-            ) : null}
-          </p>
-          {guardians.length > 0 ? (
-            <ul
-              className="invoices-detail__guardians"
-              aria-label={t("finance.invoices.detail.guardians")}
-            >
-              {guardians.map((guardian) => (
-                <li key={guardian.user_id}>
-                  <GuardianContact guardian={guardian} />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-        <div className="invoices-detail__header-actions invoices-detail__no-print">
+          </>
+        }
+        badge={
           <span
-            className="invoices-status-pill"
+            className="invoices-status-pill invoices-detail__no-print"
             data-tone={invoiceStatusTone(invoice.erpnext_status)}
           >
             {invoiceStatusLabel(invoice.erpnext_status, t)}
           </span>
-          {canRecordPayment ? (
-            <Link to={`/portal/finance/payments/new?invoiceId=${invoice.id}`}>
-              <Button type="button">{t("finance.common.recordPayment")}</Button>
-            </Link>
+        }
+        helpTo={helpPath("correct-invoice-or-payment")}
+        actions={<PrintButton />}
+        moreActions={correctionActions}
+        primaryAction={
+          // Not permission-gated client-side: the route itself (`finance/payments/new`) is the
+          // `billing:update` boundary via `RequirePermission`.
+          canRecordPayment
+            ? {
+                label: t("finance.actions.recordPayment"),
+                to: `/portal/finance/payments/new?invoiceId=${invoice.id}`,
+              }
+            : undefined
+        }
+      >
+        <p className="invoices-detail__who">
+          <Link to={`/portal/finance/students/${invoice.student_id}`}>{invoice.student_name}</Link>{" "}
+          &middot; {invoice.admission_number}
+          {invoice.family_id ? (
+            <>
+              {" "}
+              &middot;{" "}
+              <Link to={`/portal/finance/families/${invoice.family_id}`}>
+                {invoice.family_name}
+              </Link>
+              {invoice.family_child_count ? (
+                <>
+                  {" "}
+                  (
+                  {t("finance.invoices.detail.familyChildren", {
+                    count: invoice.family_child_count,
+                  })}
+                  )
+                </>
+              ) : null}
+            </>
           ) : null}
-          <Button type="button" variant="secondary" onClick={handlePrint}>
-            {t("finance.invoices.detail.print")}
-          </Button>
-        </div>
-      </div>
-
-      {canCorrect && submitted ? (
-        <div className="invoices-detail__corrections invoices-detail__no-print">
-          {canCancel ? (
-            <Button type="button" variant="tertiary" onClick={() => setCancelling(true)}>
-              {t("finance.invoices.detail.cancelInvoice")}
-            </Button>
-          ) : null}
-          <Link
-            to={`/portal/finance/adjustments/refunds/new?invoiceId=${invoice.id}&reason=error_correction`}
+        </p>
+        {guardians.length > 0 ? (
+          <ul
+            className="invoices-detail__guardians"
+            aria-label={t("finance.invoices.detail.guardians")}
           >
-            <Button type="button" variant="tertiary">
-              {t("finance.invoices.detail.creditNote")}
-            </Button>
-          </Link>
-          {canWriteOff ? (
-            <Link
-              to={`/portal/finance/adjustments/refunds/new?invoiceId=${invoice.id}&reason=write_off`}
-            >
-              <Button type="button" variant="tertiary">
-                {t("finance.invoices.detail.writeOff")}
-              </Button>
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+            {guardians.map((guardian) => (
+              <li key={guardian.user_id}>
+                <GuardianContact guardian={guardian} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </FinancePageHeader>
 
       <Card as="section" aria-label={t("finance.invoices.detail.summary")}>
         <Card.Body>
@@ -203,15 +211,11 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <dt>{t("finance.common.total")}</dt>
-              <dd>
-                {invoice.total_amount} {invoice.currency}
-              </dd>
+              <dd>{invoiceMoney(invoice.total_amount)}</dd>
             </div>
             <div>
               <dt>{t("finance.common.outstanding")}</dt>
-              <dd>
-                {invoice.outstanding_amount} {invoice.currency}
-              </dd>
+              <dd>{invoiceMoney(invoice.outstanding_amount)}</dd>
             </div>
           </dl>
         </Card.Body>
@@ -248,9 +252,7 @@ export default function InvoiceDetailPage() {
                   <td>{line.fee_category}</td>
                   <td>{line.description ?? "—"}</td>
                   <td>{line.quantity}</td>
-                  <td>
-                    {line.amount} {invoice.currency}
-                  </td>
+                  <td>{invoiceMoney(line.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -260,9 +262,7 @@ export default function InvoiceDetailPage() {
                   <th scope="row" colSpan={3}>
                     {t("finance.invoices.detail.netTotal")}
                   </th>
-                  <td>
-                    {invoice.net_total} {invoice.currency}
-                  </td>
+                  <td>{invoiceMoney(invoice.net_total)}</td>
                 </tr>
               ) : null}
               {invoice.taxes.map((tax, index) => (
@@ -271,18 +271,14 @@ export default function InvoiceDetailPage() {
                   <th scope="row" colSpan={3}>
                     {tax.description}
                   </th>
-                  <td>
-                    {tax.amount} {invoice.currency}
-                  </td>
+                  <td>{invoiceMoney(tax.amount)}</td>
                 </tr>
               ))}
               <tr>
                 <th scope="row" colSpan={3}>
                   {t("finance.common.total")}
                 </th>
-                <td>
-                  {invoice.total_amount} {invoice.currency}
-                </td>
+                <td>{invoiceMoney(invoice.total_amount)}</td>
               </tr>
             </tfoot>
           </table>
@@ -301,7 +297,7 @@ export default function InvoiceDetailPage() {
                 <Link to={`/portal/finance/adjustments/refunds/${request.id}`}>
                   {t(REFUND_KIND_LABEL_KEYS[request.kind])}
                 </Link>{" "}
-                &middot; {request.amount} {request.currency} &middot;{" "}
+                &middot; {money(request.amount, request.currency)} &middot;{" "}
                 {t(REFUND_STATUS_LABEL_KEYS[request.status])}
               </li>
             ))}
@@ -313,7 +309,7 @@ export default function InvoiceDetailPage() {
         key={cancelling ? invoice.id : "closed"}
         kind="invoice_cancellation"
         targetId={cancelling ? invoice.id : null}
-        summary={`${invoice.erpnext_docname} · ${invoice.total_amount} ${invoice.currency}`}
+        summary={`${invoice.erpnext_docname} · ${invoiceMoney(invoice.total_amount)}`}
         onClose={() => setCancelling(false)}
         onRequested={() => {
           setCancelling(false);

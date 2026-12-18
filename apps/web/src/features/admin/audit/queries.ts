@@ -6,12 +6,22 @@ import type { CursorPage, DateRangeValue } from "@studafy/ui";
 export type AuditLogEntry = components["schemas"]["AuditLogEntry"];
 export type AuditExportJob = components["schemas"]["AuditExportJob"];
 export type UserWithRoles = components["schemas"]["UserWithRoles"];
+/** The school's own currency, sent with every page (`school_currency`). */
+export type AuditSchoolCurrency = NonNullable<
+  components["schemas"]["AuditLogPage"]["school_currency"]
+>;
+/** One area of the finance activity log (`area` on `GET /api/audit/logs`). */
+export type FinanceAuditArea = NonNullable<components["schemas"]["AuditLogFilter"]["area"]>;
 
 export interface AuditLogFilters {
   actorId: string;
   action: AuditLogEntry["action"] | "";
   targetTable: string;
   dateRange: DateRangeValue;
+  /** "finance" keeps only the finance activity log's rows (the finance activity page). */
+  scope?: "finance";
+  /** One finance area; implies the finance scope. */
+  area?: FinanceAuditArea | "";
 }
 
 export const EMPTY_AUDIT_FILTERS: AuditLogFilters = {
@@ -39,6 +49,8 @@ export function auditFilterQuery(filters: AuditLogFilters) {
     actor_id: filters.actorId || undefined,
     action: filters.action || undefined,
     target_table: filters.targetTable || undefined,
+    scope: filters.scope,
+    area: filters.area || undefined,
     from: toIsoDateBoundary(filters.dateRange.from, "start"),
     to: toIsoDateBoundary(filters.dateRange.to, "end"),
   };
@@ -53,13 +65,14 @@ const PAGE_SIZE = 100;
 export async function fetchAuditLogPage(
   filters: AuditLogFilters,
   cursor: string | undefined,
-): Promise<CursorPage<AuditLogEntry>> {
+): Promise<CursorPage<AuditLogEntry> & { schoolCurrency: AuditSchoolCurrency | null }> {
   const { data } = await api.GET("/api/audit/logs", {
     params: { query: { limit: PAGE_SIZE, cursor, ...auditFilterQuery(filters) } },
   });
   return {
     items: (data?.items ?? []) as AuditLogEntry[],
     nextCursor: data?.next_cursor ?? undefined,
+    schoolCurrency: data?.school_currency ?? null,
   };
 }
 

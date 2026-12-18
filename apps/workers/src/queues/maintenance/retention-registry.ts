@@ -54,6 +54,8 @@ export const LEGAL_HOLD_TABLES: ReadonlySet<string> = new Set([
   "invoice_batches",
   "invoice_batch_items",
   "invoice_batch_target_classes",
+  "invoice_batch_target_grades",
+  "invoice_batch_target_sections",
   "invoice_cache",
   "payment_cache",
   "expense_cache",

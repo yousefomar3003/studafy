@@ -3,15 +3,15 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, Input, Modal, Radio, RadioGroup, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import { ViewOnlyNote, useViewOnly } from "../../../components/ViewOnly";
 import { usePermissions } from "../../../lib/auth";
 import { useLocale, useTranslation } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/i18n/format";
+import { helpPath } from "../../help/content";
 import { excelRows, majorAmount } from "../export/excel";
-import { ExcelExportButton } from "../export/ExcelExportButton";
 import { formatMinor } from "../reports/statements";
+import { ExportExcelButton, FinancePageHeader, FinanceToolbar, isolateText } from "../shared";
 
 import {
   BUDGET_OPTIONS_QUERY_KEY,
@@ -300,39 +300,49 @@ export default function BudgetsPage() {
 
   return (
     <>
-      <h1>{t("financeReports.budgets.title")}</h1>
-      <p>
-        {t("financeReports.budgets.description")}{" "}
-        <Link to="/portal/finance/reports">{t("financeReports.budgets.seeReport")}</Link>
-      </p>
+      <FinancePageHeader
+        helpTo={helpPath("budgets")}
+        title={t("financeReports.budgets.title")}
+        description={t("financeReports.budgets.description")}
+        links={[{ label: t("financeReports.budgets.seeReport"), to: "/portal/finance/reports" }]}
+        primaryAction={
+          canEdit
+            ? {
+                label: t("financeReports.budgets.add"),
+                onClick: () => setEditing("new"),
+                disabled: !data,
+              }
+            : undefined
+        }
+      />
       <ViewOnlyNote>{t("finance.dashboard.viewOnly")}</ViewOnlyNote>
 
       <Card as="section" aria-label={t("financeReports.budgets.title")}>
         <Card.Body>
-          <div className="fin-budgets__toolbar">
+          <FinanceToolbar
+            actions={
+              data && data.budgets.length > 0 ? (
+                <ExportExcelButton
+                  filenameBase={`budgets-${data.fiscal_year.name}`}
+                  sheetName={t("financeReports.budgets.title").slice(0, 31)}
+                  build={() => ({ rows: excelRows(excelColumns, data.budgets), truncated: false })}
+                />
+              ) : null
+            }
+          >
             <Select
               label={t("financeReports.budgets.fiscalYear")}
               options={(options.data?.fiscal_years ?? []).map((year) => ({
                 value: year.name,
-                label: t("financeReports.statements.period.fiscalYear", { name: year.name }),
+                label: t("financeReports.statements.period.fiscalYear", {
+                  name: isolateText(year.name, locale),
+                }),
               }))}
               value={chosen || undefined}
               onChange={setFiscalYear}
               disabled={options.isPending}
             />
-            {canEdit ? (
-              <Button type="button" onClick={() => setEditing("new")} disabled={!data}>
-                {t("financeReports.budgets.add")}
-              </Button>
-            ) : null}
-            {data && data.budgets.length > 0 ? (
-              <ExcelExportButton
-                filenameBase={`budgets-${data.fiscal_year.name}`}
-                sheetName={t("financeReports.budgets.title").slice(0, 31)}
-                build={() => ({ rows: excelRows(excelColumns, data.budgets), truncated: false })}
-              />
-            ) : null}
-          </div>
+          </FinanceToolbar>
 
           {options.isError || list.isError ? (
             <p role="alert" className="reports-panel__error">
@@ -342,13 +352,17 @@ export default function BudgetsPage() {
             <p role="status">{t("financeReports.budgets.loading")}</p>
           ) : data.budgets.length === 0 ? (
             <p role="status">
-              {t("financeReports.budgets.empty", { year: data.fiscal_year.name })}
+              {t("financeReports.budgets.empty", {
+                year: isolateText(data.fiscal_year.name, locale),
+              })}
             </p>
           ) : (
             <div className="fin-statement__scroll">
               <table className="fin-statement__table">
                 <caption className="sf-visually-hidden">
-                  {t("financeReports.budgets.table.caption", { year: data.fiscal_year.name })}
+                  {t("financeReports.budgets.table.caption", {
+                    year: isolateText(data.fiscal_year.name, locale),
+                  })}
                 </caption>
                 <thead>
                   <tr>
@@ -358,7 +372,6 @@ export default function BudgetsPage() {
                       {t("financeReports.budgets.table.annual")} ({data.currency})
                     </th>
                     <th scope="col">{t("financeReports.budgets.table.split")}</th>
-                    <th scope="col">{t("financeReports.budgets.table.erpnext")}</th>
                     {canEdit ? (
                       <th scope="col">
                         <span className="sf-visually-hidden">
@@ -379,7 +392,6 @@ export default function BudgetsPage() {
                       <td>{t(`financeReports.budgets.rootType.${budget.root_type}`)}</td>
                       <td className="fin-statement__amount">{money(budget.annual_amount_minor)}</td>
                       <td>{t(`financeReports.budgets.splitLabel.${budget.monthly_split}`)}</td>
-                      <td>{budget.erpnext_budget_name ?? "—"}</td>
                       {canEdit ? (
                         <td className="fin-budgets__actions">
                           <Button
@@ -394,7 +406,7 @@ export default function BudgetsPage() {
                           </Button>
                           <Button
                             type="button"
-                            variant="tertiary"
+                            variant="danger"
                             onClick={() => setRemoving(budget)}
                             aria-label={t("financeReports.budgets.removeFor", {
                               account: names.get(budget.account) ?? budget.account,
@@ -436,7 +448,12 @@ export default function BudgetsPage() {
             <Button type="button" variant="tertiary" onClick={() => setRemoving(null)}>
               {t("financeReports.budgets.form.cancel")}
             </Button>
-            <Button type="button" onClick={confirmRemove} loading={remove.isPending}>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={confirmRemove}
+              loading={remove.isPending}
+            >
               {t("financeReports.budgets.remove.confirm")}
             </Button>
           </Modal.Footer>

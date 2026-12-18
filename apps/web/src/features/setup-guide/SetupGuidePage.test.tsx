@@ -25,6 +25,14 @@ const putMock = mock((_path: string, _init?: unknown) =>
   Promise.resolve<unknown>({ data: current }),
 );
 mock.module("../../lib/api", () => ({ api: { GET: getMock, PUT: putMock } }));
+// The real lookup reads the help articles through Vite's `?raw`, which `bun test` cannot load;
+// content.test.ts checks every step's actions against the real articles.
+mock.module("../help/setup-step-how-to", () => ({
+  setupStepHowTo: (stepId: string, language: string) => ({
+    source: `1. Open the page for ${stepId}.\n2. Click Save.`,
+    language: language.startsWith("ar") ? "ar" : "en",
+  }),
+}));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./SetupGuidePage")).default;
 
@@ -68,14 +76,14 @@ describe("SetupGuidePage", () => {
     await renderPage(["ORG_ADMIN", "PRINCIPAL"]);
 
     const admin = await screen.findByRole("region", { name: "School admin" });
-    expect(admin.textContent).toContain("4 of 11 done");
+    expect(admin.textContent).toContain("4 of 14 done");
     const principal = section("Principal");
     expect(principal.textContent).toContain("1 of 9 done");
-    expect(section("Overall progress").textContent).toContain("5 of 20 done");
+    expect(section("Overall progress").textContent).toContain("5 of 23 done");
 
     const bar = within(admin).getByRole("progressbar");
     expect(bar.getAttribute("aria-valuenow")).toBe("4");
-    expect(bar.getAttribute("aria-valuemax")).toBe("11");
+    expect(bar.getAttribute("aria-valuemax")).toBe("14");
   });
 
   test("puts the next step first, with a Continue button to its page", async () => {
@@ -118,13 +126,133 @@ describe("SetupGuidePage", () => {
     const next = await screen.findByRole("region", {
       name: "Add grades and sections, or import them from Excel",
     });
-    expect(within(next).getByRole("link", { name: "How to" }).getAttribute("href")).toBe(
+    expect(within(next).getByRole("link", { name: "Full article" }).getAttribute("href")).toBe(
       "/help/grades-and-sections",
     );
     const howTo = within(section("School admin")).getByRole("link", {
-      name: "How to: Import students and link their parents",
+      name: "Full article: Import students and link their parents",
     });
     expect(howTo.getAttribute("href")).toBe("/help/import-students");
+  });
+
+  test("finance: the money steps in order, opening balances before the first invoices", async () => {
+    current = progressFixture(["FINANCE"], {
+      fee_structure: "done",
+      instalments: "done",
+      discounts: "skipped",
+      student_ai_billing: "done",
+      // The school admin's step that opening balances waits on.
+      students_parents: "done",
+    });
+    await renderPage(["FINANCE"]);
+
+    const finance = await screen.findByRole("region", { name: "Finance" });
+    const titles = within(finance)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent?.replace(/\s*(To do|Done|Not needed)$/, ""));
+    expect(titles).toEqual([
+      "Set this year's tuition fees",
+      "Create a payment schedule",
+      "Set sibling discounts and scholarships",
+      "Decide how Student AI is billed",
+      "Carry over balances from before Studafy",
+      "Generate the first invoices",
+      "Add the school's bank accounts",
+      "Set up payroll",
+      "Plan this year's budget",
+    ]);
+    // Opening balances is next, opens its page, and can be marked not needed by a new school.
+    const next = await screen.findByRole("region", {
+      name: "Carry over balances from before Studafy",
+    });
+    expect(within(next).getByRole("link", { name: "Continue" }).getAttribute("href")).toBe(
+      "/portal/finance/opening-balances",
+    );
+    expect(
+      within(finance).getByRole("button", {
+        name: 'Mark "Carry over balances from before Studafy" as not needed',
+      }),
+    ).toBeTruthy();
+    // Every school has a bank account: no Not needed.
+    expect(
+      within(finance).queryByRole("button", {
+        name: 'Mark "Add the school\'s bank accounts" as not needed',
+      }),
+    ).toBeNull();
+    // The money steps link their help articles too.
+    expect(
+      within(finance)
+        .getByRole("link", { name: "Full article: Add the school's bank accounts" })
+        .getAttribute("href"),
+    ).toBe("/help/bank-accounts");
+  });
+
+  test("the next step shows exactly what to click; the other steps fold it away", async () => {
+    current = progressFixture(["ORG_ADMIN"], { school_profile: "done" });
+    await renderPage();
+
+    const next = await screen.findByRole("region", { name: "Create and start the school year" });
+    const how = next.querySelector("details")!;
+    expect(how.open).toBe(true);
+    expect(within(how).getByText("Show me how")).toBeTruthy();
+    expect(within(how).getByText("Open the page for academic_year.")).toBeTruthy();
+    expect(within(how).getAllByRole("listitem")).toHaveLength(2);
+
+    const admin = section("School admin");
+    const folded = [...admin.querySelectorAll("details")];
+    expect(folded.length).toBeGreaterThan(0);
+    expect(folded.every((details) => !details.open)).toBe(true);
+    // A done step has nothing left to show.
+    const done = admin.querySelector(".setup-guide__step--done")!;
+    expect(done.querySelector("details")).toBeNull();
+  });
+
+  test("a step that needs another first says Do this first, and is never the next step", async () => {
+    await renderPage();
+
+    const admin = await screen.findByRole("region", { name: "School admin" });
+    const students = [...admin.querySelectorAll(".setup-guide__steps > li")].find((item) =>
+      item.textContent?.includes("Import students and link their parents"),
+    )!;
+    expect(students.textContent).toContain("Do this first:");
+    // A step on the person's own list links to its page.
+    expect(
+      within(students as HTMLElement)
+        .getByRole("link", { name: "Add grades and sections, or import them from Excel" })
+        .getAttribute("href"),
+    ).toBe("/portal/principal/sections");
+    // One on another role's list says whose it is, with no link its page would refuse.
+    const timetable = [...admin.querySelectorAll(".setup-guide__steps > li")].find((item) =>
+      item.textContent?.includes("Publish the timetable"),
+    )!;
+    expect(timetable.textContent).toContain(
+      "Give every subject in every section a teacher, on the Principal checklist",
+    );
+    expect(
+      within(timetable as HTMLElement).queryByRole("link", {
+        name: "Give every subject in every section a teacher",
+      }),
+    ).toBeNull();
+    expect(screen.getByRole("region", { name: "Set up the school profile" })).toBeTruthy();
+  });
+
+  test("when every step left waits on someone else's, says what it is waiting for", async () => {
+    current = progressFixture(["FINANCE"], {
+      student_ai_billing: "done",
+      opening_balances: "skipped",
+      bank_accounts: "done",
+      payroll_setup: "skipped",
+      budgets: "skipped",
+    });
+    await renderPage(["FINANCE"]);
+
+    const waiting = await screen.findByRole("region", { name: "Waiting on someone else's steps" });
+    expect(waiting.textContent).toContain(
+      "Add grades and sections, or import them from Excel, on the School admin checklist",
+    );
+    // Not the finance steps that wait in turn on those.
+    expect(waiting.textContent).not.toContain("Finance checklist");
+    expect(screen.queryByText("Your school is set up")).toBeNull();
   });
 
   test("says Start when nothing is done yet", async () => {
@@ -139,7 +267,7 @@ describe("SetupGuidePage", () => {
     await renderPage();
 
     const admin = await screen.findByRole("region", { name: "School admin" });
-    const items = within(admin).getAllByRole("listitem");
+    const items = [...admin.querySelectorAll(".setup-guide__steps > li")];
     expect(items[0]!.textContent).toContain("✓");
     expect(items[0]!.textContent).toContain("Done");
     expect(items[8]!.textContent).toContain("Not needed");
@@ -162,7 +290,10 @@ describe("SetupGuidePage", () => {
       "Publish a record template",
       "Import students and link their parents",
       "Publish the timetable",
-      "Give someone the finance role",
+      "Give the finance role to whoever does the finance",
+      "Connect to the national e-invoicing system (JoFotara)",
+      "Decide on late fees",
+      "Decide on the financial hold",
       "Hand out login slips",
       "Send your first announcement",
     ]);
@@ -238,7 +369,7 @@ describe("SetupGuidePage", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Mark "Give someone the finance role" as not needed',
+        name: 'Mark "Give the finance role to whoever does the finance" as not needed',
       }),
     );
 
@@ -249,7 +380,7 @@ describe("SetupGuidePage", () => {
       });
     });
     expect((await screen.findByRole("region", { name: "School admin" })).textContent).toContain(
-      "1 of 11 done",
+      "1 of 14 done",
     );
     // A required step has no skip button.
     expect(
@@ -259,7 +390,7 @@ describe("SetupGuidePage", () => {
     putMock.mockImplementationOnce(() => Promise.resolve({ data: progressFixture(["ORG_ADMIN"]) }));
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Put "Give someone the finance role" back on the list',
+        name: 'Put "Give the finance role to whoever does the finance" back on the list',
       }),
     );
     await waitFor(() => {
@@ -269,7 +400,7 @@ describe("SetupGuidePage", () => {
       });
     });
     await waitFor(() => {
-      expect(section("School admin").textContent).toContain("0 of 11 done");
+      expect(section("School admin").textContent).toContain("0 of 14 done");
     });
   });
 
@@ -279,7 +410,7 @@ describe("SetupGuidePage", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: 'Mark "Give someone the finance role" as not needed',
+        name: 'Mark "Give the finance role to whoever does the finance" as not needed',
       }),
     );
 
@@ -329,7 +460,7 @@ describe("SetupGuidePage", () => {
     expect(
       screen.queryByRole("switch", { name: "Send setup reminders to this school's staff" }),
     ).toBeNull();
-    expect(section("Finance").textContent).toContain("0 of 5 done");
+    expect(section("Finance").textContent).toContain("0 of 9 done");
   });
 
   test("points the school admin to Import data while its steps are to do", async () => {
@@ -355,7 +486,7 @@ describe("SetupGuidePage", () => {
     expect(await screen.findByRole("heading", { name: "Your school is set up" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Every step is done");
     expect(screen.queryByRole("link", { name: /^(Start|Continue)$/ })).toBeNull();
-    expect(section("Overall progress").textContent).toContain("11 of 11 done");
+    expect(section("Overall progress").textContent).toContain("14 of 14 done");
   });
 
   test("shows the steps in Arabic when the interface is in Arabic", async () => {

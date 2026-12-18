@@ -4,13 +4,16 @@ import { Button, Card, Checkbox, Input, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { Loading } from "../../../components/Loading";
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { helpPath } from "../../help/content";
 import {
   fetchFinancialHoldSettings,
   FINANCIAL_HOLD_SETTINGS_KEY,
   useSaveFinancialHoldSettings,
 } from "../financial-hold/queries";
+import { FinancePageHeader } from "../shared";
 
 import "../financial-hold/financial-hold.css";
 
@@ -81,15 +84,16 @@ export default function FinancialHoldSettingsPage() {
     );
   }
 
-  if (query.isPending) return <p role="status">{t("finance.common.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <p role="alert">{t("finance.financialHold.loadError")}</p>;
 
   return (
     <div className="financial-hold-settings">
-      <div>
-        <h1>{t("finance.financialHold.title")}</h1>
-        <p>{t("finance.financialHold.intro")}</p>
-      </div>
+      <FinancePageHeader
+        helpTo={helpPath("financial-hold")}
+        title={t("finance.financialHold.title")}
+        description={t("finance.financialHold.intro")}
+      />
       {!canEdit ? <p role="note">{t("finance.financialHold.readOnly")}</p> : null}
 
       <Card as="section" aria-label={t("finance.financialHold.title")}>

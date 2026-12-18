@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { DashboardTile } from "../../../components/DashboardTile";
 import { TileFooterLink } from "../../../components/ViewOnly";
-import { useLocale, useTranslation } from "../../../lib/i18n";
+import { useTranslation } from "../../../lib/i18n";
 import { fetchVariance, varianceQueryKey } from "../budgets/queries";
-import { formatMinor } from "../reports/statements";
+import { useMoney } from "../shared/money";
 
 import "../budgets/budgets.css";
 
@@ -15,7 +15,7 @@ import "../budgets/budgets.css";
  */
 export function BudgetSpendTile() {
   const { t } = useTranslation();
-  const { locale } = useLocale();
+  const { minorMoney } = useMoney();
   const { data, isPending, isError } = useQuery({
     queryKey: varianceQueryKey("", undefined),
     queryFn: () => fetchVariance("", undefined),
@@ -23,7 +23,7 @@ export function BudgetSpendTile() {
   });
   const expense = data?.totals.find((total) => total.root_type === "Expense");
   const money = (minor: number) =>
-    data ? `${formatMinor(minor, data.currency_minor_unit, locale)} ${data.currency}` : "";
+    data ? minorMoney(minor, data.currency_minor_unit, data.currency) : "";
   const share = expense?.annual.percent_used ?? null;
 
   return (

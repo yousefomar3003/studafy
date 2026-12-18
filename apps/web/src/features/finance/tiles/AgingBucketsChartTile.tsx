@@ -3,7 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { DashboardTile } from "../../../components/DashboardTile";
 import { TileFooterLink, TileLink } from "../../../components/ViewOnly";
 import { useTranslation } from "../../../lib/i18n";
-import { AR_AGING_QUERY_KEY, agingBuckets, fetchArAgingReport, formatAmount } from "../queries";
+import { AR_AGING_QUERY_KEY, agingBucketRange, agingBuckets, fetchArAgingReport } from "../queries";
+import { useMoney } from "../shared/money";
+
+import type { TFunction } from "i18next";
 
 type BucketTone = "accent" | "warning" | "danger";
 
@@ -17,15 +20,25 @@ function toneForBucket(index: number, count: number): BucketTone {
   return "warning";
 }
 
+/** "31–60 days" / "Over 120 days" in the reader's language; ERPNext's own label if unreadable. */
+function bucketLabel(label: string, t: TFunction): string {
+  const range = agingBucketRange(label);
+  if (!range) return label;
+  return "over" in range
+    ? t("finance.tiles.aging.over", { days: range.over })
+    : t("finance.tiles.aging.range", { from: range.from, to: range.to });
+}
+
 /**
  * Aging buckets chart (ST-200): ERPNext's own `range1..rangeN` columns from the `ar-aging` report
  * ("Accounts Receivable Summary"), summed across every party row and drawn as bars — no chart
  * library, matching the plain CSS treatment `AttendanceHeatMapTile` already uses for its heat map.
- * Each bar drills through to `/portal/finance/overdue?bucket=<fieldname>`, which lists the families
+ * Each bar drills through to `/portal/finance/families/overdue?bucket=<fieldname>`, which lists the families
  * with an invoice overdue by the same day range.
  */
 export function AgingBucketsChartTile() {
   const { t } = useTranslation();
+  const { money } = useMoney();
   const { data, isPending, isError } = useQuery({
     queryKey: AR_AGING_QUERY_KEY,
     queryFn: fetchArAgingReport,
@@ -49,9 +62,9 @@ export function AgingBucketsChartTile() {
             <li key={bucket.fieldname}>
               <TileLink
                 className="finance-aging-chart__row"
-                to={`/portal/finance/overdue?bucket=${bucket.fieldname}`}
+                to={`/portal/finance/families/overdue?bucket=${bucket.fieldname}`}
               >
-                <span className="finance-aging-chart__label">{bucket.label}</span>
+                <span className="finance-aging-chart__label">{bucketLabel(bucket.label, t)}</span>
                 <span className="finance-aging-chart__track">
                   <span
                     className="finance-aging-chart__fill"
@@ -60,7 +73,11 @@ export function AgingBucketsChartTile() {
                   />
                 </span>
                 <span className="finance-aging-chart__value">
-                  {formatAmount(bucket.total, report)}
+                  {money(
+                    bucket.total,
+                    report.presentation.currency,
+                    report.presentation.currency_precision,
+                  )}
                 </span>
               </TileLink>
             </li>
@@ -68,7 +85,7 @@ export function AgingBucketsChartTile() {
         </ul>
       )}
 
-      <TileFooterLink to="/portal/finance/overdue">
+      <TileFooterLink to="/portal/finance/families/overdue">
         {t("finance.tiles.aging.viewOverdue")}
       </TileFooterLink>
     </DashboardTile>
