@@ -1804,6 +1804,10 @@
         "insert": "تسجيل مصروف",
         "default": "تعديل مصروف"
       },
+      "supplier_cache": {
+        "insert": "إضافة مورّد",
+        "default": "تعديل مورّد"
+      },
       "finance_budgets": {
         "insert": "إضافة موازنة",
         "delete": "حذف موازنة",

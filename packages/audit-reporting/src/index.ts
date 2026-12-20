@@ -306,7 +306,7 @@ export const FINANCE_AUDIT_AREAS = {
     "petty_cash_boxes",
     "petty_cash_counts",
   ],
-  expenses: ["expense_cache", "finance_budgets"],
+  expenses: ["expense_cache", "finance_budgets", "supplier_cache"],
   reports: ["finance_report_jobs"],
   settings: [
     "financial_hold_settings",

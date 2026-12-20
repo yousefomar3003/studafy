@@ -1689,6 +1689,10 @@
         "insert": "Recorded an expense",
         "default": "Changed an expense"
       },
+      "supplier_cache": {
+        "insert": "Added a supplier",
+        "default": "Changed a supplier"
+      },
       "finance_budgets": {
         "insert": "Added a budget",
         "delete": "Deleted a budget",
