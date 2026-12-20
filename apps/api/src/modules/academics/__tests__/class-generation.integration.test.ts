@@ -271,6 +271,14 @@ describeDb("POST /api/academics/classes/generate", () => {
     )!;
     expect(fixtureItem.course_id).toBe(tenant.course.id);
     expect(result.new_courses[0]!.course_id).not.toBeNull();
+    // The new course is named after the subject in both languages (000306 course name_ar).
+    const [newCourse] = await seed(
+      tenant.schoolId,
+      (tx) => tx<{ name: string; name_ar: string | null }[]>`
+        SELECT name, name_ar FROM app.courses WHERE id = ${result.new_courses[0]!.course_id!}::uuid
+      `,
+    );
+    expect(newCourse).toEqual({ name: "Arabic", name_ar: "اللغة العربية" });
 
     const [counts] = await seed(
       tenant.schoolId,
@@ -341,9 +349,17 @@ describeDb("POST /api/academics/classes/copy-from-term", () => {
       ids.teacherB!,
     );
 
-    const again = await copy({ source_term_id: tenant.term.id, target_term_id: ids.term2 });
+    const again = await copy({
+      source_term_id: tenant.term.id,
+      target_term_id: ids.term2,
+      locale: "ar",
+    });
     expect(again.counts.to_create).toBe(0);
     expect(again.counts.already_exist).toBe(source.length);
+    // In Arabic, the generated Arabic course shows its own Arabic name.
+    expect(again.already_exist.find((item) => item.subject_id === ids.arabic)!.course_name).toBe(
+      "اللغة العربية",
+    );
 
     // Generating for T2 now finds everything in place.
     const generated = await generate({ term_id: ids.term2, dry_run: true });

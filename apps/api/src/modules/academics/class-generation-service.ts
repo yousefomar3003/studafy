@@ -5,6 +5,8 @@ import { CodedHttpException } from "../../coded-http-exception";
 import { withTenantTx } from "../../db/tenant-tx";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 
+import { cleanNameAr } from "./section-service";
+
 import type { Database } from "../../db/client";
 import type { TenantContext } from "../../db/tenant-tx";
 import type { TransactionSql } from "postgres";
@@ -425,7 +427,8 @@ interface CourseChoice {
  *
  * The course: the one already used by a class of the same grade in that subject, else the
  * subject's active (then draft) course with the lowest code, else a new active course named after
- * the subject (code = subject code, made unique) — created once per subject.
+ * the subject (code = subject code, made unique; its Arabic name the subject's, 000306) — created
+ * once per subject.
  */
 export async function generateClassesFromAssignments(
   database: Database,
@@ -554,9 +557,9 @@ async function executeGenerate(
       if (bySubject.has(row.subject_id)) continue;
       const code = uniqueCourseCode(row.subject_code, courseCodes);
       const [course] = await tx<{ id: string }[]>`
-        INSERT INTO app.courses (school_id, subject_id, code, name, status)
+        INSERT INTO app.courses (school_id, subject_id, code, name, name_ar, status)
         VALUES (${schoolId}::uuid, ${row.subject_id}::uuid, ${code}, ${row.subject_name},
-                'active'::app.catalog_status)
+                ${cleanNameAr(row.subject_name_ar)}, 'active'::app.catalog_status)
         RETURNING id
       `;
       await emitAuditLog(tx, {
@@ -685,6 +688,7 @@ interface SourceClassRow {
   code: string;
   course_id: string;
   course_name: string;
+  course_name_ar: string | null;
   subject_id: string;
   subject_name: string;
   subject_name_ar: string | null;
@@ -749,7 +753,7 @@ async function executeCopy(
   const rows = await tx<SourceClassRow[]>`
     WITH source_classes AS (
       SELECT class.*, course.subject_id, course.name AS course_name,
-             target_section.id AS target_section_id
+             course.name_ar AS course_name_ar, target_section.id AS target_section_id
       FROM app.classes AS class
       JOIN app.courses AS course ON course.id = class.course_id AND course.school_id = class.school_id
       LEFT JOIN app.sections AS source_section
@@ -764,7 +768,7 @@ async function executeCopy(
         AND class.term_id = ${source.id}::uuid
         AND class.status IN ('planned', 'active', 'completed')
     )
-    SELECT source.id, source.code, source.course_id, source.course_name,
+    SELECT source.id, source.code, source.course_id, source.course_name, source.course_name_ar,
            source.subject_id, subject.name AS subject_name, subject.name_ar AS subject_name_ar,
            source.lead_teacher_id,
            teacher.employment_status::text = ANY (${DEPARTED_TEACHER_STATUSES as unknown as string[]}::text[])
@@ -824,7 +828,8 @@ async function executeCopy(
       source_class_id: row.id,
       source_code: row.code,
       course_id: row.course_id,
-      course_name: row.course_name,
+      // The course's Arabic name, else its subject's (000306 course name_ar), else the English one.
+      course_name: localized(row.course_name, row.course_name_ar ?? row.subject_name_ar, locale),
       subject_id: row.subject_id,
       subject_name: localized(row.subject_name, row.subject_name_ar, locale),
       section_id: row.source_section_id ? row.target_section_id : null,

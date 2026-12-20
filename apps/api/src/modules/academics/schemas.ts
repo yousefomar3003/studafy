@@ -628,7 +628,7 @@ const nameLocaleSchema = z
   .default("en")
   .openapi({
     description:
-      "Language of the grade, section and subject names in the new class codes and in the " +
+      "Language of the grade, section, subject and course names in the new class codes and in the " +
       "response; a name with no Arabic version keeps its English one. Default en.",
   });
 

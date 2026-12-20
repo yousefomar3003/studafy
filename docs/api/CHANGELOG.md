@@ -31,7 +31,9 @@ when it required the `version-bump` label.
   and no class this term, enrolling the section's students; `copyClassesFromTerm`
   (`POST /api/academics/classes/copy-from-term`,
   `{source_term_id, target_term_id, dry_run?, locale?}`). Both answer counts plus `to_create`,
-  `already_exist` and `no_teacher` / `skipped` lists; `dry_run` previews without writing.
+  `already_exist` and `no_teacher` / `skipped` lists; `dry_run` previews without writing. A course
+  `generateClasses` creates takes the subject's English and Arabic names; with `locale: ar`,
+  `copyClassesFromTerm`'s `course_name` is the course's Arabic name, else its subject's.
 - Setup guide v2 (migration 000307): `setSetupGroupSkipped`
   (`POST /api/setup/groups/{groupId}/skip`, optional `{skipped}`, default true) skips every
   skippable step of a group that has a `group_skip_label` (today `principal_secondary`).
