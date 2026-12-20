@@ -48,7 +48,6 @@ import {
 import bidiFactory from "bidi-js";
 import { PDFDocument, rgb } from "pdf-lib";
 
-
 import { withTenantTx } from "../../db/tenant-tx";
 import { recipientLocale } from "../notifications/templates/renderer";
 
