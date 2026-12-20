@@ -668,7 +668,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   ),
   entry("setup-step-multi-year-results", "action", `${SETUP}/multi-year-results`, ACADEMIC),
   entry("setup-step-tawjihi-equivalency", "action", `${SETUP}/tawjihi-equivalency`, ACADEMIC),
-  entry("setup-step-classes", "action", "/portal/principal/classes", PRINCIPAL),
+  entry("setup-step-classes", "action", "/portal/principal/classes?create=assignments", PRINCIPAL),
   entry("setup-step-timetable", "action", "/portal/principal/timetable", PRINCIPAL),
   entry("setup-step-grading-published", "action", SETUP, {
     ...ACADEMIC,

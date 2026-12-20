@@ -416,6 +416,13 @@ describe("summarize", () => {
     expect(academic.shortcut?.afterStep).toBe("exam_system");
     expect(academic.shortcut?.path).toBe("/portal/principal/academic-setup?quickSetup=1");
   });
+
+  test("the classes step opens Create from teacher assignments, and says it is one click", () => {
+    const classes = findSetupStep("classes")!;
+    expect(classes.path).toBe("/portal/principal/classes?create=assignments");
+    expect(classes.why.en).toContain("one click");
+    expect(classes.why.ar).toContain("نقرة واحدة");
+  });
 });
 
 describe("phaseProgress", () => {

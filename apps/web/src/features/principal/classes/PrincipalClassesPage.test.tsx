@@ -178,7 +178,7 @@ mock.module("../../../lib/api", () => ({
   api: { GET: getMock, POST: postMock, PATCH: patchMock, PUT: putMock, DELETE: deleteMock },
 }));
 
-async function renderAs(role: string) {
+async function renderAs(role: string, entry = "/portal/principal/classes") {
   const Page: ComponentType = (await import("./PrincipalClassesPage")).default;
   const store = await createTestSessionStore([role]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -186,7 +186,7 @@ async function renderAs(role: string) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[entry]}>
             <main>
               <Page />
             </main>
@@ -620,6 +620,31 @@ describe("PrincipalClassesPage bulk set-up", () => {
         screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
       ).toBeNull(),
     );
+  });
+
+  test("the setup guide's link opens Create from teacher assignments, once", async () => {
+    generateResult = generated();
+    await renderAs("PRINCIPAL", "/portal/principal/classes?create=assignments");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Create classes from teacher assignments",
+    });
+    await within(dialog).findByText("Grade 10 C — Arabic (T1) · Ada Lovelace");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
+      ).toBeNull(),
+    );
+  });
+
+  test("the setup guide's link opens nothing for a session that cannot manage classes", async () => {
+    classes = [{ ...CLASS, section_id: "sec-10c" }];
+    await renderAs("INSTRUCTOR", "/portal/principal/classes?create=assignments");
+    expect(await screen.findByRole("cell", { name: "Grade 10 – C" })).toBeTruthy();
+    expect(
+      screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
+    ).toBeNull();
   });
 
   test("offers nothing to create when every subject already has a class", async () => {
