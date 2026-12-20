@@ -51,6 +51,10 @@ The `Settings` page is a set of cards. Each card has its own
 
 - `Profile` is your own account, not the school: your **Display name**, with
   your **Email** and **Role** shown for reference.
+- `School identity` holds the school's **School name**, **School name in
+  Arabic**, **Address**, **Phone** and **Logo**, as they appear on documents.
+  The **Contact email** is the one the school registered with; to change it,
+  contact Studafy support. A new logo shows once its safety check passes.
 - `Locale and timezone` holds the school's **Default language** and
   **Timezone**.
 - `Grading scheme` sets how grades are shown on report cards and gradebooks,
@@ -65,8 +69,9 @@ The `Settings` page is a set of cards. Each card has its own
 ## Why it matters
 
 - The time zone decides the school's dates and times: the timetable and the
-  times alerts are sent. A new school starts on `Africa/Casablanca`, which is
-  not Jordan's time. Change it to `Asia/Amman`.
+  times alerts are sent. A new school starts on its country's time zone, for
+  example `Asia/Amman` for Jordan. Check it anyway: a school whose country has
+  no listed time zone starts on `Africa/Casablanca`.
 - The default language is used for system emails and is the portal language
   for new users.
 - Subjects are set up from the exam system, so teachers enter exactly those
@@ -107,7 +112,8 @@ The `Settings` page is a set of cards. Each card has its own
 - **Saving only the Profile card.** It changes your own display name, so the
   step stays `To do`. Save `Locale and timezone` or `Exam system` instead.
 - **Leaving the time zone on `Africa/Casablanca`.** Times on the timetable and
-  in alerts are then off for a school in Jordan. Type `Asia/Amman`.
+  in alerts are then off for a school in Jordan. Type `Asia/Amman`. Schools
+  that registered before time zones followed the country may still have it.
 - **Typing the time zone loosely.** `Amman`, `asia amman` or `GMT+3` show
   `Must be a valid IANA timezone (e.g. Africa/Casablanca).` The page checks only
   the shape of the name, not the spelling of the city, so check that it reads

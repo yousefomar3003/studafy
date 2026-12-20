@@ -69,6 +69,31 @@ export const invitationsSchema = z.object({
 });
 export type InvitationsValues = z.infer<typeof invitationsSchema>;
 
+/** Mirrors `updateSchoolIdentityBodySchema` (apps/api/src/modules/tenancy/identity/schemas.ts). */
+export const SCHOOL_PHONE_PATTERN = /^\+?[0-9][0-9 ()-]{3,30}[0-9]$/;
+
+export const schoolIdentityFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "adminSchool.settings.validation.nameRequired")
+    .max(200, "adminSchool.settings.validation.nameTooLong"),
+  name_ar: z.string().trim().max(200, "adminSchool.settings.validation.nameTooLong"),
+  address: z.string().trim().max(500, "adminSchool.settings.validation.addressTooLong"),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === "" || SCHOOL_PHONE_PATTERN.test(value),
+      "adminSchool.settings.validation.phone",
+    ),
+});
+export type SchoolIdentityValues = z.infer<typeof schoolIdentityFormSchema>;
+
+/** The logo types and size the `school.logo` content class accepts. */
+export const LOGO_CONTENT_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
 /** First validation message per top-level field, for rendering against `Input`/`Select` `error` props.
  * Schema messages above are translation keys — resolve them with `t()` where they are displayed. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
