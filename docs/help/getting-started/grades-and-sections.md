@@ -109,7 +109,7 @@ columns can place them for you.
 
 ### Quick school setup
 
-1. In `Setup guide`, click
+1. In `Setup guide`, click `Open quick school setup` under
    **Quick school setup adds the grades, sections and subjects in one go**.
    You can also open `Academic setup` and click `Quick school setup` on the
    `Overview` tab.

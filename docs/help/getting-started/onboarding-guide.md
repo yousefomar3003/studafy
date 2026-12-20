@@ -119,8 +119,9 @@ Each group lists its steps in the order the guide shows them.
 | 5     | Go live                          | Hand out login slips; Open Student AI sign-up for parents (if you offer Student AI); Send your first announcement                                                              |
 | 5     | Optional, when you need them     | Review attendance alerts and parent app options; Add a second school admin; Keep your own lists (buses, lockers…)                                                              |
 
-In **Grades, subjects and school days**, the link **Quick school setup adds
-the grades, sections and subjects in one go** sits after the exam system. The
+In **Grades, subjects and school days**, **Quick school setup adds the
+grades, sections and subjects in one go** sits after the exam system, with
+`Open quick school setup` under it. The
 students step counts as done once at least 80% of students are linked to a
 parent and 95% are placed in a section.
 
@@ -160,10 +161,10 @@ steps in **Your leadership team** each have a second button:
 - **I'll do the principal's part myself** on _Invite the principal_.
 - **I'll do the finance myself** on _Invite the finance officer_.
 
-Click it. That role's groups are added to your own guide, in
-their phases, marked as the principal's or the finance officer's part. You
-can do every one of those steps, because the school admin holds all their
-permissions.
+Click it, then `Yes, go ahead`. That role's groups are added to your own
+guide, in their phases, marked **Principal's part, you're doing it** or
+**Finance part, you're doing it**. You can do every one of those steps,
+because the school admin holds all their permissions.
 
 If you invite a principal or a finance officer later, the invite step ticks
 itself and their groups move back to their own guide. Nothing you already did

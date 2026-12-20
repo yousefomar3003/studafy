@@ -94,8 +94,8 @@ and **Course code**, and click `Add course`.
 ### Quick school setup
 
 1. On the `Overview` tab of `Academic setup`, click `Quick school setup`. In
-   `Setup guide`, the link
-   **Quick school setup adds the grades, sections and subjects in one go**
+   `Setup guide`, `Open quick school setup` (under
+   **Quick school setup adds the grades, sections and subjects in one go**)
    opens it too.
 2. Tick the grades your school has and how many sections each has.
 3. Tick the subjects. Each goes to the grades that study it.
