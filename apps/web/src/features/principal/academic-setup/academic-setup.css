@@ -556,6 +556,21 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* The school's logo above its name, and its address and phone under it (000308). */
+.ag-certificate__logo {
+  display: block;
+  max-block-size: 4rem;
+  max-inline-size: 10rem;
+  margin: 0 auto var(--space-8);
+  object-fit: contain;
+}
+
+.ag-certificate__contact {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
 .ag-certificate__title {
   margin-block: var(--space-8);
 }

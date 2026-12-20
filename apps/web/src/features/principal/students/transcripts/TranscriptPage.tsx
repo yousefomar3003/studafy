@@ -22,12 +22,18 @@ import {
   localized,
   useDocumentText,
 } from "../../academic-setup/document-language";
+import {
+  DocumentContact,
+  DocumentLogo,
+  useSchoolLetterhead,
+} from "../../academic-setup/DocumentLetterhead";
 
 import { useTranscript } from "./queries";
 import { TranscriptExternalExams } from "./TranscriptExternalExams";
 import { TranscriptGraduation } from "./TranscriptGraduation";
 
 import type { TranscriptContent } from "./queries";
+import type { SchoolLetterhead } from "../../academic-setup/DocumentLetterhead";
 
 import "../../academic-setup/academic-setup.css";
 import "./transcripts.css";
@@ -41,6 +47,7 @@ export default function TranscriptPage() {
   const { t } = useTranslation();
   const { studentId, transcriptId } = useParams();
   const transcript = useTranscript(transcriptId);
+  const letterhead = useSchoolLetterhead();
   usePortalBack(`/portal/principal/students/${studentId ?? ""}`);
 
   return (
@@ -69,6 +76,7 @@ export default function TranscriptPage() {
             <TranscriptDocument
               content={transcript.data.content}
               voided={transcript.data.status !== "issued"}
+              letterhead={letterhead.data}
             />
           </>
         ) : null}
@@ -86,18 +94,29 @@ function yearHasCredits(year: TranscriptContent["years"][number]): boolean {
 export function TranscriptDocument({
   content,
   voided,
+  letterhead,
 }: {
   content: TranscriptContent;
   voided: boolean;
+  /** The school's logo, address and phone today (the name is the one it was issued with). */
+  letterhead?: SchoolLetterhead | null | undefined;
 }) {
   return (
     <DocumentLanguageScope language={content.language}>
-      <TranscriptBody content={content} voided={voided} />
+      <TranscriptBody content={content} voided={voided} letterhead={letterhead} />
     </DocumentLanguageScope>
   );
 }
 
-function TranscriptBody({ content, voided }: { content: TranscriptContent; voided: boolean }) {
+function TranscriptBody({
+  content,
+  voided,
+  letterhead,
+}: {
+  content: TranscriptContent;
+  voided: boolean;
+  letterhead: SchoolLetterhead | null | undefined;
+}) {
   const { label: t, name, dir, lang } = useDocumentText();
   const { formatDate } = useFormatters();
   const cumulative = content.cumulative;
@@ -111,9 +130,11 @@ function TranscriptBody({ content, voided }: { content: TranscriptContent; voide
       data-document-language={content.language ?? "viewer"}
     >
       <header className="ag-certificate__header">
+        <DocumentLogo letterhead={letterhead} />
         <p className="ag-certificate__school">
           {name(content.school.name, content.school.name_ar)}
         </p>
+        <DocumentContact letterhead={letterhead} />
         <h2 id="ag-transcript-title" className="ag-certificate__title">
           {t("academicGrading.transcript.title")}
         </h2>

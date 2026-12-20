@@ -89,4 +89,38 @@ describe("CertificateDocument", () => {
     expect(article.getAttribute("data-document-language")).toBe("viewer");
     expect(screen.getByRole("rowheader", { name: "Mathematics" })).toBeTruthy();
   });
+
+  test("the school's logo sits above its name, its address and phone under it", () => {
+    const letterhead = {
+      name: "Al Noor School",
+      name_ar: "مدرسة النور",
+      address: "Wasfi Al-Tal St. 15\nKhalda, Amman",
+      phone: "+962 6 555 0100",
+      logo_url: "https://storage.example/logo.png?signed",
+      logo_url_expires_at: "2026-12-20T10:05:00Z",
+    };
+    const { container } = render(
+      <CertificateDocument content={content("ar")} voided={false} letterhead={letterhead} />,
+    );
+    const header = container.querySelector(".ag-certificate__header")!;
+    const logo = header.querySelector("img")!;
+    expect(logo.getAttribute("src")).toBe(letterhead.logo_url);
+    expect(logo.getAttribute("alt")).toBe("");
+    expect(header.firstElementChild).toBe(logo);
+    const contact = header.querySelector(".ag-certificate__contact")!;
+    expect(contact.textContent).toBe("Wasfi Al-Tal St. 15, Khalda, Amman - +962 6 555 0100");
+    expect(contact.querySelector("bdi")?.getAttribute("dir")).toBe("ltr");
+    cleanup();
+
+    // No logo yet (or its scan has not passed), no address: just the name, as before.
+    const { container: plain } = render(
+      <CertificateDocument
+        content={content("en")}
+        voided={false}
+        letterhead={{ ...letterhead, address: null, phone: null, logo_url: null }}
+      />,
+    );
+    expect(plain.querySelector(".ag-certificate__header img")).toBeNull();
+    expect(plain.querySelector(".ag-certificate__contact")).toBeNull();
+  });
 });

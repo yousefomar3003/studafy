@@ -28,10 +28,12 @@ import {
   localized,
   useDocumentText,
 } from "./document-language";
+import { DocumentContact, DocumentLogo, useSchoolLetterhead } from "./DocumentLetterhead";
 import { useCertificate } from "./queries";
 import { ReportNotesBlock } from "./ReportNotesBlock";
 
 import type { SetupContext } from "./context";
+import type { SchoolLetterhead } from "./DocumentLetterhead";
 import type { CertificateContent } from "./queries";
 
 /**
@@ -43,6 +45,7 @@ export function CertificateView({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
   const { certificateId } = useParams();
   const certificate = useCertificate(certificateId);
+  const letterhead = useSchoolLetterhead();
   usePortalBack(setupHref(ctx, "results"));
 
   return (
@@ -67,6 +70,7 @@ export function CertificateView({ ctx }: { ctx: SetupContext }) {
             <CertificateDocument
               content={certificate.data.content}
               voided={certificate.data.status !== "issued"}
+              letterhead={letterhead.data}
             />
           </>
         ) : null}
@@ -83,18 +87,29 @@ export function CertificateView({ ctx }: { ctx: SetupContext }) {
 export function CertificateDocument({
   content,
   voided,
+  letterhead,
 }: {
   content: CertificateContent;
   voided: boolean;
+  /** The school's logo, address and phone today (the name is the one it was issued with). */
+  letterhead?: SchoolLetterhead | null | undefined;
 }) {
   return (
     <DocumentLanguageScope language={content.language}>
-      <CertificateBody content={content} voided={voided} />
+      <CertificateBody content={content} voided={voided} letterhead={letterhead} />
     </DocumentLanguageScope>
   );
 }
 
-function CertificateBody({ content, voided }: { content: CertificateContent; voided: boolean }) {
+function CertificateBody({
+  content,
+  voided,
+  letterhead,
+}: {
+  content: CertificateContent;
+  voided: boolean;
+  letterhead: SchoolLetterhead | null | undefined;
+}) {
   const { label: t, name, dir, lang } = useDocumentText();
   const { formatDate } = useFormatters();
   // Term columns, in the order the stored subjects list them (annual certificates only).
@@ -120,9 +135,11 @@ function CertificateBody({ content, voided }: { content: CertificateContent; voi
       data-document-language={content.language ?? "viewer"}
     >
       <header className="ag-certificate__header">
+        <DocumentLogo letterhead={letterhead} />
         <p className="ag-certificate__school">
           {name(content.school.name, content.school.name_ar)}
         </p>
+        <DocumentContact letterhead={letterhead} />
         <h2 id="ag-certificate-title" className="ag-certificate__title">
           {title}
         </h2>
