@@ -232,6 +232,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS, P.CALENDAR_EVENT_MANAGE],
   }),
   entry("school-settings", "page", "/portal/admin/settings", ADMIN),
+  entry("edit-school-identity", "action", "/portal/admin/settings", ADMIN),
   entry("build-record-templates", "action", "/portal/admin/settings/records", {
     requiredPermission: P.RECORD_TEMPLATE_MANAGE,
     ...SCHOOL,
@@ -319,6 +320,15 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     variantOf: "build-timetable",
   }),
   entry("principal-classes", "page", "/portal/principal/classes", PRINCIPAL),
+  // The Classes page offers both bulk actions only with timetable:manage.
+  entry("create-classes-from-assignments", "action", "/portal/principal/classes", {
+    ...PRINCIPAL,
+    alsoRequires: [P.TIMETABLE_MANAGE],
+  }),
+  entry("copy-classes-from-term", "action", "/portal/principal/classes", {
+    ...PRINCIPAL,
+    alsoRequires: [P.TIMETABLE_MANAGE],
+  }),
   entry("exam-weeks", "page", "/portal/principal/exam-weeks", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
@@ -328,6 +338,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...SCHOOL,
   }),
   entry("grades-sections", "page", "/portal/principal/sections", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("set-grade-stage", "action", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),

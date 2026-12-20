@@ -106,44 +106,51 @@ this year's budget.
 
 ## The school admin's groups
 
-| Phase | Group                            | What it covers                                                                                                  |
-| ----- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 1     | School basics                    | Language and time zone; create and start the school year.                                                       |
-| 1     | Your leadership team             | Invite the principal; invite the finance officer.                                                               |
-| 2     | Staff accounts                   | Add teachers and staff; add attendance officers.                                                                |
-| 2     | Grades, subjects and school days | The exam system, grades and sections, the subjects each grade studies, school days and how attendance is taken. |
-| 2     | Students and families            | What you keep on students and parents; import students into their sections and link their parents.              |
-| 3     | Fee rules and add-ons            | VAT, JoFotara e-invoicing (Jordan), the sibling discount, late fees, the financial hold, Student AI.            |
-| 5     | Go live                          | Login slips, Student AI sign-up for parents, your first announcement.                                           |
+Each group lists its steps in the order the guide shows them.
 
-**Quick school setup** in the grades group builds the grades, sections and
-subjects in one go. The students step counts as done once at least 80% of
-students are linked to a parent and 95% are placed in a section.
+| Phase | Group                            | Steps                                                                                                                                                                          |
+| ----- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | School basics                    | Set the school's language and time zone; Create and start the school year                                                                                                      |
+| 1     | Your leadership team             | Invite the principal; Invite the finance officer                                                                                                                               |
+| 2     | Staff accounts                   | Add teachers and staff; Add attendance officers                                                                                                                                |
+| 2     | Grades, subjects and school days | Choose the exam system; Add grades and sections; Add the subjects each grade studies; Choose school days and how attendance is taken                                           |
+| 2     | Students and families            | Choose what you keep on students and parents; Import students into their sections and link parents                                                                             |
+| 3     | Fee rules and add-ons            | Decide on VAT; Connect to JoFotara (Jordan); Decide on the sibling discount; Decide on late fees; Decide on the financial hold; Decide whether to offer Student AI to families |
+| 5     | Go live                          | Hand out login slips; Open Student AI sign-up for parents (if you offer Student AI); Send your first announcement                                                              |
+| 5     | Optional, when you need them     | Review attendance alerts and parent app options; Add a second school admin; Keep your own lists (buses, lockers…)                                                              |
+
+In **Grades, subjects and school days**, the link **Quick school setup adds
+the grades, sections and subjects in one go** sits after the exam system. The
+students step counts as done once at least 80% of students are linked to a
+parent and 95% are placed in a section.
 
 ## The principal's groups
 
-| Phase | Group                            | What it covers                                                                                            |
-| ----- | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 2     | Year calendar and lesson plans   | This year's holidays; when lesson plans are due.                                                          |
-| 3     | Grading and report cards         | The grading scale; each grade's rules and subject weights; what the report card shows.                    |
-| 3     | Teachers for every subject       | A teacher for every subject in every section; homeroom teachers (daily attendance); subject coordinators. |
-| 3     | Secondary school                 | External exams, graduation requirements, results over several years, Tawjihi equivalency (Jordan).        |
-| 4     | Classes, timetable and gradebook | This term's classes; build and publish the timetable; publish grading so teachers can enter marks.        |
-| 5     | First term                       | Plan the first exam week; the criteria for staff evaluations.                                             |
+| Phase | Group                            | Steps                                                                                                                                                                                                                                        |
+| ----- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2     | Year calendar and lesson plans   | Add this year's holidays to the school calendar; Set when lesson plans are due                                                                                                                                                               |
+| 3     | Grading and report cards         | Choose the grading scale; Check each grade's rules and subject weights; Choose what the report card shows                                                                                                                                    |
+| 3     | Teachers for every subject       | Give every subject in every section a teacher; Choose a homeroom teacher for each section (daily attendance only); Choose subject coordinators                                                                                               |
+| 3     | Secondary school                 | Add the external exams your students sit (IGCSE, SAT, IELTS…); Set graduation requirements; Set how results over several years combine (e.g. grade 11 40% + grade 12 60%); Set Tawjihi equivalency rules (international programmes) (Jordan) |
+| 4     | Classes, timetable and gradebook | Add this term's classes (subject, section, teacher); Build and publish the timetable; Publish grading so teachers can enter marks                                                                                                            |
+| 5     | First term                       | Plan the first exam week; Set the criteria for staff evaluations                                                                                                                                                                             |
+| 5     | Optional, when you need them     | Mark electives and exemptions (e.g. Islamic/Christian education); Add your learning outcomes; Decide whether families see remedial plans; Set up the ministry results export                                                                 |
 
-If your school does not teach the secondary stage, click **We don't teach
-secondary** on that group to mark all its steps not needed. The classes step
-counts as done once 90% of the subjects in your sections have a class this
-term.
+**Secondary school** shows only when at least one grade's **Stage** is
+`Secondary` (see [Add grades and sections](/help/grades-and-sections)). If your
+school does not teach the secondary stage, click **We don't teach secondary**
+on that group to mark all its steps not needed. The classes step counts as
+done once 90% of the subjects in your sections have a class this term.
 
 ## The finance officer's groups
 
-| Phase | Group                 | What it covers                                                                   |
-| ----- | --------------------- | -------------------------------------------------------------------------------- |
-| 2     | Bank and cash         | The school's bank accounts; petty cash boxes.                                    |
-| 3     | Tuition and discounts | Set and publish this year's tuition; scholarships; balances from before Studafy. |
-| 4     | Bill families         | How Student AI is billed; the first invoices, in one payment or in instalments.  |
-| 5     | Salaries and budget   | Payroll; this year's budget.                                                     |
+| Phase | Group                        | Steps                                                                                                              |
+| ----- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 2     | Bank and cash                | Add the school's bank accounts; Set up petty cash boxes                                                            |
+| 3     | Tuition and discounts        | Set and publish this year's tuition fees; Set up scholarships; Carry over balances from before Studafy             |
+| 4     | Bill families                | Decide how Student AI is billed (if you offer Student AI); Issue the first invoices, in one payment or instalments |
+| 5     | Salaries and budget          | Set up payroll; Plan this year's budget                                                                            |
+| 5     | Optional, when you need them | Choose what payslips show                                                                                          |
 
 ## Doing the principal's or the finance officer's part yourself
 
@@ -153,7 +160,7 @@ steps in **Your leadership team** each have a second button:
 - **I'll do the principal's part myself** on _Invite the principal_.
 - **I'll do the finance myself** on _Invite the finance officer_.
 
-Click it and confirm. That role's groups are added to your own guide, in
+Click it. That role's groups are added to your own guide, in
 their phases, marked as the principal's or the finance officer's part. You
 can do every one of those steps, because the school admin holds all their
 permissions.
@@ -173,9 +180,13 @@ is lost.
 
 ## Related articles
 
-- [Set up the school profile](/help/school-profile)
+- [Set the school's language, time zone and identity](/help/school-profile)
+- [Choose the exam system](/help/exam-system)
 - [Create and start the school year](/help/school-year-and-terms)
+- [Invite the principal](/help/invite-principal)
+- [Invite the finance officer](/help/give-finance-role)
 - [Invite staff](/help/invite-staff)
-- [Give the finance role to whoever does the finance](/help/give-finance-role)
 - [Import students from a CSV file](/help/import-students)
 - [Print login slips](/help/login-slips)
+- [Add this term's classes](/help/add-classes)
+- [Build and publish the timetable](/help/build-timetable)

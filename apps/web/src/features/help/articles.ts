@@ -8,7 +8,17 @@
  * `content.test.ts`). Adding an article is exactly one new line here plus the file itself.
  */
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import academicSetupAr from "@docs/help/academics/academic-setup.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import academicSetup from "@docs/help/academics/academic-setup.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import addClassesAr from "@docs/help/academics/add-classes.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import addClasses from "@docs/help/academics/add-classes.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import addSubjectsAr from "@docs/help/academics/add-subjects.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import addSubjects from "@docs/help/academics/add-subjects.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import assignTeachersAr from "@docs/help/academics/assign-teachers.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -18,9 +28,17 @@ import buildTimetableAr from "@docs/help/academics/build-timetable.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import buildTimetable from "@docs/help/academics/build-timetable.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import electivesAndExemptionsAr from "@docs/help/academics/electives-and-exemptions.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import electivesAndExemptions from "@docs/help/academics/electives-and-exemptions.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import examWeeksAr from "@docs/help/academics/exam-weeks.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import examWeeks from "@docs/help/academics/exam-weeks.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import externalExamsAr from "@docs/help/academics/external-exams.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import externalExams from "@docs/help/academics/external-exams.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import gradingScaleAr from "@docs/help/academics/grading-scale.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -34,9 +52,33 @@ import lessonPlanApprovalsAr from "@docs/help/academics/lesson-plan-approvals.ar
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import lessonPlanApprovals from "@docs/help/academics/lesson-plan-approvals.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import ministryExportAr from "@docs/help/academics/ministry-export.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import ministryExport from "@docs/help/academics/ministry-export.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import multiYearResultsAr from "@docs/help/academics/multi-year-results.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import multiYearResults from "@docs/help/academics/multi-year-results.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import publishGradingAr from "@docs/help/academics/publish-grading.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import publishGrading from "@docs/help/academics/publish-grading.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import remedialPlansAr from "@docs/help/academics/remedial-plans.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import remedialPlans from "@docs/help/academics/remedial-plans.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import reportCardSettingsAr from "@docs/help/academics/report-card-settings.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import reportCardSettings from "@docs/help/academics/report-card-settings.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import schoolCalendarAr from "@docs/help/academics/school-calendar.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import schoolCalendar from "@docs/help/academics/school-calendar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import staffEvaluationCriteriaAr from "@docs/help/academics/staff-evaluation-criteria.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import staffEvaluationCriteria from "@docs/help/academics/staff-evaluation-criteria.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import subjectCoordinatorsAr from "@docs/help/academics/subject-coordinators.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -46,9 +88,27 @@ import subjectsAndWeightsAr from "@docs/help/academics/subjects-and-weights.ar.m
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import subjectsAndWeights from "@docs/help/academics/subjects-and-weights.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import takeAttendanceAr from "@docs/help/academics/take-attendance.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import takeAttendance from "@docs/help/academics/take-attendance.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import tawjihiEquivalencyAr from "@docs/help/academics/tawjihi-equivalency.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import tawjihiEquivalency from "@docs/help/academics/tawjihi-equivalency.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import timetableAr from "@docs/help/academics/timetable.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import timetable from "@docs/help/academics/timetable.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import offerStudentAiAr from "@docs/help/billing/offer-student-ai.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import offerStudentAi from "@docs/help/billing/offer-student-ai.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import studentAiSignUpAr from "@docs/help/billing/student-ai-sign-up.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import studentAiSignUp from "@docs/help/billing/student-ai-sign-up.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import subscriptionsAr from "@docs/help/billing/subscriptions.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import subscriptions from "@docs/help/billing/subscriptions.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -132,6 +192,10 @@ import studentAiBillingAr from "@docs/help/finance/student-ai-billing.ar.md?raw"
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import studentAiBilling from "@docs/help/finance/student-ai-billing.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import vatSettingsAr from "@docs/help/finance/vat-settings.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import vatSettings from "@docs/help/finance/vat-settings.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import workflowsAr from "@docs/help/finance/workflows.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import workflows from "@docs/help/finance/workflows.md?raw";
@@ -144,6 +208,10 @@ import attendanceSettingsAr from "@docs/help/getting-started/attendance-settings
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import attendanceSettings from "@docs/help/getting-started/attendance-settings.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import examSystemAr from "@docs/help/getting-started/exam-system.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import examSystem from "@docs/help/getting-started/exam-system.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import giveFinanceRoleAr from "@docs/help/getting-started/give-finance-role.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import giveFinanceRole from "@docs/help/getting-started/give-finance-role.md?raw";
@@ -155,6 +223,10 @@ import gradesAndSections from "@docs/help/getting-started/grades-and-sections.md
 import importStudentsAr from "@docs/help/getting-started/import-students.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import importStudents from "@docs/help/getting-started/import-students.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import invitePrincipalAr from "@docs/help/getting-started/invite-principal.ar.md?raw";
+// eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
+import invitePrincipal from "@docs/help/getting-started/invite-principal.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
 import inviteStaffAr from "@docs/help/getting-started/invite-staff.ar.md?raw";
 // eslint-disable-next-line import-x/no-unresolved -- resolved at build time by Vite's `@docs` alias (see `vite.config.ts`)
@@ -198,10 +270,18 @@ import type { HelpSearchOptions } from "./content";
 import type { HelpArticle, HelpSearchHit } from "./content.types";
 
 const ARTICLE_SOURCES = [
-  { path: "@docs/help/academics/academic-setup.md", raw: academicSetup },
+  { path: "@docs/help/academics/academic-setup.md", raw: academicSetup, rawAr: academicSetupAr },
+  { path: "@docs/help/academics/add-classes.md", raw: addClasses, rawAr: addClassesAr },
+  { path: "@docs/help/academics/add-subjects.md", raw: addSubjects, rawAr: addSubjectsAr },
   { path: "@docs/help/academics/assign-teachers.md", raw: assignTeachers, rawAr: assignTeachersAr },
   { path: "@docs/help/academics/build-timetable.md", raw: buildTimetable, rawAr: buildTimetableAr },
+  {
+    path: "@docs/help/academics/electives-and-exemptions.md",
+    raw: electivesAndExemptions,
+    rawAr: electivesAndExemptionsAr,
+  },
   { path: "@docs/help/academics/exam-weeks.md", raw: examWeeks, rawAr: examWeeksAr },
+  { path: "@docs/help/academics/external-exams.md", raw: externalExams, rawAr: externalExamsAr },
   { path: "@docs/help/academics/grading-scale.md", raw: gradingScale, rawAr: gradingScaleAr },
   {
     path: "@docs/help/academics/graduation-requirements.md",
@@ -213,10 +293,24 @@ const ARTICLE_SOURCES = [
     raw: lessonPlanApprovals,
     rawAr: lessonPlanApprovalsAr,
   },
+  { path: "@docs/help/academics/ministry-export.md", raw: ministryExport, rawAr: ministryExportAr },
+  {
+    path: "@docs/help/academics/multi-year-results.md",
+    raw: multiYearResults,
+    rawAr: multiYearResultsAr,
+  },
+  { path: "@docs/help/academics/publish-grading.md", raw: publishGrading, rawAr: publishGradingAr },
+  { path: "@docs/help/academics/remedial-plans.md", raw: remedialPlans, rawAr: remedialPlansAr },
   {
     path: "@docs/help/academics/report-card-settings.md",
     raw: reportCardSettings,
     rawAr: reportCardSettingsAr,
+  },
+  { path: "@docs/help/academics/school-calendar.md", raw: schoolCalendar, rawAr: schoolCalendarAr },
+  {
+    path: "@docs/help/academics/staff-evaluation-criteria.md",
+    raw: staffEvaluationCriteria,
+    rawAr: staffEvaluationCriteriaAr,
   },
   {
     path: "@docs/help/academics/subject-coordinators.md",
@@ -228,19 +322,22 @@ const ARTICLE_SOURCES = [
     raw: subjectsAndWeights,
     rawAr: subjectsAndWeightsAr,
   },
-  { path: "@docs/help/academics/take-attendance.md", raw: takeAttendance },
-  { path: "@docs/help/academics/timetable.md", raw: timetable },
-  { path: "@docs/help/billing/subscriptions.md", raw: subscriptions },
+  { path: "@docs/help/academics/take-attendance.md", raw: takeAttendance, rawAr: takeAttendanceAr },
   {
-    path: "@docs/help/finance/bank-accounts.md",
-    raw: bankAccounts,
-    rawAr: bankAccountsAr,
+    path: "@docs/help/academics/tawjihi-equivalency.md",
+    raw: tawjihiEquivalency,
+    rawAr: tawjihiEquivalencyAr,
   },
+  { path: "@docs/help/academics/timetable.md", raw: timetable, rawAr: timetableAr },
+  { path: "@docs/help/billing/offer-student-ai.md", raw: offerStudentAi, rawAr: offerStudentAiAr },
   {
-    path: "@docs/help/finance/budgets.md",
-    raw: budgets,
-    rawAr: budgetsAr,
+    path: "@docs/help/billing/student-ai-sign-up.md",
+    raw: studentAiSignUp,
+    rawAr: studentAiSignUpAr,
   },
+  { path: "@docs/help/billing/subscriptions.md", raw: subscriptions, rawAr: subscriptionsAr },
+  { path: "@docs/help/finance/bank-accounts.md", raw: bankAccounts, rawAr: bankAccountsAr },
+  { path: "@docs/help/finance/budgets.md", raw: budgets, rawAr: budgetsAr },
   {
     path: "@docs/help/finance/correct-invoice-or-payment.md",
     raw: correctInvoiceOrPayment,
@@ -267,27 +364,11 @@ const ARTICLE_SOURCES = [
     raw: financeActivityLog,
     rawAr: financeActivityLogAr,
   },
-  {
-    path: "@docs/help/finance/finance-reports.md",
-    raw: financeReports,
-    rawAr: financeReportsAr,
-  },
-  {
-    path: "@docs/help/finance/financial-hold.md",
-    raw: financialHold,
-    rawAr: financialHoldAr,
-  },
+  { path: "@docs/help/finance/finance-reports.md", raw: financeReports, rawAr: financeReportsAr },
+  { path: "@docs/help/finance/financial-hold.md", raw: financialHold, rawAr: financialHoldAr },
   { path: "@docs/help/finance/issue-refund.md", raw: issueRefund, rawAr: issueRefundAr },
-  {
-    path: "@docs/help/finance/late-fees.md",
-    raw: lateFees,
-    rawAr: lateFeesAr,
-  },
-  {
-    path: "@docs/help/finance/my-payslips.md",
-    raw: myPayslips,
-    rawAr: myPayslipsAr,
-  },
+  { path: "@docs/help/finance/late-fees.md", raw: lateFees, rawAr: lateFeesAr },
+  { path: "@docs/help/finance/my-payslips.md", raw: myPayslips, rawAr: myPayslipsAr },
   {
     path: "@docs/help/finance/opening-balances.md",
     raw: openingBalances,
@@ -298,27 +379,16 @@ const ARTICLE_SOURCES = [
     raw: paymentPlansAndVat,
     rawAr: paymentPlansAndVatAr,
   },
-  {
-    path: "@docs/help/finance/payroll-setup.md",
-    raw: payrollSetup,
-    rawAr: payrollSetupAr,
-  },
-  {
-    path: "@docs/help/finance/petty-cash.md",
-    raw: pettyCash,
-    rawAr: pettyCashAr,
-  },
+  { path: "@docs/help/finance/payroll-setup.md", raw: payrollSetup, rawAr: payrollSetupAr },
+  { path: "@docs/help/finance/petty-cash.md", raw: pettyCash, rawAr: pettyCashAr },
   { path: "@docs/help/finance/record-payment.md", raw: recordPayment, rawAr: recordPaymentAr },
-  {
-    path: "@docs/help/finance/run-payroll.md",
-    raw: runPayroll,
-    rawAr: runPayrollAr,
-  },
+  { path: "@docs/help/finance/run-payroll.md", raw: runPayroll, rawAr: runPayrollAr },
   {
     path: "@docs/help/finance/student-ai-billing.md",
     raw: studentAiBilling,
     rawAr: studentAiBillingAr,
   },
+  { path: "@docs/help/finance/vat-settings.md", raw: vatSettings, rawAr: vatSettingsAr },
   { path: "@docs/help/finance/workflows.md", raw: workflows, rawAr: workflowsAr },
   { path: "@docs/help/getting-started/add-student.md", raw: addStudent, rawAr: addStudentAr },
   {
@@ -326,6 +396,7 @@ const ARTICLE_SOURCES = [
     raw: attendanceSettings,
     rawAr: attendanceSettingsAr,
   },
+  { path: "@docs/help/getting-started/exam-system.md", raw: examSystem, rawAr: examSystemAr },
   {
     path: "@docs/help/getting-started/give-finance-role.md",
     raw: giveFinanceRole,
@@ -340,6 +411,11 @@ const ARTICLE_SOURCES = [
     path: "@docs/help/getting-started/import-students.md",
     raw: importStudents,
     rawAr: importStudentsAr,
+  },
+  {
+    path: "@docs/help/getting-started/invite-principal.md",
+    raw: invitePrincipal,
+    rawAr: invitePrincipalAr,
   },
   { path: "@docs/help/getting-started/invite-staff.md", raw: inviteStaff, rawAr: inviteStaffAr },
   {
