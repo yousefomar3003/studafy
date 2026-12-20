@@ -13,6 +13,49 @@ when it required the `version-bump` label.
 
 ### Added
 
+- School identity (migration 000308), web channel, `organization:manageSettings`, audited as
+  `school_identity`: `getSchoolIdentity` (`GET /api/schools/current/identity` -> `SchoolIdentity`
+  `{name, name_ar, email, address, phone, logo, updated_at}`; `logo` is null or `SchoolLogo`
+  `{content_type, size_bytes, status: ready|checking|rejected, url, url_expires_at}`, url only when
+  ready), `updateSchoolIdentity` (`PATCH`, `UpdateSchoolIdentity`
+  `{name?, name_ar?, address?, phone?}`), `setSchoolLogo` (`PUT .../identity/logo`,
+  `SetSchoolLogo` `{upload_key}` from request-upload, content class `school.logo`: PNG, JPEG or
+  WebP up to 2 MiB) and `removeSchoolLogo` (`DELETE .../identity/logo`).
+- `getSchoolLetterhead` (`GET /api/schools/current/letterhead`, any member of the school) ->
+  `SchoolLetterhead` `{name, name_ar, address, phone, logo_url, logo_url_expires_at}`, what the web
+  prints on certificates and transcripts. `logo_url` only for a logo that passed its scan. Receipts,
+  payslips and progress report PDFs now print the same letterhead (PNG/JPEG logos; a WebP logo is
+  left off the PDF). No schema change for those.
+- Classes in bulk (`timetable:manage`): `generateClasses` (`POST /api/academics/classes/generate`
+  `{term_id, dry_run?, locale?}`) makes one class per section subject that has a teacher assigned
+  and no class this term, enrolling the section's students; `copyClassesFromTerm`
+  (`POST /api/academics/classes/copy-from-term`,
+  `{source_term_id, target_term_id, dry_run?, locale?}`). Both answer counts plus `to_create`,
+  `already_exist` and `no_teacher` / `skipped` lists; `dry_run` previews without writing.
+- Setup guide v2 (migration 000306): `setSetupGroupSkipped`
+  (`POST /api/setup/groups/{groupId}/skip`, optional `{skipped}`, default true) skips every
+  skippable step of a group that has a `group_skip_label` (today `principal_secondary`).
+  `SetupProgress` adds `phases`, `current_phase`, `next_step_id`, `finance_ready`; each section
+  adds `covered_by` and `groups` (`SetupGroup`); each step adds `group_id`, `phase`, `extra`,
+  `skip_label`. `GradeLevel` and its create/update bodies add `stage` (`kg`, `primary`,
+  `secondary` or null; guessed from the name when omitted on create).
+- Suppliers (migration 000309; ERPNext stays the record): `listFinanceSuppliers`
+  (`GET /api/finance/suppliers?include_disabled=`, `billing:read`), `createFinanceSupplier`
+  (`POST`, `FinanceCreateSupplierBody` `{supplier_name, tax_id?}`, `billing:update`, 201) and
+  `updateFinanceSupplier` (`PATCH .../{supplierId}`, `{supplier_name?, tax_id?, disabled?}`).
+  409 on a duplicate name. New error code `ERPNEXT_SETUP_OUTDATED` (503): the school's ERPNext
+  site does not yet let Studafy write Suppliers (its integration user lacks Purchase Master
+  Manager); support re-runs provisioning.
+- Staff without a Studafy account on payroll: `POST /api/finance/payroll/staff` takes no
+  `user_id` with `full_name` and/or `full_name_ar`, plus optional `national_id`, `job_title`,
+  `phone`, `contact_email` (`PATCH` the same person fields). The profile adds `user_id` (nullable),
+  `has_account`, `full_name`, `full_name_ar`, `national_id`, `job_title`, `phone`; a run line adds
+  nullable `user_id` and `staff_name_ar`.
+- `POST /api/finance/invoices/batches/preflight` adds `pending_scholarship_award_count` and
+  `pending_scholarship_student_count` (awards still waiting for approval).
+- `RemedialPlanSettings` adds `decided`: true once anyone has saved the setting, even to keep it
+  off. `updateRemedialPlanSettings` (`PUT /api/grading/remedial-plan-settings`) now takes
+  `RemedialPlanSettingsUpdate` `{family_visible}` (same body as before, its own schema name).
 - Finance dashboard statistics: `getFinanceOverview` (`GET /api/finance/reports/overview`,
   `report:viewFinancial`), query `{from_date, to_date, interval?, grade_level_id?, section_id?}`
   (at most 400 days; `interval` `day` | `week` | `month`, default `day`) -> `FinanceOverview`
@@ -460,6 +503,10 @@ when it required the `version-bump` label.
 
 ### Changed
 
+- **(breaking)** `SetupStepProgress.counts` is now an array of `{key, done, total}`
+  (`students_parents`, `students_placed`, `classes`), empty for other steps, instead of a nullable
+  `SetupStepCounts` object (removed). Only the web portal reads the setup guide, and it ships with
+  this change.
 - Credits attempted and earned (results, previews, certificates, transcripts) now count every
   complete, non-exempt subject that has credits, including subjects left out of the average and
   descriptive (pass/fail) subjects, not only the subjects counted in the average. No schema change.
