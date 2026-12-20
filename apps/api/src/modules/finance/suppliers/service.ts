@@ -12,9 +12,12 @@
 import { ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
+import { ErpNextError } from "../../../erpnext/client";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
-import { getDoc, insertDoc, listDocs, updateDoc } from "../banking/erpnext";
+import { getDoc, listDocs, resourcePath } from "../banking/erpnext";
+import { translateErpNextError } from "../erpnext-errors";
 
+import type { Logger } from "../../../logger";
 import type { TenantErpNext } from "../client/tenant-client";
 import type { TransactionSql } from "postgres";
 
@@ -52,6 +55,42 @@ const LIST_LIMIT = 2000;
 function clean(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * Frappe refuses a write the user's roles do not allow with 403 and exc_type PermissionError. For a
+ * Supplier that means the site's integration user lacks Purchase Master Manager: sites provisioned
+ * before 000309 need infra/erpnext/seed/provision.py's `set_integration_key` run again.
+ */
+function isPermissionError(error: unknown): error is ErpNextError {
+  if (!(error instanceof ErpNextError) || error.kind !== "http") return false;
+  const excType = (error.data as { exc_type?: unknown } | null | undefined)?.exc_type;
+  return excType === "PermissionError" || error.status === 403;
+}
+
+/** A Supplier insert or update, with ERPNext's permission refusal told apart from the rest. */
+async function writeSupplier<T>(
+  write: () => Promise<{ data: { data: T } }>,
+  context: { schoolId: string; action: "create" | "update"; log?: Logger | undefined },
+): Promise<T> {
+  try {
+    return (await write()).data.data;
+  } catch (error) {
+    if (isPermissionError(error)) {
+      context.log?.warn(
+        { school_id: context.schoolId, action: context.action, erpnext_status: error.status },
+        "ERPNext refused a Supplier write: the site's integration user lacks the Purchase " +
+          "Master Manager role; re-run provision.py set_integration_key on the site",
+      );
+      throw new CodedHttpException(
+        503,
+        ERROR_CODES.ERPNEXT_SETUP_OUTDATED,
+        "The school's ERPNext site does not let Studafy write Suppliers (role missing)",
+        { localized: true },
+      );
+    }
+    translateErpNextError(error);
+  }
 }
 
 function supplierNotFound(): CodedHttpException {
@@ -141,6 +180,7 @@ export async function createSupplier(
   userId: string,
   params: CreateSupplierParams,
   acceptLanguage?: string,
+  log?: Logger,
 ): Promise<SupplierRow> {
   const supplierName = params.supplier_name.trim();
   const taxId = clean(params.tax_id);
@@ -163,16 +203,19 @@ export async function createSupplier(
   }
 
   const group = await defaultSupplierGroup(erpnext, acceptLanguage);
-  const created = await insertDoc<ErpNextSupplier>(
-    erpnext,
-    "Supplier",
-    {
-      supplier_name: supplierName,
-      supplier_type: "Company",
-      ...(group ? { supplier_group: group } : {}),
-      ...(taxId ? { tax_id: taxId } : {}),
-    },
-    acceptLanguage,
+  const created = await writeSupplier(
+    () =>
+      erpnext.post<{ data: ErpNextSupplier }>(
+        resourcePath("Supplier"),
+        {
+          supplier_name: supplierName,
+          supplier_type: "Company",
+          ...(group ? { supplier_group: group } : {}),
+          ...(taxId ? { tax_id: taxId } : {}),
+        },
+        { acceptLanguage },
+      ),
+    { schoolId, action: "create", log },
   );
   if (!created?.name) {
     throw new CodedHttpException(
@@ -217,6 +260,7 @@ export async function updateSupplier(
   supplierId: string,
   params: UpdateSupplierParams,
   acceptLanguage?: string,
+  log?: Logger,
 ): Promise<SupplierRow> {
   const [before] = await tx<SupplierRow[]>`
     SELECT id, erpnext_name, supplier_name, tax_id, disabled
@@ -260,12 +304,14 @@ export async function updateSupplier(
   }
 
   // The docname stays: bills already raised keep pointing at the same Supplier.
-  const updated = await updateDoc<ErpNextSupplier>(
-    erpnext,
-    "Supplier",
-    before.erpnext_name,
-    changes,
-    acceptLanguage,
+  const updated = await writeSupplier(
+    () =>
+      erpnext.put<{ data: ErpNextSupplier }>(
+        resourcePath("Supplier", before.erpnext_name),
+        changes,
+        { acceptLanguage },
+      ),
+    { schoolId, action: "update", log },
   );
   // ERPNext's answer where it gave one, else what was asked for, else what was there.
   const expected = {

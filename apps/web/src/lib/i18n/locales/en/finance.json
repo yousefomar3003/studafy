@@ -2140,6 +2140,7 @@
     "savedToast": "Supplier saved.",
     "saveError": "The supplier could not be saved.",
     "disabledToast": "Supplier disabled. It is no longer offered for new bills.",
-    "enabledToast": "Supplier enabled."
+    "enabledToast": "Supplier enabled.",
+    "setupOutdated": "Your finance system needs an update before you can add suppliers. Contact Studafy support."
   }
 }

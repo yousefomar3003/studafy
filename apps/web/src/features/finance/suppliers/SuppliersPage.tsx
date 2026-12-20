@@ -9,7 +9,7 @@ import { FinancePageHeader, FinanceToolbar } from "../shared";
 
 import { useUpdateSupplier } from "./mutations";
 import { fetchSuppliers, supplierKeys } from "./queries";
-import { SupplierDialog } from "./SupplierDialog";
+import { SupplierDialog, supplierErrorDetail } from "./SupplierDialog";
 
 import type { Supplier } from "./queries";
 
@@ -42,7 +42,12 @@ export default function SuppliersPage() {
               ? t("finance.suppliers.disabledToast")
               : t("finance.suppliers.enabledToast"),
           }),
-        onError: () => show({ variant: "error", title: t("finance.suppliers.saveError") }),
+        onError: (error) =>
+          show({
+            variant: "error",
+            title: t("finance.suppliers.saveError"),
+            description: supplierErrorDetail(error, t),
+          }),
       },
     );
   }

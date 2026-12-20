@@ -1,4 +1,5 @@
 import { ApiError } from "@studafy/api-client";
+import { ERROR_CODES } from "@studafy/constants";
 import { Button, Input, Modal, useToast } from "@studafy/ui";
 import { useState } from "react";
 
@@ -22,6 +23,20 @@ export interface SupplierDialogProps {
  * (Jordan: الرقم الضريبي) is optional. Shared by the suppliers list and the expense form's
  * "Add supplier", so a bill can name a supplier the school has never billed before.
  */
+/**
+ * What went wrong, for the toast. A school's ERPNext site set up before suppliers existed refuses
+ * them until Studafy updates it (ERPNEXT_SETUP_OUTDATED): say so plainly rather than retry.
+ */
+export function supplierErrorDetail(
+  error: unknown,
+  t: (key: string) => string,
+): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.code === ERROR_CODES.ERPNEXT_SETUP_OUTDATED)
+    return t("finance.suppliers.setupOutdated");
+  return error.detail ?? error.title;
+}
+
 export function SupplierDialog({ supplier, onClose, onSaved }: SupplierDialogProps) {
   const { t } = useTranslation();
   const { show } = useToast();
@@ -36,7 +51,7 @@ export function SupplierDialog({ supplier, onClose, onSaved }: SupplierDialogPro
     show({
       variant: "error",
       title: t("finance.suppliers.saveError"),
-      description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
+      description: supplierErrorDetail(error, t),
     });
   }
 

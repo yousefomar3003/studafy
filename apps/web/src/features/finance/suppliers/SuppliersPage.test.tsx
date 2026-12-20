@@ -1,3 +1,4 @@
+import { ApiError } from "@studafy/api-client";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
@@ -105,5 +106,39 @@ describe("SuppliersPage", () => {
     await screen.findByText("Amman Stationery Co.");
     expect(screen.queryByRole("button", { name: "Add supplier" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+  });
+
+  test("a finance system that needs an update says so in plain words", async () => {
+    postMock.mockImplementationOnce(() =>
+      Promise.reject(
+        new ApiError({
+          status: 503,
+          title: "Service Unavailable",
+          code: "ERPNEXT_SETUP_OUTDATED",
+          detail: "Your finance system needs an update before you can do this.",
+          instance: null,
+          type: null,
+          request_id: null,
+          problem: null,
+        }),
+      ),
+    );
+    const Page = await load();
+    await renderFinance(<Page />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add supplier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a supplier" });
+    fireEvent.change(within(dialog).getByLabelText(/Supplier name/), {
+      target: { value: "مؤسسة الحراسة" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add supplier" }));
+
+    expect(
+      await screen.findByText(
+        "Your finance system needs an update before you can add suppliers. Contact Studafy support.",
+      ),
+    ).toBeTruthy();
+    // The dialog stays open with what was typed.
+    expect(screen.getByRole("dialog", { name: "Add a supplier" })).toBeTruthy();
   });
 });

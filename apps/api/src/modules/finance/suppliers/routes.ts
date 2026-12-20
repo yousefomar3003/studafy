@@ -54,7 +54,8 @@ const createSupplierRoute = createRoute({
   summary: "Add a supplier",
   description:
     "Creates an ERPNext Supplier a supplier bill can then name. The name may be Arabic; the tax " +
-    "number is optional. A supplier with the same name answers 409.",
+    "number is optional. A supplier with the same name answers 409. A school's ERPNext site that " +
+    "does not yet let Studafy write Suppliers answers 503 ERPNEXT_SETUP_OUTDATED.",
   security: [{ bearerAuth: [] }],
   request: {
     body: { required: true, content: { "application/json": { schema: createSupplierBodySchema } } },
@@ -73,7 +74,8 @@ const updateSupplierRoute = createRoute({
   summary: "Rename, change the tax number of, or disable a supplier",
   description:
     "Changes the ERPNext Supplier. Its docname stays, so bills already raised keep pointing at " +
-    "it. A disabled supplier is no longer offered for new bills.",
+    "it. A disabled supplier is no longer offered for new bills. 503 ERPNEXT_SETUP_OUTDATED as " +
+    "for adding one.",
   security: [{ bearerAuth: [] }],
   request: {
     params: supplierIdParamSchema,
@@ -127,7 +129,15 @@ export function financeSupplierRoutes(
     const acceptLanguage = c.req.header("Accept-Language");
     const supplier = await withTenantTx(database, tenantFrom(c), async (tx) => {
       const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
-      return createSupplier(tx, erpnext, auth.schoolId, auth.userId, body, acceptLanguage);
+      return createSupplier(
+        tx,
+        erpnext,
+        auth.schoolId,
+        auth.userId,
+        body,
+        acceptLanguage,
+        c.get("log"),
+      );
     });
     return c.json(supplier, 201);
   });
@@ -139,7 +149,15 @@ export function financeSupplierRoutes(
     const acceptLanguage = c.req.header("Accept-Language");
     const supplier = await withTenantTx(database, tenantFrom(c), async (tx) => {
       const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
-      return updateSupplier(tx, erpnext, auth.schoolId, supplierId, body, acceptLanguage);
+      return updateSupplier(
+        tx,
+        erpnext,
+        auth.schoolId,
+        supplierId,
+        body,
+        acceptLanguage,
+        c.get("log"),
+      );
     });
     return c.json(supplier, 200);
   });

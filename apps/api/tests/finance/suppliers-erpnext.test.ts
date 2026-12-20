@@ -7,7 +7,7 @@
  *   TEST_DATABASE_URL=postgres://... bun test tests/finance/suppliers-erpnext.test.ts
  */
 
-import { ROLES } from "@studafy/constants";
+import { ERROR_CODES, ROLES } from "@studafy/constants";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
@@ -26,6 +26,7 @@ import {
   migrateDatabase,
 } from "../harness";
 
+import type { Logger } from "../../src/logger";
 import type { TenantErpNext } from "../../src/modules/finance/client/tenant-client";
 import type { TenantFixture, TestApp, TestDatabase } from "../harness";
 import type { Role } from "@studafy/constants";
@@ -201,6 +202,61 @@ describeDb("suppliers in ERPNext", () => {
         },
       },
     ]);
+  });
+
+  test("a site whose integration user lacks the Supplier role: a clear 503, logged, nothing cached", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const erp = site([
+      { name: "Office Depot", supplier_name: "Office Depot", tax_id: null, disabled: 0 },
+    ]);
+    // Frappe's answer to a write the user's roles do not allow (sites provisioned before 000309).
+    const refused = () =>
+      Promise.reject(
+        new ErpNextError("Insufficient Permission for Supplier", 403, {
+          exc_type: "PermissionError",
+        }),
+      );
+    const client = { ...erp.client, post: refused, put: refused } as unknown as TenantErpNext;
+    const warnings: unknown[] = [];
+    const log = { warn: (...args: unknown[]) => warnings.push(args) } as unknown as Logger;
+
+    await expect(
+      asFinance(fixture, (tx) =>
+        createSupplier(
+          tx,
+          client,
+          fixture.schoolId,
+          fixture.users.ORG_ADMIN.id,
+          { supplier_name: "شركة النقل المدرسي" },
+          "ar",
+          log,
+        ),
+      ),
+    ).rejects.toMatchObject({
+      status: 503,
+      code: ERROR_CODES.ERPNEXT_SETUP_OUTDATED,
+      localized: true,
+    });
+    expect(warnings).toHaveLength(1);
+    expect(JSON.stringify(warnings[0])).toContain("Purchase Master Manager");
+
+    const [office] = await asFinance(fixture, (tx) =>
+      listSuppliers(tx, erp.client, fixture.schoolId, { includeDisabled: false }),
+    );
+    await expect(
+      asFinance(fixture, (tx) =>
+        updateSupplier(tx, client, fixture.schoolId, office!.id, { disabled: true }, "en", log),
+      ),
+    ).rejects.toMatchObject({ status: 503, code: ERROR_CODES.ERPNEXT_SETUP_OUTDATED });
+    expect(warnings).toHaveLength(2);
+
+    const cached = await asFinance(
+      fixture,
+      (tx) => tx<{ supplier_name: string; disabled: boolean }[]>`
+        SELECT supplier_name, disabled FROM app.supplier_cache ORDER BY supplier_name
+      `,
+    );
+    expect([...cached]).toEqual([{ supplier_name: "Office Depot", disabled: false }]);
   });
 
   test("the same name twice is refused before anything is sent to ERPNext", async () => {
