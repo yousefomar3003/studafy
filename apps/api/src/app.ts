@@ -224,6 +224,7 @@ import {
 } from "./modules/subscriptions";
 import { aiStoreRoutes } from "./modules/subscriptions/store";
 import { schoolClosureRoutes } from "./modules/tenancy/closure/route";
+import { schoolIdentityRoutes } from "./modules/tenancy/identity/route";
 import { lookupsRoutes } from "./modules/tenancy/lookups/route";
 import { provisioningRoutes } from "./modules/tenancy/provisioning/route";
 import { registerSchoolRoutes } from "./modules/tenancy/registration/route";
@@ -1119,6 +1120,13 @@ export function createApp({
   // web-channel only. Needs database for settings CRUD and audit logging.
   if (database) {
     app.route("/", schoolSettingsRoutes(database));
+  }
+
+  // School identity (GET/PATCH /api/schools/current/identity, PUT/DELETE .../identity/logo): the
+  // name, address, phone and logo the school shows on its documents. Admin-only, web-channel only.
+  // `storage` carries the logo; without it the text fields still work and a logo upload answers 503.
+  if (database) {
+    app.route("/", schoolIdentityRoutes(database, storage));
   }
 
   // The caller's own school (GET /api/schools/current, any member, any channel) and closing it

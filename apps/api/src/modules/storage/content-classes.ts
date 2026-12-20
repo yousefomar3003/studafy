@@ -239,6 +239,18 @@ const CONTENT_CLASSES: ReadonlyMap<string, ContentClass> = new Map([
       gatewayConfirm: false,
     },
   ],
+  // The school's logo (School identity, 000308). Staged through the generic request-upload route,
+  // then confirmed and promoted by PUT /api/schools/current/identity/logo inside the write that
+  // stores it. Raster images only: an SVG can carry script. Mirrors ck_school_identity_logo.
+  [
+    "school.logo",
+    {
+      allowedContentTypes: new Set(["image/png", "image/jpeg", "image/webp"]),
+      maxSizeBytes: 2 * MIB,
+      requiredPermission: PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS,
+      gatewayConfirm: false,
+    },
+  ],
   [
     "user.avatar",
     {
