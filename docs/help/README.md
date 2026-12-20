@@ -104,8 +104,8 @@ emoji.
 
 Heading slugs are derived deterministically from heading text: lowercase,
 spaces and punctuation to hyphens, collapse repeats. Keep headings short and
-stable — they are link targets (for example the onboarding wizard links to
-`/help/onboarding-guide#step-1-school-profile`).
+stable — they are link targets (for example
+`/help/onboarding-guide#phase-1-foundations`).
 
 ## Writing rules
 

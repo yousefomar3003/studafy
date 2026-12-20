@@ -558,7 +558,7 @@
     "evaluation-templates": {
       "title": "Evaluation criteria templates",
       "where": "Principal › Evaluations › Templates",
-      "keywords": "criteria, rubric, evaluation template, scoring rubric, evaluation form, appraisal criteria"
+      "keywords": "criteria, rubric, evaluation template, scoring rubric, evaluation form, appraisal criteria, staff evaluation criteria, teacher evaluation"
     },
     "principal-grades": {
       "title": "Grades overview",
@@ -583,7 +583,7 @@
     "principal-classes": {
       "title": "Classes",
       "where": "Principal › Classes",
-      "keywords": "classes, courses, class list, class teachers, rosters, subjects taught"
+      "keywords": "classes, courses, class list, class teachers, rosters, subjects taught, create from teacher assignments, copy from another term"
     },
     "exam-weeks": {
       "title": "Exam weeks",
@@ -1138,7 +1138,7 @@
     "academic-equivalency": {
       "title": "High school equivalency (estimate)",
       "where": "Principal › Academic setup › High school equivalency",
-      "keywords": "high school equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate"
+      "keywords": "high school equivalency, equivalence, igcse equivalency, a level equivalency, ib equivalency, american diploma, gpa to percentage, sat, ministry equivalency, estimate, tawjihi, tawjihi equivalency"
     },
     "academic-multi-year": {
       "title": "Multi-year results",
@@ -1174,6 +1174,26 @@
       "title": "Government e-invoices",
       "where": "Finance › E-invoices",
       "keywords": "e-invoices, jofotara, failed e-invoices, send again, retry, tax authority, qr code"
+    },
+    "edit-school-identity": {
+      "title": "Edit the school's name, address and logo",
+      "where": "Admin › Settings › School identity",
+      "keywords": "school identity, school name, arabic name, address, phone, logo, upload logo, letterhead, school details"
+    },
+    "create-classes-from-assignments": {
+      "title": "Create classes from teacher assignments",
+      "where": "Principal › Classes",
+      "keywords": "create classes, generate classes, classes from assignments, teacher assignments, bulk classes, one click classes, this term's classes"
+    },
+    "copy-classes-from-term": {
+      "title": "Copy classes from another term",
+      "where": "Principal › Classes",
+      "keywords": "copy classes, next term, second semester, term two, duplicate classes, carry over classes, reuse classes"
+    },
+    "set-grade-stage": {
+      "title": "Set a grade's stage (KG, primary, secondary)",
+      "where": "Principal › Grades & sections",
+      "keywords": "grade stage, stage, kg, kindergarten, primary, basic stage, secondary, high school, grades 11 and 12, tawjihi"
     }
   }
 }
