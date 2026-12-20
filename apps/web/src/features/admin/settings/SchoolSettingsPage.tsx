@@ -9,6 +9,7 @@ import { useTranslation } from "../../../lib/i18n";
 import { AttendanceAlertsSection } from "./AttendanceAlertsSection";
 import { AttendanceModeSection } from "./AttendanceModeSection";
 import { ExamStructureSection } from "./ExamStructureSection";
+import { InvitationsSection } from "./InvitationsSection";
 import { LocaleTimezoneSection } from "./LocaleTimezoneSection";
 import { ParentAppSection } from "./ParentAppSection";
 import { ProfileSection } from "./ProfileSection";
@@ -64,6 +65,7 @@ export default function SchoolSettingsPage() {
         <AttendanceModeSection />
         <AttendanceAlertsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <ParentAppSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        <InvitationsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         {permissions.has(PERMISSIONS.RECORD_TEMPLATE_MANAGE) ? (
           <Card as="section" aria-label={t("recordTemplates.links.templates")}>
             <Card.Header>

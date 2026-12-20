@@ -155,7 +155,8 @@
       "percentRange": "Must be between 0 and 100.",
       "wholeHours": "Enter a whole number of hours.",
       "minHours": "Must be at least 1 hour.",
-      "maxHours": "Must be 8760 hours (1 year) or fewer."
+      "maxHours": "Must be 8760 hours (1 year) or fewer.",
+      "expiryDays": "Enter a whole number of days from 1 to 365."
     },
     "profile": {
       "title": "Profile",
@@ -198,6 +199,13 @@
       "showBody": "Every parent at this school will immediately be able to see their own child's resolved discipline incidents in the portal.",
       "hideBody": "Parents will immediately lose access to their child's resolved discipline incidents in the portal.",
       "updated": "Attendance alerts updated"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "description": "How long the link in an emailed invitation stays valid.",
+      "expiryDays": "Invitation link valid for (days)",
+      "expiryDaysHelp": "From 1 to 365 days. Applies to invitations you send or resend from now on; links already sent keep their date.",
+      "updated": "Invitation settings saved"
     },
     "parentApp": {
       "title": "Parent app",

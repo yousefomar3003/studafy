@@ -647,6 +647,30 @@ describe("SchoolSettingsPage", () => {
     });
   });
 
+  test("invitation link validity loads, refuses out-of-range days, and saves", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const field = (await screen.findByLabelText(/Invitation link valid for/)) as HTMLInputElement;
+    await waitFor(() => expect(field.value).toBe("7"));
+    const card = screen.getByRole("region", { name: "Invitations" });
+
+    fireEvent.change(field, { target: { value: "400" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    expect(
+      await within(card).findByText("Enter a whole number of days from 1 to 365."),
+    ).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "14" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalledWith(
+        "/api/schools/current/settings",
+        expect.objectContaining({ body: { invitation_expiry_days: 14 } }),
+      );
+    });
+  });
+
   test("exam system: switching to periods shows its parts with defaults and saves them", async () => {
     await renderAsOrgAdmin(await loadPage());
 

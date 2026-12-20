@@ -1,6 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 
 import { findUnavailableEmails } from "./email-availability";
+import { schoolInvitationExpiryDays } from "./service";
 
 import type { BulkInviteStatus, BulkInviteRecipientStatus } from "./schemas";
 import type { Role } from "@studafy/constants";
@@ -73,7 +74,7 @@ export async function createBulkInvite(
   userId: string,
   params: { role: Role; expiryDays?: number; recipients: RecipientInput[] },
 ): Promise<CreatedBulkInvite> {
-  const expiryDays = params.expiryDays ?? 7;
+  const expiryDays = params.expiryDays ?? (await schoolInvitationExpiryDays(tx));
   const normalizedRecipients = params.recipients.map((r) => ({
     email: r.email,
     normalizedEmail: r.email.toLowerCase().trim(),

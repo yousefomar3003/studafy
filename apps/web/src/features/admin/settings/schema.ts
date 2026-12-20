@@ -64,6 +64,16 @@ export const attendanceAlertsSchema = z.object({
 });
 export type AttendanceAlertsValues = z.infer<typeof attendanceAlertsSchema>;
 
+/** Mirrors `invitationExpiryDaysSchema` (apps/api/src/modules/tenancy/settings/schemas.ts). */
+export const invitationsSchema = z.object({
+  invitation_expiry_days: z.coerce
+    .number()
+    .int("adminSchool.settings.validation.expiryDays")
+    .min(1, "adminSchool.settings.validation.expiryDays")
+    .max(365, "adminSchool.settings.validation.expiryDays"),
+});
+export type InvitationsValues = z.infer<typeof invitationsSchema>;
+
 /** First validation message per top-level field, for rendering against `Input`/`Select` `error` props.
  * Schema messages above are translation keys — resolve them with `t()` where they are displayed. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
