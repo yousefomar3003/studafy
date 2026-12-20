@@ -50,12 +50,12 @@ export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAtt
       {
         id: "admission",
         header: t("principal.attendance.grid.columns.admission"),
-        renderCell: (row) => row.admissionNumber,
+        renderCell: (row) => row.admissionNumber ?? "—",
       },
       {
-        id: "class",
-        header: t("principal.attendance.grid.columns.class"),
-        renderCell: (row) => row.classCode,
+        id: "grade",
+        header: t("principal.attendance.grid.columns.grade"),
+        renderCell: (row) => row.gradeName,
       },
       {
         id: "section",
@@ -65,7 +65,12 @@ export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAtt
       {
         id: "status",
         header: t("principal.attendance.grid.columns.status"),
-        renderCell: (row) => <AttendanceStatusBadge status={row.status} />,
+        renderCell: (row) =>
+          row.status ? (
+            <AttendanceStatusBadge status={row.status} />
+          ) : (
+            t("principal.attendance.grid.notTaken")
+          ),
       },
       {
         id: "late",
@@ -81,7 +86,7 @@ export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAtt
       caption={t("principal.attendance.grid.caption")}
       columns={columns}
       rows={rows}
-      getRowId={(row) => row.recordId}
+      getRowId={(row) => row.studentId}
       loading={loading}
       empty={t("principal.attendance.grid.empty")}
       height={440}

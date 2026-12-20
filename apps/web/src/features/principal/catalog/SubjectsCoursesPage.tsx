@@ -129,6 +129,7 @@ export default function SubjectsCoursesPage() {
             <Table.Row key={subject.id}>
               <Table.Cell>
                 <strong>{subject.name}</strong>
+                <ArabicName value={subject.name_ar} />
               </Table.Cell>
               <Table.Cell>{subject.code}</Table.Cell>
               <Table.Cell>
@@ -148,7 +149,10 @@ export default function SubjectsCoursesPage() {
               .map((course) => (
                 <Table.Row key={course.id}>
                   <Table.Cell>
-                    <span className="catalog-page__course">{course.name}</span>
+                    <span className="catalog-page__course">
+                      {course.name}
+                      <ArabicName value={course.name_ar} />
+                    </span>
                   </Table.Cell>
                   <Table.Cell>{course.code}</Table.Cell>
                   <Table.Cell>{formatNumber(course.credit_hours)}</Table.Cell>
@@ -203,5 +207,15 @@ export default function SubjectsCoursesPage() {
         </Modal.Footer>
       </Modal>
     </>
+  );
+}
+
+/** A subject's or course's Arabic name, beside its English one; nothing when it has none. */
+function ArabicName({ value }: { value?: string | null }) {
+  if (!value) return null;
+  return (
+    <span className="catalog-page__name-ar" lang="ar" dir="rtl">
+      {value}
+    </span>
   );
 }

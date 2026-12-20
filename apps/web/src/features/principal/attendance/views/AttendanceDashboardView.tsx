@@ -11,17 +11,13 @@ import { CorrectionRequestModal } from "../components/CorrectionRequestModal";
 import { DailyAttendanceGrid, STATUS_LABEL_KEYS } from "../components/DailyAttendanceGrid";
 import { StudentAttendanceHistoryModal } from "../components/StudentAttendanceHistoryModal";
 import { BREACH_THRESHOLD, ThresholdBreachList } from "../components/ThresholdBreachList";
-import {
-  useAttendanceMatrix,
-  useAttendanceMetadata,
-  useAttendanceSummary,
-} from "../hooks/useAttendanceData";
+import { useAttendanceDay, useAttendanceSummary } from "../hooks/useAttendanceData";
 import { useAttendanceFilters } from "../hooks/useAttendanceFilters";
 
 import type {
   AttendanceMatrixRow,
   AttendanceStatus,
-  AttendanceTimelineEntry,
+  CorrectableTimelineEntry,
   TrendInterval,
 } from "../types";
 import type { SelectOption } from "@studafy/ui";
@@ -33,35 +29,34 @@ const INTERVALS: readonly TrendInterval[] = ["day", "week", "month", "term"];
 
 export default function AttendanceDashboardView() {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
+  const { formatDate, formatNumber } = useFormatters();
   const { filters, updateFilters, clearFilters } = useAttendanceFilters();
   const summary = useAttendanceSummary(filters, filters.view === "class" ? "class" : "student");
-  const matrix = useAttendanceMatrix();
-  const metadata = useAttendanceMetadata();
+  const day = useAttendanceDay(filters);
+  const metadata = day.data?.metadata;
   const permissions = usePermissions();
   const [selected, setSelected] = useState<AttendanceMatrixRow | null>(null);
-  const [correction, setCorrection] = useState<AttendanceTimelineEntry | null>(null);
+  const [correction, setCorrection] = useState<CorrectableTimelineEntry | null>(null);
   const [search, setSearch] = useState("");
 
   const rows = useMemo(
     () =>
-      (matrix.data ?? []).filter((row) => {
+      (day.data?.rows ?? []).filter((row) => {
         const normalizedSearch = search.trim().toLocaleLowerCase();
         if (
           normalizedSearch &&
-          !`${row.studentName} ${row.admissionNumber}`
+          !`${row.studentName} ${row.admissionNumber ?? ""}`
             .toLocaleLowerCase()
             .includes(normalizedSearch)
         )
           return false;
-        if (filters.classId && row.classId !== filters.classId) return false;
-        if (filters.grade && row.grade !== filters.grade) return false;
+        if (filters.grade && row.gradeId !== filters.grade) return false;
         if (filters.sectionId && row.sectionId !== filters.sectionId) return false;
         if (filters.status && row.status !== filters.status) return false;
         if (filters.breachesOnly && row.absentPercent <= BREACH_THRESHOLD) return false;
         return true;
       }),
-    [filters, matrix.data, search],
+    [filters, day.data, search],
   );
 
   const statusOptions: SelectOption<AttendanceStatus | "all">[] = [
@@ -76,29 +71,28 @@ export default function AttendanceDashboardView() {
 
   const grades: SelectOption<string>[] = [
     { value: "all", label: t("principal.attendance.dashboard.allGrades") },
-    ...(metadata.data?.grades.map((grade) => ({
-      value: grade,
-      label: t("principal.attendance.dashboard.gradeOption", { grade }),
-    })) ?? []),
+    ...(metadata?.grades.map((grade) => ({ value: grade.id, label: grade.name })) ?? []),
   ];
   const sections: SelectOption<string>[] = [
     { value: "all", label: t("principal.attendance.dashboard.allSections") },
-    ...(metadata.data?.sections
-      .filter((section) => !filters.grade || section.grade === filters.grade)
+    ...(metadata?.sections
+      .filter((section) => !filters.grade || section.gradeId === filters.grade)
       .map((section) => ({ value: section.id, label: section.name })) ?? []),
   ];
   const chips = [
     filters.grade
       ? {
           id: "grade",
-          label: t("principal.attendance.dashboard.gradeOption", { grade: filters.grade }),
+          label:
+            metadata?.grades.find((grade) => grade.id === filters.grade)?.name ??
+            t("principal.attendance.dashboard.grade"),
         }
       : null,
     filters.sectionId
       ? {
           id: "section",
           label:
-            metadata.data?.sections.find((item) => item.id === filters.sectionId)?.name ??
+            metadata?.sections.find((item) => item.id === filters.sectionId)?.name ??
             t("principal.attendance.dashboard.section"),
         }
       : null,
@@ -260,22 +254,33 @@ export default function AttendanceDashboardView() {
           <div>
             <h2 id="daily-attendance-title">{t("principal.attendance.dashboard.dailyTitle")}</h2>
             <p>
+              {t("principal.attendance.dashboard.dailyDate", {
+                date: formatDate(new Date(`${filters.endDate}T00:00:00`), { dateStyle: "medium" }),
+              })}
+            </p>
+            <p>
               {t("principal.attendance.dashboard.studentCount", {
                 count: rows.length,
                 formatted: formatNumber(rows.length),
               })}
             </p>
           </div>
-          {matrix.isFetching ? (
+          {day.isFetching ? (
             <span role="status">{t("principal.attendance.dashboard.refreshing")}</span>
           ) : null}
         </div>
-        <DailyAttendanceGrid rows={rows} loading={matrix.isPending} onSelectStudent={setSelected} />
+        {day.isError ? (
+          <p className="attendance-error" role="alert">
+            {t("principal.attendance.dashboard.dailyError")}
+          </p>
+        ) : null}
+        <DailyAttendanceGrid rows={rows} loading={day.isPending} onSelectStudent={setSelected} />
       </section>
 
       <StudentAttendanceHistoryModal
-        studentId={correction ? null : (selected?.studentId ?? null)}
-        recordId={selected?.recordId ?? null}
+        row={correction ? null : selected}
+        startDate={filters.startDate}
+        endDate={filters.endDate}
         onClose={() => setSelected(null)}
         onRequestCorrection={setCorrection}
       />

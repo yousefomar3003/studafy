@@ -4,24 +4,21 @@ import {
   correctAttendanceRecord,
   createAttendanceExport,
   fetchAttendanceExport,
+  fetchAttendanceDay,
   fetchAttendanceSummary,
   fetchRecordHistory,
+  fetchStudentTimeline,
 } from "../api/attendanceApi";
-import {
-  fetchAttendanceMatrixFixture,
-  fetchAttendanceMetadataFixture,
-  fetchStudentProfileFixture,
-} from "../api/attendanceFixtures";
 
-import type { AttendanceFilters } from "../types";
+import type { AttendanceFilters, AttendanceMatrixRow } from "../types";
 
 export const attendanceKeys = {
   all: ["principal-attendance"] as const,
   summary: (filters: AttendanceFilters, groupBy: "class" | "student") =>
     [...attendanceKeys.all, "summary", groupBy, filters] as const,
-  matrix: () => [...attendanceKeys.all, "matrix"] as const,
-  metadata: () => [...attendanceKeys.all, "metadata"] as const,
-  profile: (studentId: string) => [...attendanceKeys.all, "profile", studentId] as const,
+  day: (filters: AttendanceFilters) => [...attendanceKeys.all, "day", filters] as const,
+  timeline: (studentId: string, startDate: string, endDate: string) =>
+    [...attendanceKeys.all, "timeline", studentId, startDate, endDate] as const,
   history: (recordId: string) => [...attendanceKeys.all, "history", recordId] as const,
 };
 
@@ -32,19 +29,37 @@ export function useAttendanceSummary(filters: AttendanceFilters, groupBy: "class
   });
 }
 
-export function useAttendanceMatrix() {
-  return useQuery({ queryKey: attendanceKeys.matrix(), queryFn: fetchAttendanceMatrixFixture });
+/** The daily table and the grades and sections it spans. Only the range and class change it. */
+export function useAttendanceDay(filters: AttendanceFilters) {
+  const key: AttendanceFilters = {
+    ...filters,
+    grade: undefined,
+    sectionId: undefined,
+    status: undefined,
+    breachesOnly: false,
+    view: "school",
+    interval: "day",
+  };
+  return useQuery({ queryKey: attendanceKeys.day(key), queryFn: () => fetchAttendanceDay(key) });
 }
 
-export function useAttendanceMetadata() {
-  return useQuery({ queryKey: attendanceKeys.metadata(), queryFn: fetchAttendanceMetadataFixture });
-}
-
-export function useStudentProfile(studentId: string | null) {
+export function useStudentTimeline(
+  row: AttendanceMatrixRow | null,
+  startDate: string,
+  endDate: string,
+) {
   return useQuery({
-    queryKey: attendanceKeys.profile(studentId ?? "none"),
-    queryFn: () => fetchStudentProfileFixture(studentId!),
-    enabled: studentId !== null,
+    queryKey: attendanceKeys.timeline(row?.studentId ?? "none", startDate, endDate),
+    queryFn: () =>
+      fetchStudentTimeline(
+        row!.studentId,
+        startDate,
+        endDate,
+        row!.recordId
+          ? { date: row!.sessionDate, recordId: row!.recordId, minutesLate: row!.minutesLate }
+          : null,
+      ),
+    enabled: row !== null,
   });
 }
 

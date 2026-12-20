@@ -21,43 +21,52 @@ export interface AttendanceFilters {
   breachesOnly: boolean;
 }
 
+/**
+ * One student's row in the daily table: their section, their mark on the table's day (null when no
+ * register counted them that day) and their absence rates over the filter's range.
+ */
 export interface AttendanceMatrixRow {
-  recordId: string;
+  /** The day's daily-register record, when the section took one; the only correctable mark. */
+  recordId: string | null;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
-  classId: string;
-  classCode: string;
-  grade: string;
+  admissionNumber: string | null;
+  gradeId: string;
+  gradeName: string;
   sectionId: string;
   sectionName: string;
   sessionDate: string;
-  status: AttendanceStatus;
+  status: AttendanceStatus | null;
   minutesLate: number | null;
   absentPercent: number;
   excusedPercent: number;
+  /** Present plus late over the range; null when the student has no counted day in it. */
+  attendancePercent: number | null;
 }
 
 export interface AttendanceTimelineEntry {
-  recordId: string;
+  /** Null for a day folded from subject registers or without a known record: not correctable. */
+  recordId: string | null;
   date: string;
   status: AttendanceStatus;
   minutesLate: number | null;
   reason: string | null;
-  version: number;
+  /** Known only once the record's history is read. */
+  version: number | null;
   outOfWindow: boolean;
 }
 
-export interface StudentAttendanceProfile {
-  studentId: string;
-  studentName: string;
-  admissionNumber: string;
-  classCode: string;
-  attendancePercent: number;
-  timeline: AttendanceTimelineEntry[];
-}
+/** A timeline entry backed by a record, which a correction can change. */
+export type CorrectableTimelineEntry = AttendanceTimelineEntry & { recordId: string };
 
 export interface AttendanceMetadata {
-  grades: string[];
-  sections: { id: string; name: string; grade: string }[];
+  grades: { id: string; name: string }[];
+  sections: { id: string; name: string; gradeId: string }[];
+}
+
+/** The daily table's data: the day's rows and the grades and sections they span. */
+export interface AttendanceDay {
+  date: string;
+  rows: AttendanceMatrixRow[];
+  metadata: AttendanceMetadata;
 }

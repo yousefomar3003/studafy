@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
+import { studentFullName } from "../../../lib/student-name";
 import {
   fetchAcademicYears,
   fetchSlots,
@@ -234,7 +235,7 @@ export function useAllStudents() {
 }
 
 export function studentDisplayName(student: StudentProfile): string {
-  return `${student.preferred_name ?? student.first_name} ${student.last_name}`;
+  return studentFullName(student);
 }
 
 /** Prefix of every per-class enrolment count's key — invalidate this after enrolling students. */

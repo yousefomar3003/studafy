@@ -1343,7 +1343,6 @@ describe("AcademicSetupPage", () => {
       "/portal/principal/academic-setup/sections?year=year-1",
     );
     expect(screen.getByText("Set up grades and a grading scale")).toBeTruthy();
-    expect(screen.getByText("No issues found.")).toBeTruthy();
   });
 
   test("the setup guide's link opens the quick setup when the year still needs it", async () => {

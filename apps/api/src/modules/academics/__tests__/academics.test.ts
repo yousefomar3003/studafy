@@ -688,6 +688,40 @@ describeDb("course service", () => {
     expect(updated.credit_hours).toBe(2.5);
   });
 
+  test("a course keeps its own Arabic name, falling back to the subject's", async () => {
+    const school = await createSchool(db.sql);
+    const subject = await withTx(school.id, (tx) =>
+      createSubjectService(tx, school.id, {
+        code: "MTH",
+        name: "Mathematics",
+        name_ar: "الرياضيات",
+      }),
+    );
+    const course = await withTx(school.id, (tx) =>
+      createCourseService(tx, school.id, {
+        subject_id: subject.id,
+        code: "ALG1",
+        name: "Algebra I",
+        name_ar: " الجبر ١ ",
+      }),
+    );
+    expect(course.name_ar).toBe("الجبر ١");
+
+    // Omitted keeps it; the subject's Arabic name comes alongside on reads.
+    await withTx(school.id, (tx) => updateCourse(tx, school.id, course.id, { name: "Algebra 1" }));
+    const { rows } = await withTx(school.id, (tx) =>
+      listCourses(tx, school.id, subject.id, { limit: 10, offset: 0 }),
+    );
+    expect(rows[0]!.name_ar).toBe("الجبر ١");
+    expect(rows[0]!.subject_name_ar).toBe("الرياضيات");
+
+    // Blank clears it.
+    const cleared = await withTx(school.id, (tx) =>
+      updateCourse(tx, school.id, course.id, { name_ar: "  " }),
+    );
+    expect(cleared.name_ar).toBeNull();
+  });
+
   test("deleteCourse hard-deletes an unreferenced course", async () => {
     const school = await createSchool(db.sql);
     const subject = await withTx(school.id, (tx) =>

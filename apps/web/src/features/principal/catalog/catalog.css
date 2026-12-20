@@ -17,3 +17,10 @@
 .years-page__status[data-status="inactive"] {
   color: var(--color-muted-foreground);
 }
+
+/* A subject's or course's Arabic name, beside its English one. */
+.catalog-page__name-ar {
+  margin-inline-start: var(--space-8);
+  color: var(--color-muted-foreground);
+  font-weight: normal;
+}
