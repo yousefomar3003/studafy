@@ -21,8 +21,10 @@ import {
   reserveStorage,
 } from "../../storage/staged-promotion";
 
+import { readLetterheadSource } from "./letterhead";
 import {
   schoolIdentitySchema,
+  schoolLetterheadSchema,
   setSchoolLogoBodySchema,
   updateSchoolIdentityBodySchema,
 } from "./schemas";
@@ -63,6 +65,25 @@ const getIdentityRoute = createRoute({
     "scan has cleared it.",
   security,
   responses: standardResponses(identityResponse, [401, 403, 429, 500]),
+});
+
+const LETTERHEAD_PATH = "/api/schools/current/letterhead";
+
+const getLetterheadRoute = createRoute({
+  method: "get",
+  path: LETTERHEAD_PATH,
+  tags: TAGS,
+  operationId: "getSchoolLetterhead",
+  summary: "The school's letterhead: names, address, phone and logo",
+  description:
+    "What the school prints at the top of its documents (certificates, transcripts), for anyone in " +
+    "the school, any channel. The logo URL lasts five minutes and is there only once the logo's " +
+    "malware scan has cleared it.",
+  security,
+  responses: standardResponses(
+    { 200: { description: "The school's letterhead.", schema: schoolLetterheadSchema } },
+    [401, 403, 429, 500],
+  ),
 });
 
 const updateIdentityRoute = createRoute({
@@ -171,6 +192,32 @@ export function schoolIdentityRoutes(
     routes.use(path, requirePermission(PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS));
     routes.use(path, auditAction("update", "school_identity"));
   }
+
+  // Every member of the school prints documents with it: authentication only, no permission.
+  routes.openapi(getLetterheadRoute, async (c) => {
+    const tenant = tenantOf(c);
+    const source = await withTenantTx(database, tenant, (tx) =>
+      readLetterheadSource(tx, tenant.schoolId),
+    );
+    const presigned =
+      source.logoKey && storage
+        ? await storage.presign(source.logoKey, "GET", undefined, DOWNLOAD_PRESIGN_TTL_SECONDS, {
+            inline: true,
+          })
+        : null;
+    c.header("Cache-Control", "private, no-store");
+    return c.json(
+      {
+        name: source.name,
+        name_ar: source.nameAr,
+        address: source.address,
+        phone: source.phone,
+        logo_url: presigned?.url ?? null,
+        logo_url_expires_at: presigned?.expiresAt.toISOString() ?? null,
+      },
+      200,
+    );
+  });
 
   routes.openapi(getIdentityRoute, async (c) => {
     const tenant = tenantOf(c);

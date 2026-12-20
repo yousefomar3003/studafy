@@ -189,7 +189,7 @@
       "uploadLogo": "Upload a logo",
       "replaceLogo": "Upload a new logo",
       "removeLogo": "Remove logo",
-      "logoHelp": "PNG, JPEG or WebP, up to 2 MB.",
+      "logoHelp": "PNG, JPEG or WebP, up to 2 MB. Receipts, invoices, payslips and report cards print PNG and JPEG logos only.",
       "logoUploading": "Uploading the logo...",
       "logoChecking": "We are checking the new logo. It will show here in a moment.",
       "logoRejected": "This logo did not pass our safety check. Upload another file.",

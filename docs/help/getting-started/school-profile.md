@@ -109,7 +109,10 @@ The `Settings` page is a set of cards. Each card has its own
 6. To add a logo, click `Upload a logo` in the same card and choose a PNG,
    JPEG or WebP image of up to 2 MB. The card shows
    `We are checking the new logo. It will show here in a moment.` until the
-   safety check passes.
+   safety check passes. Once it passes, the logo, the address and the phone
+   print at the top of receipts, invoices, payslips, report cards,
+   certificates and transcripts, and an Arabic document prints the Arabic
+   name. Use PNG or JPEG: a WebP logo shows on screen but is left off PDFs.
 7. Go back to `Setup guide`. The step shows `Done`. The next steps are
    [Create and start the school year](/help/school-year-and-terms) and
    [Choose the exam system](/help/exam-system).

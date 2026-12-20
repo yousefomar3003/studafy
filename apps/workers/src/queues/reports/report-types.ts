@@ -70,6 +70,8 @@ export interface ReportS3Client {
   ): Promise<void>;
   remove(key: string): Promise<void>;
   presignGet(key: string): Promise<string>;
+  /** Read an object's bytes (the school's logo for a report card's letterhead). */
+  get?(key: string): Promise<Uint8Array>;
 }
 
 /** A signed URL a store persists so the API can serve it without a live S3 round-trip. */
@@ -91,6 +93,8 @@ export interface ReportRenderDeps<TData, TRecord = unknown> {
   record?: TRecord;
   now: Date;
   config: ReportRunnerConfig;
+  /** The bucket, for a renderer that reads a file into the report (the school's logo). */
+  s3?: ReportS3Client;
 }
 
 /**

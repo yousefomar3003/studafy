@@ -231,3 +231,71 @@ describe("renderProgressReportPdf with a setup term result", () => {
     }
   }
 });
+
+describe("renderProgressReportPdf with the school's letterhead", () => {
+  const png = Uint8Array.from(
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  );
+  const base: ProgressReportRenderInput = {
+    generatedAt: new Date("2026-12-10T08:00:00.000Z"),
+    student: { studentId: "s-1", studentName: "Amal Haddad", admissionNumber: "A-001" },
+    term: { termId: "t-1", termName: "Term 1", startsOn: "2026-09-01", endsOn: "2026-12-20" },
+    grades: [],
+    termSummary: { term_average_percentage: null, term_gpa: null, total_credits: 0 },
+    attendance: {
+      summary: {
+        totals: {
+          total_records: 0,
+          present_count: 0,
+          absent_count: 0,
+          late_count: 0,
+          excused_count: 0,
+          present_percent: 0,
+          absent_percent: 0,
+          late_percent: 0,
+          excused_percent: 0,
+        },
+        items: [],
+        total_groups: 0,
+      },
+      trends: [],
+    },
+    comments: [],
+    sections: { attendance: false, comments: false },
+  };
+  const images = (bytes: Uint8Array) =>
+    Buffer.from(bytes).toString("latin1").split("/Subtype /Image").length - 1;
+
+  test("draws the logo above both names and the address on a bilingual report", async () => {
+    const plain = await renderProgressReportPdf({ ...base, language: "bilingual" });
+    expect(images(plain)).toBe(0);
+    const bytes = await renderProgressReportPdf({
+      ...base,
+      language: "bilingual",
+      letterhead: {
+        names: ["Al Noor School", "مدرسة النور"],
+        contact: "Khalda, Amman - +962 6 555 0100",
+        logo: { format: "png", bytes: png },
+      },
+    });
+    expect(images(bytes)).toBeGreaterThan(0);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+
+  test("a logo pdf-lib cannot read is left off; the report still renders", async () => {
+    const bytes = await renderProgressReportPdf({
+      ...base,
+      language: "ar",
+      letterhead: {
+        names: ["مدرسة النور"],
+        contact: null,
+        logo: { format: "jpeg", bytes: Uint8Array.from([0xff, 0xd8, 0xff, 0x00]) },
+      },
+    });
+    expect(images(bytes)).toBe(0);
+    expect((await PDFDocument.load(bytes)).getTitle()).toBe("Studafy Progress Report");
+  });
+});

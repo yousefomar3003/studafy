@@ -6,6 +6,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { hasPermission, requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { buildLetterhead, readLetterheadSource } from "../../tenancy/identity/letterhead";
 import { paymentIdParamSchema } from "../payments/schemas";
 import { refundIdParamSchema } from "../refunds/schemas";
 import { withStudentIdentityTx } from "../students/service";
@@ -15,6 +16,7 @@ import { invoicePdfParamSchema } from "./schemas";
 import { loadInvoicePdf, loadReceipt, loadRefundReceipt } from "./service";
 
 import type { Database } from "../../../db/client";
+import type { StorageService } from "../../../lib/storage";
 import type { SupportedLocale } from "../../../middleware/locale";
 import type { AppEnv } from "../../../middleware/requestId";
 
@@ -88,7 +90,14 @@ const invoicePdfRoute = createRoute({
   },
 });
 
-export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
+/**
+ * `storage` carries the school's logo for the letterhead; without it (or when reading it fails)
+ * the documents print with the name, address and phone only.
+ */
+export function receiptRoutes(
+  database: Database,
+  storage: StorageService | null = null,
+): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
   routes.openapi(receiptRoute, async (c) => {
@@ -103,10 +112,18 @@ export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
     }
     const { paymentId } = c.req.valid("param");
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
-    const input = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
-      loadReceipt(tx, auth.schoolId, paymentId, { userId: auth.userId, allowAll }, locale),
-    );
-    const pdf = await renderReceiptPdf(input);
+    const { input, source } = await withStudentIdentityTx(database, auth.schoolId, async (tx) => ({
+      input: await loadReceipt(
+        tx,
+        auth.schoolId,
+        paymentId,
+        { userId: auth.userId, allowAll },
+        locale,
+      ),
+      source: await readLetterheadSource(tx, auth.schoolId),
+    }));
+    const letterhead = await buildLetterhead(source, locale, storage, { log: c.get("log") });
+    const pdf = await renderReceiptPdf({ ...input, letterhead });
     const filename = `receipt-${input.receiptNumber.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`;
     c.header("Content-Disposition", `inline; filename="${filename}"`);
     c.header("Cache-Control", "private, no-store");
@@ -125,10 +142,18 @@ export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
     }
     const { invoiceId } = c.req.valid("param");
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
-    const input = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
-      loadInvoicePdf(tx, auth.schoolId, invoiceId, { userId: auth.userId, allowAll }, locale),
-    );
-    const pdf = await renderInvoicePdf(input);
+    const { input, source } = await withStudentIdentityTx(database, auth.schoolId, async (tx) => ({
+      input: await loadInvoicePdf(
+        tx,
+        auth.schoolId,
+        invoiceId,
+        { userId: auth.userId, allowAll },
+        locale,
+      ),
+      source: await readLetterheadSource(tx, auth.schoolId),
+    }));
+    const letterhead = await buildLetterhead(source, locale, storage, { log: c.get("log") });
+    const pdf = await renderInvoicePdf({ ...input, letterhead });
     const filename = `invoice-${input.invoiceNumber.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`;
     c.header("Content-Disposition", `inline; filename="${filename}"`);
     c.header("Cache-Control", "private, no-store");
@@ -141,10 +166,12 @@ export function receiptRoutes(database: Database): OpenAPIHono<AppEnv> {
     const auth = requireAuth(c);
     const { refundId } = c.req.valid("param");
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
-    const input = await withStudentIdentityTx(database, auth.schoolId, (tx) =>
-      loadRefundReceipt(tx, auth.schoolId, refundId, locale),
-    );
-    const pdf = await renderRefundReceiptPdf(input);
+    const { input, source } = await withStudentIdentityTx(database, auth.schoolId, async (tx) => ({
+      input: await loadRefundReceipt(tx, auth.schoolId, refundId, locale),
+      source: await readLetterheadSource(tx, auth.schoolId),
+    }));
+    const letterhead = await buildLetterhead(source, locale, storage, { log: c.get("log") });
+    const pdf = await renderRefundReceiptPdf({ ...input, letterhead });
     const filename = `refund-receipt-${input.receiptNumber.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`;
     c.header("Content-Disposition", `inline; filename="${filename}"`);
     c.header("Cache-Control", "private, no-store");

@@ -12,6 +12,8 @@
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { withTenantTx } from "../../src/db/tenant-tx";
+import { readLetterheadSource } from "../../src/modules/tenancy/identity/letterhead";
 import {
   assignRole,
   authenticatedRequest,
@@ -143,6 +145,13 @@ async function markScanned(schoolId: string, storageKey: string, verdict: "clean
   });
 }
 
+/** What printed documents (receipts, invoices, payslips) read for their letterhead. */
+function letterheadSource(who: Actor = admin) {
+  return withTenantTx(database!.sql, { schoolId: who.schoolId, userId: who.userId }, (tx) =>
+    readLetterheadSource(tx, who.schoolId),
+  );
+}
+
 describeDb("school identity: name, address and phone", () => {
   test("starts with the registered name and nothing else", async () => {
     const body = await identity();
@@ -220,6 +229,19 @@ describeDb("school identity: name, address and phone", () => {
     }
   });
 
+  test("the letterhead starts with the registered name and no logo; another school sees its own", async () => {
+    const response = await call(otherAdmin, "GET", "/api/schools/current/letterhead");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      name: "Other School",
+      name_ar: null,
+      address: null,
+      phone: null,
+      logo_url: null,
+      logo_url_expires_at: null,
+    });
+  });
+
   test("only the school admin may read or change it", async () => {
     expect((await call(principal, "GET", "/api/schools/current/identity")).status).toBe(403);
     expect(
@@ -269,6 +291,24 @@ describeDb("school identity: logo", () => {
     const shown = await identity();
     expect(shown.logo?.status).toBe("ready");
     expect(shown.logo?.url).toContain(firstKey);
+    // Printed documents use the logo once its scan passed, with the names, address and phone.
+    expect(await letterheadSource()).toEqual({
+      name: shown.name,
+      nameAr: shown.name_ar,
+      address: shown.address,
+      phone: shown.phone,
+      logoKey: firstKey,
+    });
+    // Anyone in the school (here the principal, who cannot edit the identity) reads the letterhead
+    // that certificates and transcripts print.
+    const letterhead = await call(principal, "GET", "/api/schools/current/letterhead");
+    expect(letterhead.status).toBe(200);
+    expect(letterhead.headers.get("Cache-Control")).toBe("private, no-store");
+    const printed = (await letterhead.json()) as { logo_url: string | null; name: string };
+    expect(printed).toMatchObject({
+      name: shown.name,
+      logo_url: expect.stringContaining(firstKey),
+    });
 
     expect((await auditRows(admin.schoolId)).at(-1)).toMatchObject({
       old_values: { logo: false },
@@ -285,8 +325,13 @@ describeDb("school identity: logo", () => {
     expect(storage.objects.has(firstKey)).toBe(false);
 
     const secondKey = staged.key!.replace(/^temp\//, "permanent/");
+    // Still being scanned: documents print without it.
+    expect((await letterheadSource()).logoKey).toBeNull();
+    const checking = await call(principal, "GET", "/api/schools/current/letterhead");
+    expect(((await checking.json()) as { logo_url: string | null }).logo_url).toBeNull();
     await markScanned(admin.schoolId, secondKey, "failed");
     expect((await identity()).logo).toMatchObject({ status: "rejected", url: null });
+    expect((await letterheadSource()).logoKey).toBeNull();
   });
 
   test("the stored file must fit the class: an SVG or an oversize image is refused", async () => {

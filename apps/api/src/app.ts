@@ -781,7 +781,7 @@ export function createApp({
     // Students with no guardian and parents with no children: the people no family reaches.
     app.route("/", financeUnlinkedRoutes(database));
     // Receipts are rendered from the payment cache, so they need no ERPNext client either.
-    app.route("/", receiptRoutes(database));
+    app.route("/", receiptRoutes(database, storage));
     // The financial hold (000289) and the year-end carry-over (000290) read Studafy's own tables.
     app.route("/", financialHoldRoutes(database));
     app.route("/", carryOverRoutes(database));
@@ -803,7 +803,7 @@ export function createApp({
     app.route("/", financeSupplierRoutes(database, erpnextFactory));
     // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
     // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
-    app.route("/", payrollRoutes(database, erpnextFactory));
+    app.route("/", payrollRoutes(database, erpnextFactory, storage));
     // Bank accounts, statement imports and reconciliation, and petty cash boxes: ERPNext's ledgers
     // and its bank reconciliation, driven from Studafy (schools never log in to ERPNext).
     app.route("/", bankingRoutes(database, erpnextFactory));

@@ -89,5 +89,19 @@ export const schoolIdentitySchema = z
   })
   .openapi("SchoolIdentity");
 
+export const schoolLetterheadSchema = z
+  .object({
+    name: z.string(),
+    name_ar: z.string().nullable(),
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    logo_url: z.string().url().nullable().openapi({
+      description:
+        "A short-lived URL to the logo, only once its malware scan has cleared it and storage is set up.",
+    }),
+    logo_url_expires_at: z.string().datetime().nullable(),
+  })
+  .openapi("SchoolLetterhead");
+
 export type UpdateSchoolIdentityBody = z.infer<typeof updateSchoolIdentityBodySchema>;
 export type SchoolIdentityResponse = z.infer<typeof schoolIdentitySchema>;
