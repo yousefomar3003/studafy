@@ -19,6 +19,7 @@ import {
 import { TermPicker, useTermSelection } from "../school/TermPicker";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
+import { CopyClassesModal, GenerateClassesModal } from "./BulkClassesModals";
 import { CLASS_STATUSES, ClassFormModal } from "./ClassFormModal";
 import { useDeleteClass } from "./mutations";
 
@@ -153,7 +154,8 @@ function classImportSpec(
  * teacher, grade section, and how full it is (active enrolments against capacity). Holders of
  * `timetable:manage` (ORG_ADMIN and PRINCIPAL — the permission every class write requires) can add
  * a class, edit one (teacher, section, code, capacity, status), remove one, add a course for it,
- * and import classes from CSV into the selected year.
+ * import classes from CSV into the selected year, create the term's classes from the teacher
+ * assignments in one go, or copy them from another term.
  */
 export default function PrincipalClassesPage() {
   const { t } = useTranslation();
@@ -166,6 +168,7 @@ export default function PrincipalClassesPage() {
   const sections = useSections(selection.year?.id);
   const [form, setForm] = useState<{ klass: Class | null } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Class | null>(null);
+  const [bulk, setBulk] = useState<"generate" | "copy" | null>(null);
   const deleteClass = useDeleteClass();
   const classes = useClassesForTerm(selection.term?.id);
   const teachers = useTeacherContacts();
@@ -185,6 +188,7 @@ export default function PrincipalClassesPage() {
   );
 
   const lookupsReady = !selection.isPending && teachers.isSuccess && courses.isSuccess;
+  const nameOfTeacher = (teacherId: string) => teacherName.get(teacherId) ?? "—";
 
   function confirmDelete() {
     if (!pendingDelete) return;
@@ -238,6 +242,26 @@ export default function PrincipalClassesPage() {
               onImported={() => void queryClient.invalidateQueries({ queryKey: CLASSES_KEY_ROOT })}
               disabled={!lookupsReady}
             />
+          ) : null}
+          {canManage ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={selection.term === undefined}
+              onClick={() => setBulk("generate")}
+            >
+              {t("principal.classes.generate.action")}
+            </Button>
+          ) : null}
+          {canManage ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={selection.term === undefined}
+              onClick={() => setBulk("copy")}
+            >
+              {t("principal.classes.copy.action")}
+            </Button>
           ) : null}
           {canManage ? (
             <Button type="button" onClick={() => setForm({ klass: null })}>
@@ -328,6 +352,24 @@ export default function PrincipalClassesPage() {
           })}
         </Table.Body>
       </Table>
+
+      {canManage ? (
+        <>
+          <GenerateClassesModal
+            open={bulk === "generate"}
+            term={selection.term}
+            teacherName={nameOfTeacher}
+            onClose={() => setBulk(null)}
+          />
+          <CopyClassesModal
+            open={bulk === "copy"}
+            term={selection.term}
+            years={selection.years}
+            teacherName={nameOfTeacher}
+            onClose={() => setBulk(null)}
+          />
+        </>
+      ) : null}
 
       {canManage ? (
         <ClassFormModal

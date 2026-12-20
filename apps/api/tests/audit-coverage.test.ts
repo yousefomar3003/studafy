@@ -192,6 +192,9 @@ const EXPECTED_MUTATING_ROUTES = [
   // Classes & enrollments (ST-100). Tenant-scoped CRUD protected by requireAuth; school-level
   // catalog data with no cross-user row-level permission.
   "POST /api/academics/classes",
+  // Bulk class set-up for a term (plan F2.4): timetable:manage, one audit row per class created.
+  "POST /api/academics/classes/generate",
+  "POST /api/academics/classes/copy-from-term",
   "PATCH /api/academics/classes/{classId}",
   "DELETE /api/academics/classes/{classId}",
   "POST /api/academics/classes/{classId}/enrollments",

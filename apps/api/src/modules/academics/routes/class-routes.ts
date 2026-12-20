@@ -9,13 +9,18 @@ import { requirePermission } from "../../../middleware/authz";
 import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { copyClassesFromTerm, generateClassesFromAssignments } from "../class-generation-service";
 import { createClass, deleteClass, getClass, listClasses, updateClass } from "../class-service";
 import {
   classIdParamSchema,
   classListSchema,
   classQuerySchema,
   classSchema,
+  copyClassesFromTermBodySchema,
+  copyClassesFromTermResultSchema,
   createClassBodySchema,
+  generateClassesBodySchema,
+  generateClassesResultSchema,
   updateClassBodySchema,
 } from "../schemas";
 
@@ -138,6 +143,69 @@ const deleteClassRoute = createRoute({
   },
 });
 
+const generateClassesRoute = createRoute({
+  method: "post",
+  path: "/api/academics/classes/generate",
+  tags: ["Academics"],
+  operationId: "generateClasses",
+  summary: "Create a term's classes from teacher assignments",
+  description:
+    "For every subject each section of the term's year takes (grade subjects with the section's " +
+    "overrides, minus exclusions), creates a planned class taught to the section on the subject's " +
+    "course, led by the teacher assigned to that section and subject, and enrolls the section's " +
+    "students. A subject with no course gets one (code = subject code). Section subjects that " +
+    "already have a planned or active class in the term are left alone, and ones with no teacher " +
+    "are reported, so running it again creates nothing twice. One transaction. With dry_run, " +
+    "reports the same lists and writes nothing.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: generateClassesBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    {
+      200: {
+        description: "What was created (or, for a dry run, what would be).",
+        schema: generateClassesResultSchema,
+      },
+    },
+    [400, 401, 403, 404, 500],
+  ),
+});
+
+const copyClassesFromTermRoute = createRoute({
+  method: "post",
+  path: "/api/academics/classes/copy-from-term",
+  tags: ["Academics"],
+  operationId: "copyClassesFromTerm",
+  summary: "Copy another term's classes into a term",
+  description:
+    "Copies the source term's planned, active and completed classes into the target term as " +
+    "planned classes with the same course, section, lead teacher, room and capacity, and enrolls " +
+    "each section's students. Between years, sections are matched by grade and name. Classes the " +
+    "target term already has (same section and subject), classes whose section has no match and " +
+    "classes whose teacher has left are skipped and reported. One transaction. With dry_run, " +
+    "reports the same lists and writes nothing.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: copyClassesFromTermBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    {
+      200: {
+        description: "What was copied (or, for a dry run, what would be).",
+        schema: copyClassesFromTermResultSchema,
+      },
+    },
+    [400, 401, 403, 404, 500],
+  ),
+});
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -164,9 +232,15 @@ export function classRoutes(database: Database): OpenAPIHono<AppEnv> {
   const manage = requirePermission(PERMISSIONS.TIMETABLE_MANAGE);
   routes.use("/api/academics/classes", onlyMethods(["POST"], manage));
   routes.use("/api/academics/classes/:classId", onlyMethods(["PATCH", "DELETE"], manage));
+  // Bulk set-up for a term: the same gate as adding one class. Registered after the `:classId`
+  // pattern (which also matches these literal paths), so their audit intent is the last one set.
+  routes.use("/api/academics/classes/generate", onlyMethods(["POST"], manage));
+  routes.use("/api/academics/classes/copy-from-term", onlyMethods(["POST"], manage));
 
   routes.use("/api/academics/classes", auditAction("insert", "classes"));
   routes.use("/api/academics/classes/:classId", auditAction("update", "classes"));
+  routes.use("/api/academics/classes/generate", auditAction("insert", "classes"));
+  routes.use("/api/academics/classes/copy-from-term", auditAction("insert", "classes"));
 
   routes.openapi(listClassesRoute, async (c) => {
     const auth = requireAuth(c);
@@ -188,6 +262,27 @@ export function classRoutes(database: Database): OpenAPIHono<AppEnv> {
     );
 
     return c.json(row, 201);
+  });
+
+  routes.openapi(generateClassesRoute, async (c) => {
+    const body = c.req.valid("json");
+    const result = await generateClassesFromAssignments(database, tenantFrom(c), {
+      termId: body.term_id,
+      dryRun: body.dry_run,
+      locale: body.locale,
+    });
+    return c.json(result, 200);
+  });
+
+  routes.openapi(copyClassesFromTermRoute, async (c) => {
+    const body = c.req.valid("json");
+    const result = await copyClassesFromTerm(database, tenantFrom(c), {
+      sourceTermId: body.source_term_id,
+      targetTermId: body.target_term_id,
+      dryRun: body.dry_run,
+      locale: body.locale,
+    });
+    return c.json(result, 200);
   });
 
   routes.openapi(getClassRoute, async (c) => {

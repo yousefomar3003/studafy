@@ -612,6 +612,170 @@ export const classQuerySchema = z
   .openapi("ClassQuery");
 
 // ---------------------------------------------------------------------------
+// Bulk class set-up: generate from teacher assignments, copy from another term
+// ---------------------------------------------------------------------------
+
+const nameLocaleSchema = z
+  .enum(["en", "ar"])
+  .default("en")
+  .openapi({
+    description:
+      "Language of the grade, section and subject names in the new class codes and in the " +
+      "response; a name with no Arabic version keeps its English one. Default en.",
+  });
+
+const dryRunSchema = z.boolean().default(false).openapi({
+  description: "Work out what would be created and write nothing.",
+});
+
+export const generateClassesBodySchema = z
+  .object({
+    term_id: uuidSchema.openapi({ description: "The term to create classes in." }),
+    dry_run: dryRunSchema,
+    locale: nameLocaleSchema,
+  })
+  .openapi("GenerateClassesBody");
+
+const sectionSubjectLabelShape = {
+  section_id: uuidSchema,
+  grade_level_id: uuidSchema,
+  grade_level_name: z.string(),
+  section_name: z.string(),
+  subject_id: uuidSchema,
+  subject_name: z.string(),
+};
+
+export const generateClassesResultSchema = z
+  .object({
+    dry_run: z.boolean().openapi({ description: "True when nothing was written (preview)." }),
+    academic_year_id: uuidSchema,
+    term_id: uuidSchema,
+    counts: z
+      .object({
+        to_create: z.number().int(),
+        already_exist: z.number().int(),
+        no_teacher: z.number().int(),
+        new_courses: z.number().int(),
+        enrollments: z.number().int().openapi({
+          description: "Students enrolled into the new classes from their sections.",
+        }),
+      })
+      .openapi("GenerateClassesCounts"),
+    to_create: z
+      .array(
+        z
+          .object({
+            ...sectionSubjectLabelShape,
+            code: z.string().openapi({ example: "Grade 5 A — Mathematics (T1)" }),
+            course_id: uuidSchema.nullable().openapi({
+              description: "null in a dry run when the course is one that will be created.",
+            }),
+            course_code: z.string(),
+            new_course: z.boolean(),
+            lead_teacher_id: uuidSchema,
+            class_id: uuidSchema.nullable().openapi({ description: "null in a dry run." }),
+          })
+          .openapi("GeneratedClass"),
+      )
+      .openapi({ description: "Classes created (or, for a dry run, that would be)." }),
+    already_exist: z
+      .array(
+        z
+          .object({ ...sectionSubjectLabelShape, class_id: uuidSchema, code: z.string() })
+          .openapi("GenerateClassesExisting"),
+      )
+      .openapi({
+        description: "Section subjects that already have a planned or active class in the term.",
+      }),
+    no_teacher: z
+      .array(z.object(sectionSubjectLabelShape).openapi("GenerateClassesNoTeacher"))
+      .openapi({
+        description: "Section subjects with no teacher assigned; no class can be made for them.",
+      }),
+    new_courses: z
+      .array(
+        z
+          .object({
+            subject_id: uuidSchema,
+            subject_name: z.string(),
+            code: z.string(),
+            name: z.string(),
+            course_id: uuidSchema.nullable().openapi({ description: "null in a dry run." }),
+          })
+          .openapi("GenerateClassesNewCourse"),
+      )
+      .openapi({ description: "Courses created for subjects that had none." }),
+  })
+  .openapi("GenerateClassesResult");
+
+export const copyClassesFromTermBodySchema = z
+  .object({
+    source_term_id: uuidSchema.openapi({ description: "The term whose classes are copied." }),
+    target_term_id: uuidSchema.openapi({ description: "The term to copy them into." }),
+    dry_run: dryRunSchema,
+    locale: nameLocaleSchema,
+  })
+  .openapi("CopyClassesFromTermBody");
+
+const copyClassLabelShape = {
+  source_class_id: uuidSchema,
+  source_code: z.string(),
+  course_id: uuidSchema,
+  course_name: z.string(),
+  subject_id: uuidSchema,
+  subject_name: z.string(),
+  section_id: uuidSchema.nullable().openapi({
+    description: "The section in the target term's year; null for a class with no section.",
+  }),
+  grade_level_name: z.string().nullable(),
+  section_name: z.string().nullable(),
+};
+
+export const copyClassesFromTermResultSchema = z
+  .object({
+    dry_run: z.boolean().openapi({ description: "True when nothing was written (preview)." }),
+    source_term_id: uuidSchema,
+    target_term_id: uuidSchema,
+    counts: z
+      .object({
+        to_create: z.number().int(),
+        already_exist: z.number().int(),
+        skipped: z.number().int(),
+        enrollments: z.number().int(),
+      })
+      .openapi("CopyClassesCounts"),
+    to_create: z.array(
+      z
+        .object({
+          ...copyClassLabelShape,
+          code: z.string(),
+          lead_teacher_id: uuidSchema,
+          class_id: uuidSchema.nullable().openapi({ description: "null in a dry run." }),
+        })
+        .openapi("CopiedClass"),
+    ),
+    already_exist: z.array(
+      z
+        .object({ ...copyClassLabelShape, class_id: uuidSchema, code: z.string() })
+        .openapi("CopyClassesExisting"),
+    ),
+    skipped: z.array(
+      z
+        .object({
+          ...copyClassLabelShape,
+          reason: z.enum(["no_matching_section", "teacher_left", "duplicate"]).openapi({
+            description:
+              "no_matching_section: no section of the same grade and name in the target year. " +
+              "teacher_left: the lead teacher is terminated or archived. duplicate: another " +
+              "source class for the same section and subject was copied.",
+          }),
+        })
+        .openapi("CopyClassesSkipped"),
+    ),
+  })
+  .openapi("CopyClassesFromTermResult");
+
+// ---------------------------------------------------------------------------
 // Path params (classes & enrollments)
 // ---------------------------------------------------------------------------
 
