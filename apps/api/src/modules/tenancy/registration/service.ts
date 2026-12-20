@@ -6,6 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { CodedHttpException } from "../../../coded-http-exception";
 import { emit } from "../../../lib/events/emitter";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
+import { defaultTimezoneForCountry } from "../default-timezone";
 
 import { verifyCaptcha } from "./captcha";
 
@@ -131,9 +132,12 @@ export async function registerSchool(
     await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
 
     // ── 4a. Create default school settings ────────────────────────────────
+    // The time zone follows the country (Asia/Amman for Jordan); the language keeps its default
+    // (English): registration asks for none, and every user picks their own.
+    const timezone = await defaultTimezoneForCountry(tx, params.countryId);
     await tx`
-      INSERT INTO app.school_settings (school_id)
-      VALUES (${schoolId}::uuid)
+      INSERT INTO app.school_settings (school_id, timezone)
+      VALUES (${schoolId}::uuid, ${timezone})
     `;
 
     // ── 4b. Create admin user ──────────────────────────────────────────────
@@ -245,7 +249,7 @@ export async function registerSchool(
       targetId: schoolId,
       newValues: {
         locale: "en",
-        timezone: "Africa/Casablanca",
+        timezone,
         grading_scheme: "letter",
         invitation_expiry_days: 7,
         attendance_alert_threshold: 75,
