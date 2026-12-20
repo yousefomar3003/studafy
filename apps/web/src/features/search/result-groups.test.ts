@@ -68,12 +68,12 @@ describe("buildResultGroups", () => {
     expect(group!.items[0]!.href).toBe("/portal/principal/students/s-1");
   });
 
-  test("prefers a student's preferred name over first/last", () => {
+  test("names a student by first and last name, with a preferred name in brackets", () => {
     const [group] = buildResultGroups(
       resultWith({ students: [{ ...STUDENT, preferred_name: "Ace" }] }),
       ADMIN,
     );
-    expect(group!.items[0]!.title).toBe("Ace");
+    expect(group!.items[0]!.title).toBe("Ahmad Ali (Ace)");
   });
 
   test("a user hit is not linkable for a caller with no page to see people on", () => {

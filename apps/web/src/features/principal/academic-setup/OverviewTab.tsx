@@ -301,21 +301,6 @@ export function OverviewTab({ ctx }: { ctx: SetupContext }) {
         </ol>
       </section>
 
-      <section className="ag-block" aria-labelledby="ag-issues-heading">
-        <h2 id="ag-issues-heading">{t("academicGrading.overview.issuesHeading")}</h2>
-        {overview.issues.length === 0 ? (
-          <p className="ag-muted">{t("academicGrading.overview.noIssues")}</p>
-        ) : (
-          <ul className="ag-issues">
-            {overview.issues.map((issue, index) => (
-              <li key={`${issue.code}-${index}`} className="ag-issues__item">
-                <SeverityBadge severity={issue.severity} /> <span>{issue.message}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <section className="ag-block" aria-labelledby="ag-grades-heading">
         <h2 id="ag-grades-heading">{t("academicGrading.overview.gradesHeading")}</h2>
         <Table caption={t("academicGrading.overview.gradesCaption")} hideCaption>

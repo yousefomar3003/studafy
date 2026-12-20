@@ -312,8 +312,6 @@
         "help": "Publishing checks everything above and opens mark entry to teachers."
       }
     },
-    "issuesHeading": "Issues",
-    "noIssues": "No issues found.",
     "gradesHeading": "Grades",
     "gradeColumns": {
       "grade": "Grade",

@@ -12,8 +12,9 @@ import { createTestSessionStore } from "../../../lib/test/session";
 import type { ComponentType } from "react";
 
 /**
- * Subjects & courses: lists each subject with its courses, renames a course without resending its
- * unchanged credit hours (fixed once grades are published), and removes a subject. Plus an
+ * Subjects & courses: lists each subject with its courses (and their Arabic names), renames a
+ * course without resending its unchanged credit hours (fixed once grades are published), sets a
+ * course's own Arabic name, and removes a subject. Plus an
  * accessibility pass.
  */
 
@@ -23,6 +24,7 @@ const MATHS = {
   school_id: "school-1",
   code: "MATH",
   name: "Mathematics",
+  name_ar: "الرياضيات",
   description: null,
   status: "active",
   ...STAMP,
@@ -33,6 +35,7 @@ const ALGEBRA = {
   subject_id: "subject-1",
   code: "ALG1",
   name: "Algebra I",
+  name_ar: null,
   description: null,
   credit_hours: 3,
   status: "active",
@@ -100,10 +103,30 @@ describe("SubjectsCoursesPage", () => {
     await waitFor(() =>
       expect(patchMock).toHaveBeenCalledWith("/api/academics/courses/{courseId}", {
         params: { path: { courseId: "course-1" } },
-        body: { code: "ALG1", name: "Algebra 1", status: "active" },
+        body: { code: "ALG1", name: "Algebra 1", name_ar: null, status: "active" },
       }),
     );
     expect(await screen.findByText("Course saved")).toBeTruthy();
+  });
+
+  test("gives a course its own Arabic name and shows it beside the English one", async () => {
+    await renderPage();
+
+    // The subject's Arabic name shows in the list.
+    expect(await screen.findByText("الرياضيات")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Algebra I" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit course" });
+    const arabic = within(dialog).getByRole("textbox", { name: /^Arabic name/ });
+    expect((arabic as HTMLInputElement).value).toBe("");
+    fireEvent.change(arabic, { target: { value: " الجبر ١ " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/academics/courses/{courseId}", {
+        params: { path: { courseId: "course-1" } },
+        body: { code: "ALG1", name: "Algebra I", name_ar: "الجبر ١", status: "active" },
+      }),
+    );
   });
 
   test("removes a subject after explaining it is archived while still used", async () => {

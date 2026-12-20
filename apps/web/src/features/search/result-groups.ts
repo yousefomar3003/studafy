@@ -1,3 +1,5 @@
+import { studentFullName } from "../../lib/student-name";
+
 import { materialIngestStatusLabel, studentStatusLabel, userStatusLabel } from "./labels";
 import { SEARCH_TYPES } from "./queries";
 import { recordHref } from "./record-links";
@@ -48,7 +50,7 @@ type Describe<T extends SearchType> = (
  */
 const DESCRIBE: { [T in SearchType]: Describe<T> } = {
   students: (hit, t) => ({
-    title: hit.preferred_name ?? `${hit.first_name} ${hit.last_name}`,
+    title: studentFullName(hit),
     subtitle: `${hit.admission_number} · ${studentStatusLabel(hit.status, t)}`,
   }),
   users: (hit, t) => {
