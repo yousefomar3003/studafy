@@ -15,7 +15,7 @@ import { payslipLocale } from "./payslip-render";
 import { getPayslipSettings, staffVisibleStatuses } from "./payslip-settings";
 import { lineView, loadLines, type LineView, type RunStatus } from "./runs";
 
-import type { PayslipDocument, PayslipPage } from "./payslip-render";
+import type { PayslipDocument, PayslipLocale, PayslipPage } from "./payslip-render";
 import type { PayslipSettings, PayslipVisibility } from "./payslip-settings";
 import type { TransactionSql } from "postgres";
 
@@ -116,7 +116,7 @@ async function loadOwnPayslip(
     })[]
   >`
     SELECT l.id, l.run_id, l.profile_id, l.user_id, l.employee_number, l.staff_name,
-           l.nationality, l.bank_name, l.iban, l.days_in_period, l.days_paid,
+           l.staff_name_ar, l.nationality, l.bank_name, l.iban, l.days_in_period, l.days_paid,
            l.days_paid_overridden, l.adjustments, l.earnings, l.deductions,
            l.employer_contributions, l.insurable_minor::text AS insurable_minor,
            l.gross_minor::text AS gross_minor, l.deductions_minor::text AS deductions_minor,
@@ -209,10 +209,26 @@ async function earlierInYear(
   );
 }
 
-function pageOf(line: LineView, earlier?: Map<string, YearToDate>): PayslipPage {
+/**
+ * The name a payslip prints. Someone with no account may have an Arabic name of their own (000309):
+ * an Arabic payslip prints it, a bilingual one both.
+ */
+function printedName(line: LineView, locale: PayslipLocale): string {
+  const arabic = line.staff_name_ar;
+  if (!arabic || arabic === line.staff_name) return line.staff_name;
+  if (locale === "ar") return arabic;
+  if (locale === "bilingual") return `${line.staff_name} / ${arabic}`;
+  return line.staff_name;
+}
+
+function pageOf(
+  line: LineView,
+  locale: PayslipLocale,
+  earlier?: Map<string, YearToDate>,
+): PayslipPage {
   const before = earlier?.get(line.profile_id);
   return {
-    staffName: line.staff_name,
+    staffName: printedName(line, locale),
     employeeNumber: line.employee_number,
     bankName: line.bank_name,
     iban: line.iban,
@@ -283,8 +299,9 @@ export async function loadRunPayslips(
         ["approved", "paid"],
       )
     : undefined;
+  const documentLocale = payslipLocale(settings.language, locale);
   return {
-    locale: payslipLocale(settings.language, locale),
+    locale: documentLocale,
     options: printOptions(settings),
     schoolName: await schoolName(tx, schoolId),
     period: run.period,
@@ -292,7 +309,7 @@ export async function loadRunPayslips(
     paidOn: run.paid_on,
     currency: run.currency,
     minorUnit: run.minor_unit,
-    pages: lines.map((line) => pageOf(line, earlier)),
+    pages: lines.map((line) => pageOf(line, documentLocale, earlier)),
     generatedAt: new Date(),
   };
 }
@@ -317,8 +334,9 @@ export async function loadOwnPayslipDocument(
         statuses,
       )
     : undefined;
+  const documentLocale = payslipLocale(settings.language, locale);
   return {
-    locale: payslipLocale(settings.language, locale),
+    locale: documentLocale,
     options: printOptions(settings),
     schoolName: await schoolName(tx, schoolId),
     period: slip.period,
@@ -326,7 +344,7 @@ export async function loadOwnPayslipDocument(
     paidOn: slip.paid_on,
     currency: slip.currency,
     minorUnit: slip.currency_minor_unit,
-    pages: [pageOf(slip, earlier)],
+    pages: [pageOf(slip, documentLocale, earlier)],
     generatedAt: new Date(),
   };
 }

@@ -12,6 +12,7 @@ import { FinancePageHeader } from "../shared";
 
 import { useMoney } from "./labels";
 import { useAddSalaryVersion, useUpdateStaffProfile } from "./mutations";
+import { PersonFields, personBodyFrom, personDraftFrom, personDraftValid } from "./PersonFields";
 import {
   ProfileFields,
   profileBodyFrom,
@@ -50,9 +51,15 @@ export default function PayrollStaffDetailPage() {
       <FinancePageHeader
         helpTo={helpPath("payroll-setup")}
         title={profile.staff_name}
-        description={`${profile.employee_number}${profile.email ? ` · ${profile.email}` : ""}`}
+        description={[profile.employee_number, profile.job_title, profile.email]
+          .filter(Boolean)
+          .join(" · ")}
         backTo="/portal/finance/payroll/staff"
       />
+
+      {profile.has_account ? null : (
+        <p className="payroll__note">{t("payroll.person.noAccountNote")}</p>
+      )}
 
       <ProfileForm key={`${profile.id}-${profile.is_active}`} profile={profile} />
 
@@ -78,13 +85,19 @@ function ProfileForm({ profile }: { profile: PayrollStaffProfileDetail }) {
   const { show } = useToast();
   const update = useUpdateStaffProfile(profile.id);
   const [draft, setDraft] = useState(() => profileDraftFrom(profile));
+  const [person, setPerson] = useState(() => personDraftFrom(profile));
   const [active, setActive] = useState(profile.is_active);
+  const valid = profileDraftValid(draft) && personDraftValid(person, profile.has_account);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!profileDraftValid(draft)) return;
+    if (!valid) return;
     update.mutate(
-      { ...profileBodyFrom(draft), is_active: active },
+      {
+        ...personBodyFrom(person, profile.has_account),
+        ...profileBodyFrom(draft),
+        is_active: active,
+      },
       {
         onSuccess: () => show({ variant: "success", title: t("payroll.profile.savedToast") }),
         onError: (error) =>
@@ -102,6 +115,7 @@ function ProfileForm({ profile }: { profile: PayrollStaffProfileDetail }) {
       <Card.Body>
         <form className="payroll__form" onSubmit={handleSubmit}>
           <h2>{t("payroll.profile.title")}</h2>
+          <PersonFields draft={person} onChange={setPerson} withAccount={profile.has_account} />
           <ProfileFields draft={draft} onChange={setDraft} />
           <Checkbox
             label={t("payroll.profile.active")}
@@ -110,7 +124,7 @@ function ProfileForm({ profile }: { profile: PayrollStaffProfileDetail }) {
           />
           <p className="payroll__note">{t("payroll.profile.activeHelp")}</p>
           <div>
-            <Button type="submit" loading={update.isPending} disabled={!profileDraftValid(draft)}>
+            <Button type="submit" loading={update.isPending} disabled={!valid}>
               {t("payroll.profile.save")}
             </Button>
           </div>

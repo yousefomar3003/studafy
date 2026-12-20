@@ -47,7 +47,8 @@
     "debit": "Debit",
     "credit": "Credit",
     "basic": "Basic salary",
-    "startDate": "Start date"
+    "startDate": "Start date",
+    "jobTitle": "Job title"
   },
   "runs": {
     "title": "Payroll",
@@ -129,7 +130,8 @@
       "approved": "Staff can then see their payslips.",
       "hidden": "Payslips are not shown to staff in Studafy; print them from this page.",
       "unapprove": "Staff no longer see these payslips until the month is approved again."
-    }
+    },
+    "printOnly": "No account: print the payslip"
   },
   "line": {
     "savedToast": "Saved and recalculated.",
@@ -265,7 +267,11 @@
     "personPlaceholder": "Choose a person",
     "save": "Add to payroll",
     "emptyTitle": "No one is on payroll yet",
-    "emptyBody": "Add each member of staff with their salary and bank details. Payroll months are prepared from this list."
+    "emptyBody": "Add each member of staff with their salary and bank details. Payroll months are prepared from this list.",
+    "addWithoutAccount": "Add staff without an account",
+    "addWithoutAccountTitle": "Add someone without a Studafy account",
+    "withoutAccountIntro": "For staff who never use Studafy, such as bus drivers, cleaners, guards and nannies. They are paid like everyone else; you print their payslips.",
+    "noAccount": "No account"
   },
   "presets": {
     "none": "None",
@@ -366,5 +372,18 @@
     "jo_ssc": "Social Security",
     "sa_gosi_nationals": "GOSI (Saudi nationals)",
     "sa_gosi_non_nationals": "GOSI (non-Saudi)"
+  },
+  "person": {
+    "fullName": "Name in English",
+    "fullNameAr": "Name in Arabic",
+    "nameRequired": "Enter the name in English or Arabic.",
+    "nationalId": "National ID or residence number",
+    "jobTitle": "Job title",
+    "jobTitleHelp": "For example: bus driver, cleaner, guard.",
+    "phone": "Phone",
+    "phoneInvalid": "Enter a phone number, for example +962 79 123 4567.",
+    "contactEmail": "Email (optional)",
+    "contactEmailInvalid": "Enter a valid email address.",
+    "noAccountNote": "This person has no Studafy account, so they cannot see their payslips in the app. Print them from the payroll month."
   }
 }
