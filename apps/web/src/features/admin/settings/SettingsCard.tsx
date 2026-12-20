@@ -6,6 +6,8 @@ import type { FormEvent, ReactNode } from "react";
 
 export interface SettingsCardProps {
   title: string;
+  /** The card's anchor, for links that land on it (`/portal/admin/settings#exam-system`). */
+  id?: string;
   /** Section-level help text, shown under the title — in addition to the per-control `helperText`
    * each field carries, since "what does this section change" and "what does this one control do"
    * are different questions. */
@@ -26,6 +28,7 @@ export interface SettingsCardProps {
  */
 export function SettingsCard({
   title,
+  id,
   description,
   onSubmit,
   saving,
@@ -34,7 +37,7 @@ export function SettingsCard({
 }: SettingsCardProps) {
   const { t } = useTranslation();
   return (
-    <Card as="section" aria-label={title}>
+    <Card as="section" id={id} aria-label={title}>
       <Card.Header>
         <h2 className="settings-card__title">{title}</h2>
         <p className="settings-card__description">{description}</p>

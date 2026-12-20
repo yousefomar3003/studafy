@@ -24,8 +24,8 @@ turns the funnels below into dashboards.
 `<domain>_<subject>_<verb, past tense>`, snake_case, one flat namespace across all three funnels:
 
 - `registration_*` — the public school self-registration flow (`/onboarding`).
-- `activation_*` — invitation verification through the post-activation setup wizard
-  (`/invite/:token`, `/invite/:token/complete`, `/onboarding/setup`).
+- `activation_*` — invitation verification through the OAuth activation hop
+  (`/invite/:token`, `/invite/:token/complete`).
 - `feature_used` — one event for all feature adoption; a `feature` property distinguishes which
   capability fired it, rather than minting a new event name per feature.
 
@@ -55,13 +55,10 @@ From invitation link to a working, configured account.
 | `activation_oauth_started`           | The admin clicks a provider button to start the invitation OAuth flow | `provider: "google" \| "microsoft"` |
 | `activation_succeeded`               | `/invite/:token/complete` recovers an authenticated session           | —                                   |
 | `activation_admin_approval_required` | The OAuth identity's email diverged from the invitation's bound email | —                                   |
-| `activation_setup_step_completed`    | A setup-wizard step (`/onboarding/setup`) is completed                | `step: <StepId>`                    |
-| `activation_setup_step_skipped`      | A setup-wizard step is skipped                                        | `step: <StepId>`                    |
-| `activation_setup_completed`         | The last setup-wizard step is completed or skipped                    | —                                   |
 
-`StepId` is one of `school-profile`, `academic-year`, `grading-scheme`, `timetable`, `staff`,
-`students` (`src/routes/onboarding-setup/progress.ts`) — a fixed, non-personal enum, safe as an
-event property.
+The post-activation setup wizard (`/onboarding/setup`) and its `activation_setup_step_completed`,
+`activation_setup_step_skipped` and `activation_setup_completed` events were retired in 2026-12;
+the route now redirects to the setup guide (`/portal/setup`).
 
 ## Feature adoption
 
@@ -69,18 +66,9 @@ One event, `feature_used`, fires every time a school engages a core capability �
 every use after; a funnel/dashboard tool computes "first touch per school" from the timestamp
 ordering, so the client doesn't need to track "is this the first time" itself.
 
-The setup wizard is where a school first adopts each of the capabilities below, so its step
-completions double as that feature's adoption signal (`SETUP_WIZARD_FEATURES` in `events.ts` maps
-`StepId` to the `feature` value):
-
-| `feature` value     | Adopted via                |
-| ------------------- | -------------------------- |
-| `school_profile`    | The school-profile step    |
-| `academic_year`     | The academic-year step     |
-| `grading_scheme`    | The grading-scheme step    |
-| `timetable`         | The timetable step         |
-| `staff_invitations` | The staff-invitations step |
-| `student_import`    | The student-import step    |
+No screen fires it at present: its only sender was the retired setup wizard, whose step
+completions doubled as each feature's adoption signal. The setup guide (`/portal/setup`) reads its
+progress from the server and does not send it.
 
 ## PII policy
 

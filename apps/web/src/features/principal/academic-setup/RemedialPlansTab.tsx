@@ -161,26 +161,42 @@ function SharingSetting({ canManage }: { canManage: boolean }) {
   const settings = useRemedialSettings();
   const update = useUpdateRemedialSettings();
   if (!settings.data) return null;
+  const save = (familyVisible: boolean) =>
+    update.mutate(familyVisible, {
+      onSuccess: () =>
+        show({ variant: "success", title: t("academicGrading.remedial.sharing.saved") }),
+      onError: (error) =>
+        show({
+          variant: "error",
+          title: t("academicGrading.remedial.sharing.failed"),
+          description: problemMessage(error, t),
+        }),
+    });
+  // Off is also the default, so a school that wants it off saves that choice explicitly (the
+  // setup guide's remedial_sharing step counts any save).
+  const undecided = canManage && !settings.data.decided && !settings.data.family_visible;
   return (
     <div className="ag-card ag-block">
       <Checkbox
         label={t("academicGrading.remedial.sharing.label")}
         checked={settings.data.family_visible}
         disabled={!canManage || update.isPending}
-        onChange={(event) =>
-          update.mutate(event.target.checked, {
-            onSuccess: () =>
-              show({ variant: "success", title: t("academicGrading.remedial.sharing.saved") }),
-            onError: (error) =>
-              show({
-                variant: "error",
-                title: t("academicGrading.remedial.sharing.failed"),
-                description: problemMessage(error, t),
-              }),
-          })
-        }
+        onChange={(event) => save(event.target.checked)}
       />
       <p className="ag-muted">{t("academicGrading.remedial.sharing.help")}</p>
+      {undecided ? (
+        <div className="ag-row">
+          <p>{t("academicGrading.remedial.sharing.undecided")}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            loading={update.isPending}
+            onClick={() => save(false)}
+          >
+            {t("academicGrading.remedial.sharing.keepOff")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

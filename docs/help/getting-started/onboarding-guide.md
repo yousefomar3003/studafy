@@ -1,167 +1,193 @@
 ---
 title: "Onboarding guide"
-description: "Complete walkthrough of the five-step setup wizard every administrator sees after activating their school."
+description: "How the setup guide takes your school from sign-up to its first day: five phases shared by the whole team, each person's groups of steps, and doing a colleague's part yourself."
 keywords:
   [
+    "setup guide",
     "setup",
-    "wizard",
-    "school profile",
-    "academic year",
-    "grading scheme",
-    "timetable",
-    "student import",
-    "csv",
-    "skip",
+    "getting started",
+    "onboarding",
+    "checklist",
+    "phases",
+    "principal",
+    "finance",
+    "invite",
+    "do it myself",
+    "not needed",
+    "setup wizard",
   ]
 title_ar: "دليل الإعداد الأولي"
-description_ar: "شرح كامل لمعالج الإعداد ذي الخطوات الخمس الذي يظهر لكل مسؤول بعد تفعيل حساب المدرسة."
+description_ar: "كيف يأخذ دليل الإعداد مدرستك من التسجيل إلى يومها الأول: خمس مراحل يشترك فيها الفريق كله، ومجموعات الخطوات لكل شخص، وتولّي مهام زميلك بنفسك."
 keywords_ar:
   [
+    "دليل الإعداد",
     "إعداد",
+    "البداية",
+    "تهيئة المدرسة",
+    "قائمة المهام",
+    "المراحل",
+    "مدير المدرسة",
+    "المالية",
+    "دعوة",
+    "سأتولاها بنفسي",
+    "غير مطلوبة",
     "معالج الإعداد",
-    "ملف المدرسة",
-    "العام الدراسي",
-    "نظام الدرجات",
-    "الجدول الدراسي",
-    "استيراد الطلاب",
-    "ملف CSV",
-    "تخطي",
-    "بداية",
   ]
 order: 1
 ---
 
 # Onboarding guide
 
-The setup wizard appears after your school account is activated. It walks you
-through five steps: school profile, academic year, grading scheme, timetable
-periods, and student import.
+The setup guide is the checklist that takes your school from sign-up to its
+first day on Studafy. Open it from **Setup guide** in the portal menu
+(`/portal/setup`). The old setup wizard (`/onboarding/setup`) has been
+retired: its address now opens the setup guide.
 
-Nothing here is permanent. Every step can be skipped, and everything you
-configure can be changed later from the portal. Skipped steps do not block
-anything.
+Three people share the setup: the **school admin**, the **principal** and the
+**finance officer**. Each of them sees their own list of steps, grouped by
+topic. The groups sit in **five phases** that are the same for the whole
+school, so everyone can see what comes first and who they are waiting for.
+
+## How the guide works
+
+- **Steps tick themselves.** A step is done when the work is really done in
+  Studafy (for example, a published fee structure, or a started school year),
+  not when you click it. Each step's button opens the page where you do it.
+- **Show me how** opens the exact instructions for that step, in your
+  language.
+- **Do this first** appears when a step needs another step, on your list or a
+  colleague's, to be done before it. Only these links block a step. The
+  phases are a suggested order, not a lock.
+- **Not needed** marks a step your school does not use, for example late fees
+  or petty cash. You can undo it at any time.
+- **Where the team stands.** Each phase shows how far your colleagues are,
+  for example "Principal 1 of 2 · Finance 0 of 2".
+- **Optional, when you need them.** A folded card in phase 5 holds extras
+  that are useful but never counted, such as a second school admin or your own
+  lists.
+- Studafy emails the setup team a short reminder about the steps that are
+  left. Turn them off for yourself with **Email me reminders** on the guide;
+  the school admin can turn them off for the whole school.
+
+## The five phases
+
+### Phase 1: Foundations
+
+The school admin sets the school's language and time zone, creates and starts
+the school year with its terms, and invites the principal and the finance
+officer. The principal and the finance officer have nothing to do yet.
+
+### Phase 2: Structure and people
+
+The school admin adds staff accounts, then the grades, sections, subjects and
+school days, then the students and their parents. Teachers come before the
+grades because the Excel school-structure import names a teacher for each
+subject. The principal plans the year's calendar. The finance officer sets up
+the bank accounts and cash.
+
+### Phase 3: Academic and fee setup
+
+The principal sets grading and report cards, gives every subject a teacher,
+and sets up the secondary school if you have one. The finance officer sets
+this year's tuition and discounts. The school admin decides the fee rules only
+the admin can set, such as VAT, the sibling discount and late fees.
+
+### Phase 4: Ready to open
+
+The principal adds this term's classes, builds and publishes the timetable,
+and publishes grading so teachers can enter marks. The finance officer issues
+the first invoices.
+
+### Phase 5: Go live
+
+The school admin hands out login slips and sends the first announcement. The
+principal plans the first exam week. The finance officer sets up salaries and
+this year's budget.
+
+## The school admin's groups
+
+Each group lists its steps in the order the guide shows them.
+
+| Phase | Group                            | Steps                                                                                                                                                                          |
+| ----- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | School basics                    | Set the school's language and time zone; Create and start the school year                                                                                                      |
+| 1     | Your leadership team             | Invite the principal; Invite the finance officer                                                                                                                               |
+| 2     | Staff accounts                   | Add teachers and staff; Add attendance officers                                                                                                                                |
+| 2     | Grades, subjects and school days | Choose the exam system; Add grades and sections; Add the subjects each grade studies; Choose school days and how attendance is taken                                           |
+| 2     | Students and families            | Choose what you keep on students and parents; Import students into their sections and link parents                                                                             |
+| 3     | Fee rules and add-ons            | Decide on VAT; Connect to JoFotara (Jordan); Decide on the sibling discount; Decide on late fees; Decide on the financial hold; Decide whether to offer Student AI to families |
+| 5     | Go live                          | Hand out login slips; Open Student AI sign-up for parents (if you offer Student AI); Send your first announcement                                                              |
+| 5     | Optional, when you need them     | Review attendance alerts and parent app options; Add a second school admin; Keep your own lists (buses, lockers…)                                                              |
+
+In **Grades, subjects and school days**, **Quick school setup adds the
+grades, sections and subjects in one go** sits after the exam system, with
+`Open quick school setup` under it. The
+students step counts as done once at least 80% of students are linked to a
+parent and 95% are placed in a section.
+
+## The principal's groups
+
+| Phase | Group                            | Steps                                                                                                                                                                                                                                        |
+| ----- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2     | Year calendar and lesson plans   | Add this year's holidays to the school calendar; Set when lesson plans are due                                                                                                                                                               |
+| 3     | Grading and report cards         | Choose the grading scale; Check each grade's rules and subject weights; Choose what the report card shows                                                                                                                                    |
+| 3     | Teachers for every subject       | Give every subject in every section a teacher; Choose a homeroom teacher for each section (daily attendance only); Choose subject coordinators                                                                                               |
+| 3     | Secondary school                 | Add the external exams your students sit (IGCSE, SAT, IELTS…); Set graduation requirements; Set how results over several years combine (e.g. grade 11 40% + grade 12 60%); Set Tawjihi equivalency rules (international programmes) (Jordan) |
+| 4     | Classes, timetable and gradebook | Add this term's classes (subject, section, teacher); Build and publish the timetable; Publish grading so teachers can enter marks                                                                                                            |
+| 5     | First term                       | Plan the first exam week; Set the criteria for staff evaluations                                                                                                                                                                             |
+| 5     | Optional, when you need them     | Mark electives and exemptions (e.g. Islamic/Christian education); Add your learning outcomes; Decide whether families see remedial plans; Set up the ministry results export                                                                 |
+
+**Secondary school** shows only when at least one grade's **Stage** is
+`Secondary` (see [Add grades and sections](/help/grades-and-sections)). If your
+school does not teach the secondary stage, click **We don't teach secondary**
+on that group to mark all its steps not needed. The classes step counts as
+done once 90% of the subjects in your sections have a class this term.
+
+## The finance officer's groups
+
+| Phase | Group                        | Steps                                                                                                              |
+| ----- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 2     | Bank and cash                | Add the school's bank accounts; Set up petty cash boxes                                                            |
+| 3     | Tuition and discounts        | Set and publish this year's tuition fees; Set up scholarships; Carry over balances from before Studafy             |
+| 4     | Bill families                | Decide how Student AI is billed (if you offer Student AI); Issue the first invoices, in one payment or instalments |
+| 5     | Salaries and budget          | Set up payroll; Plan this year's budget                                                                            |
+| 5     | Optional, when you need them | Choose what payslips show                                                                                          |
+
+## Doing the principal's or the finance officer's part yourself
+
+In a small school the owner or admin often does everything. The two invite
+steps in **Your leadership team** each have a second button:
+
+- **I'll do the principal's part myself** on _Invite the principal_.
+- **I'll do the finance myself** on _Invite the finance officer_.
+
+Click it, then `Yes, go ahead`. That role's groups are added to your own
+guide, in their phases, marked **Principal's part, you're doing it** or
+**Finance part, you're doing it**. You can do every one of those steps,
+because the school admin holds all their permissions.
+
+If you invite a principal or a finance officer later, the invite step ticks
+itself and their groups move back to their own guide. Nothing you already did
+is lost.
 
 ## Before you start
 
-- You need a signed-in account with admin permission (`Organization → manage
-settings`). The first admin on the school is the one who activated it.
-- You can close the wizard and come back later. Your progress is saved on
-  this browser as you go, and finished steps show as completed.
-- "Skip for now" moves to the next step. It never deletes a previous step.
+- The school admin who activated the school starts the guide. The principal
+  and the finance officer see their own guide after they accept their
+  invitation.
+- A new school starts in the time zone of its country, for example
+  `Asia/Amman` for Jordan. Check it in the first step anyway.
+- Everything you set up can be changed later from the portal.
 
-## Step 1: School profile
+## Related articles
 
-![School profile step](/help-media/screenshots/onboarding-school-profile.webp)
-
-These defaults apply across your whole school and can be changed later from
-settings. Fields:
-
-| Field                                                            | What it does                                                                                 | Default             |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------- |
-| **Default language**                                             | Interface language for the school (English, Francais, Arabic, Espanol, Portuguese, Deutsch). | English             |
-| **Timezone**                                                     | The city whose clock the school follows, e.g. `Africa/Casablanca`. Used for dates.           | `Africa/Casablanca` |
-| **Attendance alert threshold (%)**                               | Below this attendance rate, alerts fire. 0–100.                                              | 75                  |
-| **Absence alert threshold (%)**                                  | Above this absence rate, alerts fire. 0–100.                                                 | 25                  |
-| **Attendance correction window (hours)**                         | How long an attendance record can be corrected. 1–8760.                                      | 48                  |
-| **Parents can view their child's resolved discipline incidents** | When on, parents see resolved incidents in their portal. Off by default.                     | Off                 |
-
-Click `Save and continue`, or `Skip for now`.
-
-## Step 2: Academic year
-
-![Academic year step](/help-media/screenshots/onboarding-academic-year.webp)
-
-"This becomes your school's current academic year, with one term spanning it."
-
-Fields:
-
-| Field          | What it does                                       |
-| -------------- | -------------------------------------------------- |
-| **Year code**  | Short unique code, e.g. `2025-2026`.               |
-| **Year name**  | Full display name, e.g. `Academic Year 2025/2026`. |
-| **Start date** | First day of the year.                             |
-| **End date**   | Last day. Must be after the start date.            |
-
-Saving creates the year as **active** and adds a single **Full Year** term over
-the same dates. Later steps (grading scheme, timetable) build on that term.
-
-## Step 3: Grading scheme
-
-![Grading scheme step](/help-media/screenshots/onboarding-grading-scheme.webp)
-
-Requires the academic year from step 2. If you skipped it, the wizard points
-you back.
-
-Fields:
-
-| Field                | What it does                                                     |
-| -------------------- | ---------------------------------------------------------------- |
-| **Scheme name**      | Display name, e.g. `Standard Scale`.                             |
-| **Scheme type**      | `letter`, `percentage`, `gpa`, `numeric`, or `pass_fail`.        |
-| **Grade boundaries** | One row per grade: label, min %, max %, and optional GPA points. |
-
-Each scheme type loads a template to start from:
-
-- `letter` / `gpa`: A (90–100), B (80–89), C (70–79), D (60–69), F (0–59), each with GPA points.
-- `pass_fail`: Pass (60–100), Fail (0–59).
-- `percentage` / `numeric`: a single `Score` row (0–100).
-
-Use `Add boundary` for another row and `Remove` to drop one (at least one row
-is required). Saving also records the scheme type on your school settings.
-
-## Step 4: Timetable periods
-
-![Timetable periods step](/help-media/screenshots/onboarding-timetable.webp)
-
-"Reserve the weekly structure now — period start and end times can be finalized
-once you add classes and teachers."
-
-Fields:
-
-| Field               | What it does                                                 | Default           |
-| ------------------- | ------------------------------------------------------------ | ----------------- |
-| **Timetable name**  | Draft name for the weekly structure, e.g. `Draft Timetable`. | `Draft Timetable` |
-| **Periods per day** | Number of slots per day, 1–20.                               | 6                 |
-| **School days**     | At least one day from Mon–Sun.                               | Mon–Fri           |
-
-At this stage the wizard only reserves the structure — it creates a draft
-timetable version for the term. Clock times, teachers, and slot
-placement are finalised later in the Timetable builder.
-
-## Step 5: Student import
-
-![Student import step](/help-media/screenshots/onboarding-student-import.webp)
-
-"Upload a CSV of students to validate. Nothing is saved until you confirm."
-
-1. `Download CSV template` to get a starter CSV with the expected columns.
-2. Upload your file. It is validated in a dry run — **no students are saved.**
-3. Review the result: total rows, valid rows, rows with errors. Errors list
-   the line, field, and message, and can be downloaded as a report.
-4. `Confirm import (N students)` creates the valid students in the background.
-5. `Continue` to finish the wizard.
-
-Use `Upload a different file` to start over, or `Skip for now` to import
-students later from Admin → Students.
-
-## After the wizard
-
-When every step is passed you see the completion screen. `Go to dashboard`
-opens the portal. From there you can:
-
-- Build clock times and assign teachers in the Timetable builder.
-- Import more students from Admin → Students.
-- Change school defaults from Admin → Settings.
-
-## Troubleshooting
-
-**I skipped a step. Can I redo it?** Yes. The wizard resumes on this browser; a
-skipped step is not deleted. You can also do the equivalent tasks in the portal
-(Settings, Timetable builder, Students).
-
-**I closed the browser mid-wizard.** Progress is saved in `localStorage` on
-that browser. Return to `/onboarding/setup` and continue where you left off.
-
-**My CSV was rejected.** Check the error report — it lists the line, field,
-and a message for every problem row. Fix those rows and re-upload. Invalid
-rows are ignored by the confirm step; only valid rows are imported.
+- [Set the school's language, time zone and identity](/help/school-profile)
+- [Choose the exam system](/help/exam-system)
+- [Create and start the school year](/help/school-year-and-terms)
+- [Invite the principal](/help/invite-principal)
+- [Invite the finance officer](/help/give-finance-role)
+- [Invite staff](/help/invite-staff)
+- [Import students from a CSV file](/help/import-students)
+- [Print login slips](/help/login-slips)
+- [Add this term's classes](/help/add-classes)
+- [Build and publish the timetable](/help/build-timetable)

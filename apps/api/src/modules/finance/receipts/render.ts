@@ -20,11 +20,14 @@ import * as fontkitModule from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { encode as encodeQr } from "uqr";
 
-import type { PDFFont, PDFPage, RGB } from "pdf-lib";
+import type { Letterhead, LetterheadLogo } from "../../tenancy/identity/letterhead";
+import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 
 export interface ReceiptInput {
   locale: "en" | "ar";
   schoolName: string;
+  /** Name in the page's language, address, phone and logo; without it, `schoolName` alone. */
+  letterhead?: Letterhead | null;
   /** The school's tax registration number (VAT settings), when it has one. */
   taxRegistrationNumber: string | null;
   receiptNumber: string;
@@ -54,6 +57,7 @@ export interface ReceiptInput {
 export interface RefundReceiptInput {
   locale: "en" | "ar";
   schoolName: string;
+  letterhead?: Letterhead | null;
   taxRegistrationNumber: string | null;
   /** The ERPNext journal entry that recorded the refund and the payout. */
   receiptNumber: string;
@@ -361,6 +365,7 @@ interface ReceiptLayout {
   /** The English title, for the PDF's own metadata. */
   metadataTitle: string;
   schoolName: string;
+  letterhead?: Letterhead | null | undefined;
   title: string;
   amountLabel: string;
   amount: string;
@@ -372,6 +377,48 @@ interface ReceiptLayout {
   generatedAt: Date;
   /** A QR code (the e-invoice's) with its caption, drawn under the rows. */
   qr?: { value: string; caption: string } | null;
+}
+
+/** The largest the logo is drawn, in points; it keeps its proportions inside this square. */
+export const LOGO_BOX = 60;
+
+/**
+ * The school's logo as a PDF image, or null when there is none or pdf-lib cannot read it: the
+ * document then prints without it. Shared with the payslip renderer.
+ */
+export async function embedLogo(
+  document: PDFDocument,
+  logo: LetterheadLogo | null | undefined,
+): Promise<PDFImage | null> {
+  if (!logo) return null;
+  try {
+    return logo.format === "png"
+      ? await document.embedPng(logo.bytes)
+      : await document.embedJpg(logo.bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Draw the logo inside LOGO_BOX with its top at `top`, against `edge` (its left side in RTL, its
+ * right side otherwise). Returns the y of its bottom.
+ */
+export function drawLogo(
+  page: PDFPage,
+  image: PDFImage,
+  at: { top: number; edge: number; rtl: boolean },
+): number {
+  const scale = Math.min(LOGO_BOX / image.width, LOGO_BOX / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  page.drawImage(image, {
+    x: at.rtl ? at.edge : at.edge - width,
+    y: at.top - height,
+    width,
+    height,
+  });
+  return at.top - height;
 }
 
 async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
@@ -407,8 +454,22 @@ async function renderLayout(layout: ReceiptLayout): Promise<Uint8Array> {
   };
 
   let y = page.getHeight() - margin - 10;
-  line(layout.schoolName, y, { size: 18, bold: true });
-  y -= 28;
+  const logo = await embedLogo(document, layout.letterhead?.logo);
+  // The logo sits at the far edge (right in English, left in Arabic), top-aligned with the name.
+  const logoBottom = logo
+    ? drawLogo(page, logo, { top: y + 14, edge: rtl ? margin : right, rtl })
+    : y;
+  const [name = layout.schoolName, ...otherNames] = layout.letterhead?.names ?? [];
+  line(name || layout.schoolName, y, { size: 18, bold: true });
+  for (const other of otherNames) {
+    y -= 18;
+    line(other, y, { size: 12, bold: true });
+  }
+  if (layout.letterhead?.contact) {
+    y -= 16;
+    line(layout.letterhead.contact, y, { size: 9, color: muted });
+  }
+  y = Math.min(y - 28, logoBottom - 20);
   line(layout.title, y, { size: 13, bold: true, color: accent });
   y -= 14;
   rule(y);
@@ -523,6 +584,7 @@ export async function renderReceiptPdf(input: ReceiptInput): Promise<Uint8Array>
     locale: input.locale,
     metadataTitle: provisional ? LABELS.en.provisionalTitle : LABELS.en.title,
     schoolName: input.schoolName,
+    letterhead: input.letterhead,
     title: provisional ? labels.provisionalTitle : labels.title,
     amountLabel: labels.amount,
     amount: `${input.amount} ${input.currency}`,
@@ -562,6 +624,7 @@ export async function renderRefundReceiptPdf(input: RefundReceiptInput): Promise
     locale: input.locale,
     metadataTitle: REFUND_LABELS.en.title,
     schoolName: input.schoolName,
+    letterhead: input.letterhead,
     title: refund.title,
     amountLabel: refund.amount,
     amount: `${input.paidOutAmount} ${input.currency}`,
@@ -577,6 +640,7 @@ export async function renderRefundReceiptPdf(input: RefundReceiptInput): Promise
 export interface InvoicePdfInput {
   locale: "en" | "ar";
   schoolName: string;
+  letterhead?: Letterhead | null;
   taxRegistrationNumber: string | null;
   invoiceNumber: string;
   issuedDate: string;
@@ -710,6 +774,7 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arr
     locale: input.locale,
     metadataTitle: INVOICE_LABELS.en.title,
     schoolName: input.schoolName,
+    letterhead: input.letterhead,
     title: labels.title,
     amountLabel: labels.amount,
     amount: money(input.outstandingAmount),

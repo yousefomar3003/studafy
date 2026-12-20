@@ -1,6 +1,7 @@
 /* The setup guide (/portal/setup): the same cards and accent button as Import data
- * (features/admin/import/import-data.css), with a checklist per role. Logical properties
- * throughout, so the page mirrors in Arabic without overrides. */
+ * (features/admin/import/import-data.css), with a vertical timeline of the five phases holding the
+ * person's group cards. Logical properties throughout, so the page mirrors in Arabic without
+ * overrides. */
 
 .setup-guide {
   display: grid;
@@ -44,11 +45,10 @@
   margin: 0;
 }
 
-/* Cards: the overall bar, the next step, each role's checklist and the reminder switches. */
+/* Cards: the overall bar, the next step, each group and the reminder switches. */
 .setup-guide__overall,
 .setup-guide__next,
 .setup-guide__complete,
-.setup-guide__section,
 .setup-guide__reminders {
   padding: var(--space-24);
   border: 1px solid var(--color-border);
@@ -151,15 +151,6 @@
   color: var(--color-success-foreground);
 }
 
-.setup-guide__section {
-  display: grid;
-  gap: var(--space-12);
-}
-
-.setup-guide__section .setup-guide__bar {
-  margin-block-start: 0;
-}
-
 .setup-guide__import {
   margin: 0;
   padding: var(--space-12) var(--space-16);
@@ -216,6 +207,13 @@
   border-radius: var(--radius-full);
   background-color: var(--color-background);
   font-weight: var(--font-weight-medium);
+}
+
+/* Links on the accent tint take its foreground: the plain link colour is too light on it. */
+.setup-guide__step--next .setup-guide__step-link,
+.setup-guide__step--next .setup-guide__help-link,
+.setup-guide__next .setup-guide__help-link {
+  color: var(--color-accent-subtle-foreground);
 }
 
 .setup-guide__step--next .setup-guide__marker {
@@ -325,9 +323,35 @@
   .setup-guide__overall,
   .setup-guide__next,
   .setup-guide__complete,
-  .setup-guide__section,
   .setup-guide__reminders {
     padding: var(--space-16);
+  }
+
+  .setup-guide__group {
+    padding: var(--space-12);
+  }
+
+  /* On a phone the cards take the full width: the marker moves beside the phase's title and the
+   * line between markers goes. */
+  .setup-guide__phase {
+    display: block;
+  }
+
+  .setup-guide__phase::before {
+    display: none;
+  }
+
+  .setup-guide__phase-marker {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+
+  .setup-guide__phase-header {
+    min-block-size: 2rem;
+    padding-inline-start: calc(2rem + var(--space-12));
   }
 
   .setup-guide__step {
@@ -400,4 +424,292 @@
 .setup-guide__waiting a {
   color: inherit;
   text-decoration: underline;
+}
+
+/* The next step's phase ("· Phase 2: Structure and people") and its buttons. */
+.setup-guide__next-phase {
+  font-weight: var(--font-weight-medium);
+}
+
+.setup-guide__next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+/* "Your school's finance books are still being prepared": a quiet warning above everything. */
+.setup-guide__notice {
+  padding: var(--space-16) var(--space-20);
+  border: 1px solid var(--color-warning);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-subtle-bg);
+  color: var(--color-warning-subtle-foreground);
+}
+
+.setup-guide__notice h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-base);
+}
+
+.setup-guide__notice p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+/* The timeline: one row per phase, a marker on a line down the start edge, the phase beside it. */
+.setup-guide__timeline {
+  display: grid;
+  gap: var(--space-32);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-guide__phase {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+/* The line from this phase's marker down to the next one's. */
+.setup-guide__phase::before {
+  content: "";
+  position: absolute;
+  inset-block: 2.5rem calc(-1 * var(--space-32));
+  inset-inline-start: calc(1.25rem - 1px);
+  border-inline-start: 2px solid var(--color-border);
+}
+
+.setup-guide__phase:last-child::before {
+  display: none;
+}
+
+.setup-guide__phase--done::before {
+  border-color: var(--color-success);
+}
+
+.setup-guide__phase-marker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-background);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__phase--done .setup-guide__phase-marker {
+  border-color: var(--color-success);
+  background-color: var(--color-success);
+  color: var(--color-success-foreground);
+}
+
+.setup-guide__phase--current .setup-guide__phase-marker {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-accent-foreground);
+}
+
+.setup-guide__phase-body {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+
+.setup-guide__phase-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  min-block-size: 2.5rem;
+}
+
+.setup-guide__phase-header h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+.setup-guide__phase-state {
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-sm);
+  white-space: nowrap;
+}
+
+.setup-guide__phase-state--done {
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+}
+
+.setup-guide__phase-state--current {
+  background-color: var(--color-accent-subtle-bg);
+  color: var(--color-accent-subtle-foreground);
+}
+
+.setup-guide__phase-state--upcoming {
+  background-color: var(--color-surface);
+  color: var(--color-muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.setup-guide__phase-summary {
+  margin: 0;
+  max-inline-size: 44rem;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  color: var(--color-muted-foreground);
+}
+
+/* A later phase is open but quieter: its cards drop their shadow and take a dashed edge. */
+.setup-guide__phase--upcoming .setup-guide__phase-header h2 {
+  color: var(--color-muted-foreground);
+}
+
+.setup-guide__phase--upcoming .setup-guide__group {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* A finished phase folds its cards away behind "Show what was done". */
+.setup-guide__phase-fold > summary,
+.setup-guide__extras > summary {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.setup-guide__phase-fold[open] > summary {
+  margin-block-end: var(--space-12);
+}
+
+/* The team strip: how far the other roles are in the phase. */
+.setup-guide__team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  font-size: var(--font-size-sm);
+}
+
+.setup-guide__team-label {
+  font-weight: var(--font-weight-medium);
+}
+
+.setup-guide__team ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-guide__team li {
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-guide__team li.setup-guide__team-role--done {
+  background-color: var(--color-success-subtle-bg);
+  color: var(--color-success-subtle-foreground);
+  box-shadow: none;
+}
+
+/* Group cards: the person's steps in the phase, a card per group. */
+.setup-guide__groups {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.setup-guide__group {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-background);
+  box-shadow: var(--elevation-1);
+}
+
+.setup-guide__group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+}
+
+.setup-guide__group-header h3 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* "2 of 3 done" sits at the far end of the card's header. */
+.setup-guide__group-header .setup-guide__count {
+  margin-inline-start: auto;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quick school setup: the group's shortcut, between the step it follows and the rest. */
+.setup-guide__shortcut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border: 1px dashed var(--color-accent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-accent-subtle-bg);
+}
+
+.setup-guide__shortcut p {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent-subtle-foreground);
+}
+
+/* "We don't teach secondary", and the way back. */
+.setup-guide__group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+
+/* "Optional, when you need them": folded, uncounted. */
+.setup-guide__extras {
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.setup-guide__extras[open] {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.setup-guide__extras-group {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.setup-guide__extras-group h3 {
+  margin: 0;
+  font-size: var(--font-size-base);
 }

@@ -28,6 +28,7 @@ import { setTenantScope, withAppTx, withSystemTx } from "../../db/tenant-tx";
 import { buildPermanentKey, buildTempKey, parseStorageKey } from "../../lib/storage/keys";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 import { findOAuthIdentity } from "../auth/services/returning-user-login-service";
+import { defaultTimezoneForCountry } from "../tenancy/default-timezone";
 
 import { PROOF_CONTENT_TYPES, PROOF_MAX_SIZE_BYTES } from "./schemas";
 
@@ -568,7 +569,11 @@ export async function approveApplication(
     await setTenantScope(tx, schoolId, actor.requestId);
     await tx`SELECT set_config('app.user_id', '', true)`;
 
-    await tx`INSERT INTO app.school_settings (school_id) VALUES (${schoolId}::uuid)`;
+    // The time zone follows the country, as at self-registration (tenancy/default-timezone.ts).
+    const timezone = await defaultTimezoneForCountry(tx, before.country_id);
+    await tx`
+      INSERT INTO app.school_settings (school_id, timezone) VALUES (${schoolId}::uuid, ${timezone})
+    `;
 
     const [user] = await tx<{ id: string }[]>`
       INSERT INTO app.users (

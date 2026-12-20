@@ -51,8 +51,17 @@ import { PDFDocument, rgb } from "pdf-lib";
 import { withTenantTx } from "../../db/tenant-tx";
 import { recipientLocale } from "../notifications/templates/renderer";
 
+import {
+  letterheadContact,
+  letterheadNames,
+  readLetterheadSource,
+  readReportLogo,
+} from "./letterhead";
+
+import type { ReportLetterhead } from "./letterhead";
 import type { ReportRenderDeps } from "./report-types";
 import type { FamilyTermResult } from "@studafy/grades-reporting/grading/provisional";
+import type { PDFImage } from "pdf-lib";
 import type { TransactionSql } from "postgres";
 
 export function progressReportStorageKey(data: ProgressReportJobData): string {
@@ -120,6 +129,26 @@ export interface ProgressReportRenderInput {
   sections?: ReportSectionsShown;
   /** The term result's language. Absent: English. */
   language?: ReportLanguage;
+  /** The school's name(s), address, phone and logo at the top. Absent: none. */
+  letterhead?: ReportLetterhead | null;
+}
+
+/** The logo's largest side on the report card, in points. */
+const LOGO_BOX = 56;
+
+/** The logo as a PDF image, or null when pdf-lib cannot read it: the report prints without it. */
+async function embedLogo(
+  document: PDFDocument,
+  logo: ReportLetterhead["logo"] | undefined,
+): Promise<PDFImage | null> {
+  if (!logo) return null;
+  try {
+    return logo.format === "png"
+      ? await document.embedPng(logo.bytes)
+      : await document.embedJpg(logo.bytes);
+  } catch {
+    return null;
+  }
 }
 
 type LineLanguage = "en" | "ar";
@@ -323,6 +352,30 @@ export async function renderProgressReportPdf(
     }
   };
 
+  // The letterhead: the logo centred above the school's name(s), then the address and phone.
+  const logo = await embedLogo(document, input.letterhead?.logo);
+  if (logo) {
+    const scale = Math.min(LOGO_BOX / logo.width, LOGO_BOX / logo.height);
+    const width = logo.width * scale;
+    const height = logo.height * scale;
+    page.drawImage(logo, {
+      x: (page.getWidth() - width) / 2,
+      y: y - height,
+      width,
+      height,
+    });
+    y -= height + 14;
+  }
+  if (input.letterhead) {
+    input.letterhead.names.forEach((name, index) => {
+      drawLine(name, index === 0 ? 14 : 11, true);
+      nextRow(index === 0 ? 17 : 14);
+    });
+    if (input.letterhead.contact) {
+      drawLine(input.letterhead.contact, 8, false, rgb(0.38, 0.43, 0.5));
+      nextRow(16);
+    }
+  }
   drawLine("Studafy Progress Report", 16, true);
   nextRow(20);
   drawLine(`Generated: ${input.generatedAt.toISOString()}`, 9);
@@ -549,12 +602,30 @@ export async function renderProgressReport(
   const replica = deps.replica;
   if (!replica) throw new Error("progress report requires a read database");
   const data = deps.data;
-  const report = await withTenantTx(
+  const { report, source } = await withTenantTx(
     replica,
     { schoolId: data.schoolId, userId: data.requestedByUserId },
-    (tx) =>
-      collectProgressReport(tx, data.schoolId, data.requestedByUserId, data.studentId, data.termId),
+    async (tx) => ({
+      report: await collectProgressReport(
+        tx,
+        data.schoolId,
+        data.requestedByUserId,
+        data.studentId,
+        data.termId,
+      ),
+      source: await readLetterheadSource(tx, data.schoolId),
+    }),
     { readOnly: true },
   );
-  return renderProgressReportPdf({ generatedAt: deps.now, ...report });
+  // Read after the transaction: no database connection is held while storage answers.
+  const s3 = deps.s3;
+  const letterhead: ReportLetterhead = {
+    names: letterheadNames(source, report.language),
+    contact: letterheadContact(source),
+    logo: await readReportLogo(source, s3?.get ? (key) => s3.get!(key) : undefined, {
+      schoolId: data.schoolId,
+      jobId: data.jobId,
+    }),
+  };
+  return renderProgressReportPdf({ generatedAt: deps.now, ...report, letterhead });
 }

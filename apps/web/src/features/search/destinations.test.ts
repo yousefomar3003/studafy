@@ -91,12 +91,7 @@ function academicSetupSubPaths(): string[] {
 }
 
 function inScope(path: string): boolean {
-  return (
-    path === "/help" ||
-    path.startsWith("/portal") ||
-    path.startsWith("/account") ||
-    path.startsWith("/onboarding/setup")
-  );
+  return path === "/help" || path.startsWith("/portal") || path.startsWith("/account");
 }
 
 /** Non-param authenticated pages (plus the public help home), keyed by pathname. */
@@ -118,7 +113,7 @@ const PAGES: ReadonlyMap<string, Permission | undefined> = (() => {
 })();
 
 function pathnameOf(destination: SearchDestination): string {
-  return destination.to.split("?")[0]!;
+  return destination.to.split(/[?#]/)[0]!;
 }
 
 function lookup(catalog: unknown, key: string): unknown {
@@ -147,7 +142,8 @@ describe("the destinations registry is pinned to the route tree", () => {
     expect(PAGES.get("/portal/principal/academic-setup/scales")).toBe(
       PERMISSIONS.ACADEMIC_CONFIG_READ,
     );
-    expect(PAGES.get("/onboarding/setup")).toBe(PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS);
+    // The retired setup wizard only redirects to the setup guide: nothing to search for.
+    expect(PAGES.has("/onboarding/setup")).toBe(false);
     expect(PAGES.has("/help")).toBe(true);
     expect(PAGES.has("/account/sessions")).toBe(true);
     expect([...PAGES.keys()].some((path) => path.includes(":"))).toBe(false);
@@ -184,6 +180,12 @@ describe("the destinations registry is pinned to the route tree", () => {
       expect(destination?.kind).toBe("action");
       expect(destination?.to).toBe(step.path);
     }
+  });
+
+  test("creating classes from teacher assignments opens that dialog, like the guide's step", () => {
+    expect(destinationById("create-classes-from-assignments")?.to).toBe(
+      "/portal/principal/classes?create=assignments",
+    );
   });
 
   test("every Families & students tab has an entry at its own address, gated as the tab is", () => {

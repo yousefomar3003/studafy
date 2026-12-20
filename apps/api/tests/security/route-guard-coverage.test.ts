@@ -239,6 +239,8 @@ const GUARD_EXEMPT: Record<string, string> = {
     "caller context: describes the caller's own school, session or entitlement, or public-to-all-members data",
   "GET /api/schools/current":
     "caller context: describes the caller's own school, session or entitlement, or public-to-all-members data",
+  "GET /api/schools/current/letterhead":
+    "caller context: describes the caller's own school, session or entitlement, or public-to-all-members data",
   "GET /api/students/me":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "POST /api/subscriptions/ai/checkout":

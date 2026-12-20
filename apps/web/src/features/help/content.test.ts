@@ -14,7 +14,6 @@ import {
   searchHelpArticles,
   slugify,
 } from "./content";
-import { ONBOARDING_STEP_ANCHORS } from "./onboarding-guide-links";
 import { SETUP_STEP_ARTICLES } from "./setup-step-articles";
 
 import type { RawArticle } from "./content";
@@ -126,8 +125,8 @@ describe("buildArticles", () => {
 });
 
 describe("slugify", () => {
-  test("produces the canonical heading anchors the onboarding wizard deep-links to", () => {
-    expect(slugify("Step 5: Staff invitations")).toBe("step-5-staff-invitations");
+  test("produces the canonical heading anchors deep links point to", () => {
+    expect(slugify("Phase 5: Go live")).toBe("phase-5-go-live");
   });
 });
 
@@ -382,20 +381,33 @@ describe("published docs", () => {
       "send-announcement",
       "school-year-and-terms",
       "attendance-settings",
+      "exam-system",
       "grades-and-sections",
       "give-finance-role",
+      "invite-principal",
       "timetable",
       "academic-setup",
       "subjects-and-weights",
+      "add-classes",
       "build-timetable",
       "take-attendance",
       "exam-weeks",
+      "school-calendar",
+      "add-subjects",
       "grading-scale",
       "assign-teachers",
       "subject-coordinators",
+      "publish-grading",
       "report-card-settings",
       "lesson-plan-approvals",
       "graduation-requirements",
+      "external-exams",
+      "multi-year-results",
+      "tawjihi-equivalency",
+      "electives-and-exemptions",
+      "remedial-plans",
+      "staff-evaluation-criteria",
+      "ministry-export",
       "workflows",
       "create-invoice-batch",
       "fee-structure",
@@ -403,6 +415,7 @@ describe("published docs", () => {
       "issue-refund",
       "correct-invoice-or-payment",
       "payment-plans-and-vat",
+      "vat-settings",
       "discounts-and-scholarships",
       "student-ai-billing",
       "opening-balances",
@@ -418,6 +431,8 @@ describe("published docs", () => {
       "finance-reports",
       "finance-activity-log",
       "subscriptions",
+      "offer-student-ai",
+      "student-ai-sign-up",
     ]);
     for (const article of articles) {
       expect(article.keywordsAr.length).toBeGreaterThanOrEqual(5);
@@ -436,27 +451,41 @@ describe("published docs", () => {
       "login-slips": "login-slips",
       "link-parent": "link-parent",
       "school-profile": "school-settings",
-      "attendance-settings": "school-settings",
       "send-announcement": "create-announcement",
       "school-year-and-terms": "school-years",
+      "attendance-settings": "school-settings",
+      "exam-system": "school-settings",
       "grades-and-sections": "grades-sections",
       "give-finance-role": "invite-staff",
+      "invite-principal": "invite-staff",
       "academic-setup": "set-up-academics",
       "subjects-and-weights": "set-up-academics",
+      "add-classes": "principal-classes",
       "build-timetable": "build-timetable",
       "take-attendance": "take-attendance",
       "exam-weeks": "plan-exam-week",
+      "school-calendar": "school-calendar",
+      "add-subjects": "academic-subjects",
       "grading-scale": "academic-scales",
       "assign-teachers": "academic-sections",
       "subject-coordinators": "academic-coordinators",
+      "publish-grading": "set-up-academics",
       "report-card-settings": "academic-report-cards",
       "lesson-plan-approvals": "academic-outcomes",
       "graduation-requirements": "academic-graduation",
+      "external-exams": "academic-external-exams",
+      "multi-year-results": "academic-multi-year",
+      "tawjihi-equivalency": "academic-equivalency",
+      "electives-and-exemptions": "academic-sections",
+      "remedial-plans": "academic-remedial-plans",
+      "staff-evaluation-criteria": "evaluation-templates",
+      "ministry-export": "academic-ministry-export",
       "create-invoice-batch": "create-invoice-batch",
       "fee-structure": "add-fee-structure",
       "record-payment": "record-payment",
       "issue-refund": "issue-refund",
       "payment-plans-and-vat": "add-fee-structure",
+      "vat-settings": "tax-settings",
       "discounts-and-scholarships": "scholarships",
       "student-ai-billing": "student-ai-billing",
       "opening-balances": "opening-balances",
@@ -471,6 +500,9 @@ describe("published docs", () => {
       "einvoicing-jofotara": "einvoicing-settings",
       "finance-reports": "finance-reports",
       "finance-activity-log": "finance-activity",
+      subscriptions: "license",
+      "offer-student-ai": "license",
+      "student-ai-sign-up": "license-student-ai",
     });
   });
 
@@ -536,27 +568,6 @@ describe("published docs", () => {
         headings: levels(article.body),
       });
     }
-  });
-
-  test("onboarding guide headings stay in sync with the wizard's step anchors", async () => {
-    const guidePath = join(
-      import.meta.dir,
-      "..",
-      "..",
-      "..",
-      "..",
-      "..",
-      "docs",
-      "help",
-      "getting-started",
-      "onboarding-guide.md",
-    );
-    const headings = (await readFile(guidePath, "utf8"))
-      .split(/\r?\n/)
-      .filter((line) => /^#{2,3} Step \d+:/.test(line))
-      .map((line) => slugify(line.replace(/^#+\s*/, "")));
-
-    expect(headings).toEqual(Object.values(ONBOARDING_STEP_ANCHORS));
   });
 });
 

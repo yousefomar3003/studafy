@@ -192,6 +192,9 @@ const EXPECTED_MUTATING_ROUTES = [
   // Classes & enrollments (ST-100). Tenant-scoped CRUD protected by requireAuth; school-level
   // catalog data with no cross-user row-level permission.
   "POST /api/academics/classes",
+  // Bulk class set-up for a term (plan F2.4): timetable:manage, one audit row per class created.
+  "POST /api/academics/classes/generate",
+  "POST /api/academics/classes/copy-from-term",
   "PATCH /api/academics/classes/{classId}",
   "DELETE /api/academics/classes/{classId}",
   "POST /api/academics/classes/{classId}/enrollments",
@@ -443,6 +446,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  // Suppliers (000309): an ERPNext Supplier created or changed, audited against its supplier_cache row.
+  "POST /api/finance/suppliers",
+  "PATCH /api/finance/suppliers/{supplierId}",
   // Payroll (000296). auditAction declares each intent; emitAuditLog writes the row from the
   // service transaction, naming what changed but never salary amounts or bank details.
   "PUT /api/finance/payroll/settings",
@@ -634,6 +640,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // Guided setup (000274). Each writes its audit row inside its own transaction when something
   // changed (modules/setup/service.ts); the unsubscribe link's row names the token's owner.
   "PUT /api/setup/steps/{stepId}/skip",
+  "POST /api/setup/groups/{groupId}/skip",
   "PUT /api/setup/reminders/me",
   "PUT /api/setup/reminders/school",
   "POST /api/setup/reminders/unsubscribe",

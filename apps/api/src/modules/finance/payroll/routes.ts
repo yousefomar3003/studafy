@@ -8,6 +8,7 @@ import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
 import { openApiValidationHook } from "../../../openapi/hook";
 import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { buildLetterhead, readLetterheadSource } from "../../tenancy/identity/letterhead";
 
 import { renderPayslipsPdf } from "./payslip-render";
 import { getPayslipSettings, savePayslipSettings } from "./payslip-settings";
@@ -67,6 +68,7 @@ import {
 } from "./staff";
 
 import type { Database } from "../../../db/client";
+import type { StorageService } from "../../../lib/storage";
 import type { SupportedLocale } from "../../../middleware/locale";
 import type { AppEnv } from "../../../middleware/requestId";
 import type { TenantErpNext, TenantErpNextFactory } from "../client/tenant-client";
@@ -223,7 +225,10 @@ const createStaffRoute = createRoute({
   operationId: "createPayrollStaffProfile",
   summary: "Put a member of staff on payroll",
   description:
-    "Creates the salary profile (employee number, bank, IBAN, dates) and the first salary." +
+    "Creates the salary profile (employee number, bank, IBAN, dates) and the first salary. The " +
+    "person is a user holding a staff role (`user_id`), or someone with no Studafy account at " +
+    "all (a bus driver, cleaner, guard), named by `full_name` and/or `full_name_ar`: runs pay " +
+    "them alike, and finance prints their payslips since they cannot sign in to see them." +
     MANAGE_NOTE,
   security: SECURITY,
   request: {
@@ -549,11 +554,12 @@ function sendPdf(c: Context<AppEnv>, pdf: Uint8Array, filename: string) {
 /**
  * Payroll (000296). Everything under /api/finance/payroll needs `payroll:manage`; a member of staff
  * reads their own payslips under /api/me/payslips. Mounted where an ERPNext client exists: approval
- * and payment post journals.
+ * and payment post journals. `storage` carries the school's logo for the payslip letterhead.
  */
 export function payrollRoutes(
   database: Database,
   erpnextFactory: TenantErpNextFactory,
+  storage: StorageService | null = null,
 ): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
@@ -756,10 +762,24 @@ export function payrollRoutes(
     const { runId } = c.req.valid("param");
     const { line_id } = c.req.valid("query");
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
-    const document = await tx(c, (sql) =>
-      loadRunPayslips(sql, auth.schoolId, runId, line_id ? [line_id] : undefined, locale),
+    const { document, source } = await tx(c, async (sql) => ({
+      document: await loadRunPayslips(
+        sql,
+        auth.schoolId,
+        runId,
+        line_id ? [line_id] : undefined,
+        locale,
+      ),
+      source: await readLetterheadSource(sql, auth.schoolId),
+    }));
+    const letterhead = await buildLetterhead(source, document.locale, storage, {
+      log: c.get("log"),
+    });
+    return sendPdf(
+      c,
+      await renderPayslipsPdf({ ...document, letterhead }),
+      `payslips-${document.period}.pdf`,
     );
-    return sendPdf(c, await renderPayslipsPdf(document), `payslips-${document.period}.pdf`);
   });
 
   routes.openapi(ownListRoute, async (c) => {
@@ -781,10 +801,18 @@ export function payrollRoutes(
     const auth = requireStaff(c);
     const { payslipId } = c.req.valid("param");
     const locale = (c.get("locale") ?? "en") as SupportedLocale;
-    const document = await tx(c, (sql) =>
-      loadOwnPayslipDocument(sql, auth.schoolId, auth.userId, payslipId, locale),
+    const { document, source } = await tx(c, async (sql) => ({
+      document: await loadOwnPayslipDocument(sql, auth.schoolId, auth.userId, payslipId, locale),
+      source: await readLetterheadSource(sql, auth.schoolId),
+    }));
+    const letterhead = await buildLetterhead(source, document.locale, storage, {
+      log: c.get("log"),
+    });
+    return sendPdf(
+      c,
+      await renderPayslipsPdf({ ...document, letterhead }),
+      `payslip-${document.period}.pdf`,
     );
-    return sendPdf(c, await renderPayslipsPdf(document), `payslip-${document.period}.pdf`);
   });
 
   return routes;

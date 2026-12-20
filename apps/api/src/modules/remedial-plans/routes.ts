@@ -19,6 +19,7 @@ import {
   remedialPlanListSchema,
   remedialSectionSubjectParamSchema,
   remedialSettingsSchema,
+  remedialSettingsUpdateSchema,
   remedialStudentParamSchema,
   sectionRemedialPlansSchema,
   sectionRemedialQuerySchema,
@@ -187,7 +188,7 @@ const putSettingsRoute = createRoute({
   description:
     "School leadership (academicConfig:manage). Turning sharing off hides every plan from students and parents at once; each plan keeps its own choice for when it is turned back on. Audited.",
   security,
-  request: { body: json(remedialSettingsSchema) },
+  request: { body: json(remedialSettingsUpdateSchema) },
   responses: standardResponses(
     { 200: { description: "Settings.", schema: remedialSettingsSchema } },
     [400, 401, 403, 500],

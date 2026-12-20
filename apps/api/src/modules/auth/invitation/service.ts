@@ -25,12 +25,25 @@ import type { TransactionSql } from "postgres";
 
 export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
 
+/**
+ * How long the armed school's invitations last: its `invitation_expiry_days` setting (School
+ * settings, "Invitations"), or the default when the school has no settings row or no school is
+ * armed.
+ */
+export async function schoolInvitationExpiryDays(tx: TransactionSql): Promise<number> {
+  const [row] = await tx<{ invitation_expiry_days: number }[]>`
+    SELECT invitation_expiry_days FROM app.school_settings
+    WHERE school_id = nullif(current_setting('app.school_id', true), '')::uuid
+  `;
+  return row?.invitation_expiry_days ?? DEFAULT_INVITATION_EXPIRY_DAYS;
+}
+
 export interface CreateInvitationParams {
   email: string;
   role: Role;
   /** The person's name as the admin typed it; their display name once they accept. */
   fullName?: string | null;
-  /** Caller-supplied expiry in days. Falls back to DEFAULT_INVITATION_EXPIRY_DAYS. */
+  /** Caller-supplied expiry in days. Falls back to the school's setting, then the default. */
   expiryDays?: number;
   /** ID of the user issuing the invitation. */
   invitedByUserId?: string;
@@ -113,7 +126,10 @@ export function hashToken(token: string): Buffer {
 // ---------------------------------------------------------------------------
 
 export interface InvitationServiceOptions {
-  /** Default expiry in days when the caller does not override. */
+  /**
+   * Expiry in days when the caller does not pass one. Omitted: the school's
+   * `invitation_expiry_days` setting (schoolInvitationExpiryDays).
+   */
   defaultExpiryDays?: number;
   /** Clock override for deterministic testing. Returns epoch ms. */
   now?: () => number;
@@ -127,7 +143,8 @@ export interface InvitationServiceOptions {
  * via `withTenantTx` (or equivalent) and passes the transaction handle in.
  */
 export function createInvitationService(options: InvitationServiceOptions = {}) {
-  const defaultExpiryDays = options.defaultExpiryDays ?? DEFAULT_INVITATION_EXPIRY_DAYS;
+  const defaultExpiryDays = async (tx: TransactionSql) =>
+    options.defaultExpiryDays ?? (await schoolInvitationExpiryDays(tx));
 
   return {
     /**
@@ -148,7 +165,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
       params: CreateInvitationParams,
       logger: Logger,
     ): Promise<CreateInvitationResult> {
-      const expiryDays = params.expiryDays ?? defaultExpiryDays;
+      const expiryDays = params.expiryDays ?? (await defaultExpiryDays(tx));
       if (expiryDays < 1 || expiryDays > 365) {
         throw new HTTPException(400, { message: "Expiry must be between 1 and 365 days" });
       }
@@ -324,7 +341,7 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
       const token = generateToken();
       const tokenHash = hashToken(token);
       const now = options.now?.() ?? Date.now();
-      const expiresAt = new Date(now + defaultExpiryDays * 24 * 60 * 60 * 1000);
+      const expiresAt = new Date(now + (await defaultExpiryDays(tx)) * 24 * 60 * 60 * 1000);
 
       const created = await tx`
         INSERT INTO app.invitations (

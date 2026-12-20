@@ -40,6 +40,9 @@ INTEGRATION_ROLES = (
     "Education Manager",
     "Academics User",
     "Purchase User",
+    # Finance adds, renames and disables the school's Suppliers from Studafy (000309); in ERPNext
+    # only the Purchase Master Manager may create or change a Supplier.
+    "Purchase Master Manager",
     # Creating a Fee Category creates its Item (education's Fee Category.after_insert), and the fee
     # structure, the invoice lines and the Student AI line all name one; without this role ERPNext
     # refuses with "No permission for Item" and no school can set up its fees.

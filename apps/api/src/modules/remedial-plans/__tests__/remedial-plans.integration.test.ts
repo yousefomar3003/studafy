@@ -513,7 +513,7 @@ describeDb("remedial plans", () => {
       family_visible: true,
     });
     expect(settings.status).toBe(200);
-    expect(settings.body).toEqual({ family_visible: true });
+    expect(settings.body).toEqual({ family_visible: true, decided: true });
 
     for (const auth of [parent(), studentS1()]) {
       const own = await call("GET", studentPath("s1"), auth);

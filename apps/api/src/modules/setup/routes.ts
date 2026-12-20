@@ -9,15 +9,18 @@ import { openApiValidationHook } from "../../openapi/hook";
 import { standardResponses } from "../../openapi/responses";
 
 import {
+  setupGroupParamsSchema,
   setupProgressSchema,
   setupRemindersBodySchema,
   setupStepParamsSchema,
+  skipSetupGroupBodySchema,
   skipSetupStepBodySchema,
 } from "./schemas";
 import {
   getSetupProgress,
   setMySetupReminders,
   setSchoolSetupReminders,
+  setSetupGroupSkipped,
   setSetupStepSkipped,
 } from "./service";
 
@@ -43,10 +46,13 @@ const getProgressRoute = createRoute({
   operationId: "getSetupProgress",
   summary: "Get the caller's setup checklists",
   description:
-    "One checklist per setup role the caller holds (school admin, principal, finance). A step is " +
-    "done when the school's data shows it, never by ticking it; a skippable step can be marked " +
-    "not needed; steps that do not apply to the school are left out. Progress counts a skipped " +
-    "step as finished: (done + skipped) / total.",
+    "One checklist per setup role on the caller's guide (school admin, principal, finance): the " +
+    "roles they hold, plus the principal's or finance's list for a school admin who chose to do " +
+    "that part themselves. Each list is in groups, and every group sits in one of five " +
+    "school-wide phases; `phases` shows all three roles' progress per phase. A step is done when " +
+    "the school's data shows it, never by ticking it; a skippable step can be marked not needed; " +
+    "steps that do not apply to the school are left out; extra (optional) steps are never " +
+    "counted. Progress counts a skipped step as finished: (done + skipped) / total.",
   security,
   responses: standardResponses(progressResponse, [401, 403, 429, 500]),
 });
@@ -58,13 +64,37 @@ const skipStepRoute = createRoute({
   operationId: "setSetupStepSkipped",
   summary: "Mark a setup step as not needed, or put it back",
   description:
-    "Only a skippable step on the checklist of a role the caller holds: 404 for an unknown or " +
-    "unskippable step, 403 for another role's step. School-wide: everyone with that role sees it " +
-    "skipped. A step the school's data shows done stays done either way.",
+    "Only a skippable step on a checklist of the caller's guide (a role they hold, or one a " +
+    "school admin covers): 404 for an unknown or unskippable step, 403 for another role's step. " +
+    "School-wide: everyone with that role sees it skipped. A step the school's data shows done " +
+    "stays done either way. Skipping principal_access or finance_access means the school admin " +
+    "does that role's part: its list joins the admin's guide.",
   security,
   request: {
     params: setupStepParamsSchema,
     body: { required: true, content: { "application/json": { schema: skipSetupStepBodySchema } } },
+  },
+  responses: standardResponses(progressResponse, [400, 401, 403, 404, 429, 500]),
+});
+
+const skipGroupRoute = createRoute({
+  method: "post",
+  path: "/api/setup/groups/{groupId}/skip",
+  tags: TAGS,
+  operationId: "setSetupGroupSkipped",
+  summary: "Mark every skippable step of a group as not needed, or put them back",
+  description:
+    "The group's one-click 'none of this applies' (the principal's secondary school group: " +
+    '"We don\'t teach secondary"). Only a group that offers it (group_skip_label): 404 for any ' +
+    "other or unknown group, 403 for a group of a role not on the caller's guide. Idempotent; " +
+    "each step that changes is audited. Without a body it skips.",
+  security,
+  request: {
+    params: setupGroupParamsSchema,
+    body: {
+      required: false,
+      content: { "application/json": { schema: skipSetupGroupBodySchema } },
+    },
   },
   responses: standardResponses(progressResponse, [400, 401, 403, 404, 429, 500]),
 });
@@ -108,9 +138,9 @@ function callerFrom(c: Context<AppEnv>): SetupCaller & { requestId?: string } {
 }
 
 /**
- * The guided setup (000274). Reading the checklists, skipping a step and the caller's own reminder
- * switch need `setupGuide:use` (school admin, principal, finance); which steps a caller sees and may
- * skip still follows their roles. The school-wide reminder switch needs
+ * The guided setup (000274, v2 000307). Reading the checklists, skipping a step or a group and the
+ * caller's own reminder switch need `setupGuide:use` (school admin, principal, finance); which steps
+ * a caller sees and may skip still follows their roles (and the roles a school admin covers). The school-wide reminder switch needs
  * `organization:manageSettings` (the school admin). The public unsubscribe link is in
  * public-routes.ts.
  */
@@ -121,6 +151,8 @@ export function setupGuideRoutes(database: Database): OpenAPIHono<AppEnv> {
   routes.use("/api/setup/progress", useGuide);
   routes.use("/api/setup/steps/:stepId/skip", useGuide);
   routes.use("/api/setup/steps/:stepId/skip", auditAction("update", "school_setup_skips"));
+  routes.use("/api/setup/groups/:groupId/skip", useGuide);
+  routes.use("/api/setup/groups/:groupId/skip", auditAction("update", "school_setup_skips"));
   routes.use("/api/setup/reminders/me", useGuide);
   routes.use("/api/setup/reminders/me", auditAction("update", "setup_reminders"));
   routes.use(
@@ -141,6 +173,18 @@ export function setupGuideRoutes(database: Database): OpenAPIHono<AppEnv> {
     const { skipped } = c.req.valid("json");
     const progress = await withTenantTx(database, caller, async (tx) => {
       await setSetupStepSkipped(tx, caller, stepId, skipped);
+      return getSetupProgress(tx, caller);
+    });
+    return c.json(progress, 200);
+  });
+
+  routes.openapi(skipGroupRoute, async (c) => {
+    const caller = callerFrom(c);
+    const { groupId } = c.req.valid("param");
+    // The body is optional: none means skip.
+    const body = (c.req.valid("json") as { skipped?: boolean } | undefined) ?? {};
+    const progress = await withTenantTx(database, caller, async (tx) => {
+      await setSetupGroupSkipped(tx, caller, groupId, body.skipped ?? true);
       return getSetupProgress(tx, caller);
     });
     return c.json(progress, 200);

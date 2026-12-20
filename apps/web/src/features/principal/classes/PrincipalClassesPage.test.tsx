@@ -50,6 +50,33 @@ const COURSE = {
   credit_hours: 1,
 };
 
+const TERM_1 = {
+  id: "term-1",
+  academic_year_id: "year-1",
+  name: "Term 1",
+  starts_on: today,
+  ends_on: today,
+};
+/** An earlier term of the same year, the default source of "Copy from another term". */
+const TERM_0 = {
+  id: "term-0",
+  academic_year_id: "year-1",
+  name: "Term 0",
+  starts_on: "2000-01-01",
+  ends_on: "2000-06-30",
+};
+let terms: Record<string, unknown>[] = [TERM_1];
+
+/** A section subject row of the bulk endpoints' lists. */
+const SECTION_SUBJECT = {
+  section_id: "sec-10c",
+  grade_level_id: "grade-10",
+  grade_level_name: "Grade 10",
+  section_name: "C",
+};
+let generateResult: Record<string, unknown> = {};
+let copyResult: Record<string, unknown> = {};
+
 let classes: Record<string, unknown>[] = [CLASS];
 let subjects: Record<string, unknown>[] = [SUBJECT];
 let courses: Record<string, unknown>[] = [COURSE];
@@ -75,20 +102,7 @@ const getMock = mock((path: string, init?: { params?: { path?: { subjectId?: str
         },
       });
     case "/api/academics/years/{yearId}/terms":
-      return Promise.resolve<unknown>({
-        data: {
-          terms: [
-            {
-              id: "term-1",
-              academic_year_id: "year-1",
-              name: "Term 1",
-              starts_on: today,
-              ends_on: today,
-            },
-          ],
-          total: 1,
-        },
-      });
+      return Promise.resolve<unknown>({ data: { terms, total: terms.length } });
     case "/api/academics/classes":
       return Promise.resolve<unknown>({ data: { classes, total: classes.length } });
     case "/api/academics/sections":
@@ -116,6 +130,12 @@ const getMock = mock((path: string, init?: { params?: { path?: { subjectId?: str
   }
 });
 const postMock = mock((path: string, init: { body: Record<string, unknown> }): Promise<unknown> => {
+  if (path === "/api/academics/classes/generate") {
+    return Promise.resolve({ data: { ...generateResult, dry_run: init.body.dry_run } });
+  }
+  if (path === "/api/academics/classes/copy-from-term") {
+    return Promise.resolve({ data: { ...copyResult, dry_run: init.body.dry_run } });
+  }
   if (path === "/api/academics/subjects") {
     const subject = { id: "subject-2", ...init.body };
     subjects = [...subjects, subject];
@@ -158,7 +178,7 @@ mock.module("../../../lib/api", () => ({
   api: { GET: getMock, POST: postMock, PATCH: patchMock, PUT: putMock, DELETE: deleteMock },
 }));
 
-async function renderAs(role: string) {
+async function renderAs(role: string, entry = "/portal/principal/classes") {
   const Page: ComponentType = (await import("./PrincipalClassesPage")).default;
   const store = await createTestSessionStore([role]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -166,7 +186,7 @@ async function renderAs(role: string) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[entry]}>
             <main>
               <Page />
             </main>
@@ -185,8 +205,52 @@ async function choose(scope: HTMLElement, label: RegExp, option: string) {
   fireEvent.click(await within(scope).findByRole("option", { name: option }));
 }
 
+function generated(overrides: Record<string, unknown> = {}) {
+  return {
+    academic_year_id: "year-1",
+    term_id: "term-1",
+    counts: { to_create: 1, already_exist: 1, no_teacher: 1, new_courses: 1, enrollments: 25 },
+    to_create: [
+      {
+        ...SECTION_SUBJECT,
+        subject_id: "subject-2",
+        subject_name: "Arabic",
+        code: "Grade 10 C — Arabic (T1)",
+        course_id: null,
+        course_code: "ARB",
+        new_course: true,
+        lead_teacher_id: "teacher-1",
+        class_id: null,
+      },
+    ],
+    already_exist: [
+      {
+        ...SECTION_SUBJECT,
+        subject_id: "subject-1",
+        subject_name: "Mathematics",
+        class_id: "class-1",
+        code: "MATH-101",
+      },
+    ],
+    no_teacher: [{ ...SECTION_SUBJECT, subject_id: "subject-3", subject_name: "Art" }],
+    new_courses: [
+      {
+        subject_id: "subject-2",
+        subject_name: "Arabic",
+        code: "ARB",
+        name: "Arabic",
+        course_id: null,
+      },
+    ],
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   cleanup();
+  terms = [TERM_1];
+  generateResult = {};
+  copyResult = {};
   classes = [CLASS];
   subjects = [SUBJECT];
   courses = [COURSE];
@@ -353,6 +417,8 @@ describe("PrincipalClassesPage", () => {
     expect(screen.queryByRole("button", { name: "Edit MATH-101" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete MATH-101" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Import/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create from teacher assignments" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy from another term" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Grades & sections" })).toBeNull();
     // Classes are scheduled by grade section; rooms aren't part of the list.
     expect(screen.queryByRole("columnheader", { name: "Room" })).toBeNull();
@@ -516,5 +582,153 @@ describe("AddCourseModal", () => {
       }),
     );
     expect(postMock).not.toHaveBeenCalledWith("/api/academics/subjects", expect.anything());
+  });
+});
+
+describe("PrincipalClassesPage bulk set-up", () => {
+  /** Clicks a bulk action once the selected term has loaded (the actions wait for it). */
+  async function openBulk(name: string) {
+    const button = (await screen.findByRole("button", { name })) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+  }
+
+  test("previews classes from teacher assignments, warns about subjects with no teacher, then creates them", async () => {
+    generateResult = generated();
+    const { container } = await renderAs("PRINCIPAL");
+
+    await openBulk("Create from teacher assignments");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Create classes from teacher assignments",
+    });
+    await within(dialog).findByText("Grade 10 C — Arabic (T1) · Ada Lovelace");
+    expect(postMock).toHaveBeenCalledWith("/api/academics/classes/generate", {
+      body: { term_id: "term-1", locale: "en", dry_run: true },
+    });
+    expect(within(dialog).getByText("1 subject has no teacher")).toBeTruthy();
+    expect(within(dialog).getByText("Grade 10 – C: Art")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Assign teachers" }).getAttribute("href")).toBe(
+      "/portal/principal/academic-setup/sections",
+    );
+    expect(
+      within(dialog).getByText("A course will be added for subjects that have none: Arabic."),
+    ).toBeTruthy();
+    await expectNoA11yViolations(container);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create 1 class" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/classes/generate", {
+        body: { term_id: "term-1", locale: "en", dry_run: false },
+      }),
+    );
+    await screen.findByText("1 class created");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
+      ).toBeNull(),
+    );
+  });
+
+  test("the setup guide's link opens Create from teacher assignments, once", async () => {
+    generateResult = generated();
+    await renderAs("PRINCIPAL", "/portal/principal/classes?create=assignments");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Create classes from teacher assignments",
+    });
+    await within(dialog).findByText("Grade 10 C — Arabic (T1) · Ada Lovelace");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
+      ).toBeNull(),
+    );
+  });
+
+  test("the setup guide's link opens nothing for a session that cannot manage classes", async () => {
+    classes = [{ ...CLASS, section_id: "sec-10c" }];
+    await renderAs("INSTRUCTOR", "/portal/principal/classes?create=assignments");
+    expect(await screen.findByRole("cell", { name: "Grade 10 – C" })).toBeTruthy();
+    expect(
+      screen.queryByRole("dialog", { name: "Create classes from teacher assignments" }),
+    ).toBeNull();
+  });
+
+  test("offers nothing to create when every subject already has a class", async () => {
+    generateResult = generated({
+      counts: { to_create: 0, already_exist: 1, no_teacher: 0, new_courses: 0, enrollments: 0 },
+      to_create: [],
+      no_teacher: [],
+      new_courses: [],
+    });
+    await renderAs("PRINCIPAL");
+
+    await openBulk("Create from teacher assignments");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Create classes from teacher assignments",
+    });
+    await within(dialog).findByText(
+      "Nothing to create: every subject with a teacher already has a class this term.",
+    );
+    expect(within(dialog).queryByText(/has no teacher/)).toBeNull();
+    const confirm = within(dialog).getByRole("button", { name: "Create 0 classes" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("copies the previous term's classes into the selected term", async () => {
+    terms = [TERM_0, TERM_1];
+    copyResult = {
+      source_term_id: "term-0",
+      target_term_id: "term-1",
+      counts: { to_create: 1, already_exist: 0, skipped: 1, enrollments: 25 },
+      to_create: [
+        {
+          source_class_id: "old-1",
+          source_code: "Grade 10 C — Arabic (T0)",
+          course_id: "course-2",
+          course_name: "Arabic",
+          subject_id: "subject-2",
+          subject_name: "Arabic",
+          section_id: "sec-10c",
+          grade_level_name: "Grade 10",
+          section_name: "C",
+          code: "Grade 10 C — Arabic (T1)",
+          lead_teacher_id: "teacher-1",
+          class_id: null,
+        },
+      ],
+      already_exist: [],
+      skipped: [
+        {
+          source_class_id: "old-2",
+          source_code: "SCI-9",
+          course_id: "course-3",
+          course_name: "Science",
+          subject_id: "subject-4",
+          subject_name: "Science",
+          section_id: null,
+          grade_level_name: "Grade 9",
+          section_name: "A",
+          reason: "teacher_left",
+        },
+      ],
+    };
+    await renderAs("PRINCIPAL");
+
+    await openBulk("Copy from another term");
+    const dialog = await screen.findByRole("dialog", { name: "Copy classes into Term 1" });
+    await within(dialog).findByText("Grade 10 C — Arabic (T1) · Ada Lovelace");
+    expect(postMock).toHaveBeenCalledWith("/api/academics/classes/copy-from-term", {
+      body: { source_term_id: "term-0", target_term_id: "term-1", locale: "en", dry_run: true },
+    });
+    expect(within(dialog).getByText("SCI-9: its teacher has left the school")).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Copy 1 class" }));
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/classes/copy-from-term", {
+        body: { source_term_id: "term-0", target_term_id: "term-1", locale: "en", dry_run: false },
+      }),
+    );
+    await screen.findByText("1 class created");
   });
 });

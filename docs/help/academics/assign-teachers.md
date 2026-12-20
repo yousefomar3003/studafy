@@ -103,16 +103,19 @@ section.
 The setup guide ticks this step when, in the school's current academic year
 (the one marked `Current` under School years & terms), every subject that
 every section takes has at least one teacher assigned with `Assign teacher`.
-`Not offered` subjects are skipped. Names marked `class teacher` don't count,
-and at least one section must take a subject.
+`Not offered` subjects are skipped. A subject also counts as covered when the
+section already has a planned or active class for it this year; its teacher
+shows here marked `class teacher`. At least one section must take a subject.
 
 ## Common mistakes
 
 - **Checking only one section.** The tab shows one section at a time. Go
   through every section in the **Section** list.
-- **Relying on a `class teacher` name.** The `Overview` count treats it as a
-  teacher, but the setup guide doesn't. The **Teacher** list also leaves out
-  anyone already shown on the subject, including a class teacher.
+- **Relying on a `class teacher` name for next year.** It comes from a class,
+  and classes are made per term. Assign the teacher here as well, so
+  `Create from teacher assignments` on the `Classes` page can make next
+  term's classes. The **Teacher** list leaves out anyone already shown on the
+  subject, including a class teacher.
 - **Adding subjects later.** A new subject for a grade, or one added for a
   single section, arrives with `No teacher` in every section that takes it,
   and the step opens again until you assign one.

@@ -924,7 +924,7 @@
       "licenceShares": "Licence shares to credit"
     },
     "decisionTitle": "Decision",
-    "approveExplainer": "Approving bills the school {{net}} for these months (they turn on for the students once it pays) and credits {{shares}} of licence shares on its next invoice.",
+    "approveExplainer": "Approving bills the school {{net}} for these months (already on for the students, whose parents have paid) and credits {{shares}} of licence shares on its next invoice.",
     "note": "Note or reason",
     "noteHint": "Needed to hold or reject; optional when approving.",
     "approve": "Approve",

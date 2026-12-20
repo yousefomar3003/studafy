@@ -17,12 +17,19 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 
 import { formatMinorUnits } from "../currency";
-import { loadArabicFont, TextPainter, type TextStyle } from "../receipts/render";
+import {
+  drawLogo,
+  embedLogo,
+  loadArabicFont,
+  TextPainter,
+  type TextStyle,
+} from "../receipts/render";
 
 import { presetArabicName } from "./settings";
 
 import type { PayItem } from "./calculate";
-import type { PDFFont, PDFPage } from "pdf-lib";
+import type { Letterhead } from "../../tenancy/identity/letterhead";
+import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
 
 export interface PayslipPage {
   staffName: string;
@@ -64,6 +71,11 @@ export interface PayslipDocument {
   /** Absent: everything the payslip has always shown (DEFAULT_PRINT_OPTIONS). */
   options?: PayslipPrintOptions;
   schoolName: string;
+  /**
+   * Name(s) in the page's language (both on a bilingual page), address, phone and logo; without
+   * it, `schoolName` alone.
+   */
+  letterhead?: Letterhead | null;
   /** "YYYY-MM". */
   period: string;
   status: "draft" | "approved" | "paid" | "cancelled";
@@ -245,6 +257,11 @@ class PayslipPainter {
     }
   }
 
+  /** The school's logo; returns the y of its bottom. */
+  logo(image: PDFImage, at: { top: number; edge: number; rtl: boolean }): number {
+    return drawLogo(this.page, image, at);
+  }
+
   centre(value: string, y: number, style: TextStyle) {
     this.drawAt(value, (this.page.getWidth() - this.measure(value, style)) / 2, y, style);
   }
@@ -333,7 +350,12 @@ function labelsOf(key: LabelKey): { en: string; ar: string } {
   return { en: PAYSLIP_LABELS.en[key], ar: PAYSLIP_LABELS.ar[key] };
 }
 
-function drawPage(painter: PayslipPainter, doc: PayslipDocument, slip: PayslipPage): void {
+function drawPage(
+  painter: PayslipPainter,
+  doc: PayslipDocument,
+  slip: PayslipPage,
+  logo: PDFImage | null,
+): void {
   const options = doc.options ?? DEFAULT_PRINT_OPTIONS;
   const bilingual = doc.locale === "bilingual";
   const { margin, muted, accent } = painter;
@@ -348,9 +370,24 @@ function drawPage(painter: PayslipPainter, doc: PayslipDocument, slip: PayslipPa
   };
 
   let y = painter.top;
-  if (bilingual) painter.centre(doc.schoolName, y, { size: 18, bold: true });
-  else painter.start(doc.schoolName, y, { size: 18, bold: true });
-  y -= 26;
+  // The logo at the far edge: right on an English or bilingual page, left on an Arabic one.
+  const rtl = doc.locale === "ar";
+  const logoBottom = logo
+    ? painter.logo(logo, { top: y + 14, edge: rtl ? margin : painter.right, rtl })
+    : y;
+  const heading = (value: string, style: TextStyle) =>
+    bilingual ? painter.centre(value, y, style) : painter.start(value, y, style);
+  const [name, ...otherNames] = doc.letterhead?.names ?? [];
+  heading(name || doc.schoolName, { size: 18, bold: true });
+  for (const other of otherNames) {
+    y -= 18;
+    heading(other, { size: 12, bold: true });
+  }
+  if (doc.letterhead?.contact) {
+    y -= 16;
+    heading(doc.letterhead.contact, { size: 9, color: muted });
+  }
+  y = Math.min(y - 26, logoBottom - 18);
   const approved = doc.status === "approved" || doc.status === "paid";
   y -= painter.label(labelsOf(approved ? "title" : "draftTitle"), y, {
     size: 13,
@@ -475,6 +512,8 @@ export async function renderPayslipsPdf(doc: PayslipDocument): Promise<Uint8Arra
   const latin: PDFFont = await pdf.embedFont(StandardFonts.Helvetica);
   const latinBold: PDFFont = await pdf.embedFont(StandardFonts.HelveticaBold);
   const arabic = await loadArabicFont();
+  // Embedded once and drawn on every page.
+  const logo = await embedLogo(pdf, doc.letterhead?.logo);
   for (const slip of doc.pages) {
     const page = pdf.addPage([595, 842]);
     const painter = new PayslipPainter(
@@ -483,7 +522,7 @@ export async function renderPayslipsPdf(doc: PayslipDocument): Promise<Uint8Arra
       new TextPainter(page, latin, latinBold, arabic, true),
       doc.locale,
     );
-    drawPage(painter, doc, slip);
+    drawPage(painter, doc, slip, logo);
   }
   return pdf.save();
 }

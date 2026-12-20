@@ -3,7 +3,8 @@
  *
  * - **A whole school (closure):** every file the school and its users uploaded and Studafy still
  *   holds: class materials, assignment and submission attachments, question images, record
- *   documents, expense attachments, licence payment receipts and original student import files.
+ *   documents, expense attachments, licence payment receipts, original student import files and
+ *   the school's logo.
  * - **One person:** the files that are theirs. Attachments on their own submissions (as a student),
  *   and materials and assignment attachments they uploaded -- a student's own AI source files
  *   (000232) among them. An assignment's AI source stores no file of its own and is left out. Their record documents come from
@@ -50,6 +51,7 @@ export const EXPORT_FILE_FOLDERS: Readonly<Record<string, string>> = {
   license_payment_receipts: "payment-receipts",
   license_payments: "payment-receipts",
   student_imports: "student-imports",
+  school_identity: "school-logo",
 };
 
 interface FileRow {
@@ -113,6 +115,10 @@ async function schoolFiles(tx: TransactionSql, schoolId: string): Promise<FileRo
            source_size_bytes
     FROM app.student_imports
     WHERE school_id = ${schoolId}::uuid AND source_storage_key IS NOT NULL
+    UNION ALL
+    SELECT 'school_identity', id::text, logo_storage_key, NULL, NULL, logo_size_bytes
+    FROM app.school_identity
+    WHERE school_id = ${schoolId}::uuid AND logo_storage_key IS NOT NULL
     ORDER BY 1, 2
   `;
 }

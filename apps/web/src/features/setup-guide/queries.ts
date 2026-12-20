@@ -7,6 +7,8 @@ import type { components } from "@studafy/api-client";
 export type SetupProgress = components["schemas"]["SetupProgress"];
 export type SetupSection = components["schemas"]["SetupSection"];
 export type SetupStepProgress = components["schemas"]["SetupStepProgress"];
+export type SetupGroup = components["schemas"]["SetupGroup"];
+export type SetupPhase = components["schemas"]["SetupPhase"];
 
 /** One cache entry for the caller's checklists: the setup guide page and the dashboard banner. */
 export const SETUP_PROGRESS_QUERY_KEY = ["setup-guide", "progress"] as const;
@@ -54,6 +56,23 @@ export function useSkipSetupStep() {
   });
 }
 
+/**
+ * A group's one-click "none of this applies" (`POST /api/setup/groups/{groupId}/skip`), e.g. "We
+ * don't teach secondary": marks every skippable step of the group not needed, or (`skipped: false`)
+ * puts them all back.
+ */
+export function useSkipSetupGroup() {
+  return useProgressMutation(
+    async ({ groupId, skipped }: { groupId: string; skipped: boolean }) => {
+      const { data } = await api.POST("/api/setup/groups/{groupId}/skip", {
+        params: { path: { groupId } },
+        body: { skipped },
+      });
+      return data as SetupProgress | undefined;
+    },
+  );
+}
+
 /** The caller's own reminder emails (`PUT /api/setup/reminders/me`). */
 export function useSetMySetupReminders() {
   return useProgressMutation(async (enabled: boolean) => {
@@ -87,22 +106,22 @@ export interface SetupOverall {
   /** 0–1. */
   readonly ratio: number;
   readonly complete: boolean;
-  /** The first step still to do across sections, in section order, or null. */
+  /** The next step to do across sections (earliest phase first), or null. */
   readonly nextStep: SetupStepProgress | null;
 }
 
-/** Progress across every section the caller has, as the page's header and the banner show it. */
-export function overallProgress(sections: readonly SetupSection[]): SetupOverall {
+/**
+ * Progress across every section the caller has, as the page's header and the banner show it. The
+ * next step is the progress's own `next_step_id` (the earliest phase first, across the sections).
+ */
+export function overallProgress(
+  sections: readonly SetupSection[],
+  nextStepId: string | null,
+): SetupOverall {
   const finished = sections.reduce((sum, section) => sum + section.done + section.skipped, 0);
   const total = sections.reduce((sum, section) => sum + section.total, 0);
-  let nextStep: SetupStepProgress | null = null;
-  for (const section of sections) {
-    const next = section.steps.find((step) => step.id === section.next_step_id);
-    if (next) {
-      nextStep = next;
-      break;
-    }
-  }
+  const nextStep =
+    sections.flatMap((section) => section.steps).find((step) => step.id === nextStepId) ?? null;
   return {
     finished,
     total,

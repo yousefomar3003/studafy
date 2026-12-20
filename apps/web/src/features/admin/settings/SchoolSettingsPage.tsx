@@ -1,7 +1,8 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -9,10 +10,12 @@ import { useTranslation } from "../../../lib/i18n";
 import { AttendanceAlertsSection } from "./AttendanceAlertsSection";
 import { AttendanceModeSection } from "./AttendanceModeSection";
 import { ExamStructureSection } from "./ExamStructureSection";
+import { InvitationsSection } from "./InvitationsSection";
 import { LocaleTimezoneSection } from "./LocaleTimezoneSection";
 import { ParentAppSection } from "./ParentAppSection";
 import { ProfileSection } from "./ProfileSection";
 import { fetchSchoolSettings, SCHOOL_SETTINGS_KEY } from "./queries";
+import { SchoolIdentitySection } from "./SchoolIdentitySection";
 
 import "./settings.css";
 
@@ -21,7 +24,8 @@ import "./settings.css";
  * `/portal/admin`. Each section owns its own form and save action against
  * `GET/PATCH /api/schools/current/settings` — one query shared here, since every school-settings
  * section reads and writes the same row — except Profile, which is the signed-in admin's own
- * `PATCH /api/users/{userId}`, and Attendance, which is `GET/PUT /api/attendance/settings`.
+ * `PATCH /api/users/{userId}`, School identity, which is `GET/PATCH /api/schools/current/identity`,
+ * and Attendance, which is `GET/PUT /api/attendance/settings`.
  */
 export default function SchoolSettingsPage() {
   const { t } = useTranslation();
@@ -30,6 +34,17 @@ export default function SchoolSettingsPage() {
     queryKey: SCHOOL_SETTINGS_KEY,
     queryFn: fetchSchoolSettings,
   });
+  const { hash } = useLocation();
+  const settingsLoaded = settingsQuery.isSuccess;
+
+  // A link to one card (the setup guide's `#exam-system`) lands on it. The shell scrolls to the
+  // hash when the page mounts, but the cards above grow once the settings load, so land again then.
+  useEffect(() => {
+    if (!hash) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView?.({ block: "start" });
+  }, [hash, settingsLoaded]);
 
   return (
     <>
@@ -44,6 +59,7 @@ export default function SchoolSettingsPage() {
 
       <div className="settings-page__grid">
         <ProfileSection />
+        <SchoolIdentitySection />
         <LocaleTimezoneSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         {/* Grades, letters and pass marks follow each grade's academic setup. The old school-wide
             grading scheme setting no longer changes anything, so it is not offered here. */}
@@ -64,6 +80,7 @@ export default function SchoolSettingsPage() {
         <AttendanceModeSection />
         <AttendanceAlertsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         <ParentAppSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
+        <InvitationsSection settings={settingsQuery.data} loading={settingsQuery.isPending} />
         {permissions.has(PERMISSIONS.RECORD_TEMPLATE_MANAGE) ? (
           <Card as="section" aria-label={t("recordTemplates.links.templates")}>
             <Card.Header>

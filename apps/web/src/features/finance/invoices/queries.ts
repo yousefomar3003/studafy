@@ -28,6 +28,9 @@ export interface InvoiceBatchPreflight {
   total_count: number;
   unlinked_count: number;
   unlinked_students: InvoiceBatchUnlinkedStudent[];
+  /** Awards for these students still waiting for the school admin's approval (not discounted). */
+  pending_scholarship_award_count: number;
+  pending_scholarship_student_count: number;
 }
 
 const PAGE_SIZE = 20;

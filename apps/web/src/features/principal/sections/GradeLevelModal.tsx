@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Input, Modal, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
@@ -7,10 +7,21 @@ import { useTranslation } from "../../../lib/i18n";
 import { useCreateGradeLevel, useUpdateGradeLevel } from "./mutations";
 
 import type { GradeLevel } from "./queries";
+import type { SelectOption } from "@studafy/ui";
 
 /** Mirrors `createGradeLevelBodySchema`: a 1–100 character name and a 0–32767 sort order. */
 const MAX_NAME_LENGTH = 100;
 const MAX_SORT_ORDER = 32767;
+
+type Stage = NonNullable<GradeLevel["stage"]>;
+/** The school stages a grade can be in (`grade_levels.stage`), youngest first. */
+export const GRADE_STAGES: readonly Stage[] = ["kg", "primary", "secondary"];
+/**
+ * The select's choice besides a stage: on a new grade, leave it to the server, which works the
+ * stage out from the name ("Grade 11" is secondary); on an existing one, clear it.
+ */
+const NO_STAGE = "none";
+type StageChoice = Stage | typeof NO_STAGE;
 
 export interface GradeLevelModalProps {
   open: boolean;
@@ -25,7 +36,10 @@ function apiErrorDescription(error: unknown): string | undefined {
   return error instanceof ApiError ? (error.detail ?? error.title) : undefined;
 }
 
-/** Adds a grade ("Grade 10") or edits one's name and position in the school's list of grades. */
+/**
+ * Adds a grade ("Grade 10") or edits one's name, stage (KG, primary, secondary) and position in the
+ * school's list of grades. A secondary grade brings the setup guide's secondary-school steps.
+ */
 export function GradeLevelModal({ open, grade, nextSortOrder, onClose }: GradeLevelModalProps) {
   const { t } = useTranslation();
   const { show } = useToast();
@@ -35,13 +49,26 @@ export function GradeLevelModal({ open, grade, nextSortOrder, onClose }: GradeLe
   const [name, setName] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [sortOrder, setSortOrder] = useState("0");
+  const [stage, setStage] = useState<StageChoice>(NO_STAGE);
 
   useEffect(() => {
     if (!open) return;
     setName(grade?.name ?? "");
     setNameAr(grade?.name_ar ?? "");
     setSortOrder(String(grade?.sort_order ?? nextSortOrder));
+    setStage(grade?.stage ?? NO_STAGE);
   }, [open, grade, nextSortOrder]);
+
+  const stageOptions: SelectOption<StageChoice>[] = [
+    {
+      value: NO_STAGE,
+      label: grade ? t("principal.sections.stage.none") : t("principal.sections.stage.fromName"),
+    },
+    ...GRADE_STAGES.map((value) => ({
+      value,
+      label: t(`principal.sections.stage.${value}`),
+    })),
+  ];
 
   const parsedOrder = Number(sortOrder);
   const orderValid =
@@ -55,9 +82,17 @@ export function GradeLevelModal({ open, grade, nextSortOrder, onClose }: GradeLe
     if (!canSubmit) return;
     // A blank Arabic name clears it on an edit and is left out of a new grade.
     const arabic = nameAr.trim() || null;
+    // A new grade with no stage chosen leaves it out, and the server works it out from the name;
+    // on an edit, "Not set" clears it.
+    const chosenStage = stage === NO_STAGE ? null : stage;
     const body = grade
-      ? { name: name.trim(), name_ar: arabic, sort_order: parsedOrder }
-      : { name: name.trim(), sort_order: parsedOrder, ...(arabic ? { name_ar: arabic } : {}) };
+      ? { name: name.trim(), name_ar: arabic, sort_order: parsedOrder, stage: chosenStage }
+      : {
+          name: name.trim(),
+          sort_order: parsedOrder,
+          ...(arabic ? { name_ar: arabic } : {}),
+          ...(chosenStage ? { stage: chosenStage } : {}),
+        };
     const onSuccess = () => {
       show({
         variant: "success",
@@ -109,6 +144,13 @@ export function GradeLevelModal({ open, grade, nextSortOrder, onClose }: GradeLe
             dir="rtl"
             lang="ar"
             onChange={(event) => setNameAr(event.target.value)}
+          />
+          <Select<StageChoice>
+            label={t("principal.sections.stage.label")}
+            options={stageOptions}
+            value={stage}
+            onChange={setStage}
+            helperText={t("principal.sections.stage.helper")}
           />
           <Input
             label={t("principal.sections.gradeModal.sortOrder")}

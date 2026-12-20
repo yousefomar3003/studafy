@@ -63,8 +63,10 @@ function apiErrorMessage(error: unknown, fallback: string): string {
  * structure, which is how the fee structure builder's "Bill students" link opens it.
  *
  * Starting a batch first runs its preflight: when some targets belong to no family (no guardian
- * linked), finance is told how many and who, and why it matters, before confirming. A warning, not
- * a block -- "Generate anyway" starts the batch as it is.
+ * linked), finance is told how many and who, and why it matters; when some of their scholarship
+ * awards still wait for the school admin's approval, finance is told those students would be billed
+ * without the discount. Each warning links to where it is fixed. Warnings, not a block -- "Generate
+ * anyway" starts the batch as it is.
  */
 export default function InvoiceBatchPage() {
   const { t } = useTranslation();
@@ -214,7 +216,7 @@ function BatchForm({ onCreated }: BatchFormProps) {
       },
       {
         onSuccess: (result) => {
-          if (result.unlinked_count > 0) setWarning({ body, result });
+          if (needsWarning(result)) setWarning({ body, result });
           else start(body);
         },
         onError: showStartError,
@@ -318,7 +320,7 @@ function BatchForm({ onCreated }: BatchFormProps) {
         </form>
       </Card.Body>
 
-      <UnlinkedWarning
+      <PreflightWarning
         warning={warning?.result ?? null}
         starting={createBatch.isPending}
         onCancel={() => setWarning(null)}
@@ -444,53 +446,96 @@ function GradeSectionPicker({
   );
 }
 
-interface UnlinkedWarningProps {
+/** Whether the preflight found anything finance should see before the batch starts. */
+function needsWarning(result: InvoiceBatchPreflight): boolean {
+  return result.unlinked_count > 0 || result.pending_scholarship_award_count > 0;
+}
+
+interface PreflightWarningProps {
   warning: InvoiceBatchPreflight | null;
   starting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-/** Who in the batch has no family, and why that matters, before finance confirms the batch. */
-function UnlinkedWarning({ warning, starting, onCancel, onConfirm }: UnlinkedWarningProps) {
+/**
+ * What finance should know before confirming the batch: who in it has no family, and which
+ * students' scholarship awards still wait for the school admin's approval (billed in full if it
+ * starts now). Each with why it matters and where it is fixed.
+ */
+function PreflightWarning({ warning, starting, onCancel, onConfirm }: PreflightWarningProps) {
   const { t } = useTranslation();
   const listed = warning?.unlinked_students ?? [];
   const unlisted = warning ? warning.unlinked_count - listed.length : 0;
+  const unlinked = (warning?.unlinked_count ?? 0) > 0;
+  const pending = (warning?.pending_scholarship_award_count ?? 0) > 0;
+
+  const title =
+    unlinked && pending
+      ? t("finance.invoices.batch.preflight.title")
+      : pending
+        ? t("finance.invoices.batch.pendingScholarships.title")
+        : t("finance.invoices.batch.unlinked.title");
+  const unlinkedSummary = warning
+    ? t("finance.invoices.batch.unlinked.summary", {
+        count: warning.unlinked_count,
+        total: warning.total_count,
+      })
+    : undefined;
+  const pendingSummary = warning
+    ? t("finance.invoices.batch.pendingScholarships.summary", {
+        count: warning.pending_scholarship_award_count,
+      })
+    : undefined;
 
   return (
     <Modal
       open={warning !== null}
       onClose={onCancel}
-      title={t("finance.invoices.batch.unlinked.title")}
-      description={
-        warning
-          ? t("finance.invoices.batch.unlinked.summary", {
-              count: warning.unlinked_count,
-              total: warning.total_count,
-            })
-          : undefined
-      }
+      title={title}
+      description={unlinked ? unlinkedSummary : pendingSummary}
     >
       <Modal.Body>
-        <p>{t("finance.invoices.batch.unlinked.why")}</p>
-        <ul
-          className="invoices-batch__unlinked"
-          aria-label={t("finance.invoices.batch.unlinked.listLabel")}
-        >
-          {listed.map((student) => (
-            <li key={student.id}>
-              {student.name} <span>{student.admission_number}</span>
-            </li>
-          ))}
-        </ul>
-        {unlisted > 0 ? (
-          <p>{t("finance.invoices.batch.unlinked.more", { count: unlisted })}</p>
+        {unlinked ? (
+          <section aria-label={t("finance.invoices.batch.unlinked.title")}>
+            {pending ? <h3>{t("finance.invoices.batch.unlinked.title")}</h3> : null}
+            <p>{t("finance.invoices.batch.unlinked.why")}</p>
+            <ul
+              className="invoices-batch__unlinked"
+              aria-label={t("finance.invoices.batch.unlinked.listLabel")}
+            >
+              {listed.map((student) => (
+                <li key={student.id}>
+                  {student.name} <span>{student.admission_number}</span>
+                </li>
+              ))}
+            </ul>
+            {unlisted > 0 ? (
+              <p>{t("finance.invoices.batch.unlinked.more", { count: unlisted })}</p>
+            ) : null}
+            <p>
+              <Link to="/portal/finance/families/unlinked">
+                {t("finance.invoices.batch.unlinked.review")}
+              </Link>
+            </p>
+          </section>
         ) : null}
-        <p>
-          <Link to="/portal/finance/families/unlinked">
-            {t("finance.invoices.batch.unlinked.review")}
-          </Link>
-        </p>
+        {pending ? (
+          <section aria-label={t("finance.invoices.batch.pendingScholarships.title")}>
+            {unlinked ? (
+              <>
+                <h3>{t("finance.invoices.batch.pendingScholarships.title")}</h3>
+                <p>{pendingSummary}</p>
+              </>
+            ) : null}
+            <p>{t("finance.invoices.batch.pendingScholarships.why")}</p>
+            <p>
+              <Link to="/portal/finance/scholarships?status=pending_approval">
+                {t("finance.invoices.batch.pendingScholarships.review")}
+              </Link>
+            </p>
+          </section>
+        ) : null}
       </Modal.Body>
       <Modal.Footer>
         <Button type="button" variant="tertiary" onClick={onCancel}>

@@ -46,6 +46,13 @@ export function createReportS3(options: {
     async remove(key) {
       await client.send(new DeleteObjectCommand({ Bucket: options.bucket, Key: key }));
     },
+    async get(key) {
+      const response = await client.send(
+        new GetObjectCommand({ Bucket: options.bucket, Key: key }),
+      );
+      if (!response.Body) throw new Error("empty object body");
+      return response.Body.transformToByteArray();
+    },
     async presignGet(key) {
       return getSignedUrl(client, new GetObjectCommand({ Bucket: options.bucket, Key: key }), {
         expiresIn: REPORT_SIGNED_URL_TTL_SECONDS,

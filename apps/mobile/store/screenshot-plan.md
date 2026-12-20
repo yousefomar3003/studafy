@@ -104,9 +104,9 @@ but don't add them to an `ar` capture until they are translated.
 
 ## How to capture
 
-No existing tooling in this repo automates mobile screenshot capture (unlike
-`apps/web/e2e/help-screenshots.spec.ts`, which is Playwright-driven for the web help center — there
-is no Flutter-side equivalent). Capture manually from a simulator/emulator or device at each
+No existing tooling in this repo automates mobile screenshot capture (the web help center's
+Playwright capture spec was retired with the setup wizard it photographed, and there was never a
+Flutter-side equivalent). Capture manually from a simulator/emulator or device at each
 required size, against the seeded demo tenant. If this becomes a recurring release step, a Flutter
 integration-test-driven capture (mirroring the web help-center approach) would be worth building —
 not done here since it wasn't asked for and this ticket is about listing content, not tooling.

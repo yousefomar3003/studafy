@@ -1,6 +1,6 @@
 ---
 title: "Take attendance"
-description: "How teachers and the attendance office take registers in the mobile app, and how principals check and correct them on the web."
+description: "How teachers and the attendance office take registers, in the mobile app or on the web, and how principals check and correct them."
 keywords:
   [
     "attendance",
@@ -14,7 +14,7 @@ keywords:
     "correction window",
   ]
 title_ar: "تسجيل الحضور"
-description_ar: "كيف يسجّل المعلمون ومكتب الحضور الحضور من تطبيق الجوال، وكيف يراجع المدير السجلات ويصححها من الويب."
+description_ar: "كيف يسجّل المعلمون ومكتب الحضور الحضور من تطبيق الجوال أو من الويب، وكيف يراجع المدير السجلات ويصححها."
 keywords_ar:
   [
     "الحضور",
@@ -36,15 +36,25 @@ order: 4
 
 # Take attendance
 
-Registers are taken in the Studafy mobile app, by teachers and by the
-attendance office. On the web, school admins and principals can see every
-register, and principals can correct records.
+Registers are taken by teachers in the Studafy mobile app, and by the
+attendance office in the mobile app or on the web. School admins and the
+attendance office see every register on the web; principals follow
+attendance and correct records from their own `Attendance` page.
+
+How a register is taken depends on the school's attendance settings
+(see [Attendance settings](/help/attendance-settings)):
+
+- **Per subject:** each class has its own register for each lesson.
+- **Once a day:** each section has one daily register, taken by its homeroom
+  teacher or by the attendance office. A grade can use a different mode from
+  the rest of the school.
 
 ## Take attendance as a teacher
 
 1. In the mobile app, on your `Home` tab, tap `Take attendance`.
 2. If you teach more than one class, choose it under **Which class?**. Today's
-   register for that class opens.
+   register for that class opens. In a school that takes attendance once a
+   day, a homeroom teacher sees **Daily register · your homeroom** instead.
 3. Everyone starts as present. Change anyone who isn't to `Absent`, `Late` or
    `Excused`. A late student needs the minutes late (1 or more).
 4. Tap `Submit register`, then `Submit` to confirm.
@@ -61,11 +71,21 @@ attendance office.
    is absent, late or excused.
 4. Tap `Submit register`, then `Submit` to confirm.
 
+On the web, open `Attendance` in the sidebar and pick the **Date**. Next to
+each class (or each section, in a school that takes attendance once a day),
+click `Take attendance`, or `Finish register` for one already started. Change
+anyone who is not present and click `Submit register`.
+
 ## Check registers on the web
 
-In the sidebar, open `Attendance` and pick the **Date**. Each class shows its
-register as `Not started`, `In progress` or `Submitted`. Click
-`View register` to see who was marked what.
+- **School admin and attendance office:** open `Attendance` in the sidebar and
+  pick the **Date**. Each class shows its register as `Not started`,
+  `In progress` or `Submitted`. Click `View register` to see who was marked
+  what. `Attendance reports` has the exports.
+- **Principal:** on your `Home` page, click `Attendance →`. The
+  `Attendance monitoring` page shows attendance by class and the
+  `Daily attendance` of every student, with filters for grade, section and
+  status. Click a student to see their attendance history.
 
 ## Correct a record
 
@@ -73,9 +93,12 @@ After a register is submitted, a change needs a correction with a reason. The
 reason is kept in the attendance history.
 
 - **Attendance office (mobile):** tap `Correct` next to the student.
-- **Principal (web):** open the register, click `Correct` next to the student,
-  pick the **Corrected status**, enter the **Reason**, and click
-  `Submit correction`.
+- **Attendance office (web):** open the register with `View register`, click
+  `Correct` next to the student, pick the **Corrected status**, enter the
+  **Reason**, and click `Submit correction`.
+- **Principal (web):** on `Attendance monitoring`, click the student, click
+  `Request correction` on the record, pick the **Corrected status**, enter
+  the **Reason**, and click `Submit correction`.
 
 Corrections are allowed within the correction window: 48 hours by default,
 set by the school admin under School settings → **Attendance alerts** →

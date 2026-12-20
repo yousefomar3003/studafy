@@ -135,6 +135,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/invitations/bulk/{bulkInviteId}/retry",
   // Classes & enrollments (ST-100). Writes guarded by requirePermission(TIMETABLE_MANAGE).
   "POST /api/academics/classes",
+  // Bulk class set-up for a term (plan F2.4): timetable:manage, one audit row per class created.
+  "POST /api/academics/classes/generate",
+  "POST /api/academics/classes/copy-from-term",
   "PATCH /api/academics/classes/{classId}",
   "DELETE /api/academics/classes/{classId}",
   "POST /api/academics/classes/{classId}/enrollments",
@@ -368,6 +371,8 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  "POST /api/finance/suppliers",
+  "PATCH /api/finance/suppliers/{supplierId}",
   // Payroll (000296).
   "PATCH /api/finance/payroll/runs/{runId}/lines/{lineId}",
   "PATCH /api/finance/payroll/staff/{profileId}",
@@ -553,6 +558,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // requirePermission(SETUP_GUIDE_USE), the school-wide switch by ORGANIZATION_MANAGE_SETTINGS
   // (modules/setup/routes.ts). The unsubscribe link is public: the emailed token is the credential.
   "PUT /api/setup/steps/{stepId}/skip",
+  "POST /api/setup/groups/{groupId}/skip",
   "PUT /api/setup/reminders/me",
   "PUT /api/setup/reminders/school",
   "POST /api/setup/reminders/unsubscribe",

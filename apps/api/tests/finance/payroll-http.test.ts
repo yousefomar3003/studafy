@@ -896,3 +896,219 @@ describeDb("approving and paying a run", () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Staff with no Studafy account (000309)
+// ---------------------------------------------------------------------------
+
+describeDb("staff with no Studafy account", () => {
+  const DRIVER = {
+    full_name: "Khaled Haddad",
+    full_name_ar: "خالد حداد",
+    national_id: "9871234567",
+    job_title: "Bus driver",
+    phone: "+962 79 123 4567",
+    employee_number: "DRV-01",
+    start_date: "2025-09-01",
+    salary: { basic_minor: 350_000, allowances: [{ code: "transport", amount_minor: 20_000 }] },
+  };
+
+  async function withDriver() {
+    const school = await payrollSchool();
+    const created = await send(school.finance, "POST", "/api/finance/payroll/staff", DRIVER);
+    expect(created.status).toBe(201);
+    const driver = (await created.json()) as Record<string, unknown> & { id: string };
+    return { ...school, driver };
+  }
+
+  test("finance puts a driver on payroll by name; the list shows they have no account", async () => {
+    const { finance, driver } = await withDriver();
+    expect(driver).toMatchObject({
+      user_id: null,
+      has_account: false,
+      staff_name: "Khaled Haddad",
+      full_name: "Khaled Haddad",
+      full_name_ar: "خالد حداد",
+      national_id: "9871234567",
+      job_title: "Bus driver",
+      phone: "+962 79 123 4567",
+      email: null,
+    });
+
+    const list = (await (await send(finance, "GET", "/api/finance/payroll/staff")).json()) as {
+      profiles: { id: string; has_account: boolean }[];
+    };
+    expect(list.profiles.find((profile) => profile.id === driver.id)?.has_account).toBe(false);
+    expect(list.profiles.filter((profile) => profile.has_account)).toHaveLength(2);
+
+    // An Arabic name alone is enough; it is then the name shown everywhere.
+    const nanny = await send(finance, "POST", "/api/finance/payroll/staff", {
+      full_name_ar: "مريم علي",
+      job_title: "مربية",
+      employee_number: "NAN-01",
+      start_date: "2026-01-01",
+      salary: { basic_minor: 300_000 },
+    });
+    expect(nanny.status).toBe(201);
+    expect((await nanny.json()) as unknown).toMatchObject({ staff_name: "مريم علي" });
+
+    // Renamed and given a contact email later; clearing both names is refused.
+    const renamed = await send(finance, "PATCH", `/api/finance/payroll/staff/${driver.id}`, {
+      full_name: "Khaled M. Haddad",
+      contact_email: "khaled@example.com",
+    });
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()) as unknown).toMatchObject({
+      staff_name: "Khaled M. Haddad",
+      email: "khaled@example.com",
+    });
+    expect(
+      (
+        await send(finance, "PATCH", `/api/finance/payroll/staff/${driver.id}`, {
+          full_name: null,
+          full_name_ar: null,
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  test("a name is required without an account, refused with one; national IDs are unique", async () => {
+    const { fixture, finance, teacher, teacherProfile } = await withDriver();
+    const base = { start_date: "2025-01-01", salary: { basic_minor: 100_000 } };
+    // Neither an account nor a name.
+    expect(
+      (
+        await send(finance, "POST", "/api/finance/payroll/staff", {
+          ...base,
+          employee_number: "X-1",
+        })
+      ).status,
+    ).toBe(400);
+    // An account and a name.
+    const another = await actorWith(fixture, ROLES.INSTRUCTOR);
+    expect(
+      (
+        await send(finance, "POST", "/api/finance/payroll/staff", {
+          ...base,
+          user_id: another.userId,
+          full_name: "Someone Else",
+          employee_number: "X-2",
+        })
+      ).status,
+    ).toBe(400);
+    // A staff account cannot be renamed through payroll.
+    expect(
+      (
+        await send(finance, "PATCH", `/api/finance/payroll/staff/${teacherProfile.id}`, {
+          full_name: "New name",
+        })
+      ).status,
+    ).toBe(400);
+    // The same person twice.
+    expect(
+      (
+        await send(finance, "POST", "/api/finance/payroll/staff", {
+          ...base,
+          full_name: "Khaled Again",
+          national_id: DRIVER.national_id,
+          employee_number: "X-3",
+        })
+      ).status,
+    ).toBe(409);
+    // A bad phone number.
+    expect(
+      (
+        await send(finance, "POST", "/api/finance/payroll/staff", {
+          ...base,
+          full_name: "Guard",
+          phone: "call me",
+          employee_number: "X-4",
+        })
+      ).status,
+    ).toBe(400);
+    // The teacher's own profile still reads as before.
+    const teacherDetail = (await (
+      await send(finance, "GET", `/api/finance/payroll/staff/${teacherProfile.id}`)
+    ).json()) as { user_id: string; has_account: boolean; full_name: string | null };
+    expect(teacherDetail).toMatchObject({
+      user_id: teacher.userId,
+      has_account: true,
+      full_name: null,
+    });
+  });
+
+  test("a run pays them like anyone else; finance prints their payslip, in Arabic by their Arabic name", async () => {
+    const { fixture, finance, teacher, driver } = await withDriver();
+    const created = await send(finance, "POST", "/api/finance/payroll/runs", { period: "2026-11" });
+    expect(created.status).toBe(201);
+    const run = (await created.json()) as Omit<RunBody, "lines"> & {
+      lines: (RunBody["lines"][number] & {
+        user_id: string | null;
+        profile_id: string;
+        staff_name: string;
+        staff_name_ar: string | null;
+      })[];
+    };
+    expect(run.employee_count).toBe(3);
+    const line = run.lines.find((candidate) => candidate.profile_id === driver.id)!;
+    expect(line).toMatchObject({
+      user_id: null,
+      staff_name: "Khaled Haddad",
+      staff_name_ar: "خالد حداد",
+      // 350 + 20 transport; SSC 7.5% of 370 = 27.750.
+      gross_minor: 370_000,
+      net_minor: 342_250,
+    });
+
+    // A one-off amount works the same.
+    const updated = await send(
+      finance,
+      "PATCH",
+      `/api/finance/payroll/runs/${run.id}/lines/${line.id}`,
+      { adjustments: [{ kind: "overtime", label: "School trip", amount_minor: 15_000 }] },
+    );
+    expect(updated.status).toBe(200);
+
+    const asFinance = <T>(fn: (tx: TransactionSql) => Promise<T>) =>
+      withTenantTx(
+        appDatabaseFor(database!.sql),
+        { schoolId: fixture.schoolId, userId: finance.userId },
+        fn,
+      );
+    const arabic = await asFinance((tx) =>
+      loadRunPayslips(tx, fixture.schoolId, run.id, [line.id], "ar"),
+    );
+    expect(arabic.pages[0]!.staffName).toBe("خالد حداد");
+    const english = await asFinance((tx) =>
+      loadRunPayslips(tx, fixture.schoolId, run.id, [line.id], "en"),
+    );
+    expect(english.pages[0]!.staffName).toBe("Khaled Haddad");
+    await savePayslipSettings(finance, { language: "bilingual" });
+    const both = await asFinance((tx) =>
+      loadRunPayslips(tx, fixture.schoolId, run.id, [line.id], "en"),
+    );
+    expect(both.pages[0]!.staffName).toBe("Khaled Haddad / خالد حداد");
+    const pdf = await send(
+      finance,
+      "GET",
+      `/api/finance/payroll/runs/${run.id}/payslips?line_id=${line.id}`,
+    );
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("Content-Type")).toBe("application/pdf");
+
+    // Approval posts the journal with their pay in it.
+    const fake = fakeErpNext({});
+    const approved = await asFinance((tx) =>
+      approveRun(tx, fake.erpnext, fixture.schoolId, finance.userId, run.id),
+    );
+    expect(approved.status).toBe("approved");
+
+    // Nobody signs in as them: staff still see only their own line.
+    await savePayslipSettings(finance, { staff_visibility: "approved" });
+    const own = (await (await send(teacher, "GET", "/api/me/payslips")).json()) as {
+      payslips: { id: string }[];
+    };
+    expect(own.payslips.map((slip) => slip.id)).not.toContain(line.id);
+    expect((await send(teacher, "GET", `/api/me/payslips/${line.id}`)).status).toBe(404);
+  });
+});

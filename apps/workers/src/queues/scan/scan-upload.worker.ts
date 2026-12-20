@@ -4,8 +4,8 @@
  *
  * The same guarantee the material scan gives (scan-material.worker.ts), for every other file one
  * person uploads and another downloads: submission and assignment files, question pictures, message
- * images, record documents, expense and license receipts, school application proofs and student
- * import files. Each lives on its own table with an `app.upload_scan_status` column (000192); the
+ * images, record documents, expense and license receipts, school application proofs, student
+ * import files and school logos. Each lives on its own table with an `app.upload_scan_status` column (000192); the
  * API sets it to `scanning` in the write that stores the key and enqueues this job once that write
  * commits. The worker streams the object into clamd and applies the verdict:
  *
@@ -137,6 +137,12 @@ export const UPLOAD_SCAN_TARGET_SPECS: Readonly<Record<UploadScanTarget, TargetS
     table: "manual_grants",
     keyColumn: "receipt_storage_key",
     statusColumn: "receipt_scan_status",
+    scope: "school",
+  },
+  school_logo: {
+    table: "school_identity",
+    keyColumn: "logo_storage_key",
+    statusColumn: "logo_scan_status",
     scope: "school",
   },
 };
