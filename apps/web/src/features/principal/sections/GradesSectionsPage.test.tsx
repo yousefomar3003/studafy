@@ -31,7 +31,9 @@ const GRADE_10 = {
   id: "grade-10",
   school_id: "school-1",
   name: "Grade 10",
+  name_ar: null,
   sort_order: 10,
+  stage: "primary",
   ...STAMP,
 };
 const SECTION_10C = {
@@ -167,6 +169,55 @@ describe("GradesSectionsPage", () => {
       }),
     );
     await screen.findByText("Grade added");
+  });
+
+  test("shows each grade's stage, and edits it", async () => {
+    await renderPage();
+
+    const edit = await screen.findByRole("button", { name: "Edit Grade 10" });
+    const row = edit.closest("tr")!;
+    expect(within(row as HTMLElement).getByRole("cell", { name: "Primary" })).toBeTruthy();
+
+    fireEvent.click(edit);
+    const dialog = await screen.findByRole("dialog", { name: "Edit grade" });
+    expect(
+      within(dialog).getByText(
+        "Secondary unlocks graduation, multi-year results and Tawjihi equivalency in the setup guide.",
+      ),
+    ).toBeTruthy();
+    const stage = within(dialog).getByRole("combobox", { name: /^Stage/ });
+    expect(stage.textContent).toContain("Primary");
+    fireEvent.click(stage);
+    fireEvent.click(await within(dialog).findByRole("option", { name: "Secondary" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/academics/grade-levels/{gradeLevelId}", {
+        params: { path: { gradeLevelId: "grade-10" } },
+        body: { name: "Grade 10", name_ar: null, sort_order: 10, stage: "secondary" },
+      }),
+    );
+  });
+
+  test("a new grade can be given its stage; left alone, the server works it out from the name", async () => {
+    await renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add grade" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add grade" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Name/ }), {
+      target: { value: "KG 2" },
+    });
+    const stage = within(dialog).getByRole("combobox", { name: /^Stage/ });
+    expect(stage.textContent).toContain("Work it out from the name");
+    fireEvent.click(stage);
+    fireEvent.click(await within(dialog).findByRole("option", { name: "KG" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add grade" }));
+
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith("/api/academics/grade-levels", {
+        body: { name: "KG 2", sort_order: 11, stage: "kg" },
+      }),
+    );
   });
 
   test("explains why a grade with sections can't be deleted", async () => {

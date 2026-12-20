@@ -915,7 +915,9 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
     role: "PRINCIPAL",
     group: "principal_timetable",
     permission: "timetable:manage",
-    path: "/portal/principal/classes",
+    // Opens the Classes page with "Create from teacher assignments" already open: one click makes
+    // every class from the teachers assigned to each section's subjects.
+    path: "/portal/principal/classes?create=assignments",
     skippable: false,
     addedOn: GUIDE_V2_ADDED_ON,
     requires: ["subjects", "teachers_staff"],
@@ -926,8 +928,8 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
       ar: "أضف صفوف المواد لهذا الفصل (المادة والشعبة والمعلم)",
     },
     why: {
-      en: "Attendance by subject and the timetable work on classes. Done when 9 in 10 of the subjects the sections take have a class this term.",
-      ar: "يعتمد الحضور حسب المادة والجدول الدراسي على صفوف المواد. تكتمل الخطوة عندما يكون لـ9 من كل 10 مواد تدرسها الشُّعب صفٌّ في هذا الفصل.",
+      en: "Attendance by subject and the timetable work on classes. It's one click: Create from teacher assignments makes a class for every subject that has a teacher. Done when 9 in 10 of the subjects the sections take have a class this term.",
+      ar: "يعتمد الحضور حسب المادة والجدول الدراسي على صفوف المواد. يكفي نقرة واحدة: «إنشاء من إسناد المعلمين» يُنشئ صفًا لكل مادة لها معلم. تكتمل الخطوة عندما يكون لـ9 من كل 10 مواد تدرسها الشُّعب صفٌّ في هذا الفصل.",
     },
   },
   {

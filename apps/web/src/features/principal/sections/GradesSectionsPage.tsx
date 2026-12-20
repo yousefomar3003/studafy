@@ -21,7 +21,7 @@ import type { TFunction } from "i18next";
 import "../school/principal-school.css";
 import "./sections.css";
 
-const GRADE_COLUMN_COUNT = 4;
+const GRADE_COLUMN_COUNT = 5;
 const SECTION_COLUMN_COUNT = 5;
 
 type PendingDelete = { kind: "grade"; grade: GradeLevel } | { kind: "section"; section: Section };
@@ -145,6 +145,7 @@ export default function GradesSectionsPage() {
           <Table.Header>
             <Table.Row>
               <Table.HeaderCell>{t("principal.sections.grades.columns.name")}</Table.HeaderCell>
+              <Table.HeaderCell>{t("principal.sections.grades.columns.stage")}</Table.HeaderCell>
               <Table.HeaderCell>{t("principal.sections.grades.columns.order")}</Table.HeaderCell>
               <Table.HeaderCell>{t("principal.sections.grades.columns.sections")}</Table.HeaderCell>
               <Table.HeaderCell>{t("principal.sections.columns.actions")}</Table.HeaderCell>
@@ -162,6 +163,11 @@ export default function GradesSectionsPage() {
             {gradeList.map((grade) => (
               <Table.Row key={grade.id}>
                 <Table.Cell>{grade.name}</Table.Cell>
+                <Table.Cell>
+                  {grade.stage
+                    ? t(`principal.sections.stage.${grade.stage}`)
+                    : t("principal.sections.stage.none")}
+                </Table.Cell>
                 <Table.Cell>{formatNumber(grade.sort_order)}</Table.Cell>
                 <Table.Cell>
                   {sections.isSuccess ? formatNumber(sectionsPerGrade.get(grade.id) ?? 0) : "…"}

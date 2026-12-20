@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { progressFixture } from "../src/features/setup-guide/progress-fixtures";
+
 import type { Page, Route } from "@playwright/test";
 import type { Result } from "axe-core";
 
@@ -253,6 +255,42 @@ test.describe("finance payments", () => {
 
     await page.goto("/portal/finance/payments/new");
     await expect(page.getByRole("heading", { name: "Record a payment" })).toBeVisible();
+    await runAudit(page);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Setup guide: the phase timeline, group cards, team strip and a covered role.
+// ---------------------------------------------------------------------------
+
+test.describe("setup guide", () => {
+  // A school admin part-way through phase 2 who chose to do the finance part themselves, while the
+  // school's finance books are still being prepared: every kind of card the page draws.
+  const PROGRESS = progressFixture(
+    ["ORG_ADMIN"],
+    {
+      school_profile: "done",
+      academic_year: "done",
+      principal_access: "done",
+      finance_access: "skipped",
+      teachers_staff: "done",
+      attendance_officers: "skipped",
+      calendar_holidays: "done",
+    },
+    {},
+    { students_parents: [{ key: "students_parents", done: 120, total: 300 }] },
+    { financeReady: false },
+  );
+
+  test("the timeline has no critical/serious violations", async ({ page }) => {
+    await stubPortalShellDefaults(page);
+    await stubAuthenticatedSession(page, ["ORG_ADMIN"]);
+    await page.route("**/api/setup/progress", (route) => fulfillJson(route, 200, PROGRESS));
+
+    await page.goto("/portal/setup");
+    await expect(
+      page.getByRole("heading", { name: "Phase 2: Structure and people" }),
+    ).toBeVisible();
     await runAudit(page);
   });
 });

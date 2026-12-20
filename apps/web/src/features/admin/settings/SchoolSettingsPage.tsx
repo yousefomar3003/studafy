@@ -1,7 +1,8 @@
 import { PERMISSIONS } from "@studafy/constants";
 import { Card } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -33,6 +34,17 @@ export default function SchoolSettingsPage() {
     queryKey: SCHOOL_SETTINGS_KEY,
     queryFn: fetchSchoolSettings,
   });
+  const { hash } = useLocation();
+  const settingsLoaded = settingsQuery.isSuccess;
+
+  // A link to one card (the setup guide's `#exam-system`) lands on it. The shell scrolls to the
+  // hash when the page mounts, but the cards above grow once the settings load, so land again then.
+  useEffect(() => {
+    if (!hash) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView?.({ block: "start" });
+  }, [hash, settingsLoaded]);
 
   return (
     <>

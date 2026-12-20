@@ -898,6 +898,7 @@
       "caption": "The school's grades",
       "columns": {
         "name": "Grade",
+        "stage": "Stage",
         "order": "Order",
         "sections": "Sections this year"
       },
@@ -952,6 +953,15 @@
       "created": "Grade added",
       "updated": "Grade saved",
       "saveFailed": "Couldn't save the grade"
+    },
+    "stage": {
+      "label": "Stage",
+      "kg": "KG",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "none": "Not set",
+      "fromName": "Work it out from the name",
+      "helper": "Secondary unlocks graduation, multi-year results and Tawjihi equivalency in the setup guide."
     },
     "sectionModal": {
       "addTitle": "Add section",

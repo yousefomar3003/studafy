@@ -421,6 +421,7 @@
     "setupBanner": {
       "label": "Setup progress",
       "progress": "Setup {{percent}} done",
+      "next": "Next: {{step}}",
       "continue": "Continue"
     }
   },

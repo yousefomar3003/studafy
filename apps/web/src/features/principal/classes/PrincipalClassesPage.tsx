@@ -2,6 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Modal, Table, useToast } from "@studafy/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { ImportCsvButton } from "../../../components/ImportCsvButton";
 import { LinkButton } from "../../../components/LinkButton";
@@ -149,6 +150,10 @@ function classImportSpec(
   };
 }
 
+/** `?create=assignments`: open "Create from teacher assignments" on arrival (setup guide link). */
+const CREATE_PARAM = "create";
+const CREATE_FROM_ASSIGNMENTS = "assignments";
+
 /**
  * Classes (`/portal/principal/classes`): every class running in the chosen term with its lead
  * teacher, grade section, and how full it is (active enrolments against capacity). Holders of
@@ -156,6 +161,10 @@ function classImportSpec(
  * a class, edit one (teacher, section, code, capacity, status), remove one, add a course for it,
  * import classes from CSV into the selected year, create the term's classes from the teacher
  * assignments in one go, or copy them from another term.
+ *
+ * `?create=assignments` (the setup guide's "classes" step) opens "Create from teacher assignments"
+ * for the selected term as soon as the term is known; closing the dialog drops the parameter, so a
+ * reload or Back does not open it again.
  */
 export default function PrincipalClassesPage() {
   const { t } = useTranslation();
@@ -169,6 +178,22 @@ export default function PrincipalClassesPage() {
   const [form, setForm] = useState<{ klass: Class | null } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Class | null>(null);
   const [bulk, setBulk] = useState<"generate" | "copy" | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkGenerate = searchParams.get(CREATE_PARAM) === CREATE_FROM_ASSIGNMENTS;
+  const bulkOpen =
+    bulk ?? (deepLinkGenerate && canManage && selection.term !== undefined ? "generate" : null);
+  function closeBulk() {
+    setBulk(null);
+    if (!deepLinkGenerate) return;
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.delete(CREATE_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }
   const deleteClass = useDeleteClass();
   const classes = useClassesForTerm(selection.term?.id);
   const teachers = useTeacherContacts();
@@ -356,17 +381,17 @@ export default function PrincipalClassesPage() {
       {canManage ? (
         <>
           <GenerateClassesModal
-            open={bulk === "generate"}
+            open={bulkOpen === "generate"}
             term={selection.term}
             teacherName={nameOfTeacher}
-            onClose={() => setBulk(null)}
+            onClose={closeBulk}
           />
           <CopyClassesModal
-            open={bulk === "copy"}
+            open={bulkOpen === "copy"}
             term={selection.term}
             years={selection.years}
             teacherName={nameOfTeacher}
-            onClose={() => setBulk(null)}
+            onClose={closeBulk}
           />
         </>
       ) : null}
