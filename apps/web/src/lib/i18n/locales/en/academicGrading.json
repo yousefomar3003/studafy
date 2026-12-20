@@ -2133,7 +2133,9 @@
       "label": "Teachers may share remedial plans with students and parents",
       "help": "Each plan stays staff-only unless its teacher shares it. Notes marked staff only are never shown to students or parents.",
       "saved": "Sharing setting saved",
-      "failed": "Unable to save the sharing setting"
+      "failed": "Unable to save the sharing setting",
+      "undecided": "Nobody has chosen yet. Tick the box to allow sharing, or keep plans staff-only.",
+      "keepOff": "Keep it off"
     },
     "columns": {
       "student": "Student",

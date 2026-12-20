@@ -75,8 +75,9 @@ once whether teachers may share plans with students and parents.
 2. To let teachers share plans, tick
    **Teachers may share remedial plans with students and parents**. You see
    `Sharing setting saved`.
-3. To keep plans staff-only, leave it unticked. To record that decision for
-   the setup guide, tick the box and then untick it: each change is saved.
+3. To keep plans staff-only, leave it unticked and click `Keep it off`. The
+   button shows until the school has chosen; clicking it saves your choice and
+   ticks the setup guide step.
 4. To follow up a plan, find it in the list and click `View`. Under
    **Follow-up note**, type your note. Tick
    **Staff only (never shown to the student or parents)** if it is internal,

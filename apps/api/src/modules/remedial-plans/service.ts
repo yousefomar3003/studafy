@@ -979,19 +979,33 @@ export async function addRemedialPlanNote(
 // The school's setting
 // ---------------------------------------------------------------------------
 
+export interface RemedialSettings {
+  family_visible: boolean;
+  /** Saved at least once, on or off: the setup guide's remedial_sharing step (000306). */
+  decided: boolean;
+}
+
 export async function getRemedialSettings(
   tx: TransactionSql,
   schoolId: string,
-): Promise<{ family_visible: boolean }> {
-  return { family_visible: await familySharingEnabled(tx, schoolId) };
+): Promise<RemedialSettings> {
+  const [row] = await tx<{ family_visible: boolean; decided: boolean }[]>`
+    SELECT remedial_plans_family_visible AS family_visible,
+           remedial_settings_saved_at IS NOT NULL AS decided
+    FROM app.school_settings WHERE school_id = ${schoolId}::uuid
+  `;
+  return { family_visible: row?.family_visible === true, decided: row?.decided === true };
 }
 
-/** Leadership lets teachers share plans with the student and parents, or stops it. */
+/**
+ * Leadership lets teachers share plans with the student and parents, or stops it. Every save
+ * counts as the decision, including saving "off" again (the "Keep it off" button).
+ */
 export async function updateRemedialSettings(
   tx: TransactionSql,
   schoolId: string,
   input: { family_visible: boolean },
-): Promise<{ family_visible: boolean }> {
+): Promise<RemedialSettings> {
   const before = await familySharingEnabled(tx, schoolId);
   // The settings row is created lazily (as app.school_settings' own service does). Saving it is
   // the setup guide's remedial_sharing step (000306); it is not the school profile.
@@ -1013,5 +1027,5 @@ export async function updateRemedialSettings(
     oldValues: { remedial_plans_family_visible: before },
     newValues: { remedial_plans_family_visible: input.family_visible },
   });
-  return { family_visible: input.family_visible };
+  return { family_visible: input.family_visible, decided: true };
 }

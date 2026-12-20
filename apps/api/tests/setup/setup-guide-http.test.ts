@@ -326,6 +326,25 @@ describeDb("GET /api/setup/progress", () => {
     expect(stepOf(await progress(admin), "school_profile").status).toBe("done");
   });
 
+  test("keeping remedial sharing off is a decision too: saving it off ticks the step", async () => {
+    const school = await createSchool(database!.sql);
+    const principal = await person(school.id, [ROLES.PRINCIPAL]);
+
+    const before = await call(principal, "GET", "/api/grading/remedial-plan-settings");
+    expect(await before.json()).toEqual({ family_visible: false, decided: false });
+    expect(stepOf(await progress(principal), "remedial_sharing").status).toBe("todo");
+
+    // "Keep it off" saves the value the school already has.
+    const kept = await call(principal, "PUT", "/api/grading/remedial-plan-settings", {
+      family_visible: false,
+    });
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toEqual({ family_visible: false, decided: true });
+    expect(stepOf(await progress(principal), "remedial_sharing").status).toBe("done");
+    const after = await call(principal, "GET", "/api/grading/remedial-plan-settings");
+    expect(await after.json()).toEqual({ family_visible: false, decided: true });
+  });
+
   test("preparing login slips for students, parents and teachers ticks the slips step", async () => {
     const school = await createSchool(database!.sql);
     const admin = await person(school.id, [ROLES.ORG_ADMIN]);

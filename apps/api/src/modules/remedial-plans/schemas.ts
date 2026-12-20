@@ -284,11 +284,21 @@ export const studentRemedialPlansSchema = z
   })
   .openapi("StudentRemedialPlans");
 
+const familyVisibleSchema = z.boolean().openapi({
+  description:
+    "Teachers may share plans with the student and linked parents (each plan stays staff-only unless shared).",
+});
+
+export const remedialSettingsUpdateSchema = z
+  .object({ family_visible: familyVisibleSchema })
+  .openapi("RemedialPlanSettingsUpdate");
+
 export const remedialSettingsSchema = z
   .object({
-    family_visible: z.boolean().openapi({
+    family_visible: familyVisibleSchema,
+    decided: z.boolean().openapi({
       description:
-        "Teachers may share plans with the student and linked parents (each plan stays staff-only unless shared).",
+        "The school has saved this setting at least once, on or off (the setup guide's remedial_sharing step). False means it is off only because nobody has chosen yet.",
     }),
   })
   .openapi("RemedialPlanSettings");
