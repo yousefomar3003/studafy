@@ -371,6 +371,8 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  "POST /api/finance/suppliers",
+  "PATCH /api/finance/suppliers/{supplierId}",
   // Payroll (000296).
   "PATCH /api/finance/payroll/runs/{runId}/lines/{lineId}",
   "PATCH /api/finance/payroll/staff/{profileId}",

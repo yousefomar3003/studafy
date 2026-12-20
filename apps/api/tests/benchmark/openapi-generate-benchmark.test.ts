@@ -366,6 +366,8 @@ const EXPECTED_PATHS = [
   "/api/finance/student-accounts/options",
   "/api/finance/class-options",
   "/api/finance/expenses/accounts",
+  "/api/finance/suppliers",
+  "/api/finance/suppliers/{supplierId}",
   "/api/finance/expenses/{expenseId}/submit",
   // Bank accounts, reconciliation and petty cash (000293-000295).
   "/api/finance/bank-accounts",

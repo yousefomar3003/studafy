@@ -208,6 +208,7 @@ export default function ExpenseListPage() {
       <FinancePageHeader
         title={t("finance.expenses.list.title")}
         description={t("finance.expenses.list.intro")}
+        links={[{ label: t("finance.suppliers.title"), to: "/portal/finance/expenses/suppliers" }]}
         actions={
           canCreate ? (
             <ImportCsvButton

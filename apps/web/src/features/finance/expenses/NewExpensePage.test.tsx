@@ -1,6 +1,6 @@
 import { ToastProvider } from "@studafy/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
@@ -47,12 +47,27 @@ const ACCOUNT_OPTIONS = {
 
 /** Whether ERPNext answers the accounts request; off, the form falls back to typed names. */
 let accountsAvailable = true;
+/** A supplier added through "Add supplier", listed by the next accounts request. */
+let addedSupplier: { name: string; supplier_name: string } | null = null;
 let createExpenseCalls = 0;
 let uploadUrlCalls = 0;
 const postMock = mock((path: string, init?: { body: Record<string, unknown> }) => {
   if (path === "/api/finance/expenses/upload-url") {
     uploadUrlCalls += 1;
     return Promise.resolve({ data: UPLOAD_URL_RESPONSE });
+  }
+  if (path === "/api/finance/suppliers") {
+    const name = String(init?.body.supplier_name);
+    addedSupplier = { name, supplier_name: name };
+    return Promise.resolve({
+      data: {
+        id: "supplier-new",
+        erpnext_name: name,
+        supplier_name: name,
+        tax_id: null,
+        disabled: false,
+      },
+    });
   }
   if (path === "/api/finance/expenses") {
     createExpenseCalls += 1;
@@ -63,7 +78,12 @@ const postMock = mock((path: string, init?: { body: Record<string, unknown> }) =
 const getMock = mock((path: string) => {
   if (path === "/api/finance/expenses/accounts") {
     return accountsAvailable
-      ? Promise.resolve({ data: ACCOUNT_OPTIONS })
+      ? Promise.resolve({
+          data: {
+            ...ACCOUNT_OPTIONS,
+            suppliers: [...ACCOUNT_OPTIONS.suppliers, ...(addedSupplier ? [addedSupplier] : [])],
+          },
+        })
       : Promise.reject(new Error("ERPNext unavailable"));
   }
   return Promise.resolve({ data: undefined });
@@ -118,6 +138,7 @@ afterEach(() => {
   createExpenseCalls = 0;
   uploadUrlCalls = 0;
   accountsAvailable = true;
+  addedSupplier = null;
   globalThis.fetch = originalFetch;
 });
 
@@ -253,5 +274,39 @@ describe("NewExpensePage", () => {
     expect(screen.getByRole("button", { name: "Record expense" }).hasAttribute("disabled")).toBe(
       true,
     );
+  });
+
+  test("a bill from a new supplier: Add supplier creates it in place and picks it", async () => {
+    renderPage(await loadPage());
+    await screen.findByRole("heading", { name: "Record an expense" });
+
+    pickDocumentType("Supplier bill (pay later)");
+    await pickOption("Expense account", "Office Supplies");
+    fireEvent.click(await screen.findByRole("button", { name: "Add supplier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a supplier" });
+    fireEvent.change(within(dialog).getByLabelText(/Supplier name/), {
+      target: { value: "شركة النقل المدرسي" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add supplier" }));
+
+    // A boolean: a failing match on the element itself would print the whole DOM.
+    await waitFor(() => expect(screen.queryByRole("dialog") === null).toBe(true));
+    expect(postMock.mock.calls[0]?.[0]).toBe("/api/finance/suppliers");
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Supplier" }).textContent).toContain(
+        "شركة النقل المدرسي",
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("Amount", { exact: false }), {
+      target: { value: "120" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Record expense" }));
+    await waitFor(() => expect(createExpenseCalls).toBe(1));
+    const created = postMock.mock.calls.find((call) => call[0] === "/api/finance/expenses")!;
+    expect((created[1] as { body: Record<string, unknown> }).body).toMatchObject({
+      document_type: "purchase_invoice",
+      vendor: "شركة النقل المدرسي",
+    });
   });
 });

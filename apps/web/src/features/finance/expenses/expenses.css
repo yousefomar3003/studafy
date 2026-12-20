@@ -176,3 +176,15 @@
   color: var(--color-muted-foreground);
   font-size: var(--font-size-sm);
 }
+
+/* The supplier picker and its "Add supplier" button, side by side (wrapping on narrow screens). */
+.expenses-new__supplier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12);
+}
+
+.expenses-new__supplier > :first-child {
+  flex: 1 1 16rem;
+}

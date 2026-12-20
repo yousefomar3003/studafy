@@ -674,6 +674,10 @@ const ExpenseDetailPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseDetailPage"),
 );
+const SuppliersPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/suppliers/SuppliersPage"),
+);
 const BankAccountsPage = lazyWithCatalogs(
   BANKING_CATALOGS,
   () => import("../features/finance/banking/BankAccountsPage"),
@@ -1938,6 +1942,17 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_UPDATE}>
                 <NewExpensePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // The suppliers a supplier bill can be from (000309), gated on `billing:read` like
+            // `GET /api/finance/suppliers`; adding and editing need `billing:update` on the page.
+            // Static, so it matches ahead of `finance/expenses/:expenseId`.
+            path: "finance/expenses/suppliers",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <SuppliersPage />
               </RequirePermission>
             ),
           },
