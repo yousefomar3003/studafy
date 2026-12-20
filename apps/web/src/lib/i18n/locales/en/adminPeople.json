@@ -849,7 +849,7 @@
     "steps": {
       "structure": {
         "title": "School structure",
-        "body": "Import your grades, sections, each grade's subjects and who teaches what from one Excel file. Only what is missing is created; nothing you already have is changed.",
+        "body": "Import your grades, sections, each grade's subjects and who teaches what from one Excel file. Import your teachers first: the teaching sheet names them. Only what is missing is created; nothing you already have is changed.",
         "action": "Import school structure"
       },
       "setup": {

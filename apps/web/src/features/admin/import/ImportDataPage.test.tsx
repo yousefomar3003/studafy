@@ -42,12 +42,21 @@ afterEach(() => {
 });
 
 describe("ImportDataPage", () => {
-  test("offers the school structure import first to the school admin", async () => {
+  test("puts teachers before the school structure, and students last, for the school admin", async () => {
     await renderAs("ORG_ADMIN");
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles[0]).toBe("School structure");
+    // The structure file's teaching sheet names teachers, so they must exist first.
+    expect(titles).toEqual([
+      "Import teachers",
+      "School structure",
+      "Set up grades and sections",
+      "Import students and parents",
+    ]);
     expect(screen.getByRole("link", { name: /Import school structure/ }).getAttribute("href")).toBe(
       "/portal/admin/import/structure",
+    );
+    expect(screen.getByRole("link", { name: /Import teachers/ }).getAttribute("href")).toBe(
+      "/portal/admin/teachers/import",
     );
   });
 
