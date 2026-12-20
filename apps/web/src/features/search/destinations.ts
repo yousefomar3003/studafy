@@ -517,6 +517,8 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("report-carry-over", "page", `${REPORTS}?tab=carry_over`, FINANCE_REPORTS),
   entry("expenses", "page", "/portal/finance/expenses", BILLING_READ),
   entry("record-expense", "action", "/portal/finance/expenses/new", BILLING_UPDATE),
+  // Who supplier bills are from (000309); adding one is billing:update on the page.
+  entry("suppliers", "page", "/portal/finance/expenses/suppliers", BILLING_READ),
   // Budgets per account and year (000291); budget vs actual is a report-center tab.
   entry("budgets", "page", "/portal/finance/budgets", BILLING_READ),
   // Payroll (000296): finance and the school admin only.
