@@ -290,7 +290,7 @@ function fakeJwt(payload: unknown): string {
   return `${segment({ alg: "RS256" })}.${segment(payload)}.signature`;
 }
 
-async function renderAsOrgAdmin(Page: ComponentType) {
+async function renderAsOrgAdmin(Page: ComponentType, entry = "/portal/admin/settings") {
   const store = createSessionStore({
     refreshClient: {
       refresh: async (): Promise<SessionTokens> => ({
@@ -308,7 +308,7 @@ async function renderAsOrgAdmin(Page: ComponentType) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[entry]}>
             <Page />
           </MemoryRouter>
         </ToastProvider>
@@ -993,5 +993,23 @@ describe("SchoolSettingsPage — School identity", () => {
     const card = await screen.findByRole("region", { name: "School identity" });
     expect(await within(card).findByText(/did not pass our safety check/)).toBeTruthy();
     expect(within(card).queryByAltText("School logo")).toBeNull();
+  });
+});
+
+describe("SchoolSettingsPage — links to a card", () => {
+  test("the setup guide's #exam-system lands on the exam system card once the settings load", async () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id);
+    };
+    try {
+      await renderAsOrgAdmin(await loadPage(), "/portal/admin/settings#exam-system");
+      const card = await screen.findByRole("region", { name: "Exam system" });
+      expect(card.id).toBe("exam-system");
+      await waitFor(() => expect(scrolled).toContain("exam-system"));
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 });

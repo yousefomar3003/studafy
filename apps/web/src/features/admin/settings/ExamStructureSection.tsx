@@ -19,6 +19,9 @@ export interface ExamStructureSectionProps {
   loading: boolean;
 }
 
+/** The card's anchor: the setup guide's "exam system" step links to `/portal/admin/settings#exam-system`. */
+export const EXAM_SYSTEM_ANCHOR = "exam-system";
+
 /** Weights as typed, one field per part; "" while a field is being cleared. */
 type WeightDraft = Partial<Record<ExamPart, string>>;
 
@@ -135,6 +138,7 @@ export function ExamStructureSection({ settings, loading }: ExamStructureSection
   return (
     <>
       <SettingsCard
+        id={EXAM_SYSTEM_ANCHOR}
         title={t("adminSchool.settings.exams.title")}
         description={t("adminSchool.settings.exams.description")}
         onSubmit={handleSubmit}
