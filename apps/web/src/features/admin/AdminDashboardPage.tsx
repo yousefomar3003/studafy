@@ -81,8 +81,7 @@ const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[]
 
 /**
  * Admin home (`/portal/admin`), gated by `organization:manageSettings` (see `RequirePermission`
- * in `app/routes.tsx`) — the same permission `SetupWizardPage` uses, since both are org-admin-only
- * surfaces. Opens with who is signed in, a one-line summary of what needs attention, and the
+ * in `app/routes.tsx`), an org-admin-only surface. Opens with who is signed in, a one-line summary of what needs attention, and the
  * school's statistics (people counts and charts, features/school-stats); the school's storage use
  * follows. Every figure owns its own query and loading/error state, so one failing endpoint never
  * blocks the others from rendering.

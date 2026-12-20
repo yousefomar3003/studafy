@@ -174,7 +174,6 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   }),
 
   // The school admin's console.
-  entry("run-setup-wizard", "action", "/onboarding/setup", ADMIN),
   entry("admin-dashboard", "page", "/portal/admin", ADMIN),
   entry("admin-users", "page", "/portal/admin/users", ADMIN),
   entry("add-parent", "action", "/portal/admin/users?create=PARENT", {

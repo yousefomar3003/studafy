@@ -3,7 +3,7 @@
     "setup-guide": {
       "title": "Setup guide",
       "where": "Portal › Setup guide",
-      "keywords": "setup, set up, onboarding, getting started, checklist, setup progress, first steps, to do, steps, reminders"
+      "keywords": "setup, set up, setup wizard, onboarding, getting started, checklist, setup progress, first steps, to do, steps, reminders, initial setup, configure school"
     },
     "setup-step-school-profile": {
       "title": "Set up the school profile",
@@ -309,11 +309,6 @@
       "title": "Manual grants",
       "where": "Studafy platform › Manual grants",
       "keywords": "cash payment, manual grant, give storage, free storage, grant paid tier, comp, offline payment"
-    },
-    "run-setup-wizard": {
-      "title": "Run the school setup wizard",
-      "where": "Admin › Setup",
-      "keywords": "setup wizard, get started, first steps, onboarding, school profile, academic year, initial setup, configure school"
     },
     "admin-dashboard": {
       "title": "Admin dashboard",

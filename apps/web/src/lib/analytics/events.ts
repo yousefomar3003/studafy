@@ -21,8 +21,8 @@ export const REGISTRATION_EVENTS = {
 } as const;
 
 /**
- * From invitation link to a working, configured account: invite verification, the OAuth activation
- * hop, and the post-activation setup wizard (`/onboarding/setup`).
+ * From invitation link to a working account: invite verification and the OAuth activation hop. The
+ * post-activation setup wizard and its step events were retired for the setup guide (`/portal/setup`).
  */
 export const ACTIVATION_EVENTS = {
   INVITATION_VIEWED: "activation_invitation_viewed",
@@ -30,25 +30,9 @@ export const ACTIVATION_EVENTS = {
   OAUTH_STARTED: "activation_oauth_started",
   SUCCEEDED: "activation_succeeded",
   ADMIN_APPROVAL_REQUIRED: "activation_admin_approval_required",
-  SETUP_STEP_COMPLETED: "activation_setup_step_completed",
-  SETUP_STEP_SKIPPED: "activation_setup_step_skipped",
-  SETUP_COMPLETED: "activation_setup_completed",
 } as const;
 
 /** Adoption of a core product capability, first use and every use after. */
 export const FEATURE_EVENTS = {
   USED: "feature_used",
-} as const;
-
-/**
- * The `feature` property value `FEATURE_EVENTS.USED` carries for each setup-wizard step — the
- * wizard is where a school first adopts each of these capabilities, so its step completions double
- * as that feature's adoption signal.
- */
-export const SETUP_WIZARD_FEATURES = {
-  "school-profile": "school_profile",
-  "academic-year": "academic_year",
-  "grading-scheme": "grading_scheme",
-  timetable: "timetable",
-  students: "student_import",
 } as const;

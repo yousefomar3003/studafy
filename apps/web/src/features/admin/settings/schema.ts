@@ -5,11 +5,6 @@ import { z } from "zod";
  * submits — `localeTimezoneSchema` / `attendanceAlertsSchema` against
  * `UpdateSchoolSettings` (apps/api/src/modules/tenancy/settings/schemas.ts), `profileSchema` against
  * `UpdateUserBody` (apps/api/src/modules/users/schemas.ts).
- *
- * `LOCALE_OPTIONS` mirrors the onboarding setup wizard's copy
- * (routes/onboarding-setup/schema.ts) rather than importing them — routes compose features, not the
- * reverse, and each feature owning its small enum mirror is the existing convention (see that file's
- * own header comment on `schoolProfileSchema`).
  */
 
 export const LOCALE_OPTIONS = ["en", "fr", "ar", "es", "pt", "de"] as const;

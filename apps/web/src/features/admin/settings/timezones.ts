@@ -1,7 +1,7 @@
 import type { SelectOption } from "@studafy/ui";
 
 /**
- * The time zones a school can pick, for the settings page and the setup wizard. Only names the
+ * The time zones a school can pick on the settings page. Only names the
  * settings API accepts (`timezoneSchema` in apps/api/src/modules/tenancy/settings/schemas.ts:
  * `Area/City`, letters and underscores) are offered, so a pick never fails to save.
  */

@@ -12,7 +12,6 @@ import { MarketingLayout } from "../layouts/MarketingLayout";
 import { OnboardingLayout } from "../layouts/OnboardingLayout";
 import { PortalLayout } from "../layouts/PortalLayout";
 import { RootLayout } from "../layouts/RootLayout";
-import { SetupWizardLayout } from "../layouts/SetupWizardLayout";
 import { RequireAuth, RequirePermission } from "../lib/auth";
 import { loadCatalogAreas } from "../lib/i18n";
 import HomePage from "../routes/marketing/HomePage";
@@ -87,10 +86,6 @@ const SignupPage = lazyWithCatalogs(
   () => import("../routes/signup/SignupPage"),
 );
 const ApplyPage = lazyWithCatalogs(ONBOARDING_CATALOGS, () => import("../routes/signup/ApplyPage"));
-const SetupWizardPage = lazyWithCatalogs(
-  ONBOARDING_CATALOGS,
-  () => import("../routes/onboarding-setup/SetupWizardPage"),
-);
 // Its strings live in the shell catalog (`globalSearch`), like the palette's.
 const SearchResultsPage = lazy(() => import("../features/search/SearchResultsPage"));
 const PortalPage = lazyWithCatalogs(
@@ -833,24 +828,10 @@ export const routes: RouteObject[] = [
         children: [{ index: true, element: <OnboardingPage /> }],
       },
       {
+        // The old setup wizard, retired for the setup guide: it created a one-term active year and
+        // a grading scheme nothing reads. Bookmarks and old emails land on the guide instead.
         path: "onboarding/setup",
-        element: (
-          <RequireAuth>
-            <DeletionPendingGate>
-              <SetupWizardLayout />
-            </DeletionPendingGate>
-          </RequireAuth>
-        ),
-        children: [
-          {
-            index: true,
-            element: (
-              <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
-                <SetupWizardPage />
-              </RequirePermission>
-            ),
-          },
-        ],
+        element: <Navigate to="/portal/setup" replace />,
       },
       {
         // Public help center, separate from the marketing shell — no `RequireAuth`.

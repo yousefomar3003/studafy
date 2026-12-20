@@ -29,7 +29,7 @@
  * `public/`, so it runs as fast locally as it does in `.github/workflows/web-performance.yml`.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -108,6 +108,8 @@ function gzipBytesForPortalShell(): { readonly totalBytes: number; readonly item
 
 function mediaViolations(): readonly Violation[] {
   const violations: Violation[] = [];
+  // No article carries a screenshot at the moment, so the folder may not exist in a checkout.
+  if (!existsSync(MEDIA_DIR)) return violations;
   const files = readdirSync(MEDIA_DIR, { recursive: true, encoding: "utf8" }).filter((name) =>
     statSync(join(MEDIA_DIR, name)).isFile(),
   );

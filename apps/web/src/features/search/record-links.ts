@@ -68,14 +68,14 @@ export const RECORD_LINK_CANDIDATES: CandidateTable = {
   sections: [{ permission: P.TIMETABLE_MANAGE, href: () => "/portal/principal/sections" }],
   subjects: [{ permission: P.ACADEMIC_CONFIG_READ, href: () => `${SETUP}/subjects` }],
   grade_levels: [{ permission: P.TIMETABLE_MANAGE, href: () => "/portal/principal/sections" }],
-  // Years and terms are defined in the setup wizard; their grading setup lives in academic setup.
+  // Years and their terms are kept on School years; their grading setup lives in academic setup.
   academic_years: [
+    { permission: P.TIMETABLE_MANAGE, href: () => "/portal/principal/years" },
     { permission: P.ACADEMIC_CONFIG_READ, href: () => SETUP },
-    { permission: P.ORGANIZATION_MANAGE_SETTINGS, href: () => "/onboarding/setup" },
   ],
   terms: [
+    { permission: P.TIMETABLE_MANAGE, href: () => "/portal/principal/years" },
     { permission: P.ACADEMIC_CONFIG_READ, href: () => SETUP },
-    { permission: P.ORGANIZATION_MANAGE_SETTINGS, href: () => "/onboarding/setup" },
   ],
   // Rooms are assigned on the timetable; there is no room page of its own.
   rooms: [
