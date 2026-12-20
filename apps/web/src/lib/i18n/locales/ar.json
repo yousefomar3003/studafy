@@ -459,6 +459,7 @@
     "setupBanner": {
       "label": "تقدّم الإعداد",
       "progress": "اكتمل الإعداد بنسبة {{percent}}",
+      "next": "التالي: {{step}}",
       "continue": "تابع"
     }
   },

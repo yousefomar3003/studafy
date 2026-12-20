@@ -7,6 +7,8 @@ import type { components } from "@studafy/api-client";
 export type SetupProgress = components["schemas"]["SetupProgress"];
 export type SetupSection = components["schemas"]["SetupSection"];
 export type SetupStepProgress = components["schemas"]["SetupStepProgress"];
+export type SetupGroup = components["schemas"]["SetupGroup"];
+export type SetupPhase = components["schemas"]["SetupPhase"];
 
 /** One cache entry for the caller's checklists: the setup guide page and the dashboard banner. */
 export const SETUP_PROGRESS_QUERY_KEY = ["setup-guide", "progress"] as const;
@@ -52,6 +54,23 @@ export function useSkipSetupStep() {
     });
     return data as SetupProgress | undefined;
   });
+}
+
+/**
+ * A group's one-click "none of this applies" (`POST /api/setup/groups/{groupId}/skip`), e.g. "We
+ * don't teach secondary": marks every skippable step of the group not needed, or (`skipped: false`)
+ * puts them all back.
+ */
+export function useSkipSetupGroup() {
+  return useProgressMutation(
+    async ({ groupId, skipped }: { groupId: string; skipped: boolean }) => {
+      const { data } = await api.POST("/api/setup/groups/{groupId}/skip", {
+        params: { path: { groupId } },
+        body: { skipped },
+      });
+      return data as SetupProgress | undefined;
+    },
+  );
 }
 
 /** The caller's own reminder emails (`PUT /api/setup/reminders/me`). */
