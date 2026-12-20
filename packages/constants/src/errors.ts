@@ -202,6 +202,9 @@ export const ERROR_CODES = {
   ERPNEXT_UNAVAILABLE: "ERPNEXT_UNAVAILABLE",
   ERPNEXT_TIMEOUT: "ERPNEXT_TIMEOUT",
   ERPNEXT_CIRCUIT_OPEN: "ERPNEXT_CIRCUIT_OPEN",
+  // The school's ERPNext site refused a write for want of a role a newer provision grants (for
+  // example Purchase Master Manager for Suppliers): an operator re-runs the site's setup.
+  ERPNEXT_SETUP_OUTDATED: "ERPNEXT_SETUP_OUTDATED",
 
   // Finance gateway — fee structures (ST-119).
   FEE_STRUCTURE_NOT_FOUND: "FEE_STRUCTURE_NOT_FOUND",

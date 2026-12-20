@@ -70,6 +70,18 @@ function getMockImplementation(path: string): Promise<{ data: unknown }> {
   if (path === "/api/users/{userId}") return Promise.resolve({ data: MY_USER });
   if (path === "/api/subscriptions/current")
     return Promise.resolve({ data: SUBSCRIPTION_OVERVIEW });
+  if (path === "/api/schools/current/identity")
+    return Promise.resolve({
+      data: {
+        name: "Al Noor School",
+        name_ar: "مدرسة النور",
+        email: "office@alnoor.example",
+        address: null,
+        phone: null,
+        logo: null,
+        updated_at: null,
+      },
+    });
   return Promise.resolve({ data: undefined });
 }
 

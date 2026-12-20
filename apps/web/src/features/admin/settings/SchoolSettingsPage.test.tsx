@@ -50,6 +50,34 @@ let myUser = {
   updated_at: "2026-08-01T00:00:00.000Z",
 };
 
+interface IdentityFixture {
+  name: string;
+  name_ar: string | null;
+  email: string;
+  address: string | null;
+  phone: string | null;
+  logo: {
+    content_type: string;
+    size_bytes: number;
+    status: "ready" | "checking" | "rejected";
+    url: string | null;
+    url_expires_at: string | null;
+  } | null;
+  updated_at: string | null;
+}
+
+const initialIdentity = (): IdentityFixture => ({
+  name: "Al Noor School",
+  name_ar: null,
+  email: "office@alnoor.example",
+  address: null,
+  phone: null,
+  logo: null,
+  updated_at: null,
+});
+
+let schoolIdentity = initialIdentity();
+
 const SUBSCRIPTION_OVERVIEW = {
   subscription: {
     id: "sub-1",
@@ -139,6 +167,9 @@ function getMockImplementation(path: string) {
   if (path === "/api/subscriptions/current") {
     return Promise.resolve<unknown>({ data: SUBSCRIPTION_OVERVIEW });
   }
+  if (path === "/api/schools/current/identity") {
+    return Promise.resolve<unknown>({ data: schoolIdentity });
+  }
   throw new Error(`Unhandled GET ${path}`);
 }
 
@@ -151,6 +182,10 @@ function patchMockImplementation(path: string, init?: { body?: Record<string, un
   if (path === "/api/users/{userId}") {
     myUser = { ...myUser, ...body, updated_at: "2026-08-16T00:00:00.000Z" };
     return Promise.resolve<unknown>({ data: myUser });
+  }
+  if (path === "/api/schools/current/identity") {
+    schoolIdentity = { ...schoolIdentity, ...body };
+    return Promise.resolve<unknown>({ data: schoolIdentity });
   }
   throw new Error(`Unhandled PATCH ${path}`);
 }
@@ -174,6 +209,15 @@ const APPLY_RESULT = {
 function postMockImplementation(path: string) {
   if (path === "/api/grading/exam-structure/apply") {
     return Promise.resolve<unknown>({ data: APPLY_RESULT });
+  }
+  if (path === "/api/storage/uploads/request-upload") {
+    return Promise.resolve<unknown>({
+      data: {
+        storage_key: "schools/school-1/uploads/staged/logo.png",
+        upload_url: "https://storage.example/presigned",
+        expires_at: "2026-08-16T00:15:00.000Z",
+      },
+    });
   }
   throw new Error(`Unhandled POST ${path}`);
 }
@@ -200,6 +244,19 @@ function putMockImplementation(path: string, init?: { body?: Record<string, unkn
     };
     return Promise.resolve<unknown>({ data: attendanceSettings });
   }
+  if (path === "/api/schools/current/identity/logo") {
+    schoolIdentity = {
+      ...schoolIdentity,
+      logo: {
+        content_type: "image/png",
+        size_bytes: 1024,
+        status: "checking",
+        url: null,
+        url_expires_at: null,
+      },
+    };
+    return Promise.resolve<unknown>({ data: schoolIdentity });
+  }
   throw new Error(`Unhandled PUT ${path}`);
 }
 
@@ -207,9 +264,20 @@ const getMock = mock(getMockImplementation);
 const patchMock = mock(patchMockImplementation);
 const postMock = mock(postMockImplementation);
 const putMock = mock(putMockImplementation);
+const deleteMock = mock((path: string) => {
+  if (path === "/api/schools/current/identity/logo") {
+    schoolIdentity = { ...schoolIdentity, logo: null };
+    return Promise.resolve<unknown>({ data: schoolIdentity });
+  }
+  throw new Error(`Unhandled DELETE ${path}`);
+});
+/** The pre-signed PUT goes straight to storage with `fetch`; stubbed per test (not with
+ * `mock.module`, which would leak into every other test file in the run). */
+const uploadMock = mock(async (_url: string, _init?: RequestInit) => new Response(null));
+const originalFetch = globalThis.fetch;
 
 mock.module("../../../lib/api", () => ({
-  api: { GET: getMock, PATCH: patchMock, POST: postMock, PUT: putMock },
+  api: { GET: getMock, PATCH: patchMock, POST: postMock, PUT: putMock, DELETE: deleteMock },
 }));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./SchoolSettingsPage")).default;
@@ -222,7 +290,7 @@ function fakeJwt(payload: unknown): string {
   return `${segment({ alg: "RS256" })}.${segment(payload)}.signature`;
 }
 
-async function renderAsOrgAdmin(Page: ComponentType) {
+async function renderAsOrgAdmin(Page: ComponentType, entry = "/portal/admin/settings") {
   const store = createSessionStore({
     refreshClient: {
       refresh: async (): Promise<SessionTokens> => ({
@@ -240,7 +308,7 @@ async function renderAsOrgAdmin(Page: ComponentType) {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[entry]}>
             <Page />
           </MemoryRouter>
         </ToastProvider>
@@ -280,6 +348,10 @@ afterEach(() => {
     updated_at: "2026-08-01T00:00:00.000Z",
   };
   attendanceSettings = initialAttendanceSettings();
+  schoolIdentity = initialIdentity();
+  globalThis.fetch = originalFetch;
+  deleteMock.mockClear();
+  uploadMock.mockClear();
   getMock.mockClear();
   patchMock.mockClear();
   postMock.mockClear();
@@ -647,6 +719,30 @@ describe("SchoolSettingsPage", () => {
     });
   });
 
+  test("invitation link validity loads, refuses out-of-range days, and saves", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const field = (await screen.findByLabelText(/Invitation link valid for/)) as HTMLInputElement;
+    await waitFor(() => expect(field.value).toBe("7"));
+    const card = screen.getByRole("region", { name: "Invitations" });
+
+    fireEvent.change(field, { target: { value: "400" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    expect(
+      await within(card).findByText("Enter a whole number of days from 1 to 365."),
+    ).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "14" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalledWith(
+        "/api/schools/current/settings",
+        expect.objectContaining({ body: { invitation_expiry_days: 14 } }),
+      );
+    });
+  });
+
   test("exam system: switching to periods shows its parts with defaults and saves them", async () => {
     await renderAsOrgAdmin(await loadPage());
 
@@ -726,5 +822,194 @@ describe("SchoolSettingsPage", () => {
     expect(
       within(examCard).getByText("Not changed because they already have marks: Science."),
     ).toBeTruthy();
+  });
+});
+
+describe("SchoolSettingsPage — School identity", () => {
+  test("loads the school's details; the registration email is read-only", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    await waitFor(() =>
+      expect(
+        (within(card).getByRole("textbox", { name: "School name" }) as HTMLInputElement).value,
+      ).toBe("Al Noor School"),
+    );
+    const email = within(card).getByDisplayValue("office@alnoor.example") as HTMLInputElement;
+    expect(email.readOnly).toBe(true);
+    expect(within(card).getByText("No logo yet.")).toBeTruthy();
+  });
+
+  test("sends only the changed fields, and refuses a bad phone number", async () => {
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    const name = within(card).getByRole("textbox", { name: "School name" }) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe("Al Noor School"));
+
+    fireEvent.change(within(card).getByRole("textbox", { name: "School name in Arabic" }), {
+      target: { value: "مدرسة النور" },
+    });
+    fireEvent.change(within(card).getByRole("textbox", { name: "Phone" }), {
+      target: { value: "call us" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    expect(
+      await within(card).findByText(
+        "Enter a phone number using digits, with an optional + at the start.",
+      ),
+    ).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(within(card).getByRole("textbox", { name: "Phone" }), {
+      target: { value: "+962 6 555 1234" },
+    });
+    fireEvent.change(within(card).getByRole("textbox", { name: "Address" }), {
+      target: { value: "Khalda, Amman" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalledWith(
+        "/api/schools/current/identity",
+        expect.objectContaining({
+          body: { name_ar: "مدرسة النور", address: "Khalda, Amman", phone: "+962 6 555 1234" },
+        }),
+      );
+    });
+  });
+
+  test("an emptied field is sent as null, and a blank name is refused", async () => {
+    schoolIdentity = { ...schoolIdentity, address: "Old street 1" };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    const address = within(card).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
+    await waitFor(() => expect(address.value).toBe("Old street 1"));
+
+    fireEvent.change(within(card).getByRole("textbox", { name: "School name" }), {
+      target: { value: "  " },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    expect(await within(card).findByText("Name is required")).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(within(card).getByRole("textbox", { name: "School name" }), {
+      target: { value: "Al Noor School" },
+    });
+    fireEvent.change(address, { target: { value: "" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalledWith(
+        "/api/schools/current/identity",
+        expect.objectContaining({ body: { address: null } }),
+      );
+    });
+  });
+
+  test("uploads a logo through the storage gateway, then says it is being checked", async () => {
+    globalThis.fetch = uploadMock as unknown as typeof fetch;
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    const input = (await within(card).findByLabelText("Upload a logo")) as HTMLInputElement;
+
+    const tooBig = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.png", {
+      type: "image/png",
+    });
+    fireEvent.change(input, { target: { files: [tooBig] } });
+    expect(await within(card).findByText("The logo must be 2 MB or smaller.")).toBeTruthy();
+    const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
+    fireEvent.change(input, { target: { files: [svg] } });
+    expect(await within(card).findByText("Choose a PNG, JPEG or WebP image.")).toBeTruthy();
+    expect(postMock).not.toHaveBeenCalled();
+
+    const logo = new File([new Uint8Array(1024)], "logo.png", { type: "image/png" });
+    fireEvent.change(input, { target: { files: [logo] } });
+    await waitFor(() => {
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/storage/uploads/request-upload",
+        expect.objectContaining({
+          body: {
+            content_class: "school.logo",
+            file_name: "logo.png",
+            content_type: "image/png",
+            size_bytes: 1024,
+          },
+        }),
+      );
+    });
+    expect(uploadMock).toHaveBeenCalledWith(
+      "https://storage.example/presigned",
+      expect.objectContaining({ method: "PUT", body: logo }),
+    );
+    await waitFor(() => {
+      expect(putMock).toHaveBeenCalledWith(
+        "/api/schools/current/identity/logo",
+        expect.objectContaining({
+          body: { upload_key: "schools/school-1/uploads/staged/logo.png" },
+        }),
+      );
+    });
+    expect(await within(card).findByText(/We are checking the new logo/)).toBeTruthy();
+  });
+
+  test("shows a scanned logo and removes it", async () => {
+    schoolIdentity = {
+      ...schoolIdentity,
+      logo: {
+        content_type: "image/png",
+        size_bytes: 1024,
+        status: "ready",
+        url: "https://storage.example/logo.png",
+        url_expires_at: "2026-08-16T00:15:00.000Z",
+      },
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    const image = (await within(card).findByAltText("School logo")) as HTMLImageElement;
+    expect(image.src).toBe("https://storage.example/logo.png");
+
+    fireEvent.click(within(card).getByRole("button", { name: "Remove logo" }));
+    await waitFor(() => {
+      expect(deleteMock).toHaveBeenCalledWith("/api/schools/current/identity/logo");
+    });
+    expect(await within(card).findByText("No logo yet.")).toBeTruthy();
+  });
+
+  test("a logo that failed its scan asks for another file", async () => {
+    schoolIdentity = {
+      ...schoolIdentity,
+      logo: {
+        content_type: "image/png",
+        size_bytes: 1024,
+        status: "rejected",
+        url: null,
+        url_expires_at: null,
+      },
+    };
+    await renderAsOrgAdmin(await loadPage());
+
+    const card = await screen.findByRole("region", { name: "School identity" });
+    expect(await within(card).findByText(/did not pass our safety check/)).toBeTruthy();
+    expect(within(card).queryByAltText("School logo")).toBeNull();
+  });
+});
+
+describe("SchoolSettingsPage — links to a card", () => {
+  test("the setup guide's #exam-system lands on the exam system card once the settings load", async () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id);
+    };
+    try {
+      await renderAsOrgAdmin(await loadPage(), "/portal/admin/settings#exam-system");
+      const card = await screen.findByRole("region", { name: "Exam system" });
+      expect(card.id).toBe("exam-system");
+      await waitFor(() => expect(scrolled).toContain("exam-system"));
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 });

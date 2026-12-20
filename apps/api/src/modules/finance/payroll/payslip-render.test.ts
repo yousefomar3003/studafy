@@ -136,6 +136,48 @@ describe("payslip PDF", () => {
     expect((await PDFDocument.load(bilingual)).getPageCount()).toBe(2);
   });
 
+  test("the letterhead: logo on every page, both names on a bilingual page, address and phone", async () => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const pdf = await renderPayslipsPdf({
+      ...documentWith("bilingual"),
+      pages: [SLIP, { ...SLIP, staffName: "Omar Khalil" }],
+      letterhead: {
+        names: ["Al Noor School", "مدرسة النور"],
+        contact: "Khalda, Amman - +962 6 555 0100",
+        logo: { format: "png", bytes: png },
+      },
+    });
+    const text = latinText(pdf);
+    expect(text).toContain("Al Noor School");
+    expect(text).not.toContain("Amman Model School");
+    expect(text).toContain("Khalda, Amman - +962 6 555 0100");
+    // Embedded once (as many image objects as a one-page payslip holds) and drawn on both pages.
+    const imageObjects = (bytes: Uint8Array) =>
+      Buffer.from(bytes).toString("latin1").split("/Subtype /Image").length - 1;
+    const onePage = await renderPayslipsPdf({
+      ...documentWith("en"),
+      letterhead: { names: ["Al Noor School"], contact: null, logo: { format: "png", bytes: png } },
+    });
+    expect(imageObjects(onePage)).toBeGreaterThan(0);
+    expect(imageObjects(pdf)).toBe(imageObjects(onePage));
+    const loaded = await PDFDocument.load(pdf);
+    for (const page of loaded.getPages()) {
+      expect(page.node.Resources()?.toString()).toContain("/XObject");
+    }
+
+    // A logo that cannot be read is left off.
+    const broken = await renderPayslipsPdf({
+      ...documentWith("ar"),
+      letterhead: { names: ["مدرسة النور"], contact: null, logo: { format: "jpeg", bytes: png } },
+    });
+    expect(Buffer.from(broken).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
   test("social security is named in Arabic: the rule's own name, else the preset's", () => {
     const row = { code: "statutory", amount_minor: 1 };
     expect(payItemNames({ ...row, label: "SSC", label_ar: "الضمان" })).toEqual({

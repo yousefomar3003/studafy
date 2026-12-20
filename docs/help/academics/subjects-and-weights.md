@@ -95,12 +95,14 @@ scale first, see [Set up subjects and grading scales](/help/academic-setup).
    `Weights add up.` A total marked `Must be 100%` shows what it adds up to now.
 9. Click `Save`. Repeat for every subject of every grade.
 10. On the `Overview` tab, click `Publish`. When the dialog says
-    `Everything required is in place.`, click `Publish` again.
+    `Everything required is in place.`, click `Publish` again. Publishing is
+    its own step in the setup guide; see
+    [Publish grading so teachers can enter marks](/help/publish-grading).
 
 To fill many grades at once, use the buttons on the `Overview` tab, then
 check the result with the steps above:
 
-- `Quick setup` creates the grades you tick with their sections, two
+- `Quick school setup` creates the grades you tick with their sections, two
   semesters, each grade's subjects and the 20/20/20/40 split in each
   semester, with the year mark the average of both. KG and Grades 1 to 3 are
   assessed descriptively. Click `Preview`, then `Create`. Nothing you already

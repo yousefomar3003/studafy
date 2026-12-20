@@ -107,6 +107,7 @@ export async function runReport(
       record: claim.record,
       now: new Date(),
       config,
+      s3: ports.s3,
     });
     const key = definition.storageKey(data, claim.record);
     await ports.s3.put(key, artifact, {

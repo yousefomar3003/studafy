@@ -82,7 +82,7 @@ const getMock = mock((path: string, _init?: unknown) => {
   const data: Record<string, unknown> = {
     "/api/grading/remedial-plans": LIST,
     "/api/grading/remedial-plans/{planId}": PLAN,
-    "/api/grading/remedial-plan-settings": { family_visible: false },
+    "/api/grading/remedial-plan-settings": { family_visible: false, decided: false },
     "/api/academics/grade-levels": {
       grade_levels: [{ id: "grade-10", school_id: "school-1", name: "Grade 10", sort_order: 10 }],
       total: 1,
@@ -97,7 +97,7 @@ const getMock = mock((path: string, _init?: unknown) => {
 });
 const postMock = mock((_path: string, _init?: unknown) => Promise.resolve<unknown>({ data: PLAN }));
 const putMock = mock((_path: string, init?: unknown) =>
-  Promise.resolve<unknown>({ data: (init as { body: unknown }).body }),
+  Promise.resolve<unknown>({ data: { ...(init as { body: object }).body, decided: true } }),
 );
 mock.module("../../../lib/api", () => ({
   api: { GET: getMock, POST: postMock, PUT: putMock, PATCH: mock(), DELETE: mock() },
@@ -215,11 +215,25 @@ describe("RemedialPlansTab", () => {
     ]);
   });
 
+  test("a school that wants sharing off saves that choice with Keep it off", async () => {
+    await renderTab();
+    const keepOff = await screen.findByRole("button", { name: "Keep it off" });
+    fireEvent.click(keepOff);
+    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+    expect(putMock.mock.calls[0]).toEqual([
+      "/api/grading/remedial-plan-settings",
+      { body: { family_visible: false } },
+    ]);
+    // Once decided, the prompt goes away; the checkbox alone changes it from then on.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Keep it off" })).toBeNull());
+  });
+
   test("the sharing setting is read-only without academicConfig:manage", async () => {
     await renderTab(false);
     const sharing = await screen.findByRole("checkbox", {
       name: "Teachers may share remedial plans with students and parents",
     });
     expect((sharing as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Keep it off" })).toBeNull();
   });
 });

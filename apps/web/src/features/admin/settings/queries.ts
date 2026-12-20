@@ -53,3 +53,17 @@ export async function fetchAttendanceSettings(): Promise<AttendanceSettings> {
   // Same generated-response array typing gap as `fetchMyProfile`; the shape is identical.
   return data as AttendanceSettings;
 }
+
+// ---------------------------------------------------------------------------
+// School identity (`GET /api/schools/current/identity`)
+// ---------------------------------------------------------------------------
+
+export type SchoolIdentity = components["schemas"]["SchoolIdentity"];
+
+export const SCHOOL_IDENTITY_KEY = ["settings", "identity"] as const;
+
+export async function fetchSchoolIdentity(): Promise<SchoolIdentity> {
+  const { data } = await api.GET("/api/schools/current/identity");
+  if (!data) throw new Error("School identity fetch returned no data.");
+  return data;
+}

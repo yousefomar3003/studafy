@@ -21,11 +21,11 @@ test("help article renders Markdown with its canonical heading anchors", async (
   await expect(page.locator("#help-article-title")).toBeVisible();
   // The article's own `# Onboarding guide` line is not rendered a second time under the page title.
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Step 1: School profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phase 1: Foundations" })).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Step 1: School profile" })).toHaveAttribute(
+  await expect(page.getByRole("heading", { name: "Phase 1: Foundations" })).toHaveAttribute(
     "id",
-    "step-1-school-profile",
+    "phase-1-foundations",
   );
 });
 
@@ -36,20 +36,8 @@ test("Do it now is not offered to a signed-out reader", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Do it now" })).toHaveCount(0);
 });
 
-test("documented step screenshots are served and render", async ({ page }) => {
-  await page.goto("/help/onboarding-guide");
+test("a deep link to a heading of an article opens at that heading", async ({ page }) => {
+  await page.goto("/help/onboarding-guide#phase-5-go-live");
 
-  const firstScreenshot = page.locator(
-    'img[alt^="School profile step"][src="/help-media/screenshots/onboarding-school-profile.webp"]',
-  );
-  await expect(firstScreenshot).toBeVisible();
-  await expect
-    .poll(() => firstScreenshot.evaluate((img) => (img as HTMLImageElement).naturalWidth))
-    .toBeGreaterThan(0);
-});
-
-test("a wizard step's help link targets the matching article anchor", async ({ page }) => {
-  await page.goto("/help/onboarding-guide#step-5-student-import");
-
-  await expect(page.getByRole("heading", { name: "Step 5: Student import" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phase 5: Go live" })).toBeVisible();
 });

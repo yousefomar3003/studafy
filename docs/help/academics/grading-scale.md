@@ -103,7 +103,7 @@ You can also start from a built-in scale. On the `Grading scales` tab, click
 `Use a curriculum template`, choose `National percentage` (the six bands
 above), tick the grades and click `Preview`. The template also sets up those
 grades and can rebuild their subjects, so read the preview before you click
-`Apply`. `Quick setup` and `Copy from a previous year` on the `Overview` tab can
+`Apply`. `Quick school setup` and `Copy from a previous year` on the `Overview` tab can
 create a scale too.
 
 You can add and edit scales while the year is `Draft` or `Published`. In a

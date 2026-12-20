@@ -12,7 +12,6 @@ import { MarketingLayout } from "../layouts/MarketingLayout";
 import { OnboardingLayout } from "../layouts/OnboardingLayout";
 import { PortalLayout } from "../layouts/PortalLayout";
 import { RootLayout } from "../layouts/RootLayout";
-import { SetupWizardLayout } from "../layouts/SetupWizardLayout";
 import { RequireAuth, RequirePermission } from "../lib/auth";
 import { loadCatalogAreas } from "../lib/i18n";
 import HomePage from "../routes/marketing/HomePage";
@@ -87,10 +86,6 @@ const SignupPage = lazyWithCatalogs(
   () => import("../routes/signup/SignupPage"),
 );
 const ApplyPage = lazyWithCatalogs(ONBOARDING_CATALOGS, () => import("../routes/signup/ApplyPage"));
-const SetupWizardPage = lazyWithCatalogs(
-  ONBOARDING_CATALOGS,
-  () => import("../routes/onboarding-setup/SetupWizardPage"),
-);
 // Its strings live in the shell catalog (`globalSearch`), like the palette's.
 const SearchResultsPage = lazy(() => import("../features/search/SearchResultsPage"));
 const PortalPage = lazyWithCatalogs(
@@ -674,6 +669,10 @@ const ExpenseDetailPage = lazyWithCatalogs(
   FINANCE_CATALOGS,
   () => import("../features/finance/expenses/ExpenseDetailPage"),
 );
+const SuppliersPage = lazyWithCatalogs(
+  FINANCE_CATALOGS,
+  () => import("../features/finance/suppliers/SuppliersPage"),
+);
 const BankAccountsPage = lazyWithCatalogs(
   BANKING_CATALOGS,
   () => import("../features/finance/banking/BankAccountsPage"),
@@ -833,24 +832,10 @@ export const routes: RouteObject[] = [
         children: [{ index: true, element: <OnboardingPage /> }],
       },
       {
+        // The old setup wizard, retired for the setup guide: it created a one-term active year and
+        // a grading scheme nothing reads. Bookmarks and old emails land on the guide instead.
         path: "onboarding/setup",
-        element: (
-          <RequireAuth>
-            <DeletionPendingGate>
-              <SetupWizardLayout />
-            </DeletionPendingGate>
-          </RequireAuth>
-        ),
-        children: [
-          {
-            index: true,
-            element: (
-              <RequirePermission permission={PERMISSIONS.ORGANIZATION_MANAGE_SETTINGS}>
-                <SetupWizardPage />
-              </RequirePermission>
-            ),
-          },
-        ],
+        element: <Navigate to="/portal/setup" replace />,
       },
       {
         // Public help center, separate from the marketing shell — no `RequireAuth`.
@@ -1938,6 +1923,17 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission={PERMISSIONS.BILLING_UPDATE}>
                 <NewExpensePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // The suppliers a supplier bill can be from (000309), gated on `billing:read` like
+            // `GET /api/finance/suppliers`; adding and editing need `billing:update` on the page.
+            // Static, so it matches ahead of `finance/expenses/:expenseId`.
+            path: "finance/expenses/suppliers",
+            element: (
+              <RequirePermission permission={PERMISSIONS.BILLING_READ}>
+                <SuppliersPage />
               </RequirePermission>
             ),
           },

@@ -174,7 +174,6 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   }),
 
   // The school admin's console.
-  entry("run-setup-wizard", "action", "/onboarding/setup", ADMIN),
   entry("admin-dashboard", "page", "/portal/admin", ADMIN),
   entry("admin-users", "page", "/portal/admin/users", ADMIN),
   entry("add-parent", "action", "/portal/admin/users?create=PARENT", {
@@ -233,6 +232,7 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS, P.CALENDAR_EVENT_MANAGE],
   }),
   entry("school-settings", "page", "/portal/admin/settings", ADMIN),
+  entry("edit-school-identity", "action", "/portal/admin/settings", ADMIN),
   entry("build-record-templates", "action", "/portal/admin/settings/records", {
     requiredPermission: P.RECORD_TEMPLATE_MANAGE,
     ...SCHOOL,
@@ -320,6 +320,20 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     variantOf: "build-timetable",
   }),
   entry("principal-classes", "page", "/portal/principal/classes", PRINCIPAL),
+  // The Classes page offers both bulk actions only with timetable:manage.
+  entry(
+    "create-classes-from-assignments",
+    "action",
+    "/portal/principal/classes?create=assignments",
+    {
+      ...PRINCIPAL,
+      alsoRequires: [P.TIMETABLE_MANAGE],
+    },
+  ),
+  entry("copy-classes-from-term", "action", "/portal/principal/classes", {
+    ...PRINCIPAL,
+    alsoRequires: [P.TIMETABLE_MANAGE],
+  }),
   entry("exam-weeks", "page", "/portal/principal/exam-weeks", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
@@ -329,6 +343,10 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...SCHOOL,
   }),
   entry("grades-sections", "page", "/portal/principal/sections", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry("set-grade-stage", "action", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
@@ -517,6 +535,8 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   entry("report-carry-over", "page", `${REPORTS}?tab=carry_over`, FINANCE_REPORTS),
   entry("expenses", "page", "/portal/finance/expenses", BILLING_READ),
   entry("record-expense", "action", "/portal/finance/expenses/new", BILLING_UPDATE),
+  // Who supplier bills are from (000309); adding one is billing:update on the page.
+  entry("suppliers", "page", "/portal/finance/expenses/suppliers", BILLING_READ),
   // Budgets per account and year (000291); budget vs actual is a report-center tab.
   entry("budgets", "page", "/portal/finance/budgets", BILLING_READ),
   // Payroll (000296): finance and the school admin only.
@@ -577,22 +597,42 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
-  entry("setup-step-attendance-settings", "action", "/portal/admin/settings", ADMIN),
+  entry("setup-step-principal-access", "action", "/portal/accounts", ADMIN),
+  entry("setup-step-finance-access", "action", "/portal/accounts", ADMIN),
+  entry("setup-step-teachers-staff", "action", "/portal/admin/teachers", {
+    ...ADMIN,
+    alsoRequires: [P.TEACHER_UPDATE],
+  }),
+  entry("setup-step-attendance-officers", "action", "/portal/members", ADMIN),
+  entry("setup-step-exam-system", "action", "/portal/admin/settings#exam-system", ADMIN),
   entry("setup-step-grades-sections", "action", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
+  }),
+  entry("setup-step-subjects", "action", `${SETUP}/subjects`, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
+  entry("setup-step-attendance-settings", "action", "/portal/admin/settings", ADMIN),
+  entry("setup-step-records", "action", "/portal/admin/settings/records", {
+    requiredPermission: P.RECORD_TEMPLATE_MANAGE,
+    ...SCHOOL,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
   }),
   entry("setup-step-students-parents", "action", "/portal/admin/family-links?show=students", {
     requiredPermission: P.PARENT_LINK,
     ...SCHOOL,
   }),
-  entry("setup-step-teachers-staff", "action", "/portal/admin/teachers", {
-    ...ADMIN,
-    alsoRequires: [P.TEACHER_UPDATE],
-  }),
-  entry("setup-step-finance-access", "action", "/portal/accounts", ADMIN),
   // The money rules are read with billing:read and saved by the school admin, as on the pages.
+  entry("setup-step-tax-settings", "action", "/portal/finance/settings/tax", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
   entry("setup-step-einvoicing", "action", "/portal/finance/settings/einvoicing", {
+    ...BILLING_READ,
+    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
+  }),
+  entry("setup-step-sibling-discount", "action", "/portal/finance/scholarships", {
     ...BILLING_READ,
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
   }),
@@ -604,49 +644,82 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     ...BILLING_READ,
     alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
   }),
-  entry("setup-step-records", "action", "/portal/admin/settings/records", {
-    requiredPermission: P.RECORD_TEMPLATE_MANAGE,
-    ...SCHOOL,
-    alsoRequires: [P.ORGANIZATION_MANAGE_SETTINGS],
-  }),
-  entry("setup-step-timetable", "action", "/portal/admin/timetable", ADMIN),
+  entry("setup-step-student-ai-offer", "action", "/portal/license", LICENSE),
   entry("setup-step-login-slips", "action", "/portal/admin/login-slips", {
     requiredPermission: P.USER_UPDATE,
     ...SCHOOL,
   }),
+  entry("setup-step-student-ai-optin", "action", "/portal/license/student-ai", LICENSE),
   entry("setup-step-first-announcement", "action", "/portal/admin/announcements", {
     requiredPermission: P.NOTIFICATION_MANAGE,
     ...SCHOOL,
   }),
-  entry("setup-step-grading-system", "action", `${SETUP}?quickSetup=1`, ACADEMIC),
-  entry("setup-step-subjects", "action", `${SETUP}/subjects`, {
-    ...ACADEMIC,
-    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  entry("setup-step-alerts-parent-app", "action", "/portal/admin/settings", ADMIN),
+  entry("setup-step-extra-admin", "action", "/portal/accounts", ADMIN),
+  entry("setup-step-custom-lists", "action", "/portal/lists", {
+    requiredPermission: P.CUSTOM_LIST_USE,
+    ...SCHOOL,
   }),
+  entry("setup-step-calendar-holidays", "action", "/portal/principal/calendar", {
+    requiredPermission: P.CALENDAR_EVENT_READ,
+    ...SCHOOL,
+  }),
+  entry("setup-step-lesson-plan-approvals", "action", `${SETUP}/learning-outcomes`, ACADEMIC),
+  entry("setup-step-grading-system", "action", `${SETUP}/scales`, ACADEMIC),
   entry("setup-step-weights", "action", `${SETUP}/subjects`, {
     ...ACADEMIC,
     alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
   }),
-  entry("setup-step-teacher-assignments", "action", `${SETUP}/sections`, ACADEMIC),
-  entry("setup-step-coordinators", "action", `${SETUP}/coordinators`, ACADEMIC),
   entry("setup-step-report-card", "action", `${SETUP}/report-cards`, {
     ...ACADEMIC,
     alsoRequiresAny: [P.ACADEMIC_CONFIG_MANAGE, P.GRADE_UPDATE, P.RESULT_FINALIZE],
   }),
-  entry("setup-step-exam-weeks", "action", "/portal/principal/exam-weeks", {
+  entry("setup-step-teacher-assignments", "action", `${SETUP}/sections`, ACADEMIC),
+  entry("setup-step-homeroom-teachers", "action", "/portal/principal/sections", {
     requiredPermission: P.TIMETABLE_MANAGE,
     ...SCHOOL,
   }),
-  entry("setup-step-lesson-plan-approvals", "action", `${SETUP}/learning-outcomes`, ACADEMIC),
+  entry("setup-step-coordinators", "action", `${SETUP}/coordinators`, ACADEMIC),
+  entry("setup-step-external-exams", "action", `${SETUP}/external-exams`, ACADEMIC),
   entry(
     "setup-step-graduation-requirements",
     "action",
     `${SETUP}/graduation-requirements`,
     ACADEMIC,
   ),
+  entry("setup-step-multi-year-results", "action", `${SETUP}/multi-year-results`, ACADEMIC),
+  entry("setup-step-tawjihi-equivalency", "action", `${SETUP}/tawjihi-equivalency`, ACADEMIC),
+  entry("setup-step-classes", "action", "/portal/principal/classes?create=assignments", PRINCIPAL),
+  entry("setup-step-timetable", "action", "/portal/principal/timetable", PRINCIPAL),
+  entry("setup-step-grading-published", "action", SETUP, {
+    ...ACADEMIC,
+    alsoRequires: [P.ACADEMIC_CONFIG_MANAGE],
+  }),
+  entry("setup-step-exam-weeks", "action", "/portal/principal/exam-weeks", {
+    requiredPermission: P.TIMETABLE_MANAGE,
+    ...SCHOOL,
+  }),
+  entry(
+    "setup-step-evaluation-templates",
+    "action",
+    "/portal/principal/evaluations/templates",
+    PRINCIPAL,
+  ),
+  entry("setup-step-electives", "action", `${SETUP}/sections`, ACADEMIC),
+  entry("setup-step-learning-outcomes", "action", `${SETUP}/learning-outcomes`, ACADEMIC),
+  entry("setup-step-remedial-sharing", "action", `${SETUP}/remedial-plans`, ACADEMIC),
+  entry("setup-step-ministry-export", "action", `${SETUP}/ministry-export`, ACADEMIC),
+  entry("setup-step-bank-accounts", "action", "/portal/finance/banking", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
+  entry("setup-step-petty-cash", "action", "/portal/finance/petty-cash", BILLING_READ),
   entry("setup-step-fee-structure", "action", "/portal/finance/fees", BILLING_UPDATE),
-  entry("setup-step-instalments", "action", "/portal/finance/fees", BILLING_UPDATE),
   entry("setup-step-discounts", "action", "/portal/finance/scholarships", BILLING_READ),
+  entry("setup-step-opening-balances", "action", "/portal/finance/opening-balances", {
+    ...BILLING_READ,
+    alsoRequires: [P.BILLING_UPDATE],
+  }),
   entry(
     "setup-step-student-ai-billing",
     "action",
@@ -659,19 +732,12 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
     "/portal/finance/invoices/batches/new",
     BILLING_UPDATE,
   ),
-  entry("setup-step-opening-balances", "action", "/portal/finance/opening-balances", {
-    ...BILLING_READ,
-    alsoRequires: [P.BILLING_UPDATE],
-  }),
-  entry("setup-step-bank-accounts", "action", "/portal/finance/banking", {
-    ...BILLING_READ,
-    alsoRequires: [P.BILLING_UPDATE],
-  }),
   entry("setup-step-payroll-setup", "action", "/portal/finance/payroll/settings", PAYROLL),
   entry("setup-step-budgets", "action", "/portal/finance/budgets", {
     ...BILLING_READ,
     alsoRequires: [P.BILLING_UPDATE],
   }),
+  entry("setup-step-payslip-settings", "action", "/portal/finance/payroll/settings", PAYROLL),
 ];
 
 const BY_ID = new Map(SEARCH_DESTINATIONS.map((destination) => [destination.id, destination]));

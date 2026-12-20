@@ -9,8 +9,7 @@
   },
   "layouts": {
     "account": "الحساب",
-    "onboarding": "التهيئة",
-    "setupWizard": "معالج الإعداد"
+    "onboarding": "التهيئة"
   },
   "statusCard": {
     "reference": "المرجع: {{requestId}}"

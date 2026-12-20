@@ -60,6 +60,7 @@
   "JOINVOICE_INVALID_INVOICE": "The invoice is missing data required for JoFotara generation",
   "JOINVOICE_INVOICE_CHANGED": "The ERPNext invoice changed after its compliance artifact was generated",
   "ERPNEXT_UNAVAILABLE": "The finance system is temporarily unavailable; please try again shortly",
+  "ERPNEXT_SETUP_OUTDATED": "Your finance system needs an update before you can do this. Contact Studafy support.",
   "ERPNEXT_TIMEOUT": "The finance system did not respond in time; please try again",
   "ERPNEXT_CIRCUIT_OPEN": "The finance system is currently unreachable; requests are paused briefly to let it recover",
   "FEE_STRUCTURE_NOT_FOUND": "Fee structure not found",

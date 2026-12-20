@@ -21,6 +21,8 @@ export const UPLOAD_SCAN_TARGETS = [
   // QA-055: a license payment's and a manual grant's attached receipt (000247).
   "payment_receipt_file",
   "grant_receipt",
+  // The school's logo (School identity, 000308).
+  "school_logo",
 ] as const;
 
 export type UploadScanTarget = (typeof UPLOAD_SCAN_TARGETS)[number];

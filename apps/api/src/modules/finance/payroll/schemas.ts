@@ -206,9 +206,28 @@ export const salaryVersionSchema = z
 
 const profileFields = {
   id: uuidSchema,
-  user_id: uuidSchema,
+  user_id: uuidSchema.nullable().openapi({
+    description:
+      "The staff user paid; null for someone with no Studafy account (a driver, cleaner).",
+  }),
+  has_account: z.boolean().openapi({
+    description:
+      "Whether the person has a Studafy account. Without one their payslip is never shown in the " +
+      "app: finance prints it or saves it as a PDF.",
+  }),
   staff_name: z.string(),
-  email: z.string().nullable(),
+  email: z.string().nullable().openapi({
+    description: "The account's email, or the contact email of someone with no account.",
+  }),
+  full_name: z.string().nullable().openapi({
+    description: "Name of someone with no account (English); null for an account holder.",
+  }),
+  full_name_ar: z.string().nullable().openapi({
+    description: "Arabic name of someone with no account; null for an account holder.",
+  }),
+  national_id: z.string().nullable(),
+  job_title: z.string().nullable(),
+  phone: z.string().nullable(),
   employee_number: z.string(),
   nationality: z.string().nullable(),
   bank_name: z.string().nullable(),
@@ -277,6 +296,36 @@ export const salaryBodySchema = z
   })
   .openapi("FinancePayrollSalaryBody");
 
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : value === undefined ? undefined : null));
+
+const personInput = {
+  full_name: optionalText(200).openapi({
+    description:
+      "Only for someone with no Studafy account (no `user_id`): their name in English. Give this, " +
+      "`full_name_ar`, or both.",
+  }),
+  full_name_ar: optionalText(200).openapi({
+    description: "Only for someone with no Studafy account: their name in Arabic.",
+  }),
+  national_id: optionalText(40).openapi({
+    description: "National ID or residence (iqama) number; unique within the school.",
+  }),
+  job_title: optionalText(120).openapi({ description: "For example: bus driver, cleaner, guard." }),
+  phone: optionalText(30).openapi({
+    description: "A contact phone number: digits, spaces, brackets and dashes, an optional +.",
+  }),
+  contact_email: optionalText(254).openapi({
+    description: "A contact email for someone with no account (an account's email is its own).",
+  }),
+};
+
 const profileInput = {
   employee_number: z.string().trim().min(1).max(40),
   nationality: countryCode.nullable().optional(),
@@ -289,11 +338,28 @@ const profileInput = {
 };
 
 export const createStaffProfileBodySchema = z
-  .object({ user_id: uuidSchema, ...profileInput, salary: salaryBodySchema })
+  .object({
+    user_id: uuidSchema.optional().openapi({
+      description:
+        "A user holding a staff role. Leave it out to put someone with no Studafy account on " +
+        "payroll (a bus driver, cleaner, guard or nanny), named by `full_name` / `full_name_ar`.",
+    }),
+    ...personInput,
+    ...profileInput,
+    salary: salaryBodySchema,
+  })
+  .refine((body) => body.user_id !== undefined || Boolean(body.full_name || body.full_name_ar), {
+    message: "Choose a staff account, or give the name of someone with no account",
+    path: ["full_name"],
+  })
+  .refine((body) => body.user_id === undefined || !(body.full_name || body.full_name_ar), {
+    message: "The name of someone with a Studafy account comes from their account",
+    path: ["full_name"],
+  })
   .openapi("FinancePayrollCreateStaffProfileBody");
 
 export const updateStaffProfileBodySchema = z
-  .object({ ...profileInput, is_active: z.boolean() })
+  .object({ ...personInput, ...profileInput, is_active: z.boolean() })
   .partial()
   .refine((value) => Object.keys(value).length > 0, { message: "No fields to update" })
   .openapi("FinancePayrollUpdateStaffProfileBody");
@@ -391,9 +457,14 @@ const lineFields = {
   id: uuidSchema,
   run_id: uuidSchema,
   profile_id: uuidSchema,
-  user_id: uuidSchema,
+  user_id: uuidSchema.nullable().openapi({
+    description: "Null for someone with no Studafy account: only finance sees their payslip.",
+  }),
   employee_number: z.string(),
   staff_name: z.string(),
+  staff_name_ar: z.string().nullable().openapi({
+    description: "Arabic name of someone with no account, printed on an Arabic payslip.",
+  }),
   nationality: z.string().nullable(),
   bank_name: z.string().nullable(),
   iban: z.string().nullable(),

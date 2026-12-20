@@ -213,9 +213,18 @@ describe("school applications", () => {
     const [row] = await db.sql.begin(async (tx) => {
       await tx.unsafe("SET LOCAL ROLE studafy_admin");
       await tx`SELECT set_config('app.school_id', ${school.schoolId}, true)`;
-      return tx<{ status: string; role: string; user_status: string; audit_rows: number }[]>`
+      return tx<
+        {
+          status: string;
+          role: string;
+          user_status: string;
+          audit_rows: number;
+          timezone: string;
+        }[]
+      >`
         SELECT s.status::text AS status, r.role::text AS role, u.status::text AS user_status,
-               (SELECT count(*)::int FROM app.audit_logs WHERE school_id = s.id) AS audit_rows
+               (SELECT count(*)::int FROM app.audit_logs WHERE school_id = s.id) AS audit_rows,
+               (SELECT timezone FROM app.school_settings WHERE school_id = s.id) AS timezone
         FROM app.schools s
         JOIN app.users u ON u.school_id = s.id
         JOIN app.user_roles r ON r.user_id = u.id
@@ -227,6 +236,8 @@ describe("school applications", () => {
       role: "ORG_ADMIN",
       user_status: "active",
       audit_rows: 3,
+      // The application is from Saudi Arabia: the time zone follows the country.
+      timezone: "Asia/Riyadh",
     });
 
     const homeAudit = await db.sql.begin(async (tx) => {

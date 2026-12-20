@@ -875,7 +875,7 @@
     "noteRequired": "Add a note.",
     "programmeBilling": {
       "title": "Billed month by month, as parents pay",
-      "body": "Every student who opts in gets Student AI from the school, with no minimum seats. The Student AI months go on the parent's tuition; each week you pay Studafy for the months parents have paid you, less your revenue share, and those months turn on for the students once you pay."
+      "body": "Every student who opts in gets Student AI from the school, with no minimum seats. The Student AI months go on the parent's tuition, and a student has Student AI as soon as their parent pays you. Each month you get one statement and pay Studafy for the months parents paid you, less your revenue share."
     },
     "readiness": {
       "nobodyTitle": "Nobody can opt in yet",

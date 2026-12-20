@@ -63,6 +63,8 @@ interface Preflight {
   total_count: number;
   unlinked_count: number;
   unlinked_students: { id: string; name: string; admission_number: string }[];
+  pending_scholarship_award_count: number;
+  pending_scholarship_student_count: number;
 }
 
 async function financeOf(fixture: TenantFixture): Promise<Actor> {
@@ -296,6 +298,8 @@ describeDb("invoice batch preflight", () => {
       unlinked_students: [
         { id: unlinked.id, name: "Omar Saleh", admission_number: unlinked.admissionNumber },
       ],
+      pending_scholarship_award_count: 0,
+      pending_scholarship_student_count: 0,
     });
 
     // The whole school: the fixture's student and Omar have no family, Lina does.
@@ -321,7 +325,68 @@ describeDb("invoice batch preflight", () => {
       total_count: 1,
       unlinked_count: 0,
       unlinked_students: [],
+      pending_scholarship_award_count: 0,
+      pending_scholarship_student_count: 0,
     });
+  });
+
+  test("warns about scholarship awards still waiting for the school admin's approval", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const finance = await financeOf(fixture);
+    const lina = await createStudent(database!.sql, fixture.schoolId, {
+      firstName: "Lina",
+      lastName: "Haddad",
+    });
+    const omar = await createStudent(database!.sql, fixture.schoolId, {
+      firstName: "Omar",
+      lastName: "Saleh",
+    });
+    const admin = fixture.users.ORG_ADMIN.id;
+    const scholarship = async (name: string, active: boolean) => {
+      const [row] = await database!.sql<{ id: string }[]>`
+        INSERT INTO app.scholarships (
+          school_id, name, discount_type, percentage, is_active, created_by
+        ) VALUES (${fixture.schoolId}::uuid, ${name}, 'percentage', 50, ${active}, ${admin}::uuid)
+        RETURNING id
+      `;
+      return row!.id;
+    };
+    const award = async (
+      scholarshipId: string,
+      studentId: string,
+      status: "pending_approval" | "approved",
+    ) => {
+      await database!.sql`
+        INSERT INTO app.scholarship_awards (
+          school_id, scholarship_id, student_id, status, requested_by, decided_by, decided_at
+        ) VALUES (
+          ${fixture.schoolId}::uuid, ${scholarshipId}::uuid, ${studentId}::uuid, ${status},
+          ${admin}::uuid,
+          ${status === "approved" ? admin : null}::uuid,
+          ${status === "approved" ? new Date() : null}::timestamptz
+        )
+      `;
+    };
+    const merit = await scholarship("Merit", true);
+    const staffChild = await scholarship("Staff child", true);
+    const retired = await scholarship("Old scheme", false);
+    await award(merit, lina.id, "pending_approval");
+    await award(staffChild, lina.id, "pending_approval");
+    await award(merit, omar.id, "approved");
+    // A scholarship no longer offered discounts nothing even once approved.
+    await award(retired, omar.id, "pending_approval");
+
+    const both = (await (
+      await preflight(finance, { target_student_ids: [lina.id, omar.id] })
+    ).json()) as Preflight;
+    expect(both).toMatchObject({
+      pending_scholarship_award_count: 2,
+      pending_scholarship_student_count: 1,
+    });
+    const omarOnly = (await (
+      await preflight(finance, { target_student_ids: [omar.id] })
+    ).json()) as Preflight;
+    expect(omarOnly.pending_scholarship_award_count).toBe(0);
   });
 
   test("another school's student is refused, and so is a role without billing:read", async () => {

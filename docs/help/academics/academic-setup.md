@@ -1,6 +1,6 @@
 ---
-title: "Set up subjects and grading scales"
-description: "Create subjects, define grading scales, and set the grading rules each grade uses in Academic setup."
+title: "Academic setup: what each page does"
+description: "Find your way around Academic setup: its checklist, quick school setup, the pages for subjects, scales, sections and exams, and publishing grading."
 keywords:
   [
     "academic setup",
@@ -13,9 +13,12 @@ keywords:
     "pass mark",
     "grading rules",
     "weighted categories",
+    "quick school setup",
+    "curriculum template",
+    "publish grading",
   ]
-title_ar: "إعداد المواد وسلالم الدرجات"
-description_ar: "أنشئ المواد الدراسية، وحدّد سلالم الدرجات، واضبط قواعد التقييم لكل صف من صفحة الإعداد الأكاديمي."
+title_ar: "الإعداد الأكاديمي: ما تفعله كل صفحة"
+description_ar: "تعرّف إلى صفحات الإعداد الأكاديمي: قائمة الإعداد، وإعداد المدرسة السريع، وصفحات المواد والسلالم والشعب والامتحانات، ونشر إعدادات التقييم."
 keywords_ar:
   [
     "الإعداد الأكاديمي",
@@ -30,73 +33,96 @@ keywords_ar:
     "قواعد التقييم",
     "الصف",
     "توزيع الدرجات",
+    "إعداد المدرسة السريع",
+    "قالب منهاج",
   ]
 roles: [PRINCIPAL, ORG_ADMIN]
 action: set-up-academics
 order: 2
 ---
 
-# Set up subjects and grading scales
+# Academic setup: what each page does
 
-Principals and school admins set up how each grade is assessed. Teachers can
-look but not change anything.
+`Academic setup` is where a school decides, for each academic year, what each
+grade studies and how it is assessed: subjects and weights, grading scales,
+report cards, exams and final results. School admins and principals change
+it; teachers can look but not change anything.
 
-Open the principal portal: `Home` if you are a principal, or `Principal` in
-the sidebar if you are the school admin.
+There is no separate setup wizard. The steps that use these pages are on the
+`Setup guide` (`/portal/setup`), in order, for the school admin and the
+principal; see [The setup guide](/help/onboarding-guide).
 
-## Before you start
+## Open Academic setup
 
-- Your school needs an academic year. The onboarding wizard creates one.
-- Your grades must exist. Add them on `Grades & sections →`.
-- You can change the setup while the academic year is `Draft` or `Published`.
-  A `Finalized` or `Archived` year is read-only.
+- **Principal:** on your `Home` page, under **Academics**, click
+  `Academic setup →`.
+- **School admin:** on your `Home` page, under **School year & grades**, click
+  `Academic setup →`.
+- From the `Setup guide`, `Open` next to a step goes straight to the right
+  page.
 
-## Create a subject
+Pick the **Academic year** at the top. If there is none, the page says
+`Create an academic year first, then come back to set up its grading.`: see
+[School year and terms](/help/school-year-and-terms).
 
-Subjects are created together with a course.
+## The Overview page
 
-1. Click `Classes →`, then `Add class`.
-2. Next to **Course**, click `Add new course`.
-3. Under **Subject**, pick `New subject…` and enter the **Subject name** (for
-   example Mathematics) and **Subject code** (for example MATH).
-4. Enter the **Course name** (for example Algebra I) and **Course code** (for
-   example MATH101).
-5. Click `Add course`.
+`Overview` shows **Grading for** the year with its status, the year's counts,
+a `Setup checklist`, any problems to fix, and a table of grades.
 
-Every field is required, and each code must be unused. You can then finish
-adding the class, or close the form.
+- `Start quick school setup` creates the grades, sections, two semesters,
+  subjects and weights in one go, for you to adjust afterwards.
+- `Use a curriculum template` adds a ready-made set of subjects and weights.
+- `Copy from a previous year` copies last year's set-up into this year.
+- `Publish` checks everything and opens mark entry to teachers (see
+  [Publish grading](/help/publish-grading)).
 
-## Create a grading scale
+The year's grading status is `Draft` (rules can change freely; teachers can't
+enter marks yet), `Published` (teachers enter marks; changes that affect
+recorded marks need confirmation), `Finalized` (rules locked) or `Archived`
+(read-only).
 
-1. Click `Academic setup →`, pick the **Academic year**, and open the
-   `Grading scales` tab.
-2. Click `Add scale` and enter the **Scale name**.
-3. Edit the bands. Each band has a **Label**, the percentage it starts **From**,
-   and optional **GPA points**. The starting bands are A 90, B 80, C 70, D 60
-   and F 0. Use `Add band` for more.
-4. Click `Save scale`.
+## The other pages
 
-The lowest band must start at 0%, and no two bands may share a starting
-percentage or a label. The form checks this as you type.
+The pages are grouped in three menus:
 
-## Set up a grade
+- **Setup:** `Grades & subjects` (each grade's subjects, weights and policies;
+  see [Add the subjects each grade studies](/help/add-subjects) and
+  [Subjects and weights](/help/subjects-and-weights)), `Sections` (teachers
+  per section, and section changes; see
+  [Assign teachers](/help/assign-teachers)), `Grading scales` (see
+  [Grading scale](/help/grading-scale)), `Subject coordinators`,
+  `Learning outcomes` and `Lesson plans`.
+- **Marks & results:** `Approvals`, `Import marks`,
+  `Results & certificates`, `Report cards`, `Top students`, `Remedial plans`
+  and `Ministry export`. Each shows only to those who can use it.
+- **Exams & graduation:** `External exams`, `Exam entries`,
+  `Graduation requirements`, `Multi-year results` and
+  `High school equivalency` (Tawjihi equivalency).
 
-1. In `Academic setup →`, open the `Grades & subjects` tab and pick the
-   **Grade**.
-2. Fill in the grade's policies: the **Default grading scale**, rounding, and
-   whether marks need approval before results are finalized.
-3. Click `Set up grade` (or `Save policies` once it is set up).
+## Who does what in the setup guide
 
-## Add subjects to a grade
+1. The school admin chooses the exam system, adds grades and sections, and
+   adds the subjects each grade studies (or does all three with
+   `Start quick school setup`).
+2. The principal chooses the grading scale, checks each grade's rules and
+   subject weights, chooses what the report card shows, and gives every
+   subject in every section a teacher.
+3. For secondary grades, the principal adds external exams, graduation
+   requirements, multi-year results and Tawjihi equivalency rules, or clicks
+   **We don't teach secondary** on the guide.
+4. The principal publishes grading from `Overview`, so teachers can enter
+   marks.
 
-1. Under the grade's subjects, choose a subject in **Add a subject** and click
-   `Set up subject`.
-2. Choose the **Requirement** (Mandatory, Optional or Elective), the **Grading
-   method** (Weighted categories or Total points), the **Maximum marks**, the
-   **Pass percentage** and the **Grading scale**.
-3. Add the assessment categories with `Add category`. Weighted categories must
-   add up to 100%.
-4. Click `Save`.
+## Common mistakes
 
-In a `Draft` year you can save rules that still have problems and fix them
-later. In a `Published` year every problem must be fixed before saving.
+- **Working on the wrong year.** Every page follows the **Academic year**
+  picked at the top. Check it first.
+- **Looking for the old setup wizard.** It was retired; the old link opens the
+  `Setup guide`.
+- **Changing rules after publishing without reading the warning.** In a
+  `Published` year, a change that affects marks already recorded asks for
+  confirmation first.
+- **Setting up a grade before the exam system is chosen.** The school admin's
+  **Choose the exam system** step comes first, so subjects start with the
+  right weights.

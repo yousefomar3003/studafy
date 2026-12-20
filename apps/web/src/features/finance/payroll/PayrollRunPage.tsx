@@ -267,6 +267,10 @@ export default function PayrollRunPage() {
                   <Table.Cell>
                     {line.staff_name}
                     <span className="payroll__note"> · {line.employee_number}</span>
+                    {line.user_id === null ? (
+                      // No Studafy account: they never see the payslip in the app, so it is printed.
+                      <span className="payroll__note"> · {t("payroll.run.printOnly")}</span>
+                    ) : null}
                   </Table.Cell>
                   <Table.Cell>
                     {t("payroll.line.daysOf", { days: line.days_paid, of: line.days_in_period })}

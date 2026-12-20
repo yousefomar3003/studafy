@@ -117,6 +117,7 @@ import {
   EnvCredentialResolver,
   einvoicingRoutes,
   expenseRoutes,
+  financeSupplierRoutes,
   payrollRoutes,
   bankingRoutes,
   pettyCashRoutes,
@@ -224,6 +225,7 @@ import {
 } from "./modules/subscriptions";
 import { aiStoreRoutes } from "./modules/subscriptions/store";
 import { schoolClosureRoutes } from "./modules/tenancy/closure/route";
+import { schoolIdentityRoutes } from "./modules/tenancy/identity/route";
 import { lookupsRoutes } from "./modules/tenancy/lookups/route";
 import { provisioningRoutes } from "./modules/tenancy/provisioning/route";
 import { registerSchoolRoutes } from "./modules/tenancy/registration/route";
@@ -779,7 +781,7 @@ export function createApp({
     // Students with no guardian and parents with no children: the people no family reaches.
     app.route("/", financeUnlinkedRoutes(database));
     // Receipts are rendered from the payment cache, so they need no ERPNext client either.
-    app.route("/", receiptRoutes(database));
+    app.route("/", receiptRoutes(database, storage));
     // The financial hold (000289) and the year-end carry-over (000290) read Studafy's own tables.
     app.route("/", financialHoldRoutes(database));
     app.route("/", carryOverRoutes(database));
@@ -797,9 +799,11 @@ export function createApp({
     app.route("/", financeStatementRoutes(database, erpnextFactory));
     app.route("/", financeBudgetRoutes(database, erpnextFactory));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Suppliers (000309): ERPNext Suppliers a supplier bill names, added and edited from Studafy.
+    app.route("/", financeSupplierRoutes(database, erpnextFactory));
     // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
     // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
-    app.route("/", payrollRoutes(database, erpnextFactory));
+    app.route("/", payrollRoutes(database, erpnextFactory, storage));
     // Bank accounts, statement imports and reconciliation, and petty cash boxes: ERPNext's ledgers
     // and its bank reconciliation, driven from Studafy (schools never log in to ERPNext).
     app.route("/", bankingRoutes(database, erpnextFactory));
@@ -1119,6 +1123,13 @@ export function createApp({
   // web-channel only. Needs database for settings CRUD and audit logging.
   if (database) {
     app.route("/", schoolSettingsRoutes(database));
+  }
+
+  // School identity (GET/PATCH /api/schools/current/identity, PUT/DELETE .../identity/logo): the
+  // name, address, phone and logo the school shows on its documents. Admin-only, web-channel only.
+  // `storage` carries the logo; without it the text fields still work and a logo upload answers 503.
+  if (database) {
+    app.route("/", schoolIdentityRoutes(database, storage));
   }
 
   // The caller's own school (GET /api/schools/current, any member, any channel) and closing it

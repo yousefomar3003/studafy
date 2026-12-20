@@ -93,8 +93,10 @@ on their salary, and check the amounts with your tax adviser.
 
 ### Add your staff
 
-Only people who already have a Studafy staff account can be added. Invite new
-staff from `Staff accounts` first.
+Staff who use Studafy are chosen from their staff account; invite new ones
+from `Staff accounts` first. Staff who never use Studafy, such as bus drivers,
+cleaners, guards and nannies, need no account: see **Staff without an
+account** below.
 
 1. Open `Staff salaries` from the finance home, or `Staff and salaries` from
    the payroll pages.
@@ -107,6 +109,19 @@ staff from `Staff accounts` first.
    anything taken off every month, such as a loan repayment.
 6. Enter the **Monthly income tax**, if any.
 7. Click `Add to payroll`.
+
+### Staff without an account
+
+1. Click `Add staff without an account`.
+2. Enter the **Name in English**, the **Name in Arabic**, or both, and
+   optionally the **Job title**, **National ID or residence number**,
+   **Phone** and **Email**.
+3. Fill in the rest as above, from **Employee number** to the salary, and
+   click `Add to payroll`.
+
+They are paid in every month like everyone else. They cannot sign in, so they
+never see a payslip in Studafy: print theirs from the payroll month. An Arabic
+payslip shows their Arabic name. The list marks them `No account`.
 
 To give someone a raise, open them from the list, click `Change salary`, enter
 the new salary and the date it applies from, and click `Save salary`. Months
@@ -142,5 +157,5 @@ These settings apply to every payslip, old and new. The amounts never change.
 - **Changing a salary with an old "Applies from" date.** Months already paid
   are not changed. Prepare the next month and add the difference as a one-off
   amount instead (see [Pay staff each month](/help/run-payroll)).
-- **Looking for someone who has no account.** Payroll lists only people with
-  a staff account. Invite them from `Staff accounts`, then add them.
+- **Inviting a driver or cleaner just to pay them.** They do not need an
+  account. Use `Add staff without an account` instead.

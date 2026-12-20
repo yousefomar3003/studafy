@@ -760,6 +760,54 @@
     "edit": "Edit",
     "editLabel": "Edit {{code}}",
     "sectionsLink": "Grades & sections",
+    "bulk": {
+      "previewHeading": "What will happen",
+      "previewLoading": "Working out what to create…",
+      "previewFailed": "Couldn't prepare the preview",
+      "toCreate": "Classes to create",
+      "alreadyExist": "Already have a class",
+      "listHeading": "Classes to create",
+      "classWithTeacher": "{{code}} · {{teacher}}",
+      "subjectInSection": "{{section}}: {{subject}}",
+      "confirm_one": "Create {{count}} class",
+      "confirm_other": "Create {{count}} classes",
+      "copyConfirm_one": "Copy {{count}} class",
+      "copyConfirm_other": "Copy {{count}} classes",
+      "created_one": "{{count}} class created",
+      "created_other": "{{count}} classes created",
+      "failed": "Couldn't create the classes"
+    },
+    "generate": {
+      "action": "Create from teacher assignments",
+      "title": "Create classes from teacher assignments",
+      "intro": "Adds one class for each subject in each section for {{term}}, taught by the teacher assigned in Sections. Students in each section are enrolled. Subjects that already have a class are left as they are, so you can run this again.",
+      "noTeacher": "Subjects with no teacher",
+      "newCourses": "New courses",
+      "noTeacherHeading_one": "{{count}} subject has no teacher",
+      "noTeacherHeading_other": "{{count}} subjects have no teacher",
+      "noTeacherHelp": "No class can be made for these. Assign a teacher in Sections, then run this again.",
+      "assignTeachers": "Assign teachers",
+      "newCoursesHelp": "A course will be added for subjects that have none: {{subjects}}.",
+      "nothingToCreate": "Nothing to create: every subject with a teacher already has a class this term."
+    },
+    "copy": {
+      "action": "Copy from another term",
+      "title": "Copy classes into {{term}}",
+      "intro": "Each class keeps its subject, section, teacher, room and capacity. Classes this term already has are left as they are. From another year, sections are matched by grade and name.",
+      "source": "Copy from",
+      "noSource": "No other term yet",
+      "termOption": "{{year}} – {{term}}",
+      "skipped": "Not copied",
+      "skippedHeading_one": "{{count}} class won't be copied",
+      "skippedHeading_other": "{{count}} classes won't be copied",
+      "skippedItem": "{{code}}: {{reason}}",
+      "reason": {
+        "no_matching_section": "its section doesn't exist in this year",
+        "teacher_left": "its teacher has left the school",
+        "duplicate": "a class for the same section and subject is already copied"
+      },
+      "nothingToCopy": "Nothing to copy: this term already has these classes."
+    },
     "form": {
       "addTitle": "Add a class",
       "editTitle": "Edit {{code}}",
@@ -857,6 +905,7 @@
       "caption": "The school's grades",
       "columns": {
         "name": "Grade",
+        "stage": "Stage",
         "order": "Order",
         "sections": "Sections this year"
       },
@@ -911,6 +960,15 @@
       "created": "Grade added",
       "updated": "Grade saved",
       "saveFailed": "Couldn't save the grade"
+    },
+    "stage": {
+      "label": "Stage",
+      "kg": "KG",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "none": "Not set",
+      "fromName": "Work it out from the name",
+      "helper": "Secondary unlocks graduation, multi-year results and Tawjihi equivalency in the setup guide."
     },
     "sectionModal": {
       "addTitle": "Add section",

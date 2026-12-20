@@ -12,8 +12,10 @@ import "./setup-banner.css";
 export const SETUP_GUIDE_PATH = "/portal/setup";
 
 /**
- * "Setup 40% done · Continue" on the school admin, principal and finance homes, until the signed-in
- * person's setup checklists are finished. Shares the setup guide's cached progress.
+ * "Setup 40% done · Next: Invite the principal · Continue" on the school admin, principal and finance
+ * homes, until the signed-in person's setup checklists are finished. The next step is the guide's
+ * own (the earliest phase first, across the person's checklists). Shares the setup guide's cached
+ * progress.
  *
  * Shows nothing — and, without `setupGuide:use`, asks nothing — when the session has no checklist
  * (other roles, or a Studafy platform operator, who holds every permission but runs no school),
@@ -21,7 +23,7 @@ export const SETUP_GUIDE_PATH = "/portal/setup";
  * dashboard must never break or nag over a reminder.
  */
 export function SetupProgressBanner() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatNumber } = useFormatters();
   const permissions = usePermissions();
   const eligible =
@@ -29,14 +31,18 @@ export function SetupProgressBanner() {
   const progress = useSetupProgressQuery(eligible);
 
   if (!eligible || !progress.data) return null;
-  const overall = overallProgress(progress.data.sections);
+  const overall = overallProgress(progress.data.sections, progress.data.next_step_id);
   if (overall.complete || overall.total === 0) return null;
 
   const percent = formatNumber(Math.floor(overall.ratio * 100) / 100, { style: "percent" });
+  const nextTitle = overall.nextStep?.title[i18n.language.startsWith("ar") ? "ar" : "en"];
 
   return (
     <section className="setup-banner" aria-label={t("home.setupBanner.label")}>
       <p className="setup-banner__text">{t("home.setupBanner.progress", { percent })}</p>
+      {nextTitle ? (
+        <p className="setup-banner__next">{t("home.setupBanner.next", { step: nextTitle })}</p>
+      ) : null}
       <div className="setup-banner__bar" aria-hidden="true">
         <span style={{ inlineSize: `${overall.ratio * 100}%` }} />
       </div>

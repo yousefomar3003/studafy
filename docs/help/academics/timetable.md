@@ -34,12 +34,16 @@ order: 1
 
 # Timetable
 
-The weekly timetable lives in Admin → Timetable, and principals have the same
-screen under Principal → Timetable. Pick an **Academic year** and a **Term**;
-the current ones are selected automatically. Everyone sees the term's live
-timetable, and you can narrow it to one **Class** or one **Teacher**.
+The weekly timetable is on the `Timetable` page. A principal opens it with
+`Timetable →` on their `Home` page; a school admin opens the same screen with
+`Build timetable →` on theirs. Pick an **Academic year** and a **Term**; the
+current ones are selected automatically. Everyone sees the term's live
+timetable, and you can narrow it with the **Grade**, **Section** and
+**Teacher** filters.
 
-Org admins and principals can change it. Other roles see it read-only.
+School admins and principals can change it. Other roles see it read-only. To
+build a term's first timetable step by step, see
+[Build and publish the timetable](/help/build-timetable).
 
 ## How changes reach teachers and students
 
@@ -59,9 +63,12 @@ draft.
 
 ## School week
 
-`School week` sets the days your school teaches and the number of periods in a
-day. The grid shows exactly those days as columns and those periods as rows.
-The default is Sunday to Thursday; use the presets or tick the days yourself.
+`School week` sets the days your school teaches (**Teaching days**) and the
+number of periods in a day (**Periods per day**). The grid shows exactly those
+days as columns and those periods as rows. The default is Sunday to Thursday;
+use the `Sunday–Thursday` or `Monday–Friday` preset, or tick the days
+yourself. The teaching days are the same school days the school admin sets
+under attendance settings, so a change here changes them there too.
 
 Changing the school week never deletes lessons. If a day you remove still has
 lessons, its column stays visible (in italics) until they are moved.
@@ -77,7 +84,8 @@ While editing a draft:
 - **Keyboard:** press Enter/Space on a class chip to pick it up, then
   Enter/Space on a cell's `+` to place it. Escape cancels the pick.
 - **Change or move a lesson:** click it to open `Edit slot`. You can change the
-  class, teacher, day, or period, or `Remove` the lesson.
+  class, teacher, day, or period and click `Save changes`, or `Remove` the
+  lesson.
 
 A cell can hold several lessons at once, for classes running in parallel for
 different sections. Lessons for the same course share a colour, and today's column
@@ -90,8 +98,13 @@ at that day and period. A clash raises an alert, for example:
 
 > Teacher "Alex Davis" is already scheduled for class "MATH-A1" on Monday, period 2.
 
-The lesson it clashes with is outlined in red. Dismiss the alert, then move one
-of the two lessons or change its teacher.
+The lesson it clashes with is outlined in red, and the new lesson is not
+saved. Dismiss the alert, then move one of the two lessons or change its
+teacher.
+
+A section with two lessons at the same time is only a warning: the lesson is
+saved, and the message asks you to check that this is intended (for example
+two groups of one section taught in parallel).
 
 ## Submitted timetables
 
@@ -101,9 +114,9 @@ to keep editing it.
 
 ## Import lessons
 
-While a draft is open, `Import CSV` adds lessons from a spreadsheet. Each row
-needs `day` (1 = Monday … 7 = Sunday, one of the school days), `period`,
-`class` (class code) and `teacher` (employee number).
-Download the template from the dialog to start from the right columns. Rows
+While a draft is open, `Import file` adds lessons from an Excel or CSV file.
+Each row needs **Day (1 = Monday … 7 = Sunday)** (one of the school days),
+**Period**, **Class code** and **Teacher employee number**. Click
+`Download template` in the dialog to start from the right columns. Rows
 with an unknown code, a day outside the school week, or a clash are reported by
 line and skipped; the rest are added to the draft.

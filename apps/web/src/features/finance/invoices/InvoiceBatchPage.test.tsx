@@ -112,7 +112,13 @@ const getMock = mock((path: string) => {
   return Promise.resolve({ data: undefined });
 });
 
-const ALL_LINKED = { total_count: 2, unlinked_count: 0, unlinked_students: [] };
+const ALL_LINKED = {
+  total_count: 2,
+  unlinked_count: 0,
+  unlinked_students: [],
+  pending_scholarship_award_count: 0,
+  pending_scholarship_student_count: 0,
+};
 
 /** What the preflight answers; a test with unlinked targets swaps it. */
 let preflightResult: Record<string, unknown> = ALL_LINKED;
@@ -354,5 +360,69 @@ describe("InvoiceBatchPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(postedTo("/api/finance/invoices/batches")).toEqual([]);
     expect(screen.getByRole("button", { name: "Start batch" })).toBeTruthy();
+  });
+
+  test("warns that scholarship awards still wait for approval, with where to approve them", async () => {
+    preflightResult = {
+      ...ALL_LINKED,
+      pending_scholarship_award_count: 3,
+      pending_scholarship_student_count: 2,
+    };
+    renderPage(await loadPage());
+    await fillForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start batch" }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Some scholarships are not approved yet",
+    });
+    expect(
+      within(dialog).getByText(
+        "3 scholarship awards wait for the school admin's approval; those students would be billed without the discount.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole("link", { name: "Review awards waiting for approval" })
+        .getAttribute("href"),
+    ).toBe("/portal/finance/scholarships?status=pending_approval");
+    // Not the family warning.
+    expect(within(dialog).queryByRole("list", { name: "Students with no guardian" })).toBeNull();
+    expect(postedTo("/api/finance/invoices/batches")).toEqual([]);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Generate anyway" }));
+    expect(await screen.findByText(/Completed — Spring 2026 Term 1/)).toBeTruthy();
+    expect(postedTo("/api/finance/invoices/batches").length).toBe(1);
+  });
+
+  test("shows both warnings together when both apply", async () => {
+    preflightResult = {
+      total_count: 2,
+      unlinked_count: 1,
+      unlinked_students: [{ id: "student-2", name: "Omar Saleh", admission_number: "ADM-002" }],
+      pending_scholarship_award_count: 1,
+      pending_scholarship_student_count: 1,
+    };
+    renderPage(await loadPage());
+    await fillForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start batch" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Check this batch before you start" });
+    const family = within(dialog).getByRole("region", {
+      name: "Some students in this batch have no family",
+    });
+    expect(within(family).getByText("Omar Saleh")).toBeTruthy();
+    expect(
+      within(family).getByRole("link", { name: "Review unlinked students" }).getAttribute("href"),
+    ).toBe("/portal/finance/families/unlinked");
+    const scholarships = within(dialog).getByRole("region", {
+      name: "Some scholarships are not approved yet",
+    });
+    expect(
+      within(scholarships).getByText(
+        "1 scholarship award waits for the school admin's approval; that student would be billed without the discount.",
+      ),
+    ).toBeTruthy();
   });
 });

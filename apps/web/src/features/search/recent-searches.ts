@@ -7,8 +7,7 @@ const MAX_RECENT_SEARCHES = 5;
  * names and email addresses typed by staff on shared school computers, so they must not outlive the
  * session (QA-089; they used to sit in `localStorage`). There is no server-side history, so this
  * never makes a network request. Versioned key so a future shape change discards old, incompatible
- * stored data on read instead of crashing on it, same convention as
- * `routes/onboarding-setup/progress.ts`.
+ * stored data on read instead of crashing on it.
  */
 
 /** Removes what an older version left in localStorage. */

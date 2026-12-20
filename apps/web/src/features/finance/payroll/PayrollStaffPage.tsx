@@ -11,6 +11,7 @@ import { FinancePageHeader, FinanceToolbar } from "../shared";
 import { useMoney } from "./labels";
 import { useCreateStaffProfile } from "./mutations";
 import { NextStep } from "./NextStep";
+import { PersonFields, personBodyFrom, personDraftFrom, personDraftValid } from "./PersonFields";
 import {
   ProfileFields,
   profileBodyFrom,
@@ -32,7 +33,9 @@ import type { FormEvent } from "react";
 
 /**
  * Staff on payroll (`/portal/finance/payroll/staff`), gated by `payroll:manage`. Anyone with a
- * staff account at the school can be added; their salary is kept with the date it applies from,
+ * staff account at the school can be added, and so can someone with no account at all ("Add staff
+ * without an account": a bus driver, cleaner, guard), named here; runs pay both alike and finance
+ * prints the payslips of those who cannot sign in. A salary is kept with the date it applies from,
  * so a raise never changes a payslip already issued.
  */
 export default function PayrollStaffPage() {
@@ -41,7 +44,9 @@ export default function PayrollStaffPage() {
   const [searchParams] = useSearchParams();
   const [includeInactive, setIncludeInactive] = useState(false);
   // `?add=1` (the payroll page's "Add staff to payroll" step) opens the form straight away.
-  const [adding, setAdding] = useState(() => searchParams.get("add") === "1");
+  const [adding, setAdding] = useState<"account" | "no_account" | null>(() =>
+    searchParams.get("add") === "1" ? "account" : null,
+  );
 
   const settings = useQuery({ queryKey: payrollKeys.settings, queryFn: fetchPayrollSettings });
   const profiles = useQuery({
@@ -62,13 +67,28 @@ export default function PayrollStaffPage() {
         ]}
         primaryAction={
           !adding && settings.data
-            ? { label: t("payroll.staff.add"), onClick: () => setAdding(true) }
+            ? { label: t("payroll.staff.add"), onClick: () => setAdding("account") }
             : undefined
+        }
+        secondaryActions={
+          !adding && settings.data
+            ? [
+                {
+                  label: t("payroll.staff.addWithoutAccount"),
+                  onClick: () => setAdding("no_account"),
+                },
+              ]
+            : []
         }
       />
 
       {adding && settings.data ? (
-        <AddStaffForm settings={settings.data} onDone={() => setAdding(false)} />
+        <AddStaffForm
+          key={adding}
+          settings={settings.data}
+          withAccount={adding === "account"}
+          onDone={() => setAdding(null)}
+        />
       ) : null}
 
       {!adding && profiles.isSuccess && profiles.data.length === 0 && !includeInactive ? (
@@ -90,6 +110,7 @@ export default function PayrollStaffPage() {
             <Table.Header>
               <Table.Row>
                 <Table.HeaderCell>{t("payroll.columns.name")}</Table.HeaderCell>
+                <Table.HeaderCell>{t("payroll.columns.jobTitle")}</Table.HeaderCell>
                 <Table.HeaderCell>{t("payroll.columns.employeeNumber")}</Table.HeaderCell>
                 <Table.HeaderCell>{t("payroll.columns.basic")}</Table.HeaderCell>
                 <Table.HeaderCell>{t("payroll.columns.startDate")}</Table.HeaderCell>
@@ -97,7 +118,7 @@ export default function PayrollStaffPage() {
               </Table.Row>
             </Table.Header>
             <Table.Body
-              columnCount={5}
+              columnCount={6}
               loading={profiles.isPending}
               empty={profiles.isError ? t("payroll.staff.loadError") : t("payroll.staff.empty")}
             >
@@ -107,7 +128,11 @@ export default function PayrollStaffPage() {
                     <Link to={`/portal/finance/payroll/staff/${profile.id}`}>
                       {profile.staff_name}
                     </Link>
+                    {profile.has_account ? null : (
+                      <span className="payroll__note"> · {t("payroll.staff.noAccount")}</span>
+                    )}
                   </Table.Cell>
+                  <Table.Cell>{profile.job_title ?? "—"}</Table.Cell>
                   <Table.Cell>{profile.employee_number}</Table.Cell>
                   <Table.Cell>
                     <span className="payroll__amount">
@@ -134,24 +159,46 @@ export default function PayrollStaffPage() {
   );
 }
 
-function AddStaffForm({ settings, onDone }: { settings: PayrollSettings; onDone: () => void }) {
+function AddStaffForm({
+  settings,
+  withAccount,
+  onDone,
+}: {
+  settings: PayrollSettings;
+  /** A staff user picked from the candidates, or someone with no account, named here. */
+  withAccount: boolean;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const { show } = useToast();
   const create = useCreateStaffProfile();
-  const candidates = useQuery({ queryKey: payrollKeys.candidates, queryFn: fetchStaffCandidates });
+  const candidates = useQuery({
+    queryKey: payrollKeys.candidates,
+    queryFn: fetchStaffCandidates,
+    enabled: withAccount,
+  });
   const minorUnit = settings.currency_minor_unit;
   const [userId, setUserId] = useState("");
+  const [person, setPerson] = useState(() => personDraftFrom());
   const [profile, setProfile] = useState(() => profileDraftFrom());
   const [salary, setSalary] = useState(() => salaryDraftFrom(null, minorUnit));
 
-  const valid = userId !== "" && profileDraftValid(profile) && salaryDraftValid(salary, minorUnit);
+  const valid =
+    (!withAccount || userId !== "") &&
+    personDraftValid(person, withAccount) &&
+    profileDraftValid(profile) &&
+    salaryDraftValid(salary, minorUnit);
+  const title = withAccount
+    ? t("payroll.staff.addTitle")
+    : t("payroll.staff.addWithoutAccountTitle");
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!valid) return;
     create.mutate(
       {
-        user_id: userId,
+        ...(withAccount ? { user_id: userId } : {}),
+        ...personBodyFrom(person, withAccount),
         ...profileBodyFrom(profile),
         salary: salaryBodyFrom({ ...salary, effectiveFrom: profile.startDate }, minorUnit),
       },
@@ -176,22 +223,27 @@ function AddStaffForm({ settings, onDone }: { settings: PayrollSettings; onDone:
   }));
 
   return (
-    <Card as="section" aria-label={t("payroll.staff.addTitle")}>
+    <Card as="section" aria-label={title}>
       <Card.Body>
         <form className="payroll__form" onSubmit={handleSubmit}>
-          <h2>{t("payroll.staff.addTitle")}</h2>
-          {candidates.isSuccess && options.length === 0 ? (
-            <p className="payroll__note">{t("payroll.staff.noCandidates")}</p>
+          <h2>{title}</h2>
+          {withAccount ? (
+            candidates.isSuccess && options.length === 0 ? (
+              <p className="payroll__note">{t("payroll.staff.noCandidates")}</p>
+            ) : (
+              <Select
+                label={t("payroll.staff.person")}
+                placeholder={t("payroll.staff.personPlaceholder")}
+                required
+                value={userId || undefined}
+                options={options}
+                onChange={setUserId}
+              />
+            )
           ) : (
-            <Select
-              label={t("payroll.staff.person")}
-              placeholder={t("payroll.staff.personPlaceholder")}
-              required
-              value={userId || undefined}
-              options={options}
-              onChange={setUserId}
-            />
+            <p className="payroll__note">{t("payroll.staff.withoutAccountIntro")}</p>
           )}
+          <PersonFields draft={person} onChange={setPerson} withAccount={withAccount} />
           <ProfileFields draft={profile} onChange={setProfile} />
           <SalaryFields
             draft={salary}

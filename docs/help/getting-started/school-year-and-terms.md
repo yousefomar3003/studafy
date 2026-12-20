@@ -102,7 +102,8 @@ You can set a term's **Status** to `Current` while it is running and to
 - **Term dates outside the year.** A term that starts before the year or ends
   after it can't be saved, and you see `Couldn't save the term`. For the same
   reason, you can't shorten a year so that one of its terms falls outside it.
-- **Keeping the setup wizard's single term.** If you used the setup wizard, it
+- **Keeping the old setup wizard's single term.** If your school used the old
+  setup wizard (now retired), it
   created a current year with one term called `Full Year` that covers the
   whole year. That term is not `Planned`, so it can't be deleted. Click `Edit`
   on it and change it into the first semester (name, code and end date), then

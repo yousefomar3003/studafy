@@ -12,8 +12,8 @@ import { createTestSessionStore } from "../../../lib/test/session";
 import type { ComponentType } from "react";
 
 /**
- * Automated accessibility audit for the user-management screens, mirroring
- * `routes/onboarding-setup/a11y.test.tsx` — one render per representative state (the list, and the
+ * Automated accessibility audit for the user-management screens — one render per representative
+ * state (the list, and the
  * create-user modal open on top of it) inside a `<main>`, matching how `RootLayout` wraps every route.
  */
 

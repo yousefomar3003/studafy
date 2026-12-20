@@ -1,6 +1,8 @@
 /**
  * Who is on the school's payroll and what they are paid. A profile is a Studafy user holding a staff
- * role; their salary is a series of versions, each effective from a date. A run uses the version in
+ * role, or (000309) someone with no Studafy account at all: a bus driver, cleaner, guard or nanny,
+ * named by the profile itself. Runs pay both alike; someone with no account never sees a payslip in
+ * the app, so finance prints theirs. Their salary is a series of versions, each effective from a date. A run uses the version in
  * effect on the last day it pays, and copies what it paid onto the payslip, so a later version never
  * changes an old payslip.
  *
@@ -41,9 +43,17 @@ export interface SalaryVersionView {
 
 export interface StaffProfileView {
   id: string;
-  user_id: string;
+  /** NULL for someone with no Studafy account (000309). */
+  user_id: string | null;
+  has_account: boolean;
   staff_name: string;
+  /** The account's email, or the contact email of someone with no account. */
   email: string | null;
+  full_name: string | null;
+  full_name_ar: string | null;
+  national_id: string | null;
+  job_title: string | null;
+  phone: string | null;
   employee_number: string;
   nationality: string | null;
   bank_name: string | null;
@@ -73,8 +83,19 @@ export interface SalaryBody {
   deductions?: SalaryComponentBody[];
 }
 
-export interface CreateProfileBody {
-  user_id: string;
+/** Details of the person; the names only for someone with no account. */
+export interface PersonFields {
+  full_name?: string | null;
+  full_name_ar?: string | null;
+  national_id?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  contact_email?: string | null;
+}
+
+export interface CreateProfileBody extends PersonFields {
+  /** A staff user; omitted for someone with no Studafy account, who is named by full_name(_ar). */
+  user_id?: string | null;
   employee_number: string;
   nationality?: string | null;
   bank_name?: string | null;
@@ -88,7 +109,8 @@ export type UpdateProfileBody = Partial<
   Pick<
     CreateProfileBody,
     "employee_number" | "nationality" | "bank_name" | "iban" | "start_date" | "end_date"
-  > & { is_active: boolean }
+  > &
+    PersonFields & { is_active: boolean }
 >;
 
 export interface StaffCandidate {
@@ -247,10 +269,30 @@ export async function versionsInEffect(
   return result;
 }
 
+/**
+ * A profile's name: its account's display name (or email), else the name finance gave someone with
+ * no account, English first. `p` is the profile and `u` its user, LEFT JOINed.
+ */
+const STAFF_NAME_SQL = `coalesce(nullif(u.display_name, ''), u.email, p.full_name, p.full_name_ar)`;
+
+/** The user a profile belongs to, if any: LEFT JOIN, since someone with no account has none. */
+const PROFILE_USER_JOIN = `LEFT JOIN app.users AS u ON u.id = p.user_id AND u.school_id = p.school_id`;
+
+/** STAFF_NAME_SQL as a fragment, for runs.ts. */
+export function staffNameSql(tx: TransactionSql) {
+  return tx.unsafe(STAFF_NAME_SQL);
+}
+
+/** PROFILE_USER_JOIN as a fragment, for runs.ts. */
+export function profileUserJoin(tx: TransactionSql) {
+  return tx.unsafe(PROFILE_USER_JOIN);
+}
+
 const PROFILE_COLUMNS = `
-  p.id, p.user_id, coalesce(nullif(u.display_name, ''), u.email) AS staff_name, u.email,
-  p.employee_number, p.nationality, p.bank_name, p.iban, p.start_date::text AS start_date,
-  p.end_date::text AS end_date, p.is_active
+  p.id, p.user_id, p.user_id IS NOT NULL AS has_account, ${STAFF_NAME_SQL} AS staff_name,
+  coalesce(u.email, p.contact_email) AS email, p.full_name, p.full_name_ar, p.national_id,
+  p.job_title, p.phone, p.employee_number, p.nationality, p.bank_name, p.iban,
+  p.start_date::text AS start_date, p.end_date::text AS end_date, p.is_active
 `;
 
 type ProfileRow = Omit<StaffProfileView, "current_salary">;
@@ -264,7 +306,7 @@ export async function listStaffProfiles(
   const rows = await tx<ProfileRow[]>`
     SELECT ${tx.unsafe(PROFILE_COLUMNS)}
     FROM app.payroll_staff_profiles AS p
-    JOIN app.users AS u ON u.id = p.user_id AND u.school_id = p.school_id
+    ${tx.unsafe(PROFILE_USER_JOIN)}
     WHERE p.school_id = ${schoolId}::uuid ${inactive}
     ORDER BY p.employee_number
   `;
@@ -295,7 +337,7 @@ export async function getStaffProfile(
   const [row] = await tx<ProfileRow[]>`
     SELECT ${tx.unsafe(PROFILE_COLUMNS)}
     FROM app.payroll_staff_profiles AS p
-    JOIN app.users AS u ON u.id = p.user_id AND u.school_id = p.school_id
+    ${tx.unsafe(PROFILE_USER_JOIN)}
     WHERE p.school_id = ${schoolId}::uuid AND p.id = ${profileId}::uuid
   `;
   if (!row) throw profileNotFound();
@@ -339,9 +381,11 @@ function conflictOnDuplicate(error: unknown): never {
         ? "Another member of staff already has this employee number"
         : pg.constraint_name === "uq_payroll_staff_profiles_user"
           ? "This member of staff already has a salary profile"
-          : pg.constraint_name === "uq_payroll_salary_versions_effective"
-            ? "There is already a salary change effective on this date"
-            : "Already exists";
+          : pg.constraint_name === "uq_payroll_staff_profiles_national_id"
+            ? "Someone on payroll already has this national ID number"
+            : pg.constraint_name === "uq_payroll_salary_versions_effective"
+              ? "There is already a salary change effective on this date"
+              : "Already exists";
     throw new CodedHttpException(409, ERROR_CODES.CONFLICT_STATE_MISMATCH, message);
   }
   throw error;
@@ -450,13 +494,77 @@ function assertDates(startDate: string, endDate: string | null | undefined): voi
   }
 }
 
+const PHONE_PATTERN = /^\+?[0-9][0-9 ()-]{5,29}$/;
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Trimmed person fields; empty text clears. Only the fields present in `body`. */
+function personFieldsOf(body: PersonFields): Partial<Record<keyof PersonFields, string | null>> {
+  const fields: Partial<Record<keyof PersonFields, string | null>> = {};
+  for (const key of [
+    "full_name",
+    "full_name_ar",
+    "national_id",
+    "job_title",
+    "phone",
+    "contact_email",
+  ] as const) {
+    if (body[key] !== undefined) fields[key] = cleanText(body[key]);
+  }
+  if (fields.phone && !PHONE_PATTERN.test(fields.phone)) {
+    throw new CodedHttpException(400, ERROR_CODES.VALIDATION_FAILED, "Not a valid phone number");
+  }
+  if (fields.contact_email && !EMAIL_PATTERN.test(fields.contact_email)) {
+    throw new CodedHttpException(400, ERROR_CODES.VALIDATION_FAILED, "Not a valid email address");
+  }
+  return fields;
+}
+
+/**
+ * Someone with an account is named by it; someone without one needs a name of their own (English,
+ * Arabic, or both). The database checks the same (ck_payroll_staff_profiles_person).
+ */
+function assertPerson(
+  hasAccount: boolean,
+  names: { full_name: string | null; full_name_ar: string | null },
+): void {
+  const named = names.full_name !== null || names.full_name_ar !== null;
+  if (hasAccount && named) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "The name of someone with a Studafy account comes from their account",
+    );
+  }
+  if (!hasAccount && !named) {
+    throw new CodedHttpException(
+      400,
+      ERROR_CODES.VALIDATION_FAILED,
+      "Give the person's name in English or Arabic",
+    );
+  }
+}
+
+/** What the audit log keeps of the person: names and job title, never the ID number or contact. */
+function personAudit(fields: Partial<Record<keyof PersonFields, string | null>>) {
+  const audit: Record<string, unknown> = {};
+  if (fields.full_name !== undefined) audit.full_name = fields.full_name;
+  if (fields.full_name_ar !== undefined) audit.full_name_ar = fields.full_name_ar;
+  if (fields.job_title !== undefined) audit.job_title = fields.job_title;
+  if (fields.national_id !== undefined) audit.national_id_set = fields.national_id !== null;
+  return audit;
+}
+
 export async function createStaffProfile(
   tx: TransactionSql,
   schoolId: string,
   userId: string,
   body: CreateProfileBody,
 ): Promise<StaffProfileDetail> {
-  await assertStaffUser(tx, schoolId, body.user_id);
+  const staffUserId = body.user_id ?? null;
+  const person = personFieldsOf(body);
+  const names = { full_name: person.full_name ?? null, full_name_ar: person.full_name_ar ?? null };
+  assertPerson(staffUserId !== null, names);
+  if (staffUserId !== null) await assertStaffUser(tx, schoolId, staffUserId);
   assertDates(body.start_date, body.end_date);
   const iban = body.iban ? normalizeIban(body.iban) : null;
 
@@ -466,11 +574,13 @@ export async function createStaffProfile(
       (sp) => sp<{ id: string }[]>`
         INSERT INTO app.payroll_staff_profiles (
           school_id, user_id, employee_number, nationality, bank_name, iban, start_date, end_date,
-          created_by
+          full_name, full_name_ar, national_id, job_title, phone, contact_email, created_by
         ) VALUES (
-          ${schoolId}::uuid, ${body.user_id}::uuid, ${body.employee_number.trim()},
+          ${schoolId}::uuid, ${staffUserId}::uuid, ${body.employee_number.trim()},
           ${body.nationality ?? null}, ${cleanText(body.bank_name)}, ${iban},
-          ${body.start_date}::date, ${body.end_date ?? null}::date, ${userId}::uuid
+          ${body.start_date}::date, ${body.end_date ?? null}::date, ${names.full_name},
+          ${names.full_name_ar}, ${person.national_id ?? null}, ${person.job_title ?? null},
+          ${person.phone ?? null}, ${person.contact_email ?? null}, ${userId}::uuid
         )
         RETURNING id
       `,
@@ -492,7 +602,9 @@ export async function createStaffProfile(
     targetTable: "payroll_staff_profiles",
     targetId: profileId,
     newValues: {
-      user_id: body.user_id,
+      user_id: staffUserId,
+      has_account: staffUserId !== null,
+      ...personAudit(person),
       employee_number: body.employee_number.trim(),
       start_date: body.start_date,
       end_date: body.end_date ?? null,
@@ -519,6 +631,23 @@ export async function updateStaffProfile(
   const nationality = body.nationality === undefined ? before.nationality : body.nationality;
   const employeeNumber = body.employee_number?.trim() ?? before.employee_number;
   const isActive = body.is_active ?? before.is_active;
+  const person = personFieldsOf(body);
+  const pick = (key: keyof PersonFields, current: string | null) =>
+    person[key] === undefined ? current : person[key];
+  const fullName = pick("full_name", before.full_name);
+  const fullNameAr = pick("full_name_ar", before.full_name_ar);
+  const nationalId = pick("national_id", before.national_id);
+  const jobTitle = pick("job_title", before.job_title);
+  const phone = pick("phone", before.phone);
+  // `email` shows the account's own email for someone with one; only the contact email is stored.
+  const [stored] = await tx<{ contact_email: string | null }[]>`
+    SELECT contact_email FROM app.payroll_staff_profiles
+    WHERE school_id = ${schoolId}::uuid AND id = ${profileId}::uuid
+  `;
+  const contactEmail = pick("contact_email", stored?.contact_email ?? null);
+  if (person.full_name !== undefined || person.full_name_ar !== undefined) {
+    assertPerson(before.has_account, { full_name: fullName, full_name_ar: fullNameAr });
+  }
 
   try {
     await tx.savepoint(
@@ -531,6 +660,12 @@ export async function updateStaffProfile(
             start_date = ${startDate}::date,
             end_date = ${endDate}::date,
             is_active = ${isActive},
+            full_name = ${fullName},
+            full_name_ar = ${fullNameAr},
+            national_id = ${nationalId},
+            job_title = ${jobTitle},
+            phone = ${phone},
+            contact_email = ${contactEmail},
             updated_at = CURRENT_TIMESTAMP
         WHERE school_id = ${schoolId}::uuid AND id = ${profileId}::uuid
       `,
@@ -551,6 +686,18 @@ export async function updateStaffProfile(
   note("start_date", before.start_date, startDate);
   note("end_date", before.end_date, endDate);
   note("is_active", before.is_active, isActive);
+  note("full_name", before.full_name, fullName);
+  note("full_name_ar", before.full_name_ar, fullNameAr);
+  note("job_title", before.job_title, jobTitle);
+  // Personal: the log says they changed, not what to.
+  if (before.national_id !== nationalId) {
+    previous.national_id = "previous";
+    changed.national_id = "changed";
+  }
+  if (before.phone !== phone || (stored?.contact_email ?? null) !== contactEmail) {
+    previous.contact_details = "previous";
+    changed.contact_details = "changed";
+  }
   // Bank details are personal: the log says they changed, not what to.
   if (before.iban !== iban || before.bank_name !== bankName) {
     previous.bank_details = "previous";

@@ -8,7 +8,7 @@
   "overall": "Overall progress",
   "progress": "{{done}} of {{total}} done",
   "next": {
-    "label": "Next step",
+    "label": "Your next step",
     "start": "Start",
     "continue": "Continue"
   },
@@ -19,7 +19,11 @@
   },
   "counts": {
     "studentsParents_one": "{{done}} of {{total}} student has a parent linked",
-    "studentsParents_other": "{{done}} of {{total}} students have a parent linked"
+    "studentsParents_other": "{{done}} of {{total}} students have a parent linked",
+    "studentsPlaced_one": "{{done}} of {{total}} student is in a section",
+    "studentsPlaced_other": "{{done}} of {{total}} students are in a section",
+    "classes_one": "{{done}} of {{total}} subject has a class this term",
+    "classes_other": "{{done}} of {{total}} subjects have a class this term"
   },
   "open": "Open",
   "openLabel": "Open: {{step}}",
@@ -37,6 +41,49 @@
   "undo": "Undo",
   "undoLabel": "Put \"{{step}}\" back on the list",
   "skipError": "We couldn't save that change. Please try again.",
+  "financeNotReady": {
+    "title": "Your school's finance books are still being prepared",
+    "body": "Finance pages can't save until they're ready, so the money steps may not work yet. There's nothing you need to do; try again a little later."
+  },
+  "phase": {
+    "listLabel": "Setup phases",
+    "heading": "Phase {{number}}: {{title}}",
+    "done": "Done",
+    "current": "Now",
+    "upcoming": "Starts after phase {{number}}",
+    "nothingForYou": "Nothing on your list in this phase.",
+    "showDone": "Show what was done"
+  },
+  "team": {
+    "label": "The rest of the team:",
+    "progress": "{{role}} {{done}} of {{total}}",
+    "complete": "{{role}} done"
+  },
+  "covered": {
+    "PRINCIPAL": "Principal's part, you're doing it",
+    "FINANCE": "Finance part, you're doing it"
+  },
+  "cover": {
+    "PRINCIPAL": "The principal's steps will be added to your guide. You can undo this, or invite a principal later.",
+    "FINANCE": "The finance steps will be added to your guide. You can undo this, or invite a finance officer later."
+  },
+  "shortcut": {
+    "open": "Open quick school setup"
+  },
+  "groupSkip": {
+    "confirm": "Every step in {{group}} will be marked not needed. You can put them back here at any time.",
+    "skipped": "Marked not needed.",
+    "undo": "Put these steps back",
+    "undoLabel": "Put the {{group}} steps back on the list"
+  },
+  "extras": {
+    "title": "Optional, when you need them",
+    "intro": "These aren't counted in your progress. Use them when your school needs them."
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "yes": "Yes, go ahead"
+  },
   "importData": {
     "body": "Students, teachers and login slips are easiest from Import data, which takes you through them in order.",
     "link": "Open Import data"

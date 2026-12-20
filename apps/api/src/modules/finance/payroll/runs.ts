@@ -47,7 +47,13 @@ import {
   type LedgerAccount,
 } from "./ledger";
 import { loadStatutoryRules, payrollCurrency } from "./settings";
-import { loadVersionsById, salaryInputOf, versionsInEffect } from "./staff";
+import {
+  loadVersionsById,
+  profileUserJoin,
+  salaryInputOf,
+  staffNameSql,
+  versionsInEffect,
+} from "./staff";
 
 import type { TenantErpNext } from "../client/tenant-client";
 import type { JSONValue, TransactionSql } from "postgres";
@@ -84,9 +90,12 @@ export interface LineView {
   id: string;
   run_id: string;
   profile_id: string;
-  user_id: string;
+  /** NULL for someone with no Studafy account (000309): their payslip is printed, not shown. */
+  user_id: string | null;
   employee_number: string;
   staff_name: string;
+  /** The Arabic name of someone with no account, for an Arabic payslip; NULL otherwise. */
+  staff_name_ar: string | null;
   nationality: string | null;
   bank_name: string | null;
   iban: string | null;
@@ -224,7 +233,8 @@ async function loadRun(
 }
 
 const LINE_COLUMNS = `
-  l.id, l.run_id, l.profile_id, l.user_id, l.employee_number, l.staff_name, l.nationality,
+  l.id, l.run_id, l.profile_id, l.user_id, l.employee_number, l.staff_name, l.staff_name_ar,
+  l.nationality,
   l.bank_name, l.iban, l.days_in_period, l.days_paid, l.days_paid_overridden, l.adjustments,
   l.earnings, l.deductions, l.employer_contributions, l.insurable_minor::text AS insurable_minor,
   l.gross_minor::text AS gross_minor, l.deductions_minor::text AS deductions_minor,
@@ -316,9 +326,10 @@ function monthBounds(period: string): { first: string; last: string; days: numbe
 
 interface EligibleProfile {
   id: string;
-  user_id: string;
+  user_id: string | null;
   employee_number: string;
   staff_name: string;
+  staff_name_ar: string | null;
   nationality: string | null;
   bank_name: string | null;
   iban: string | null;
@@ -334,11 +345,11 @@ async function eligibleProfiles(
 ): Promise<EligibleProfile[]> {
   const { first, last } = monthBounds(period);
   return tx<EligibleProfile[]>`
-    SELECT p.id, p.user_id, p.employee_number,
-           coalesce(nullif(u.display_name, ''), u.email) AS staff_name, p.nationality,
-           p.bank_name, p.iban, p.start_date::text AS start_date, p.end_date::text AS end_date
+    SELECT p.id, p.user_id, p.employee_number, ${staffNameSql(tx)} AS staff_name,
+           p.full_name_ar AS staff_name_ar, p.nationality, p.bank_name, p.iban,
+           p.start_date::text AS start_date, p.end_date::text AS end_date
     FROM app.payroll_staff_profiles AS p
-    JOIN app.users AS u ON u.id = p.user_id AND u.school_id = p.school_id
+    ${profileUserJoin(tx)}
     WHERE p.school_id = ${schoolId}::uuid
       AND p.is_active
       AND p.start_date <= ${last}::date
@@ -370,6 +381,7 @@ async function writeLine(
       SET salary_version_id = ${values.versionId}::uuid,
           employee_number = ${profile.employee_number},
           staff_name = ${profile.staff_name},
+          staff_name_ar = ${profile.staff_name_ar},
           nationality = ${profile.nationality},
           bank_name = ${profile.bank_name},
           iban = ${profile.iban},
@@ -393,13 +405,13 @@ async function writeLine(
   await tx`
     INSERT INTO app.payroll_run_lines (
       school_id, run_id, profile_id, user_id, salary_version_id, employee_number, staff_name,
-      nationality, bank_name, iban, days_in_period, days_paid, days_paid_overridden, adjustments,
+      staff_name_ar, nationality, bank_name, iban, days_in_period, days_paid, days_paid_overridden, adjustments,
       earnings, deductions, employer_contributions, insurable_minor, gross_minor, deductions_minor,
       net_minor, employer_minor
     ) VALUES (
       ${schoolId}::uuid, ${runId}::uuid, ${profile.id}::uuid, ${profile.user_id}::uuid,
       ${values.versionId}::uuid, ${profile.employee_number}, ${profile.staff_name},
-      ${profile.nationality}, ${profile.bank_name}, ${profile.iban}, ${values.daysInPeriod},
+      ${profile.staff_name_ar}, ${profile.nationality}, ${profile.bank_name}, ${profile.iban}, ${values.daysInPeriod},
       ${values.daysPaid}, ${values.daysOverridden}, ${json(values.adjustments)}::jsonb,
       ${json(result.earnings)}::jsonb, ${json(result.deductions)}::jsonb,
       ${json(result.employer_contributions)}::jsonb, ${String(result.insurable_minor)}::bigint,
@@ -599,11 +611,11 @@ export async function updateLine(
     throw new CodedHttpException(404, ERROR_CODES.PAYROLL_PAYSLIP_NOT_FOUND, "Payslip not found");
   }
   const [profile] = await tx<EligibleProfile[]>`
-    SELECT p.id, p.user_id, p.employee_number,
-           coalesce(nullif(u.display_name, ''), u.email) AS staff_name, p.nationality,
-           p.bank_name, p.iban, p.start_date::text AS start_date, p.end_date::text AS end_date
+    SELECT p.id, p.user_id, p.employee_number, ${staffNameSql(tx)} AS staff_name,
+           p.full_name_ar AS staff_name_ar, p.nationality, p.bank_name, p.iban,
+           p.start_date::text AS start_date, p.end_date::text AS end_date
     FROM app.payroll_staff_profiles AS p
-    JOIN app.users AS u ON u.id = p.user_id AND u.school_id = p.school_id
+    ${profileUserJoin(tx)}
     WHERE p.school_id = ${schoolId}::uuid AND p.id = ${line.profile_id}::uuid
   `;
   const [versionId] = await tx<{ salary_version_id: string }[]>`
