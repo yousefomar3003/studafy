@@ -44,7 +44,7 @@ export function ThresholdBreachList({
               <button type="button" onClick={() => onSelectStudent(row)}>
                 <span>
                   <strong>{row.studentName}</strong>
-                  <small>{row.classCode}</small>
+                  <small>{`${row.gradeName} · ${row.sectionName}`}</small>
                 </span>
                 <span>{formatNumber(row.absentPercent / 100, ONE_DECIMAL_PERCENT_OPTIONS)}</span>
               </button>

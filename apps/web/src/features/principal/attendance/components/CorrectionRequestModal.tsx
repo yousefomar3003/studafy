@@ -6,13 +6,13 @@ import { useCorrectAttendance } from "../hooks/useAttendanceData";
 
 import { STATUS_LABEL_KEYS } from "./DailyAttendanceGrid";
 
-import type { AttendanceStatus, AttendanceTimelineEntry } from "../types";
+import type { AttendanceStatus, CorrectableTimelineEntry } from "../types";
 import type { SelectOption } from "@studafy/ui";
 
 const STATUSES = Object.keys(STATUS_LABEL_KEYS) as AttendanceStatus[];
 
 export interface CorrectionRequestModalProps {
-  entry: AttendanceTimelineEntry | null;
+  entry: CorrectableTimelineEntry | null;
   canOverride: boolean;
   onClose: () => void;
   onSubmitted: () => void;

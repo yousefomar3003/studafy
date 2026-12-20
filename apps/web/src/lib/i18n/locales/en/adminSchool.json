@@ -14,8 +14,10 @@
     "title": "School overview",
     "intro": "A live snapshot of activation, attendance, approvals, and account health.",
     "groups": {
-      "people": "Users & students",
-      "academics": "Academics",
+      "people": "People",
+      "schoolYear": "School year & classes",
+      "progress": "Student progress",
+      "communication": "Communication",
       "administration": "Administration"
     },
     "links": {
@@ -23,7 +25,6 @@
       "students": "Manage students →",
       "familyLinks": "Family links →",
       "timetable": "Build timetable →",
-      "classes": "Class records →",
       "calendar": "School calendar →",
       "settings": "School settings →",
       "announcements": "Announcements →",

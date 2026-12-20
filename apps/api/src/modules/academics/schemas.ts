@@ -381,9 +381,13 @@ export const courseSchema = z
       .string()
       .openapi({ description: "Short unique code within the school.", example: "CALC101" }),
     name: z.string().openapi({ description: "Human-readable name.", example: "Calculus I" }),
+    name_ar: z.string().nullable().optional().openapi({
+      description:
+        "The course's own Arabic name (000306); null when it has none, and readers fall back to `subject_name_ar`, then `name`.",
+    }),
     subject_name_ar: z.string().nullable().optional().openapi({
       description:
-        "The subject's Arabic name (000264), on list and get: apps in Arabic show it for the course. Null when the subject has none.",
+        "The subject's Arabic name (000264), on list and get: the fallback when the course has no Arabic name. Null when the subject has none.",
     }),
     description: z.string().nullable().openapi({ description: "Optional description." }),
     credit_hours: z.number().positive().openapi({
@@ -411,6 +415,7 @@ export const createCourseBodySchema = z
       .min(1)
       .max(200)
       .openapi({ description: "Human-readable name.", example: "Calculus I" }),
+    ...nameArInput,
     description: z
       .string()
       .max(2000)
@@ -431,6 +436,7 @@ export const updateCourseBodySchema = z
   .object({
     code: z.string().min(1).max(50).optional().openapi({ description: "Short unique code." }),
     name: z.string().min(1).max(200).optional().openapi({ description: "Human-readable name." }),
+    ...nameArInput,
     description: z
       .string()
       .max(2000)

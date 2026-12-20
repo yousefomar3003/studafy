@@ -46,7 +46,9 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
   const [subjectId, setSubjectId] = useState<string>();
   const [subjectName, setSubjectName] = useState("");
   const [subjectCode, setSubjectCode] = useState("");
+  const [subjectNameAr, setSubjectNameAr] = useState("");
   const [courseName, setCourseName] = useState("");
+  const [courseNameAr, setCourseNameAr] = useState("");
   const [courseCode, setCourseCode] = useState("");
 
   useEffect(() => {
@@ -54,7 +56,9 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
     setSubjectId(undefined);
     setSubjectName("");
     setSubjectCode("");
+    setSubjectNameAr("");
     setCourseName("");
+    setCourseNameAr("");
     setCourseCode("");
   }, [open]);
 
@@ -97,6 +101,8 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
         const subject = await createSubject.mutateAsync({
           code: subjectCode.trim(),
           name: subjectName.trim(),
+          // Optional: a blank Arabic name is left out.
+          ...(subjectNameAr.trim() ? { name_ar: subjectNameAr.trim() } : {}),
           status: "active",
         });
         targetSubjectId = subject.id;
@@ -109,6 +115,7 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
           subject_id: targetSubjectId,
           code: courseCode.trim(),
           name: courseName.trim(),
+          ...(courseNameAr.trim() ? { name_ar: courseNameAr.trim() } : {}),
           status: "active",
           credit_hours: 1,
         },
@@ -150,6 +157,16 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
                 onChange={(event) => setSubjectName(event.target.value)}
               />
               <Input
+                label={t("principal.classes.courseModal.subjectNameAr")}
+                helperText={t("principal.classes.courseModal.subjectNameArHelper")}
+                value={subjectNameAr}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder={t("principal.classes.courseModal.subjectNameArPlaceholder")}
+                dir="rtl"
+                lang="ar"
+                onChange={(event) => setSubjectNameAr(event.target.value)}
+              />
+              <Input
                 label={t("principal.classes.courseModal.subjectCode")}
                 value={subjectCode}
                 required
@@ -166,6 +183,16 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
             maxLength={MAX_NAME_LENGTH}
             placeholder={t("principal.classes.courseModal.courseNamePlaceholder")}
             onChange={(event) => setCourseName(event.target.value)}
+          />
+          <Input
+            label={t("principal.classes.courseModal.courseNameAr")}
+            helperText={t("principal.catalog.modal.courseNameArHelper")}
+            value={courseNameAr}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder={t("principal.classes.courseModal.courseNameArPlaceholder")}
+            dir="rtl"
+            lang="ar"
+            onChange={(event) => setCourseNameAr(event.target.value)}
           />
           <Input
             label={t("principal.classes.courseModal.courseCode")}

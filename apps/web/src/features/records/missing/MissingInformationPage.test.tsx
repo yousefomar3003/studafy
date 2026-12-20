@@ -145,8 +145,8 @@ describe("missing information on the dashboards", () => {
   test("the admin dashboard links to missing information, with the permission", async () => {
     const Page = (await import("../../admin/AdminDashboardPage")).default;
     wrap(<Page />, await createTestSessionStore(["ORG_ADMIN"]));
-    // The link sits in the home's "Users & students" shortcut group.
-    fireEvent.click(await screen.findByRole("button", { name: /Users & students/ }));
+    // The link sits in the home's "Student progress" shortcut group.
+    fireEvent.click(await screen.findByRole("button", { name: /Student progress/ }));
     expect(screen.getByRole("link", { name: "Missing information" }).getAttribute("href")).toBe(
       "/portal/admin/records/missing",
     );
