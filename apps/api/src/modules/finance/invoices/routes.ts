@@ -9,6 +9,7 @@ import { requirePermission, requirePermissionIn } from "../../../middleware/auth
 import { openApiValidationHook } from "../../../openapi/hook";
 import { standardResponses } from "../../../openapi/responses";
 import { financeClassOptionsSchema, listClassOptions } from "../class-scope";
+import { pendingAwardsForStudents } from "../scholarships/service";
 import {
   resolveBillableStudentIds,
   studentFamilies,
@@ -180,9 +181,11 @@ const preflightInvoiceBatchRoute = createRoute({
   summary: "Check a batch's targets before starting it",
   description:
     "Resolves the same targets `POST /api/finance/invoices/batches` would bill, without creating " +
-    "anything, and reports how many of those students belong to no family (no guardian linked). " +
-    "Their invoices get no sibling discount and no parent can see or pay them. A warning for the " +
-    "person about to start the batch, not a block: the batch can still be started.",
+    "anything, and reports how many of those students belong to no family (no guardian linked), " +
+    "whose invoices get no sibling discount and no parent can see or pay them, and how many " +
+    "scholarship awards for them still wait for the school admin's approval, so would not be " +
+    "discounted. Warnings for the person about to start the batch, not a block: the batch can " +
+    "still be started.",
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -441,10 +444,13 @@ export function financeInvoiceRoutes(
         studentIds: body.target_student_ids,
       });
       const unlinked = await studentsWithoutFamily(tx, auth.schoolId, studentIds, 100);
+      const pending = await pendingAwardsForStudents(tx, auth.schoolId, studentIds);
       return {
         total_count: studentIds.length,
         unlinked_count: unlinked.count,
         unlinked_students: unlinked.students,
+        pending_scholarship_award_count: pending.awards,
+        pending_scholarship_student_count: pending.students,
       };
     });
 

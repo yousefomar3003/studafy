@@ -361,7 +361,17 @@
       "targetClasses": "Students actively enrolled in specific classes",
       "classes": "Classes",
       "loadingClasses": "Loading classes…",
-      "noClasses": "No active classes."
+      "noClasses": "No active classes.",
+      "preflight": {
+        "title": "Check this batch before you start"
+      },
+      "pendingScholarships": {
+        "title": "Some scholarships are not approved yet",
+        "summary_one": "{{count}} scholarship award waits for the school admin's approval; that student would be billed without the discount.",
+        "summary_other": "{{count}} scholarship awards wait for the school admin's approval; those students would be billed without the discount.",
+        "why": "Only approved awards are deducted, and an award approved later applies to invoices raised after it. Ask the school admin to approve them first, or generate now and correct those invoices by hand.",
+        "review": "Review awards waiting for approval"
+      }
     },
     "history": {
       "title": "Invoice batch history",
