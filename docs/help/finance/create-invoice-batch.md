@@ -88,6 +88,15 @@ students (linking them is the school admin's job, see
 [Link a parent to a student](/help/link-parent)), `Go back` to change the
 batch, or `Generate anyway`.
 
+## If some scholarships are not approved yet
+
+Only scholarship awards the school admin has approved are deducted. If some
+students in the batch have awards still waiting for approval, Studafy says
+how many: those students would be billed without the discount. Click
+`Review awards waiting for approval` to open them (approving is the school
+admin's job), `Go back`, or `Generate anyway`. An award approved later
+applies only to invoices raised after it.
+
 ## Follow the progress
 
 The progress panel counts **Total**, **Created**, **Already existed** and

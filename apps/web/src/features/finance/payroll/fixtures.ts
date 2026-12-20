@@ -10,6 +10,7 @@ const line = (overrides: Partial<PayrollLine>): PayrollLine => ({
   user_id: "0b0c1d2e-0000-4000-8000-0000000000c1",
   employee_number: "E-001",
   staff_name: "Rania Haddad",
+  staff_name_ar: null,
   nationality: "JO",
   bank_name: "Arab Bank",
   iban: "JO94CBJO0010000000000131000302",

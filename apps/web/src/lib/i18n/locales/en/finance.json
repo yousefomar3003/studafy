@@ -80,6 +80,7 @@
       "scholarships": "Scholarships →",
       "reports": "Reports →",
       "expenses": "Expenses →",
+      "suppliers": "Suppliers →",
       "budgets": "Budgets →",
       "bankAccounts": "Bank accounts →",
       "pettyCash": "Petty cash →",
@@ -361,7 +362,17 @@
       "targetClasses": "Students actively enrolled in specific classes",
       "classes": "Classes",
       "loadingClasses": "Loading classes…",
-      "noClasses": "No active classes."
+      "noClasses": "No active classes.",
+      "preflight": {
+        "title": "Check this batch before you start"
+      },
+      "pendingScholarships": {
+        "title": "Some scholarships are not approved yet",
+        "summary_one": "{{count}} scholarship award waits for the school admin's approval; that student would be billed without the discount.",
+        "summary_other": "{{count}} scholarship awards wait for the school admin's approval; those students would be billed without the discount.",
+        "why": "Only approved awards are deducted, and an award approved later applies to invoices raised after it. Ask the school admin to approve them first, or generate now and correct those invoices by hand.",
+        "review": "Review awards waiting for approval"
+      }
     },
     "history": {
       "title": "Invoice batch history",
@@ -628,7 +639,7 @@
       "viewAll": "View expenses",
       "selectAccount": "Select an account",
       "selectSupplier": "Select a supplier",
-      "noSuppliers": "There are no suppliers in the school's accounts yet. Add the supplier there first, or record the expense as paid now.",
+      "noSuppliers": "No suppliers yet. Add the supplier this bill is from.",
       "paidFrom": "Paid from",
       "paidFromHelper": "The cash box or bank account the money left from.",
       "accountsError": "The accounts could not be loaded. Type the account exactly as the school's chart of accounts names it, for example \"Rent - ABC\".",
@@ -2101,5 +2112,34 @@
       "cheque": "Cheque",
       "other": "Other"
     }
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "intro": "Who your supplier bills are from: the bus company, the stationery shop, the cleaning contractor. They are kept in the school's accounts.",
+    "listTitle": "Suppliers",
+    "add": "Add supplier",
+    "addTitle": "Add a supplier",
+    "editTitle": "Edit supplier",
+    "dialogIntro": "The name can be in Arabic or English, as it should appear on bills.",
+    "name": "Supplier name",
+    "nameHelp": "For example: شركة النقل المدرسي or Amman Stationery Co.",
+    "taxId": "Tax number (optional)",
+    "taxIdHelp": "The supplier's tax registration number, if you have it.",
+    "status": "Status",
+    "actions": "Actions",
+    "active": "In use",
+    "disabled": "Disabled",
+    "edit": "Edit",
+    "disable": "Disable",
+    "enable": "Enable",
+    "includeDisabled": "Show disabled suppliers",
+    "empty": "No suppliers yet. Add the first one.",
+    "loadError": "Suppliers could not be loaded.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "savedToast": "Supplier saved.",
+    "saveError": "The supplier could not be saved.",
+    "disabledToast": "Supplier disabled. It is no longer offered for new bills.",
+    "enabledToast": "Supplier enabled."
   }
 }

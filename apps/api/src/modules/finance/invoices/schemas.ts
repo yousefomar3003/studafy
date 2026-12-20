@@ -323,6 +323,19 @@ export const invoiceBatchPreflightSchema = z
     unlinked_students: z.array(invoiceBatchUnlinkedStudentSchema).openapi({
       description: "The first 100 unlinked students by name.",
     }),
+    pending_scholarship_award_count: z
+      .number()
+      .int()
+      .openapi({
+        description:
+          "Scholarship awards for these students still waiting for the school admin's approval " +
+          "(on active scholarships). Billing discounts approved awards only, so these students " +
+          "would be invoiced without the discount.",
+      }),
+    pending_scholarship_student_count: z
+      .number()
+      .int()
+      .openapi({ description: "How many students those pending awards belong to." }),
   })
   .openapi("InvoiceBatchPreflight");
 

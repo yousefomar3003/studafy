@@ -189,6 +189,11 @@ fee, or one fee category such as Tuition. Step by step:
 
 If the expense takes its account over budget, the form warns you first.
 
+For a supplier bill, pick the **Supplier**. A new one? Click `Add supplier`,
+enter its name (Arabic or English) and, if you have it, its tax number. It is
+picked for you. `Suppliers` on the Expenses page lists them all, where you can
+rename a supplier or disable one you no longer use.
+
 ## 7. Reports and month end
 
 Finance → `Reports →`. See [Use the finance reports](/help/finance-reports).

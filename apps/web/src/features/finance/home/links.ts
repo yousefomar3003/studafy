@@ -67,6 +67,8 @@ export const FINANCE_LINK_GROUPS: readonly FinanceHomeLinkGroup[] = [
     links: [
       { key: "payments", to: "/portal/finance/payments", managementOnly: true },
       { key: "expenses", to: "/portal/finance/expenses", managementOnly: true },
+      // Who supplier bills are from (000309).
+      { key: "suppliers", to: "/portal/finance/expenses/suppliers", managementOnly: true },
       { key: "bankAccounts", to: "/portal/finance/banking", managementOnly: true },
       { key: "pettyCash", to: "/portal/finance/petty-cash", managementOnly: true },
       { key: "budgets", to: "/portal/finance/budgets", managementOnly: false },

@@ -8,6 +8,7 @@ import { LinkButton } from "../../../components/LinkButton";
 import { Trans, useTranslation } from "../../../lib/i18n";
 import { BudgetWarning } from "../budgets/BudgetWarning";
 import { FinancePageHeader, useMoney } from "../shared";
+import { SupplierDialog } from "../suppliers/SupplierDialog";
 
 import { useExpenseAccountName } from "./account-names";
 import { AccountField } from "./AccountField";
@@ -40,7 +41,8 @@ const CURRENCY_PATTERN = /^[A-Z]{3}$/;
  *
  * Accounts and suppliers are picked from ERPNext's own lists (`GET /api/finance/expenses/accounts`):
  * a "paid now" expense names the cash or bank account it left from, a supplier bill names the
- * supplier ERPNext will owe.
+ * supplier ERPNext will owe. "Add supplier" creates a new one in place (`POST /api/finance/suppliers`)
+ * and picks it, so a first bill from a new supplier needs no trip elsewhere.
  *
  * The attachment (if any) goes through the pre-signed flow before the expense itself is created:
  * request an upload URL, PUT the bytes straight to S3, then create the expense with the returned
@@ -100,6 +102,7 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
   // `undefined` until chosen: the company's default cash account stands in until then.
   const [paidFrom, setPaidFrom] = useState<string | undefined>(presetPaidFrom);
   const [postNow, setPostNow] = useState(true);
+  const [addingSupplier, setAddingSupplier] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const accountOptions = useQuery({
     queryKey: EXPENSE_ACCOUNTS_QUERY_KEY,
@@ -208,19 +211,29 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
             helperText={t("finance.expenses.new.categoryHelper")}
           />
 
-          {documentType === "purchase_invoice" && suppliers.length > 0 ? (
-            <Select
-              label={vendorFieldLabel(documentType, t)}
-              options={[
-                { value: "", label: t("finance.expenses.new.selectSupplier") },
-                ...suppliers.map((supplier) => ({
-                  value: supplier.name,
-                  label: supplier.supplier_name,
-                })),
-              ]}
-              value={vendor}
-              onChange={setVendor}
-            />
+          {documentType === "purchase_invoice" && options ? (
+            // A supplier bill names one of ERPNext's suppliers, or one added here.
+            <div className="expenses-new__supplier">
+              <Select
+                label={vendorFieldLabel(documentType, t)}
+                options={[
+                  { value: "", label: t("finance.expenses.new.selectSupplier") },
+                  ...suppliers.map((supplier) => ({
+                    value: supplier.name,
+                    label: supplier.supplier_name,
+                  })),
+                ]}
+                value={vendor}
+                onChange={setVendor}
+                helperText={
+                  suppliers.length === 0 ? t("finance.expenses.new.noSuppliers") : undefined
+                }
+              />
+              {/* The page is billing:update already, the same gate adding a supplier has. */}
+              <Button type="button" variant="tertiary" onClick={() => setAddingSupplier(true)}>
+                {t("finance.suppliers.add")}
+              </Button>
+            </div>
           ) : (
             <Input
               label={vendorFieldLabel(documentType, t)}
@@ -229,11 +242,6 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
               onChange={(event) => setVendor(event.target.value)}
               maxLength={200}
               disabled={!documentType}
-              helperText={
-                documentType === "purchase_invoice" && options
-                  ? t("finance.expenses.new.noSuppliers")
-                  : undefined
-              }
               required
             />
           )}
@@ -331,6 +339,13 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
             </Button>
           </div>
         </form>
+        {/* Outside the expense form: the dialog has a form of its own. */}
+        {addingSupplier ? (
+          <SupplierDialog
+            onClose={() => setAddingSupplier(false)}
+            onSaved={(supplier) => setVendor(supplier.erpnext_name)}
+          />
+        ) : null}
       </Card.Body>
     </Card>
   );

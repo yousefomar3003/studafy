@@ -446,6 +446,9 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
+  // Suppliers (000309): an ERPNext Supplier created or changed, audited against its supplier_cache row.
+  "POST /api/finance/suppliers",
+  "PATCH /api/finance/suppliers/{supplierId}",
   // Payroll (000296). auditAction declares each intent; emitAuditLog writes the row from the
   // service transaction, naming what changed but never salary amounts or bank details.
   "PUT /api/finance/payroll/settings",

@@ -117,6 +117,7 @@ import {
   EnvCredentialResolver,
   einvoicingRoutes,
   expenseRoutes,
+  financeSupplierRoutes,
   payrollRoutes,
   bankingRoutes,
   pettyCashRoutes,
@@ -798,6 +799,8 @@ export function createApp({
     app.route("/", financeStatementRoutes(database, erpnextFactory));
     app.route("/", financeBudgetRoutes(database, erpnextFactory));
     app.route("/", expenseRoutes(database, erpnextFactory, storage));
+    // Suppliers (000309): ERPNext Suppliers a supplier bill names, added and edited from Studafy.
+    app.route("/", financeSupplierRoutes(database, erpnextFactory));
     // Staff payroll (000296): Studafy computes it, ERPNext gets one journal per approved run and
     // one per payment. payroll:manage only; staff read their own payslips under /api/me/payslips.
     app.route("/", payrollRoutes(database, erpnextFactory));

@@ -2,6 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { apiErrorDescription } from "../../../lib/api-error";
 import { usePermissions } from "../../../lib/auth";
@@ -67,8 +68,14 @@ export default function ScholarshipsPage() {
   // pending or revoked award also blocks it; the API says so for those.
   const deleteBlocked = (deleting?.approved_award_count ?? 0) > 0;
 
-  // The admin lands on what needs them: the approval queue.
-  const [status, setStatus] = useState<AwardStatus | "">(canDecide ? "pending_approval" : "");
+  // The admin lands on what needs them: the approval queue. `?status=` (the invoice batch's
+  // "awards waiting for approval" warning) opens one status for anyone.
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState<AwardStatus | "">(() => {
+    const asked = searchParams.get("status");
+    if (asked && asked in STATUS_TONE) return asked as AwardStatus;
+    return canDecide ? "pending_approval" : "";
+  });
   const [offset, setOffset] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [awardClicked, setAwardOpen] = useState(false);

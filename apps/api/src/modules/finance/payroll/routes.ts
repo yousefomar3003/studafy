@@ -223,7 +223,10 @@ const createStaffRoute = createRoute({
   operationId: "createPayrollStaffProfile",
   summary: "Put a member of staff on payroll",
   description:
-    "Creates the salary profile (employee number, bank, IBAN, dates) and the first salary." +
+    "Creates the salary profile (employee number, bank, IBAN, dates) and the first salary. The " +
+    "person is a user holding a staff role (`user_id`), or someone with no Studafy account at " +
+    "all (a bus driver, cleaner, guard), named by `full_name` and/or `full_name_ar`: runs pay " +
+    "them alike, and finance prints their payslips since they cannot sign in to see them." +
     MANAGE_NOTE,
   security: SECURITY,
   request: {

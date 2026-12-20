@@ -548,3 +548,28 @@ export async function decideAward(
     newValues: { status: to, decided_by: userId, decision_notes: notes ?? null },
   });
 }
+
+/**
+ * Scholarship awards still waiting for the school admin's approval among `studentIds`, on active
+ * scholarships (the only ones billing applies): for the invoice batch preflight. Billing discounts
+ * approved awards only, so these students would be invoiced in full. Counts awards and the students
+ * they belong to.
+ */
+export async function pendingAwardsForStudents(
+  tx: TransactionSql,
+  schoolId: string,
+  studentIds: readonly string[],
+): Promise<{ awards: number; students: number }> {
+  const ids = [...new Set(studentIds)];
+  if (ids.length === 0) return { awards: 0, students: 0 };
+  const [row] = await tx<{ awards: number; students: number }[]>`
+    SELECT count(*)::int AS awards, count(DISTINCT a.student_id)::int AS students
+    FROM app.scholarship_awards AS a
+    JOIN app.scholarships AS sc ON sc.id = a.scholarship_id AND sc.school_id = a.school_id
+    WHERE a.school_id = ${schoolId}::uuid
+      AND a.student_id = ANY(${ids}::uuid[])
+      AND a.status = 'pending_approval'
+      AND sc.is_active
+  `;
+  return { awards: row?.awards ?? 0, students: row?.students ?? 0 };
+}

@@ -915,6 +915,11 @@
       "where": "Finance › Budgets",
       "keywords": "budget, budgets, set a budget, spending limit, expense budget, monthly budget, annual budget, budget per account"
     },
+    "suppliers": {
+      "title": "Suppliers",
+      "where": "Finance › Expenses › Suppliers",
+      "keywords": "supplier, suppliers, vendor, vendors, add supplier, new supplier, supplier bill, purchase, tax number, contractor, bus company"
+    },
     "payroll": {
       "title": "Payroll",
       "where": "Finance › Payroll",
