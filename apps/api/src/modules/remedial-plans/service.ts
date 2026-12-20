@@ -981,7 +981,7 @@ export async function addRemedialPlanNote(
 
 export interface RemedialSettings {
   family_visible: boolean;
-  /** Saved at least once, on or off: the setup guide's remedial_sharing step (000306). */
+  /** Saved at least once, on or off: the setup guide's remedial_sharing step (000307). */
   decided: boolean;
 }
 
@@ -1008,7 +1008,7 @@ export async function updateRemedialSettings(
 ): Promise<RemedialSettings> {
   const before = await familySharingEnabled(tx, schoolId);
   // The settings row is created lazily (as app.school_settings' own service does). Saving it is
-  // the setup guide's remedial_sharing step (000306); it is not the school profile.
+  // the setup guide's remedial_sharing step (000307); it is not the school profile.
   await tx`
     INSERT INTO app.school_settings
       (school_id, remedial_plans_family_visible, remedial_settings_saved_at)

@@ -138,7 +138,7 @@ function callerFrom(c: Context<AppEnv>): SetupCaller & { requestId?: string } {
 }
 
 /**
- * The guided setup (000274, v2 000306). Reading the checklists, skipping a step or a group and the
+ * The guided setup (000274, v2 000307). Reading the checklists, skipping a step or a group and the
  * caller's own reminder switch need `setupGuide:use` (school admin, principal, finance); which steps
  * a caller sees and may skip still follows their roles (and the roles a school admin covers). The school-wide reminder switch needs
  * `organization:manageSettings` (the school admin). The public unsubscribe link is in

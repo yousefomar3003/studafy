@@ -21,7 +21,7 @@ export interface GradeLevelRow {
   /** Arabic name (000264); null falls back to `name`. */
   name_ar: string | null;
   sort_order: number;
-  /** School stage (000306): kg, primary or secondary; null when not said. */
+  /** School stage (000307): kg, primary or secondary; null when not said. */
   stage: GradeStage | null;
   archived_at: Date | null;
   created_at: Date;

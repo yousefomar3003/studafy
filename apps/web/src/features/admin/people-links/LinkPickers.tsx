@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { studentFullName } from "../../../lib/student-name";
 import { parentSearchQueryKey, searchParentUsers } from "../students/queries";
 import { RELATIONSHIP_LABEL_KEYS } from "../students/schema";
 
@@ -120,7 +121,7 @@ function parentName(parent: UserWithRoles, fallback: string): string {
 }
 
 export function studentName(student: StudentProfile): string {
-  return `${student.preferred_name ?? student.first_name} ${student.last_name}`;
+  return studentFullName(student);
 }
 
 // ---------------------------------------------------------------------------

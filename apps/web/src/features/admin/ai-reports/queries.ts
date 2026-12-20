@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
+import { studentFullName } from "../../../lib/student-name";
 import { fetchStudent, studentQueryKey } from "../students/queries";
 
 import type { components } from "@studafy/api-client";
@@ -88,10 +89,7 @@ export function useStudentNames(studentIds: readonly string[]) {
       results.forEach((result, index) => {
         if (result.data) {
           const student = result.data;
-          names.set(
-            unique[index]!,
-            `${student.preferred_name ?? student.first_name} ${student.last_name}`,
-          );
+          names.set(unique[index]!, studentFullName(student));
         }
       });
       return names;

@@ -10,8 +10,7 @@
     "groups": {
       "academics": "الشؤون الأكاديمية",
       "studentsFamilies": "الطلاب والأسر",
-      "oversight": "المتابعة والإشراف",
-      "schoolYear": "العام الدراسي والدرجات"
+      "oversight": "المتابعة والإشراف"
     },
     "links": {
       "grades": "الدرجات ←",
@@ -605,7 +604,6 @@
       "searchLabel": "البحث عن طالب",
       "searchPlaceholder": "الاسم أو رقم القيد",
       "grade": "الصف الدراسي",
-      "gradeOption": "الصف {{grade}}",
       "allGrades": "جميع الصفوف الدراسية",
       "section": "الشعبة",
       "allSections": "جميع الشعب",
@@ -625,6 +623,8 @@
       },
       "classEmpty": "لا توجد صفوف مسجّلة في هذه الفترة.",
       "dailyTitle": "الحضور اليومي",
+      "dailyDate": "الحضور ليوم {{date}}",
+      "dailyError": "تعذّر تحميل حضور اليوم.",
       "studentCount_zero": "لا يوجد طلاب في العرض الحالي",
       "studentCount_one": "طالب واحد في العرض الحالي",
       "studentCount_two": "طالبان في العرض الحالي",
@@ -670,11 +670,12 @@
       "columns": {
         "student": "الطالب",
         "admission": "رقم القيد",
-        "class": "الصف",
+        "grade": "الصف",
         "section": "الشعبة",
         "status": "الحالة",
         "minutesLate": "دقائق التأخر"
-      }
+      },
+      "notTaken": "لم يُسجَّل"
     },
     "history": {
       "fallbackTitle": "سجل حضور الطالب",
@@ -691,7 +692,8 @@
       "version": "الإصدار {{version}}",
       "versionOverride": "الإصدار {{version}} · تجاوز إداري",
       "requestCorrection": "طلب تصحيح",
-      "readOnly": "للقراءة فقط"
+      "readOnly": "للقراءة فقط",
+      "empty": "لا يوجد حضور مسجّل في هذه الفترة."
     },
     "breaches": {
       "title": "تنبيهات الغياب المزمن",
@@ -901,14 +903,19 @@
       "subjectNamePlaceholder": "مثال: الرياضيات",
       "subjectCode": "رمز المادة",
       "subjectCodePlaceholder": "مثال: MATH",
+      "subjectNameAr": "اسم المادة بالعربية",
+      "subjectNameArPlaceholder": "مثال: الرياضيات",
       "courseName": "اسم المقرر",
       "courseNamePlaceholder": "مثال: الجبر 1",
+      "courseNameAr": "اسم المقرر بالعربية",
+      "courseNameArPlaceholder": "مثال: الجبر ١",
       "courseCode": "رمز المقرر",
       "courseCodePlaceholder": "مثال: MATH101",
       "add": "إضافة المقرر",
       "created": "تمت إضافة المقرر",
       "saveFailed": "تعذّرت إضافة المقرر",
-      "duplicateCode": "هذا الرمز مستخدم بالفعل. اختر رمزًا آخر."
+      "duplicateCode": "هذا الرمز مستخدم بالفعل. اختر رمزًا آخر.",
+      "subjectNameArHelper": "اختياري. يظهر في الوثائق العربية وثنائية اللغة وفي التطبيق باللغة العربية."
     },
     "teacherModal": {
       "title": "إضافة معلم",
@@ -1494,7 +1501,8 @@
       "statusHelper": "تُعرض المقررات النشطة فقط عند إنشاء صفوف جديدة.",
       "save": "حفظ",
       "nameAr": "الاسم بالعربية",
-      "nameArHelper": "اختياري. يظهر في الوثائق العربية وثنائية اللغة وفي التطبيق باللغة العربية."
+      "nameArHelper": "اختياري. يظهر في الوثائق العربية وثنائية اللغة وفي التطبيق باللغة العربية.",
+      "courseNameArHelper": "اختياري. يظهر بجانب اسم المقرر في الكتالوج."
     }
   },
   "promotion": {

@@ -7,7 +7,6 @@ import { usePermissions } from "../../lib/auth";
 import { useTranslation } from "../../lib/i18n";
 import { LicenseTile } from "../license/LicenseTile";
 import { StudentAiProgrammeTile } from "../license/StudentAiProgrammeTile";
-import { PRINCIPAL_LINK_GROUPS } from "../principal/link-groups";
 import { SchoolStatsSection } from "../school-stats/SchoolStatsSection";
 import { SetupProgressBanner } from "../setup-guide/SetupProgressBanner";
 
@@ -27,54 +26,133 @@ interface AdminLink {
    * admin console's `organization:manageSettings`.
    */
   readonly permission?: Permission;
-  /** A translation key outside `adminSchool.dashboard.links`, for links owned by another area. */
-  readonly labelKey?: string;
+  /** The link's full translation key: the admin's own links and the principal's share this row. */
+  readonly labelKey: string;
 }
 
-// The admin home's shortcuts, sorted into three groups so they fit on one line.
+const admin = (key: string) => `adminSchool.dashboard.links.${key}`;
+const principal = (key: string) => `principal.dashboard.links.${key}`;
+
+/**
+ * The admin home's shortcuts: the admin's own pages and the principal's (the admin has no Principal
+ * item in the sidebar), sorted by task into five groups. Each page appears once. Where the admin
+ * and principal each have a page of the same name (timetable, calendar, students, missing
+ * information), the admin's is linked: it is the one that edits, the principal's only shows.
+ */
 const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[] = [
   {
     key: "people",
     links: [
-      { key: "users", to: "/portal/admin/users" },
-      { key: "students", to: "/portal/admin/students" },
+      { key: "users", to: "/portal/admin/users", labelKey: admin("users") },
+      { key: "teachers", to: "/portal/admin/teachers", labelKey: admin("teachers") },
+      { key: "students", to: "/portal/admin/students", labelKey: admin("students") },
+      {
+        key: "parents",
+        to: "/portal/principal/parents",
+        permission: PERMISSIONS.USER_READ,
+        labelKey: "recordTemplates.links.parents",
+      },
       // Students with no guardian and parents with no children (features/admin/family-links).
       {
         key: "familyLinks",
         to: "/portal/admin/family-links",
         permission: PERMISSIONS.PARENT_LINK,
+        labelKey: admin("familyLinks"),
       },
-      // School-defined records still missing information (features/records).
+      { key: "importData", to: "/portal/admin/import", labelKey: admin("importData") },
+      // Printing everyone's sign-in slips (features/admin/import/LoginSlipsPage).
+      {
+        key: "loginSlips",
+        to: "/portal/admin/login-slips",
+        permission: PERMISSIONS.USER_UPDATE,
+        labelKey: admin("loginSlips"),
+      },
+    ],
+  },
+  {
+    key: "schoolYear",
+    links: [
+      {
+        key: "years",
+        to: "/portal/principal/years",
+        permission: PERMISSIONS.TIMETABLE_MANAGE,
+        labelKey: principal("years"),
+      },
+      {
+        key: "sections",
+        to: "/portal/principal/sections",
+        permission: PERMISSIONS.TIMETABLE_MANAGE,
+        labelKey: principal("sections"),
+      },
+      {
+        key: "catalog",
+        to: "/portal/principal/catalog",
+        permission: PERMISSIONS.TIMETABLE_MANAGE,
+        labelKey: principal("catalog"),
+      },
+      // The school's classes and each one's record: ORG_ADMIN holds principalDashboard:view.
+      { key: "classes", to: "/portal/principal/classes", labelKey: principal("classes") },
+      { key: "timetable", to: "/portal/admin/timetable", labelKey: admin("timetable") },
+      {
+        key: "examWeeks",
+        to: "/portal/principal/exam-weeks",
+        permission: PERMISSIONS.TIMETABLE_MANAGE,
+        labelKey: principal("examWeeks"),
+      },
+      {
+        key: "academicSetup",
+        to: "/portal/principal/academic-setup",
+        permission: PERMISSIONS.ACADEMIC_CONFIG_READ,
+        labelKey: principal("academicSetup"),
+      },
+    ],
+  },
+  {
+    key: "progress",
+    links: [
+      { key: "grades", to: "/portal/principal/grades", labelKey: principal("grades") },
+      { key: "attendance", to: "/portal/principal/attendance", labelKey: principal("attendance") },
+      { key: "discipline", to: "/portal/principal/discipline", labelKey: principal("discipline") },
+      // School-defined student and parent records (features/records).
+      {
+        key: "recordTemplates",
+        to: "/portal/principal/school/records",
+        permission: PERMISSIONS.RECORD_TEMPLATE_MANAGE,
+        labelKey: "recordTemplates.links.templates",
+      },
       {
         key: "missingRecords",
         to: "/portal/admin/records/missing",
         permission: PERMISSIONS.STUDENT_RECORD_READ,
         labelKey: "recordTemplates.links.missing",
       },
-      { key: "teachers", to: "/portal/admin/teachers" },
-      { key: "importData", to: "/portal/admin/import" },
-      // Printing everyone's sign-in slips (features/admin/import/LoginSlipsPage).
-      { key: "loginSlips", to: "/portal/admin/login-slips", permission: PERMISSIONS.USER_UPDATE },
     ],
   },
   {
-    key: "academics",
+    key: "communication",
     links: [
-      { key: "timetable", to: "/portal/admin/timetable" },
-      // The school's classes and each one's record. The admin console has no class list of its
-      // own: ORG_ADMIN holds principalDashboard:view, so the shared Classes page serves both.
-      { key: "classes", to: "/portal/principal/classes" },
-      { key: "calendar", to: "/portal/admin/calendar" },
-      { key: "announcements", to: "/portal/admin/announcements" },
+      { key: "announcements", to: "/portal/admin/announcements", labelKey: admin("announcements") },
+      { key: "calendar", to: "/portal/admin/calendar", labelKey: admin("calendar") },
+      {
+        key: "messageReports",
+        to: "/portal/principal/message-reports",
+        labelKey: principal("messageReports"),
+      },
     ],
   },
   {
     key: "administration",
     links: [
-      { key: "settings", to: "/portal/admin/settings" },
-      { key: "audit", to: "/portal/admin/audit" },
-      { key: "privacy", to: "/portal/admin/privacy" },
-      { key: "aiReports", to: "/portal/admin/ai-reports" },
+      { key: "settings", to: "/portal/admin/settings", labelKey: admin("settings") },
+      { key: "approvals", to: "/portal/approvals", labelKey: principal("approvals") },
+      {
+        key: "evaluations",
+        to: "/portal/principal/evaluations",
+        labelKey: principal("evaluations"),
+      },
+      { key: "audit", to: "/portal/admin/audit", labelKey: admin("audit") },
+      { key: "privacy", to: "/portal/admin/privacy", labelKey: admin("privacy") },
+      { key: "aiReports", to: "/portal/admin/ai-reports", labelKey: admin("aiReports") },
     ],
   },
 ];
@@ -86,9 +164,7 @@ const ADMIN_LINK_GROUPS: readonly { key: string; links: readonly AdminLink[] }[]
  * follows. Every figure owns its own query and loading/error state, so one failing endpoint never
  * blocks the others from rendering.
  *
- * The admin has no Principal item in the sidebar, so the principal's three shortcut groups
- * (`PRINCIPAL_LINK_GROUPS`) sit beside the admin's own. The principal's "Academics" is named
- * "School year & grades" here, so the row never shows two groups with the same name.
+ * The shortcuts (`ADMIN_LINK_GROUPS`) cover the admin's pages and the principal's, each once.
  */
 export default function AdminDashboardPage() {
   const { t } = useTranslation();
@@ -119,34 +195,13 @@ export default function AdminDashboardPage() {
       <SetupProgressBanner />
 
       <HomeShortcutGroups
-        groups={[
-          ...ADMIN_LINK_GROUPS.map((group) => ({
-            key: group.key,
-            label: t(`adminSchool.dashboard.groups.${group.key}`),
-            links: group.links
-              .filter((link) => !link.permission || permissions.has(link.permission))
-              .map(({ key, to, labelKey }) => ({
-                key,
-                to,
-                label: t(labelKey ?? `adminSchool.dashboard.links.${key}`),
-              })),
-          })),
-          ...PRINCIPAL_LINK_GROUPS.map((group) => ({
-            key: `principal-${group.key}`,
-            label: t(
-              group.key === "academics"
-                ? "principal.dashboard.groups.schoolYear"
-                : `principal.dashboard.groups.${group.key}`,
-            ),
-            links: group.links
-              .filter((link) => !link.permission || permissions.has(link.permission))
-              .map(({ key, to, labelKey }) => ({
-                key,
-                to,
-                label: t(labelKey ?? `principal.dashboard.links.${key}`),
-              })),
-          })),
-        ]}
+        groups={ADMIN_LINK_GROUPS.map((group) => ({
+          key: group.key,
+          label: t(`adminSchool.dashboard.groups.${group.key}`),
+          links: group.links
+            .filter((link) => !link.permission || permissions.has(link.permission))
+            .map(({ key, to, labelKey }) => ({ key, to, label: t(labelKey) })),
+        }))}
       />
 
       <SchoolStatsSection

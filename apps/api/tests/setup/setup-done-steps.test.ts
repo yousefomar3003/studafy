@@ -8,7 +8,7 @@
  *   but the definer function still sees it;
  * - a new year started from last year's set-up (copy-setup) and then rolled over to is as done as
  *   the old year was: the checks follow the copied rows, not anything the old year still holds;
- * - guide v2 (000306): each done check it fixed (the profile stamp, submitted fee structures,
+ * - guide v2 (000307): each done check it fixed (the profile stamp, submitted fee structures,
  *   pending invitations, placement, teachers from classes, grade rules, published grading, classes
  *   this term, the timetable of this term, the budget of this fiscal year, scholarships without the
  *   sibling discount) and the new not-applicable rules (homeroom teachers, secondary grades,
@@ -185,14 +185,14 @@ describeDb("app.school_setup_done_steps()", () => {
                 ${tenant.students[0]!.id}::uuid, 'guardian')
       `;
       // Saving the language or time zone, not merely creating the row or saving another card,
-      // completes the profile (000306 profile_saved_at, stamped by the settings PATCH).
+      // completes the profile (000307 profile_saved_at, stamped by the settings PATCH).
       await tx`INSERT INTO app.school_settings (school_id) VALUES (${tenant.schoolId}::uuid)`;
       await tx`
         UPDATE app.school_settings
         SET remedial_plans_family_visible = true, updated_at = created_at + interval '1 minute'
         WHERE school_id = ${tenant.schoolId}::uuid
       `;
-      // The one student placed in a section of the year (000306: placement counts too).
+      // The one student placed in a section of the year (000307: placement counts too).
       const [grade] = await tx<{ id: string }[]>`
         INSERT INTO app.grade_levels (school_id, name, sort_order)
         VALUES (${tenant.schoolId}::uuid, 'Grade 1', 1) RETURNING id
@@ -871,7 +871,7 @@ async function v2School() {
   return { school, adminId, ...view, seed: seedHere, notApplicable: notApplicableHere };
 }
 
-describeDb("guide v2 checks (000306)", () => {
+describeDb("guide v2 checks (000307)", () => {
   test("school profile, exam system, alerts and remedial sharing follow their own saved stamps", async () => {
     const { school, done, seed: seedHere } = await v2School();
     // Any save bumps updated_at; only the stamps count.

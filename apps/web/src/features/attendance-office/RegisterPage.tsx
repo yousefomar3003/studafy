@@ -21,7 +21,7 @@ import {
 } from "./queries";
 
 import type { AttendanceRecord, AttendanceStatus, BatchRecordItem } from "./queries";
-import type { AttendanceTimelineEntry } from "../principal/attendance/types";
+import type { CorrectableTimelineEntry } from "../principal/attendance/types";
 
 import "./attendance-office.css";
 
@@ -86,7 +86,7 @@ export default function RegisterPage() {
   const canCorrect = permissions.has(PERMISSIONS.ATTENDANCE_RECORD_CORRECT);
 
   const [marks, setMarks] = useState<Map<string, Mark>>(new Map());
-  const [correcting, setCorrecting] = useState<AttendanceTimelineEntry | null>(null);
+  const [correcting, setCorrecting] = useState<CorrectableTimelineEntry | null>(null);
 
   const namesById = new Map(
     (students.data ?? []).map((student) => [student.id, studentDisplayName(student)]),

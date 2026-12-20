@@ -32,7 +32,7 @@ when it required the `version-bump` label.
   (`POST /api/academics/classes/copy-from-term`,
   `{source_term_id, target_term_id, dry_run?, locale?}`). Both answer counts plus `to_create`,
   `already_exist` and `no_teacher` / `skipped` lists; `dry_run` previews without writing.
-- Setup guide v2 (migration 000306): `setSetupGroupSkipped`
+- Setup guide v2 (migration 000307): `setSetupGroupSkipped`
   (`POST /api/setup/groups/{groupId}/skip`, optional `{skipped}`, default true) skips every
   skippable step of a group that has a `group_skip_label` (today `principal_secondary`).
   `SetupProgress` adds `phases`, `current_phase`, `next_step_id`, `finance_ready`; each section

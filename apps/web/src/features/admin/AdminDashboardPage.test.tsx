@@ -203,13 +203,12 @@ describe("AdminDashboardPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "School overview" })).toBeTruthy();
   });
 
-  test("sorts the shortcuts into three groups on one line, each opening its links", async () => {
+  test("sorts the shortcuts into groups on one line, each opening its links", async () => {
     getMock.mockImplementation(emptyResponsesFor);
     const { container } = await renderPage(await loadAdminDashboardPage());
     await screen.findByText("Nothing needs your attention right now.");
 
-    const people = screen.getByRole("button", { name: /Users & students/ });
-    expect(screen.getByRole("button", { name: /Academics/ })).toBeTruthy();
+    const people = screen.getByRole("button", { name: /^People/ });
     expect(screen.getByRole("button", { name: /Administration/ })).toBeTruthy();
     // Closed groups show no links, so the row stays one line.
     expect(screen.queryByRole("link", { name: "Manage users" })).toBeNull();
@@ -239,30 +238,42 @@ describe("AdminDashboardPage", () => {
     await renderPage(await loadAdminDashboardPage(), ["PRINCIPAL"]);
     await screen.findByRole("heading", { level: 1, name: "School overview" });
 
-    fireEvent.click(screen.getByRole("button", { name: /Users & students/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^People/ }));
     expect(screen.getByRole("link", { name: "Manage students" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Family links" })).toBeNull();
   });
 
-  test("puts the principal's three groups beside the admin's own", async () => {
+  test("groups the admin's and the principal's pages by task, each page once", async () => {
     getMock.mockImplementation(emptyResponsesFor);
     await renderPage(await loadAdminDashboardPage());
     await screen.findByText("Nothing needs your attention right now.");
 
     const nav = screen.getByRole("navigation", { name: "Shortcuts" });
-    const labels = within(nav)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.replace(/\d+$/, "").trim());
-    expect(labels).toEqual([
-      "Users & students",
-      "Academics",
+    const groups = within(nav).getAllByRole("button");
+    expect(groups.map((button) => button.textContent?.replace(/\d+$/, "").trim())).toEqual([
+      "People",
+      "School year & classes",
+      "Student progress",
+      "Communication",
       "Administration",
-      "School year & grades",
-      "Students & families",
-      "Oversight",
     ]);
 
-    fireEvent.click(within(nav).getByRole("button", { name: /School year & grades/ }));
+    // Open every group in turn and collect every link: no page is linked twice.
+    const hrefs: string[] = [];
+    for (const group of groups) {
+      fireEvent.click(group);
+      for (const link of within(nav).getAllByRole("link")) hrefs.push(link.getAttribute("href")!);
+      fireEvent.keyDown(document, { key: "Escape" });
+    }
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    // Where both have a page of the same name, the admin's (the one that edits) is linked.
+    expect(hrefs).toContain("/portal/admin/timetable");
+    expect(hrefs).toContain("/portal/admin/calendar");
+    expect(hrefs).not.toContain("/portal/principal/timetable");
+    expect(hrefs).not.toContain("/portal/principal/calendar");
+    expect(hrefs).not.toContain("/portal/principal/students");
+
+    fireEvent.click(within(nav).getByRole("button", { name: /School year & classes/ }));
     expect(screen.getByRole("link", { name: "Academic setup" }).getAttribute("href")).toBe(
       "/portal/principal/academic-setup",
     );

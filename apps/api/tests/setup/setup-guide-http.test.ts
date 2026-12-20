@@ -1,5 +1,5 @@
 /**
- * Guided setup HTTP tests (000274, v2 000306): GET /api/setup/progress, skipping a step or a group,
+ * Guided setup HTTP tests (000274, v2 000307): GET /api/setup/progress, skipping a step or a group,
  * a school admin covering another role, both reminder switches and the public unsubscribe link,
  * through the real app (JWT auth, permission guards, validation, tenant transactions with RLS
  * armed).
@@ -529,7 +529,7 @@ describeDb("POST /api/setup/groups/{groupId}/skip", () => {
   });
 });
 
-describeDb("grade level stage (000306)", () => {
+describeDb("grade level stage (000307)", () => {
   test("created with a guessed stage, changed, cleared and listed; only kg, primary, secondary", async () => {
     const school = await createSchool(database!.sql);
     const admin = await person(school.id, [ROLES.ORG_ADMIN]);

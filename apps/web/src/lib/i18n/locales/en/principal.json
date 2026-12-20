@@ -10,8 +10,7 @@
     "groups": {
       "academics": "Academics",
       "studentsFamilies": "Students & families",
-      "oversight": "Oversight",
-      "schoolYear": "School year & grades"
+      "oversight": "Oversight"
     },
     "links": {
       "grades": "Grades →",
@@ -589,7 +588,6 @@
       "searchLabel": "Student search",
       "searchPlaceholder": "Name or admission number",
       "grade": "Grade",
-      "gradeOption": "Grade {{grade}}",
       "allGrades": "All grades",
       "section": "Section",
       "allSections": "All sections",
@@ -609,6 +607,8 @@
       },
       "classEmpty": "No classes recorded in this period.",
       "dailyTitle": "Daily attendance",
+      "dailyDate": "Marks for {{date}}",
+      "dailyError": "Unable to load the day's attendance.",
       "studentCount_one": "{{formatted}} student in the active view",
       "studentCount_other": "{{formatted}} students in the active view",
       "refreshing": "Refreshing…"
@@ -650,11 +650,12 @@
       "columns": {
         "student": "Student",
         "admission": "Admission no.",
-        "class": "Class",
+        "grade": "Grade",
         "section": "Section",
         "status": "Status",
         "minutesLate": "Minutes late"
-      }
+      },
+      "notTaken": "Not taken"
     },
     "history": {
       "fallbackTitle": "Student attendance history",
@@ -667,7 +668,8 @@
       "version": "Version {{version}}",
       "versionOverride": "Version {{version}} · Administrative override",
       "requestCorrection": "Request correction",
-      "readOnly": "Read only"
+      "readOnly": "Read only",
+      "empty": "No attendance recorded in this period."
     },
     "breaches": {
       "title": "Chronic absenteeism alerts",
@@ -849,14 +851,19 @@
       "subjectNamePlaceholder": "e.g. Mathematics",
       "subjectCode": "Subject code",
       "subjectCodePlaceholder": "e.g. MATH",
+      "subjectNameAr": "Subject Arabic name",
+      "subjectNameArPlaceholder": "e.g. الرياضيات",
       "courseName": "Course name",
       "courseNamePlaceholder": "e.g. Algebra I",
+      "courseNameAr": "Course Arabic name",
+      "courseNameArPlaceholder": "e.g. الجبر ١",
       "courseCode": "Course code",
       "courseCodePlaceholder": "e.g. MATH101",
       "add": "Add course",
       "created": "Course added",
       "saveFailed": "Couldn't add the course",
-      "duplicateCode": "That code is already in use. Choose another code."
+      "duplicateCode": "That code is already in use. Choose another code.",
+      "subjectNameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic."
     },
     "teacherModal": {
       "title": "Add a teacher",
@@ -1398,7 +1405,8 @@
       "statusHelper": "Only active courses are offered for new classes.",
       "save": "Save",
       "nameAr": "Arabic name",
-      "nameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic."
+      "nameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic.",
+      "courseNameArHelper": "Optional. Shown beside the course name in the catalog."
     }
   },
   "promotion": {

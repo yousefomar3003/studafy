@@ -1,6 +1,6 @@
 /**
  * @studafy/setup-guide -- the guided-setup checklist for school staff
- * (db/migrations/000274_school_setup_guide.sql has the "done" checks; 000306 is guide v2).
+ * (db/migrations/000274_school_setup_guide.sql has the "done" checks; 000307 is guide v2).
  *
  * Each setup role (school admin, principal, finance) has a list of steps in groups, and every group
  * sits in one of five school-wide phases, so the roles' lists line up. Whether a step is done is

@@ -2,7 +2,7 @@
  * Guided-setup reminder emails (000274) against a real database: the first email a day after a
  * person becomes eligible, nothing twice on a rerun, nothing while they are making progress, and
  * nothing once their checklist is complete, they unsubscribed, the school switched reminders off,
- * or the school is older than SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS. Guide v2 (000306): a school admin
+ * or the school is older than SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS. Guide v2 (000307): a school admin
  * who does the finance themselves is reminded about it, except at a school created before v2.
  * Needs TEST_DATABASE_URL pointing at a fully migrated database, like the billing job tests.
  *

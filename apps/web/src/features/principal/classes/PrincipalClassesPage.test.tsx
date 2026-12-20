@@ -456,8 +456,14 @@ describe("AddCourseModal", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: /^Subject code/ }), {
       target: { value: "PHY" },
     });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Subject Arabic name/ }), {
+      target: { value: " الفيزياء " },
+    });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /^Course name/ }), {
       target: { value: "Mechanics" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Course Arabic name/ }), {
+      target: { value: "الميكانيكا" },
     });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /^Course code/ }), {
       target: { value: "PHY101" },
@@ -471,13 +477,14 @@ describe("AddCourseModal", () => {
           subject_id: "subject-2",
           code: "PHY101",
           name: "Mechanics",
+          name_ar: "الميكانيكا",
           status: "active",
           credit_hours: 1,
         },
       }),
     );
     expect(postMock).toHaveBeenCalledWith("/api/academics/subjects", {
-      body: { code: "PHY", name: "Physics", status: "active" },
+      body: { code: "PHY", name: "Physics", name_ar: "الفيزياء", status: "active" },
     });
 
     // Back on the class form, with the new course chosen.

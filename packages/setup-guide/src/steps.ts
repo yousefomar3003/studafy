@@ -3,7 +3,7 @@
  *
  * A step is never ticked by hand. Whether it is done is read from the school's real data by
  * `app.school_setup_done_steps()` (db/migrations/000274_school_setup_guide.sql, last replaced by
- * 000306_setup_guide_v2.sql), which returns the ids below; this file only describes the steps. The
+ * 000307_setup_guide_v2.sql), which returns the ids below; this file only describes the steps. The
  * two must agree on the ids -- the API's integration test checks that the database never returns an
  * id that is not listed here.
  *
@@ -126,7 +126,7 @@ const ACADEMIC_SETUP = "/portal/principal/academic-setup";
 const FINANCE_STEPS_ADDED_ON = "2026-12-16";
 
 /**
- * When guide v2 shipped (000306): the phased, grouped guide, its new steps, and the two steps that
+ * When guide v2 shipped (000307): the phased, grouped guide, its new steps, and the two steps that
  * moved to another role's list (`subjects` to the school admin, `timetable` to the principal).
  */
 export const GUIDE_V2_ADDED_ON = "2026-12-21";
@@ -314,7 +314,7 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
     permission: "organization:manageSettings",
     path: "/portal/admin/settings",
     skippable: false,
-    // Done once the language or time zone was saved from the settings page (000306
+    // Done once the language or time zone was saved from the settings page (000307
     // profile_saved_at); another card's save no longer ticks it.
     title: {
       en: "Set the school's language and time zone",
@@ -368,7 +368,7 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
     permission: "user:invite",
     path: "/portal/accounts",
     skippable: true,
-    // Done once someone holds the finance role or has an open invitation for it (000306).
+    // Done once someone holds the finance role or has an open invitation for it (000307).
     skipLabel: { en: "I'll do the finance myself", ar: "سأتولى الشؤون المالية بنفسي" },
     title: { en: "Invite the finance officer", ar: "ادعُ المسؤول المالي" },
     why: {
@@ -631,7 +631,7 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
     addedOn: GUIDE_V2_ADDED_ON,
     requires: ["student_ai_billing", "students_parents"],
     // Applies once the licence has a student plan and Studafy bills it (not applicable otherwise,
-    // 000306). Done once this year's sign-up window was opened.
+    // 000307). Done once this year's sign-up window was opened.
     title: {
       en: "Open Student AI sign-up for parents",
       ar: "افتح اشتراك أولياء الأمور في مساعد الطالب الذكي",
@@ -840,7 +840,7 @@ const STEP_DEFINITIONS: readonly SetupStepDefinition[] = [
     },
   },
   // principal_secondary: applies when a grade is secondary (grade_levels.stage) or the step's own
-  // data exists (000306).
+  // data exists (000307).
   {
     id: "external_exams",
     role: "PRINCIPAL",

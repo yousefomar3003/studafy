@@ -203,7 +203,7 @@ export async function updateSchoolSettings(
     }
 
     // 3. Apply the patch. COALESCE keeps existing values for fields the caller omitted. The setup
-    // guide's "saved" stamps (000306) are set the first time a card's own fields are saved: the
+    // guide's "saved" stamps (000307) are set the first time a card's own fields are saved: the
     // language or time zone (school_profile), the exam system (exam_system), and the alerts and
     // parent-app options (alerts_parent_app). Another card's save does not tick them.
     const has = (field: keyof UpdateSchoolSettingsParams) => patch[field] !== undefined;

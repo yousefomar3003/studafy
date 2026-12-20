@@ -1,10 +1,10 @@
 /**
- * A grade's school stage (app.grade_levels.stage, 000306): kindergarten, primary (Jordan's basic
+ * A grade's school stage (app.grade_levels.stage, 000307): kindergarten, primary (Jordan's basic
  * grades 1-10) or secondary (11-12; 10-12 in the Gulf). The setup guide's "Secondary school"
  * steps apply when a live grade is secondary.
  *
  * A grade created without a stage gets one guessed from its name, the same rule the migration used
- * to fill in the existing grades (000306 section 3): the school can change it afterwards.
+ * to fill in the existing grades (000307 section 3): the school can change it afterwards.
  */
 
 export const GRADE_STAGES = ["kg", "primary", "secondary"] as const;

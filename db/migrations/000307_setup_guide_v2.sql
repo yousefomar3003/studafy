@@ -114,13 +114,13 @@ ALTER TABLE app.school_settings
   ADD COLUMN remedial_settings_saved_at timestamptz;
 
 COMMENT ON COLUMN app.school_settings.profile_saved_at IS
-  'When the school first saved its language or time zone from the settings page (000306); the setup guide''s school_profile step.';
+  'When the school first saved its language or time zone from the settings page (000307); the setup guide''s school_profile step.';
 COMMENT ON COLUMN app.school_settings.exam_settings_saved_at IS
-  'When the school first saved its exam system (exam_structure / exam_weights) (000306); the setup guide''s exam_system step.';
+  'When the school first saved its exam system (exam_structure / exam_weights) (000307); the setup guide''s exam_system step.';
 COMMENT ON COLUMN app.school_settings.alerts_saved_at IS
-  'When the school first saved its attendance alerts, parent app, correction window or discipline visibility options (000306); the setup guide''s alerts_parent_app step.';
+  'When the school first saved its attendance alerts, parent app, correction window or discipline visibility options (000307); the setup guide''s alerts_parent_app step.';
 COMMENT ON COLUMN app.school_settings.remedial_settings_saved_at IS
-  'When the school first saved whether families see remedial plans (000306); the setup guide''s remedial_sharing step.';
+  'When the school first saved whether families see remedial plans (000307); the setup guide''s remedial_sharing step.';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 2. A grade's school stage
@@ -131,7 +131,7 @@ ALTER TABLE app.grade_levels
   ADD CONSTRAINT ck_grade_levels_stage CHECK (stage IN ('kg', 'primary', 'secondary'));
 
 COMMENT ON COLUMN app.grade_levels.stage IS
-  'The school stage the grade belongs to (000306): kg, primary (Jordan''s basic grades 1-10) or secondary (11-12; 10-12 in the Gulf). NULL: not said. The setup guide''s secondary-school steps apply when a live grade is secondary.';
+  'The school stage the grade belongs to (000307): kg, primary (Jordan''s basic grades 1-10) or secondary (11-12; 10-12 in the Gulf). NULL: not said. The setup guide''s secondary-school steps apply when a live grade is secondary.';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 3. Backfills, per school (tenant isolation is FORCED and the sentinel context above matches no row)
@@ -296,7 +296,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION app.school_setup_step_counts() IS
-  'For guided-setup steps measured over people or subjects, in the armed school: students_parents (enrolled students with a parent linked), students_placed (enrolled students in a section of the active year) and classes (subjects the year''s sections take with a class this term), as done out of total. Definer: answers the same whoever asks; returns counts only (000277, 000306).';
+  'For guided-setup steps measured over people or subjects, in the armed school: students_parents (enrolled students with a parent linked), students_placed (enrolled students in a section of the active year) and classes (subjects the year''s sections take with a class this term), as done out of total. Definer: answers the same whoever asks; returns counts only (000277, 000307).';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 5. Which steps are done
@@ -412,12 +412,12 @@ AS $function$
   checks (step_id, done) AS (
     VALUES
     -- School admin -----------------------------------------------------------------------------
-    -- 000306: the language or time zone was saved (another card's save no longer counts).
+    -- 000307: the language or time zone was saved (another card's save no longer counts).
     ('school_profile', EXISTS (SELECT 1 FROM settings WHERE settings.profile_saved_at IS NOT NULL)),
     ('academic_year', EXISTS (
       SELECT 1 FROM app.terms AS term JOIN current_year ON current_year.id = term.academic_year_id
     )),
-    -- 000306: a pending invitation counts as much as an account.
+    -- 000307: a pending invitation counts as much as an account.
     ('principal_access',
       EXISTS (SELECT 1 FROM role_holders WHERE role_holders.role = 'PRINCIPAL')
       OR EXISTS (SELECT 1 FROM open_invites WHERE open_invites.role = 'PRINCIPAL')),
@@ -436,7 +436,7 @@ AS $function$
     ('attendance_officers',
       EXISTS (SELECT 1 FROM role_holders WHERE role_holders.role = 'ATTENDANCE_OFFICER')
       OR EXISTS (SELECT 1 FROM open_invites WHERE open_invites.role = 'ATTENDANCE_OFFICER')),
-    -- 000306: the exam system was saved, or the year has subjects (they were built from it).
+    -- 000307: the exam system was saved, or the year has subjects (they were built from it).
     ('exam_system',
       EXISTS (SELECT 1 FROM settings WHERE settings.exam_settings_saved_at IS NOT NULL)
       OR EXISTS (SELECT 1 FROM year_configs)),
@@ -466,7 +466,7 @@ AS $function$
       SELECT 1 FROM app.record_templates AS template JOIN school ON school.id = template.school_id
       WHERE template.published_version > 0
     )),
-    -- 000306: most students have a parent linked AND nearly all (95%) are placed in a section.
+    -- 000307: most students have a parent linked AND nearly all (95%) are placed in a section.
     ('students_parents', COALESCE((
       SELECT linked.total_count > 0
          AND 5 * linked.done_count >= 4 * linked.total_count
@@ -474,7 +474,7 @@ AS $function$
       FROM counts AS linked, counts AS placed
       WHERE linked.step_id = 'students_parents' AND placed.step_id = 'students_placed'
     ), false)),
-    -- 000306: the VAT settings and the sibling discount were saved, on or off.
+    -- 000307: the VAT settings and the sibling discount were saved, on or off.
     ('tax_settings', EXISTS (
       SELECT 1 FROM app.school_tax_settings AS tax JOIN school ON school.id = tax.school_id
     )),
@@ -497,7 +497,7 @@ AS $function$
       SELECT 1 FROM app.financial_hold_settings AS hold
       JOIN school ON school.id = hold.school_id
     )),
-    -- 000306: a live licence carries the Student AI programme.
+    -- 000307: a live licence carries the Student AI programme.
     ('student_ai_offer', EXISTS (
       SELECT 1 FROM app.school_licenses AS licence JOIN school ON school.id = licence.school_id
       WHERE licence.ai_programme_version_id IS NOT NULL
@@ -522,7 +522,7 @@ AS $function$
             AND role.role IN ('STUDENT', 'PARENT', 'INSTRUCTOR', 'ATTENDANCE_OFFICER')
         )
     )),
-    -- 000306: the year's Student AI sign-up window was opened.
+    -- 000307: the year's Student AI sign-up window was opened.
     ('student_ai_optin', EXISTS (
       SELECT 1 FROM app.ai_optin_windows AS opt_in_window
       JOIN current_year ON current_year.id = opt_in_window.academic_year_id
@@ -533,7 +533,7 @@ AS $function$
       JOIN school ON school.id = announcement.school_id
       WHERE announcement.status = 'published'
     )),
-    -- Extras (000306).
+    -- Extras (000307).
     ('alerts_parent_app', EXISTS (
       SELECT 1 FROM settings WHERE settings.alerts_saved_at IS NOT NULL
     )),
@@ -546,7 +546,7 @@ AS $function$
       WHERE list.archived_at IS NULL
     )),
     -- Principal --------------------------------------------------------------------------------
-    -- 000306: a holiday on the school calendar falls in the year.
+    -- 000307: a holiday on the school calendar falls in the year.
     ('calendar_holidays', EXISTS (
       SELECT 1 FROM app.school_events AS event
       JOIN school ON school.id = event.school_id
@@ -563,7 +563,7 @@ AS $function$
       JOIN current_year ON current_year.id = scale.academic_year_id
       JOIN school ON school.id = scale.school_id
     )),
-    -- 000306: and every grade with a section in the year has its grade rules (a program).
+    -- 000307: and every grade with a section in the year has its grade rules (a program).
     ('weights', EXISTS (SELECT 1 FROM year_configs) AND NOT EXISTS (
       SELECT 1 FROM year_configs AS config
       WHERE config.grading_method = 'weighted'
@@ -596,7 +596,7 @@ AS $function$
       SELECT 1 FROM app.report_card_settings AS report_card
       JOIN school ON school.id = report_card.school_id
     )),
-    -- 000306: a planned or active class with the section and subject covers it too (the same rule
+    -- 000307: a planned or active class with the section and subject covers it too (the same rule
     -- as app.teaches_section_subject).
     ('teacher_assignments', EXISTS (
       SELECT 1 FROM section_subjects WHERE NOT section_subjects.excluded
@@ -622,7 +622,7 @@ AS $function$
             AND class.status IN ('planned', 'active')
         )
     )),
-    -- 000306: every section of a grade that takes one register a day has a homeroom teacher.
+    -- 000307: every section of a grade that takes one register a day has a homeroom teacher.
     ('homeroom_teachers', EXISTS (SELECT 1 FROM year_sections) AND NOT EXISTS (
       SELECT 1
       FROM year_sections AS section
@@ -637,7 +637,7 @@ AS $function$
       JOIN current_year ON current_year.id = coordinator.academic_year_id
       JOIN school ON school.id = coordinator.school_id
     )),
-    -- 000306: the secondary-school configurations.
+    -- 000307: the secondary-school configurations.
     ('external_exams', EXISTS (
       SELECT 1 FROM app.external_exams AS exam JOIN school ON school.id = exam.school_id
       WHERE exam.archived_at IS NULL
@@ -662,12 +662,12 @@ AS $function$
       JOIN school ON school.id = rule_set.school_id
       WHERE rule_set.is_active
     )),
-    -- 000306: nine in ten of the subjects the sections take have a class this term.
+    -- 000307: nine in ten of the subjects the sections take have a class this term.
     ('classes', COALESCE((
       SELECT counts.total_count > 0 AND 10 * counts.done_count >= 9 * counts.total_count
       FROM counts WHERE counts.step_id = 'classes'
     ), false)),
-    -- 000306: an approved timetable of the current term (versions are per term).
+    -- 000307: an approved timetable of the current term (versions are per term).
     ('timetable', EXISTS (
       SELECT 1
       FROM app.timetable_versions AS version
@@ -675,7 +675,7 @@ AS $function$
       JOIN school ON school.id = version.school_id
       WHERE version.status = 'approved'
     )),
-    -- 000306: the year's grading is published; no mark can be entered before.
+    -- 000307: the year's grading is published; no mark can be entered before.
     ('grading_published', EXISTS (
       SELECT 1 FROM current_year
       WHERE current_year.grading_config_status IN ('active', 'finalized')
@@ -690,7 +690,7 @@ AS $function$
       JOIN school ON school.id = criterion.school_id
       WHERE criterion.is_active
     )),
-    -- Extras (000306).
+    -- Extras (000307).
     ('electives', EXISTS (
       SELECT 1 FROM app.student_subject_enrollments AS enrolment
       JOIN current_year ON current_year.id = enrolment.academic_year_id
@@ -715,7 +715,7 @@ AS $function$
       SELECT 1 FROM app.petty_cash_boxes AS box JOIN school ON school.id = box.school_id
       WHERE box.is_active
     )),
-    -- 000306: only a submitted fee structure can be billed (drafts and deleted ones do not count).
+    -- 000307: only a submitted fee structure can be billed (drafts and deleted ones do not count).
     ('fee_structure', EXISTS (
       SELECT 1 FROM app.fee_structure_cache AS structure
       JOIN school ON school.id = structure.school_id
@@ -723,7 +723,7 @@ AS $function$
         AND (structure.academic_year_id IS NULL
              OR structure.academic_year_id = (SELECT current_year.id FROM current_year))
     )),
-    -- 000306: scholarships only; the sibling discount is the school admin's own step.
+    -- 000307: scholarships only; the sibling discount is the school admin's own step.
     ('discounts', EXISTS (
       SELECT 1 FROM app.scholarships AS scholarship JOIN school ON school.id = scholarship.school_id
       WHERE scholarship.is_active
@@ -768,7 +768,7 @@ AS $function$
       SELECT 1 FROM app.payroll_runs AS run JOIN school ON school.id = run.school_id
       WHERE run.status IN ('approved', 'paid')
     )),
-    -- 000306: a budget for the fiscal year that includes today ("2026" or "2026-2027").
+    -- 000307: a budget for the fiscal year that includes today ("2026" or "2026-2027").
     ('budgets', EXISTS (
       SELECT 1 FROM app.finance_budgets AS budget JOIN school ON school.id = budget.school_id
       WHERE pg_catalog.strpos(
@@ -776,7 +776,7 @@ AS $function$
         pg_catalog.date_part('year', app.school_today())::integer::text
       ) > 0
     )),
-    -- Extra (000306).
+    -- Extra (000307).
     ('payslip_settings', EXISTS (
       SELECT 1 FROM app.payroll_payslip_settings AS payslip
       JOIN school ON school.id = payslip.school_id
@@ -790,7 +790,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION app.school_setup_done_steps() IS
-  'Ids of the guided-setup steps (packages/setup-guide) the armed school''s data shows done. Definer: answers the same whoever asks; returns ids only (000274, guide v2 000306).';
+  'Ids of the guided-setup steps (packages/setup-guide) the armed school''s data shows done. Definer: answers the same whoever asks; returns ids only (000274, guide v2 000307).';
 
 -- ---------------------------------------------------------------------------------------------------
 -- 6. Which steps do not apply
@@ -822,7 +822,7 @@ AS $function$
       WHERE country.alpha2_code = 'JO'
     ) AS yes
   ),
-  -- A live grade is secondary (app.grade_levels.stage, 000306).
+  -- A live grade is secondary (app.grade_levels.stage, 000307).
   secondary AS (
     SELECT EXISTS (
       SELECT 1 FROM app.grade_levels AS grade JOIN school ON school.id = grade.school_id
@@ -854,7 +854,7 @@ AS $function$
         JOIN school ON school.id = einvoicing.school_id
       )
     )),
-    -- 000306: homeroom teachers take the register only where the school or a live grade takes one
+    -- 000307: homeroom teachers take the register only where the school or a live grade takes one
     -- register a day.
     ('homeroom_teachers', NOT (
       EXISTS (
@@ -865,7 +865,7 @@ AS $function$
         WHERE grade.archived_at IS NULL AND grade.attendance_mode = 'daily'
       )
     )),
-    -- 000306: the secondary-school steps apply with a secondary grade, or once the step has data.
+    -- 000307: the secondary-school steps apply with a secondary grade, or once the step has data.
     ('external_exams', NOT (
       (SELECT secondary.yes FROM secondary) OR EXISTS (
         SELECT 1 FROM app.external_exams AS exam JOIN school ON school.id = exam.school_id
@@ -892,7 +892,7 @@ AS $function$
         JOIN school ON school.id = rule_set.school_id
       )
     )),
-    -- 000306: parents can sign up only with a student plan on a live licence and Studafy billing
+    -- 000307: parents can sign up only with a student plan on a live licence and Studafy billing
     -- it; a window already opened this year keeps the step on the list.
     ('student_ai_optin', NOT EXISTS (
       SELECT 1 FROM app.ai_optin_windows AS opt_in_window
@@ -918,6 +918,6 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION app.school_setup_not_applicable_steps() IS
-  'Ids of the guided-setup steps that do not apply to the armed school at all (Student AI without Student AI, JoFotara outside Jordan, homeroom teachers without daily registers, secondary-school steps without a secondary grade); left off its checklists (000274, 000303, 000306).';
+  'Ids of the guided-setup steps that do not apply to the armed school at all (Student AI without Student AI, JoFotara outside Jordan, homeroom teachers without daily registers, secondary-school steps without a secondary grade); left off its checklists (000274, 000303, 000307).';
 
 RESET ROLE;
