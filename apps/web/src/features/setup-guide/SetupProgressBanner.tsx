@@ -29,7 +29,7 @@ export function SetupProgressBanner() {
   const progress = useSetupProgressQuery(eligible);
 
   if (!eligible || !progress.data) return null;
-  const overall = overallProgress(progress.data.sections);
+  const overall = overallProgress(progress.data.sections, progress.data.next_step_id);
   if (overall.complete || overall.total === 0) return null;
 
   const percent = formatNumber(Math.floor(overall.ratio * 100) / 100, { style: "percent" });

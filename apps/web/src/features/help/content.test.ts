@@ -55,7 +55,28 @@ const WORKFLOWS = rawArticle({
  * link until the article exists and is mapped in setup-step-articles.ts; then remove the step from
  * here. Empty while every step has its article.
  */
-const STEPS_AWAITING_ARTICLE: ReadonlySet<string> = new Set<string>([]);
+const STEPS_AWAITING_ARTICLE: ReadonlySet<string> = new Set<string>([
+  // Setup guide v2: each gets its own article (invite-principal, exam-system, add-subjects,
+  // vat-settings, offer-student-ai, student-ai-sign-up, school-calendar, external-exams,
+  // multi-year-results, tawjihi-equivalency, add-classes, publish-grading,
+  // staff-evaluation-criteria, electives-and-exemptions, remedial-plans, ministry-export).
+  "principal_access",
+  "exam_system",
+  "subjects",
+  "tax_settings",
+  "student_ai_offer",
+  "student_ai_optin",
+  "calendar_holidays",
+  "external_exams",
+  "multi_year_results",
+  "tawjihi_equivalency",
+  "classes",
+  "grading_published",
+  "evaluation_templates",
+  "electives",
+  "remedial_sharing",
+  "ministry_export",
+]);
 
 describe("buildArticles", () => {
   test("parses frontmatter, strips the frontmatter block, and derives slug and category", () => {
