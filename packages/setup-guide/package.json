@@ -17,6 +17,9 @@
     "lint": "eslint .",
     "test": "bun test"
   },
+  "dependencies": {
+    "@studafy/constants": "workspace:*"
+  },
   "devDependencies": {
     "@studafy/config": "workspace:*",
     "@studafy/tsconfig": "workspace:*",

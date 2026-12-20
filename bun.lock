@@ -458,6 +458,9 @@
     "packages/setup-guide": {
       "name": "@studafy/setup-guide",
       "version": "0.0.0",
+      "dependencies": {
+        "@studafy/constants": "workspace:*",
+      },
       "devDependencies": {
         "@studafy/config": "workspace:*",
         "@studafy/tsconfig": "workspace:*",
