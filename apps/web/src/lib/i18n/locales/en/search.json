@@ -6,7 +6,7 @@
       "keywords": "setup, set up, setup wizard, onboarding, getting started, checklist, setup progress, first steps, to do, steps, reminders, initial setup, configure school"
     },
     "setup-step-school-profile": {
-      "title": "Set up the school profile",
+      "title": "Set the school's language and time zone",
       "where": "Setup guide › School admin",
       "keywords": "school profile, school details, time zone, language, exam system, school name, logo, setup step, first step"
     },
@@ -15,35 +15,70 @@
       "where": "Setup guide › School admin",
       "keywords": "school year, academic year, terms, semesters, first term, second term, year dates, new year, start this year, current year, setup step"
     },
-    "setup-step-attendance-settings": {
-      "title": "Choose school days and how attendance is taken",
+    "setup-step-principal-access": {
+      "title": "Invite the principal",
       "where": "Setup guide › School admin",
-      "keywords": "attendance, school days, school week, weekend, working days, daily attendance, once a day, per subject, homeroom, attendance mode, setup step"
+      "keywords": "principal, invite principal, head teacher, school principal, principal account, give access, do it myself, setup step"
     },
-    "setup-step-grades-sections": {
-      "title": "Add grades and sections, or import them from Excel",
+    "setup-step-finance-access": {
+      "title": "Invite the finance officer",
       "where": "Setup guide › School admin",
-      "keywords": "grades, sections, classes, grade levels, homerooms, add a section, class sections, import structure, excel, setup step"
-    },
-    "setup-step-students-parents": {
-      "title": "Import students and link their parents",
-      "where": "Setup guide › School admin",
-      "keywords": "import students, student list, excel, upload students, link parents, parent accounts, families, setup step"
+      "keywords": "finance role, accountant, finance officer, finance access, bursar, give access, staff role, do the finance yourself, setup step"
     },
     "setup-step-teachers-staff": {
       "title": "Add teachers and staff",
       "where": "Setup guide › School admin",
       "keywords": "teachers, staff, add teacher, employees, teacher accounts, teacher role, hire, setup step"
     },
-    "setup-step-finance-access": {
-      "title": "Give the finance role to whoever does the finance",
+    "setup-step-attendance-officers": {
+      "title": "Add attendance officers",
       "where": "Setup guide › School admin",
-      "keywords": "finance role, accountant, finance officer, finance access, bursar, give access, staff role, do the finance yourself, setup step"
+      "keywords": "attendance officer, attendance staff, add officer, take attendance, staff role, setup step"
+    },
+    "setup-step-exam-system": {
+      "title": "Choose the exam system",
+      "where": "Setup guide › School admin",
+      "keywords": "exam system, exam structure, semesters, two semesters, exam weights, midterm, final exam, setup step"
+    },
+    "setup-step-grades-sections": {
+      "title": "Add grades and sections",
+      "where": "Setup guide › School admin",
+      "keywords": "grades, sections, classes, grade levels, homerooms, add a section, class sections, import structure, excel, quick setup, setup step"
+    },
+    "setup-step-subjects": {
+      "title": "Add the subjects each grade studies",
+      "where": "Setup guide › School admin",
+      "keywords": "subjects, add subjects, courses, grade subjects, curriculum, study plan, setup step"
+    },
+    "setup-step-attendance-settings": {
+      "title": "Choose school days and how attendance is taken",
+      "where": "Setup guide › School admin",
+      "keywords": "attendance, school days, school week, weekend, working days, daily attendance, once a day, per subject, homeroom, attendance mode, setup step"
+    },
+    "setup-step-records": {
+      "title": "Choose what you keep on students and parents",
+      "where": "Setup guide › School admin",
+      "keywords": "record template, student record, health notes, emergency contacts, private record, sensitive fields, publish, setup step"
+    },
+    "setup-step-students-parents": {
+      "title": "Import students into their sections and link parents",
+      "where": "Setup guide › School admin",
+      "keywords": "import students, student list, excel, upload students, link parents, parent accounts, families, setup step"
+    },
+    "setup-step-tax-settings": {
+      "title": "Decide on VAT",
+      "where": "Setup guide › School admin",
+      "keywords": "vat, sales tax, tax on fees, tax rate, tax exempt, tax settings, setup step"
     },
     "setup-step-einvoicing": {
-      "title": "Connect to the national e-invoicing system (JoFotara)",
+      "title": "Connect to JoFotara",
       "where": "Setup guide › School admin",
       "keywords": "e-invoicing, einvoicing, jofotara, tax authority, istd, electronic invoices, qr code, sales tax, jordan, setup step"
+    },
+    "setup-step-sibling-discount": {
+      "title": "Decide on the sibling discount",
+      "where": "Setup guide › School admin",
+      "keywords": "sibling discount, brothers discount, siblings, family discount, second child, setup step"
     },
     "setup-step-late-fee-rule": {
       "title": "Decide on late fees",
@@ -55,85 +90,170 @@
       "where": "Setup guide › School admin",
       "keywords": "financial hold, hold report cards, hold promotion, unpaid fees, outstanding balance, block, setup step"
     },
-    "setup-step-records": {
-      "title": "Publish a record template",
+    "setup-step-student-ai-offer": {
+      "title": "Decide whether to offer Student AI to families",
       "where": "Setup guide › School admin",
-      "keywords": "record template, student record, health notes, emergency contacts, private record, sensitive fields, publish, setup step"
-    },
-    "setup-step-timetable": {
-      "title": "Publish the timetable",
-      "where": "Setup guide › School admin",
-      "keywords": "timetable, publish timetable, schedule, periods, lessons, weekly schedule, class schedule, setup step"
+      "keywords": "student ai, offer student ai, ai assistant, ai for families, ai quote, licence, setup step"
     },
     "setup-step-login-slips": {
       "title": "Hand out login slips",
       "where": "Setup guide › School admin",
       "keywords": "login slips, sign in, one-time code, passwords, print slips, student login, parent login, setup step"
     },
+    "setup-step-student-ai-optin": {
+      "title": "Open Student AI sign-up for parents",
+      "where": "Setup guide › School admin",
+      "keywords": "student ai sign-up, parents sign up, ai opt-in, ai subscription, families join, setup step"
+    },
     "setup-step-first-announcement": {
       "title": "Send your first announcement",
       "where": "Setup guide › School admin",
       "keywords": "announcement, first announcement, message parents, notice, circular, news, send message, setup step"
     },
+    "setup-step-alerts-parent-app": {
+      "title": "Review attendance alerts and parent app options",
+      "where": "Setup guide › School admin",
+      "keywords": "attendance alerts, absence alerts, parent app, voice notes, parent sign-in, discipline visibility, correction window, setup step"
+    },
+    "setup-step-extra-admin": {
+      "title": "Add a second school admin",
+      "where": "Setup guide › School admin",
+      "keywords": "second admin, another admin, school admin, backup admin, invite admin, setup step"
+    },
+    "setup-step-custom-lists": {
+      "title": "Keep your own lists (buses, lockers…)",
+      "where": "Setup guide › School admin",
+      "keywords": "custom lists, buses, lockers, clubs, own lists, spreadsheet, setup step"
+    },
+    "setup-step-calendar-holidays": {
+      "title": "Add this year's holidays to the school calendar",
+      "where": "Setup guide › Principal",
+      "keywords": "holidays, school calendar, public holidays, breaks, days off, calendar, setup step"
+    },
+    "setup-step-lesson-plan-approvals": {
+      "title": "Set when lesson plans are due",
+      "where": "Setup guide › Principal",
+      "keywords": "lesson plans, lesson plan approval, plan review, due days, preparation, teacher plans, setup step"
+    },
     "setup-step-grading-system": {
-      "title": "Set up grading, or use the quick school setup",
+      "title": "Choose the grading scale",
       "where": "Setup guide › Principal",
       "keywords": "grading scale, grade scale, grading system, letter grades, grade bands, pass mark, quick setup, quick school setup, setup step"
     },
-    "setup-step-subjects": {
-      "title": "Add subjects to every grade",
-      "where": "Setup guide › Principal",
-      "keywords": "subjects, add subjects, courses, grade subjects, curriculum, study plan, setup step"
-    },
     "setup-step-weights": {
-      "title": "Make every subject's weights add up to 100%",
+      "title": "Check each grade's rules and subject weights",
       "where": "Setup guide › Principal",
       "keywords": "weights, assessment weights, 100%, marks distribution, exams weight, coursework, final exam, setup step"
+    },
+    "setup-step-report-card": {
+      "title": "Choose what the report card shows",
+      "where": "Setup guide › Principal",
+      "keywords": "report card, certificate, report card settings, comments, conduct, attendance on report, layout, setup step"
     },
     "setup-step-teacher-assignments": {
       "title": "Give every subject in every section a teacher",
       "where": "Setup guide › Principal",
       "keywords": "assign teachers, teacher assignments, teaching load, subject teacher, section teacher, who teaches, setup step"
     },
+    "setup-step-homeroom-teachers": {
+      "title": "Choose a homeroom teacher for each section",
+      "where": "Setup guide › Principal",
+      "keywords": "homeroom teacher, class teacher, form teacher, section teacher, daily attendance, setup step"
+    },
     "setup-step-coordinators": {
       "title": "Choose subject coordinators",
       "where": "Setup guide › Principal",
       "keywords": "subject coordinators, coordinator, head of department, subject lead, department head, setup step"
     },
-    "setup-step-report-card": {
-      "title": "Set up the report card",
+    "setup-step-external-exams": {
+      "title": "Add the external exams your students sit (IGCSE, SAT, IELTS…)",
       "where": "Setup guide › Principal",
-      "keywords": "report card, certificate, report card settings, comments, conduct, attendance on report, layout, setup step"
-    },
-    "setup-step-exam-weeks": {
-      "title": "Plan the first exam week",
-      "where": "Setup guide › Principal",
-      "keywords": "exam week, exam schedule, exam timetable, midterms, finals, exam rooms, invigilators, setup step"
-    },
-    "setup-step-lesson-plan-approvals": {
-      "title": "Set up lesson plan approvals",
-      "where": "Setup guide › Principal",
-      "keywords": "lesson plans, lesson plan approval, plan review, due days, preparation, teacher plans, setup step"
+      "keywords": "external exams, igcse, sat, ielts, toefl, a levels, international exams, setup step"
     },
     "setup-step-graduation-requirements": {
       "title": "Set graduation requirements",
       "where": "Setup guide › Principal",
       "keywords": "graduation requirements, graduation, credits, required subjects, on track, high school exam, setup step"
     },
+    "setup-step-multi-year-results": {
+      "title": "Set how results over several years combine (e.g. grade 11 40% + grade 12 60%)",
+      "where": "Setup guide › Principal",
+      "keywords": "multi-year results, combine years, grade 11, grade 12, cumulative average, weighted years, setup step"
+    },
+    "setup-step-tawjihi-equivalency": {
+      "title": "Set Tawjihi equivalency rules (international programmes)",
+      "where": "Setup guide › Principal",
+      "keywords": "tawjihi, equivalency, tawjihi equivalency, international programme, ministry equivalency, setup step"
+    },
+    "setup-step-classes": {
+      "title": "Add this term's classes (subject, section, teacher)",
+      "where": "Setup guide › Principal",
+      "keywords": "classes, courses, class list, subject classes, this term's classes, add class, setup step"
+    },
+    "setup-step-timetable": {
+      "title": "Build and publish the timetable",
+      "where": "Setup guide › Principal",
+      "keywords": "timetable, publish timetable, schedule, periods, lessons, weekly schedule, class schedule, setup step"
+    },
+    "setup-step-grading-published": {
+      "title": "Publish grading so teachers can enter marks",
+      "where": "Setup guide › Principal",
+      "keywords": "publish grading, approve grading, enter marks, marks entry, gradebook open, setup step"
+    },
+    "setup-step-exam-weeks": {
+      "title": "Plan the first exam week",
+      "where": "Setup guide › Principal",
+      "keywords": "exam week, exam schedule, exam timetable, midterms, finals, exam rooms, invigilators, setup step"
+    },
+    "setup-step-evaluation-templates": {
+      "title": "Set the criteria for staff evaluations",
+      "where": "Setup guide › Principal",
+      "keywords": "staff evaluation, teacher evaluation, evaluation criteria, appraisal, observation, setup step"
+    },
+    "setup-step-electives": {
+      "title": "Mark electives and exemptions (e.g. Islamic/Christian education)",
+      "where": "Setup guide › Principal",
+      "keywords": "electives, exemptions, islamic education, christian education, optional subjects, setup step"
+    },
+    "setup-step-learning-outcomes": {
+      "title": "Add your learning outcomes",
+      "where": "Setup guide › Principal",
+      "keywords": "learning outcomes, outcomes, standards, objectives, curriculum outcomes, setup step"
+    },
+    "setup-step-remedial-sharing": {
+      "title": "Decide whether families see remedial plans",
+      "where": "Setup guide › Principal",
+      "keywords": "remedial plans, remedial, families see plans, share plans, support plans, setup step"
+    },
+    "setup-step-ministry-export": {
+      "title": "Set up the ministry results export",
+      "where": "Setup guide › Principal",
+      "keywords": "ministry export, ministry results, emis, results export, ministry of education, setup step"
+    },
+    "setup-step-bank-accounts": {
+      "title": "Add the school's bank accounts",
+      "where": "Setup guide › Finance",
+      "keywords": "bank account, bank accounts, iban, bank, reconciliation, bank statement, transfers, cheques, setup step"
+    },
+    "setup-step-petty-cash": {
+      "title": "Set up petty cash boxes",
+      "where": "Setup guide › Finance",
+      "keywords": "petty cash, cash box, small expenses, cash float, custodian, setup step"
+    },
     "setup-step-fee-structure": {
-      "title": "Set this year's tuition fees",
+      "title": "Set and publish this year's tuition fees",
       "where": "Setup guide › Finance",
       "keywords": "tuition fees, fee structure, school fees, fees, annual fees, fee amounts, setup step"
     },
-    "setup-step-instalments": {
-      "title": "Create a payment schedule",
-      "where": "Setup guide › Finance",
-      "keywords": "payment schedule, instalments, installments, payment plan, due dates, monthly payments, setup step"
-    },
     "setup-step-discounts": {
-      "title": "Set sibling discounts and scholarships",
+      "title": "Set up scholarships",
       "where": "Setup guide › Finance",
-      "keywords": "sibling discount, discounts, scholarships, brothers discount, fee reduction, grant, setup step"
+      "keywords": "scholarships, scholarship, discounts, fee reduction, grant, financial aid, setup step"
+    },
+    "setup-step-opening-balances": {
+      "title": "Carry over balances from before Studafy",
+      "where": "Setup guide › Finance",
+      "keywords": "opening balances, carry over, previous balances, old debts, starting balance, moving to studafy, mid-year, setup step"
     },
     "setup-step-student-ai-billing": {
       "title": "Decide how Student AI is billed",
@@ -141,19 +261,9 @@
       "keywords": "student ai, ai billing, ai fees, ai subscription, bill ai, tuition invoices, setup step"
     },
     "setup-step-first-invoices": {
-      "title": "Generate the first invoices",
+      "title": "Issue the first invoices, in one payment or instalments",
       "where": "Setup guide › Finance",
-      "keywords": "first invoices, generate invoices, invoice batch, bill students, issue invoices, billing run, setup step"
-    },
-    "setup-step-opening-balances": {
-      "title": "Carry over balances from before Studafy",
-      "where": "Setup guide › Finance",
-      "keywords": "opening balances, carry over, previous balances, old debts, starting balance, moving to studafy, mid-year, setup step"
-    },
-    "setup-step-bank-accounts": {
-      "title": "Add the school's bank accounts",
-      "where": "Setup guide › Finance",
-      "keywords": "bank account, bank accounts, iban, bank, reconciliation, bank statement, transfers, cheques, setup step"
+      "keywords": "first invoices, generate invoices, invoice batch, bill students, issue invoices, billing run, instalments, installments, payment plan, setup step"
     },
     "setup-step-payroll-setup": {
       "title": "Set up payroll",
@@ -164,6 +274,11 @@
       "title": "Plan this year's budget",
       "where": "Setup guide › Finance",
       "keywords": "budget, budgets, spending plan, budget vs actual, expenses, annual budget, setup step"
+    },
+    "setup-step-payslip-settings": {
+      "title": "Choose what payslips show",
+      "where": "Setup guide › Finance",
+      "keywords": "payslip, payslips, payslip settings, salary slip, what payslips show, setup step"
     },
     "home": {
       "title": "Home",

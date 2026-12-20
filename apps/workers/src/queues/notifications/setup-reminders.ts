@@ -11,7 +11,12 @@
  *      a step was added. They still show in the app's setup guide.
  *   3. For every active, not archived person with an email holding ORG_ADMIN, PRINCIPAL or FINANCE:
  *      their progress across all their checklists (@studafy/setup-guide `summarize` + `totals`), so
- *      a person with two roles gets one email covering both.
+ *      a person with two roles gets one email covering both. A school admin who chose to do the
+ *      principal's or the finance part themselves is reminded about those lists too (guide v2,
+ *      `effectiveRoles`), except at a school created before guide v2 shipped (GUIDE_V2_ADDED_ON):
+ *      there, skipping the finance step under the old guide only meant "not needed", and it must
+ *      not suddenly bring a list of finance steps into the emails. Extra (optional) steps are never
+ *      counted.
  *   4. Keep their app.setup_reminders row (created here, INSERT ... ON CONFLICT DO NOTHING, the first
  *      time their checklist is unfinished): when done + skipped went up since the last look,
  *      progress_at is now.
@@ -28,7 +33,13 @@
  */
 
 import { DOMAIN_EVENTS } from "@studafy/constants";
-import { SETUP_ROLES, stepsAddedAfter, summarize, totals } from "@studafy/setup-guide";
+import {
+  GUIDE_V2_ADDED_ON,
+  SETUP_ROLES,
+  stepsAddedAfter,
+  summarize,
+  totals,
+} from "@studafy/setup-guide";
 
 import { withSystemTenantTx } from "../../db/tenant-tx";
 
@@ -45,6 +56,9 @@ const DAY_MS = 86_400_000;
  * to, and must not get a burst of "finish setting up" emails the day this feature ships.
  */
 export const SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS = 90;
+
+/** Schools created from this moment on get guide v2's covered roles in their emails. */
+const GUIDE_V2_SHIPPED_AT = Date.parse(`${GUIDE_V2_ADDED_ON}T00:00:00Z`);
 
 export interface SetupRemindersLogger {
   info(fields: Record<string, unknown>, msg: string): void;
@@ -121,12 +135,13 @@ async function remindPerson(
   tx: TransactionSql,
   schoolId: string,
   person: Candidate,
-  school: { done: string[]; skips: string[]; notApplicable: string[] },
+  school: { done: string[]; skips: string[]; notApplicable: string[]; coverRoles: boolean },
   now: Date,
 ): Promise<"sent" | keyof SetupRemindersResult["skipped"]> {
   const progress = totals(
     summarize(school.done, school.skips, person.roles, {
       notApplicableIds: school.notApplicable,
+      coverRoles: school.coverRoles,
     }),
   );
   const doneCount = progress.done + progress.skipped;
@@ -275,6 +290,7 @@ export async function runSetupReminders(
           done: steps?.done ?? [],
           notApplicable: [...(steps?.not_applicable ?? []), ...stepsAddedAfter(school.created_at)],
           skips: skips.map((row) => row.step_id),
+          coverRoles: school.created_at.getTime() >= GUIDE_V2_SHIPPED_AT,
         };
 
         const counts = {

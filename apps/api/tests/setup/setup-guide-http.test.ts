@@ -1,7 +1,8 @@
 /**
- * Guided setup HTTP tests (000274): GET /api/setup/progress, skipping a step, both reminder
- * switches and the public unsubscribe link, through the real app (JWT auth, permission guards,
- * validation, tenant transactions with RLS armed).
+ * Guided setup HTTP tests (000274, v2 000306): GET /api/setup/progress, skipping a step or a group,
+ * a school admin covering another role, both reminder switches and the public unsubscribe link,
+ * through the real app (JWT auth, permission guards, validation, tenant transactions with RLS
+ * armed).
  *
  *   TEST_DATABASE_URL=postgres://... bun test tests/setup/setup-guide-http.test.ts
  */
@@ -47,26 +48,57 @@ afterAll(async () => {
   await database?.cleanup();
 });
 
+interface Text {
+  en: string;
+  ar: string;
+}
 interface Step {
   id: string;
+  order: number;
+  group_id: string;
+  phase: number;
+  extra: boolean;
   status: "done" | "skipped" | "todo";
   skippable: boolean;
+  skip_label: Text | null;
   path: string;
-  title: { en: string; ar: string };
-  waiting_on: { id: string; role: string; path: string; title: { en: string; ar: string } }[];
-  counts: { done: number; total: number } | null;
+  title: Text;
+  waiting_on: { id: string; role: string; path: string; title: Text }[];
+  counts: { key: string; done: number; total: number }[];
+}
+interface Group {
+  id: string;
+  phase: number;
+  extra: boolean;
+  done: number;
+  total: number;
+  complete: boolean;
+  step_ids: string[];
+  shortcut: { path: string; label: Text; after_step_id: string } | null;
+  group_skip_label: Text | null;
 }
 interface Section {
   role: string;
+  covered_by: string | null;
   done: number;
   skipped: number;
   total: number;
   complete: boolean;
   next_step_id: string | null;
+  groups: Group[];
   steps: Step[];
+}
+interface Phase {
+  id: number;
+  complete: boolean;
+  roles: { role: string; done: number; skipped: number; total: number; complete: boolean }[];
 }
 interface Progress {
   sections: Section[];
+  phases: Phase[];
+  current_phase: number | null;
+  next_step_id: string | null;
+  finance_ready: boolean;
   reminders_enabled: boolean;
   my_reminders_enabled: boolean;
 }
@@ -129,36 +161,75 @@ describeDb("GET /api/setup/progress", () => {
     const admin = await person(school.id, [ROLES.ORG_ADMIN]);
 
     const body = await progress(admin);
-    expect(body.sections.map((section) => section.role)).toEqual(["ORG_ADMIN"]);
+    expect(body.sections.map((section) => [section.role, section.covered_by])).toEqual([
+      ["ORG_ADMIN", null],
+    ]);
     const [section] = body.sections;
-    // The test school is not in Jordan, so e-invoicing (JoFotara) is left off.
+    // The test school is not in Jordan, so e-invoicing (JoFotara) is left off, and it has no
+    // Student AI licence, so the parents' sign-up is too.
     const expected = SETUP_STEPS.filter(
-      (step) => step.role === "ORG_ADMIN" && step.id !== "einvoicing",
+      (step) =>
+        step.role === "ORG_ADMIN" && step.id !== "einvoicing" && step.id !== "student_ai_optin",
     );
     expect(section!.steps.map((step) => step.id)).toEqual(expected.map((step) => step.id));
-    expect(section!.total).toBe(expected.length);
+    expect(section!.total).toBe(expected.filter((step) => !step.extra).length);
     expect(section!.done).toBe(0);
     expect(section!.complete).toBe(false);
     expect(section!.next_step_id).toBe("school_profile");
+    expect(body.next_step_id).toBe("school_profile");
     expect(section!.steps[0]!.path).toBe("/portal/admin/settings");
     expect(section!.steps[0]!.title.ar).toMatch(/[؀-ۿ]/);
-    // Grades and sections wait on the school year; the timetable on the principal's assignments.
+    expect(section!.steps[0]!).toMatchObject({ order: 1, group_id: "admin_basics", phase: 1 });
+    // Grades and sections wait on the school year; the subjects on them and the exam system.
     expect(stepOf(body, "grades_sections").waiting_on.map((step) => step.id)).toEqual([
       "academic_year",
     ]);
-    const timetable = stepOf(body, "timetable").waiting_on;
-    expect(timetable.map((step) => step.id)).toEqual([
-      "attendance_settings",
-      "teacher_assignments",
+    expect(stepOf(body, "subjects").waiting_on.map((step) => step.id)).toEqual([
+      "grades_sections",
+      "exam_system",
     ]);
-    expect(timetable[1]!.role).toBe("PRINCIPAL");
-    expect(timetable[1]!.title.en).toBe("Give every subject in every section a teacher");
     expect(stepOf(body, "school_profile").waiting_on).toEqual([]);
+    expect(stepOf(body, "finance_access").skip_label?.en).toBe("I'll do the finance myself");
+    expect(stepOf(body, "custom_lists").extra).toBe(true);
+
+    // Groups in order; the grades group offers the quick setup after the exam system.
+    expect(section!.groups.map((group) => group.id)).toEqual([
+      "admin_basics",
+      "admin_team",
+      "admin_staff",
+      "admin_academic",
+      "admin_students",
+      "admin_money",
+      "admin_go_live",
+      "admin_extras",
+    ]);
+    const academic = section!.groups.find((group) => group.id === "admin_academic")!;
+    expect(academic.step_ids).toEqual([
+      "exam_system",
+      "grades_sections",
+      "subjects",
+      "attendance_settings",
+    ]);
+    expect(academic.shortcut?.after_step_id).toBe("exam_system");
+    const extras = section!.groups.at(-1)!;
+    expect(extras).toMatchObject({ extra: true, total: 0, complete: true });
+
+    // Every phase shows all three roles; nothing is done, so the school is in phase 1.
+    expect(body.phases.map((phase) => phase.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(body.phases[0]!.roles.map((role) => role.role)).toEqual([
+      "ORG_ADMIN",
+      "PRINCIPAL",
+      "FINANCE",
+    ]);
+    expect(body.phases[3]!.roles.find((role) => role.role === "PRINCIPAL")!.total).toBe(3);
+    expect(body.current_phase).toBe(1);
+    // No ERPNext site yet.
+    expect(body.finance_ready).toBe(false);
     expect(body.reminders_enabled).toBe(true);
     expect(body.my_reminders_enabled).toBe(true);
   });
 
-  test("a principal who is also finance gets both lists; Student AI billing is left out", async () => {
+  test("a principal who is also finance gets both lists; what does not apply is left out", async () => {
     const school = await createSchool(database!.sql);
     const both = await person(school.id, [ROLES.PRINCIPAL, ROLES.FINANCE]);
 
@@ -166,7 +237,37 @@ describeDb("GET /api/setup/progress", () => {
     expect(body.sections.map((section) => section.role)).toEqual(["PRINCIPAL", "FINANCE"]);
     const finance = body.sections[1]!;
     expect(finance.steps.map((step) => step.id)).not.toContain("student_ai_billing");
-    expect(finance.total).toBe(SETUP_STEPS.filter((step) => step.role === "FINANCE").length - 1);
+    expect(finance.total).toBe(
+      SETUP_STEPS.filter((step) => step.role === "FINANCE" && !step.extra).length - 1,
+    );
+    // No secondary grade and no daily registers: the secondary group and the homeroom step go.
+    const principal = body.sections[0]!;
+    expect(principal.groups.map((group) => group.id)).not.toContain("principal_secondary");
+    expect(principal.steps.map((step) => step.id)).not.toContain("homeroom_teachers");
+  });
+
+  test("a secondary grade brings the secondary group, with its one-click skip", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+    const principal = await person(school.id, [ROLES.PRINCIPAL]);
+    // The grade API guesses the stage from the name.
+    const created = await call(admin, "POST", "/api/academics/grade-levels", {
+      name: "Grade 11",
+      name_ar: "الصف الحادي عشر",
+      sort_order: 11,
+    });
+    expect(created.status).toBe(201);
+    expect(((await created.json()) as { stage: string | null }).stage).toBe("secondary");
+
+    const body = await progress(principal);
+    const secondary = body.sections[0]!.groups.find((group) => group.id === "principal_secondary");
+    // Tawjihi equivalency is Jordan's; the test school is not.
+    expect(secondary?.step_ids).toEqual([
+      "external_exams",
+      "graduation_requirements",
+      "multi_year_results",
+    ]);
+    expect(secondary?.group_skip_label?.en).toBe("We don't teach secondary");
   });
 
   test("a role without a checklist is refused", async () => {
@@ -177,14 +278,52 @@ describeDb("GET /api/setup/progress", () => {
 
   test("the parents step carries its counts; other steps carry none", async () => {
     const school = await createSchool(database!.sql);
-    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN, ROLES.PRINCIPAL]);
     await createStudent(database!.sql, school.id);
     await createStudent(database!.sql, school.id);
 
     const body = await progress(admin);
-    expect(stepOf(body, "students_parents").counts).toEqual({ done: 0, total: 2 });
+    expect(stepOf(body, "students_parents").counts).toEqual([
+      { key: "students_parents", done: 0, total: 2 },
+      { key: "students_placed", done: 0, total: 2 },
+    ]);
     expect(stepOf(body, "students_parents").status).toBe("todo");
-    expect(stepOf(body, "login_slips").counts).toBeNull();
+    expect(stepOf(body, "classes").counts).toEqual([{ key: "classes", done: 0, total: 0 }]);
+    expect(stepOf(body, "login_slips").counts).toEqual([]);
+  });
+
+  test("saving the language ticks the profile; saving remedial sharing does not", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN, ROLES.PRINCIPAL]);
+
+    const remedial = await call(admin, "PUT", "/api/grading/remedial-plan-settings", {
+      family_visible: true,
+    });
+    expect(remedial.status).toBe(200);
+    let body = await progress(admin);
+    expect(stepOf(body, "school_profile").status).toBe("todo");
+    expect(stepOf(body, "remedial_sharing").status).toBe("done");
+
+    // The settings page, which only a web session reaches.
+    const saveSettings = (body: Record<string, unknown>) =>
+      authenticatedRequest(
+        harness!,
+        "PATCH",
+        "/api/schools/current/settings",
+        { ...admin, channel: AUTH_CHANNELS.WEB },
+        { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      );
+    // Another card (the alerts) is not the profile either.
+    const alerts = await saveSettings({ absence_alert_threshold: 3 });
+    expect(alerts.status).toBe(200);
+    body = await progress(admin);
+    expect(stepOf(body, "school_profile").status).toBe("todo");
+    expect(stepOf(body, "alerts_parent_app").status).toBe("done");
+    expect(stepOf(body, "exam_system").status).toBe("todo");
+
+    const profile = await saveSettings({ timezone: "Asia/Amman" });
+    expect(profile.status).toBe(200);
+    expect(stepOf(await progress(admin), "school_profile").status).toBe("done");
   });
 
   test("preparing login slips for students, parents and teachers ticks the slips step", async () => {
@@ -269,11 +408,157 @@ describeDb("PUT /api/setup/steps/{stepId}/skip", () => {
     expect(await auditRows(school.id, "school_setup_skips")).toBe(0);
   });
 
+  test("a school admin who does the finance themselves gets the finance list and can skip in it", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+
+    // Not on the admin's guide yet.
+    const before = await call(admin, "PUT", "/api/setup/steps/payroll_setup/skip", {
+      skipped: true,
+    });
+    expect(before.status).toBe(403);
+
+    const covered = await call(admin, "PUT", "/api/setup/steps/finance_access/skip", {
+      skipped: true,
+    });
+    expect(covered.status).toBe(200);
+    const body = (await covered.json()) as Progress;
+    expect(body.sections.map((section) => [section.role, section.covered_by])).toEqual([
+      ["ORG_ADMIN", null],
+      ["FINANCE", "ORG_ADMIN"],
+    ]);
+
+    const payroll = await call(admin, "PUT", "/api/setup/steps/payroll_setup/skip", {
+      skipped: true,
+    });
+    expect(payroll.status).toBe(200);
+    expect(stepOf((await payroll.json()) as Progress, "payroll_setup").status).toBe("skipped");
+
+    // A finance officer invited later: the step is done and the cover stops by itself.
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${school.id}, true)`;
+      await tx`
+        INSERT INTO app.invitations
+          (school_id, email, normalized_email, role, token_hash, invited_by_user_id, expires_at)
+        VALUES (${school.id}::uuid, 'finance@example.test', 'finance@example.test', 'FINANCE',
+                decode(md5(random()::text) || md5(random()::text), 'hex'), ${admin.userId}::uuid,
+                CURRENT_TIMESTAMP + interval '7 days')
+      `;
+    });
+    const after = await progress(admin);
+    expect(stepOf(after, "finance_access").status).toBe("done");
+    expect(after.sections.map((section) => section.role)).toEqual(["ORG_ADMIN"]);
+  });
+
   test("a role without a checklist cannot skip", async () => {
     const school = await createSchool(database!.sql);
     const teacher = await person(school.id, [ROLES.INSTRUCTOR]);
     const res = await call(teacher, "PUT", "/api/setup/steps/coordinators/skip", { skipped: true });
     expect(res.status).toBe(403);
+  });
+});
+
+describeDb("POST /api/setup/groups/{groupId}/skip", () => {
+  test("skips every step of the secondary group, idempotent and audited per step", async () => {
+    const school = await createSchool(database!.sql);
+    const principal = await person(school.id, [ROLES.PRINCIPAL]);
+
+    const skipped = await call(principal, "POST", "/api/setup/groups/principal_secondary/skip");
+    expect(skipped.status).toBe(200);
+    // Every skippable step of the group, applicable here or not.
+    expect(await auditRows(school.id, "school_setup_skips")).toBe(4);
+    const rows = await database!.sql<{ step_id: string }[]>`
+      SELECT step_id FROM app.school_setup_skips WHERE school_id = ${school.id}::uuid
+      ORDER BY step_id
+    `;
+    expect(rows.map((row) => row.step_id)).toEqual([
+      "external_exams",
+      "graduation_requirements",
+      "multi_year_results",
+      "tawjihi_equivalency",
+    ]);
+
+    const again = await call(principal, "POST", "/api/setup/groups/principal_secondary/skip", {
+      skipped: true,
+    });
+    expect(again.status).toBe(200);
+    expect(await auditRows(school.id, "school_setup_skips")).toBe(4);
+
+    const restored = await call(principal, "POST", "/api/setup/groups/principal_secondary/skip", {
+      skipped: false,
+    });
+    expect(restored.status).toBe(200);
+    expect(await auditRows(school.id, "school_setup_skips")).toBe(8);
+  });
+
+  test("a group without a one-click skip or unknown is 404; another role's group is 403", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+    const finance = await person(school.id, [ROLES.FINANCE]);
+
+    expect((await call(admin, "POST", "/api/setup/groups/admin_basics/skip")).status).toBe(404);
+    expect((await call(admin, "POST", "/api/setup/groups/not_a_group/skip")).status).toBe(404);
+    expect((await call(finance, "POST", "/api/setup/groups/principal_secondary/skip")).status).toBe(
+      403,
+    );
+    // The admin covering the principal may.
+    await call(admin, "PUT", "/api/setup/steps/principal_access/skip", { skipped: true });
+    expect((await call(admin, "POST", "/api/setup/groups/principal_secondary/skip")).status).toBe(
+      200,
+    );
+  });
+});
+
+describeDb("grade level stage (000306)", () => {
+  test("created with a guessed stage, changed, cleared and listed; only kg, primary, secondary", async () => {
+    const school = await createSchool(database!.sql);
+    const admin = await person(school.id, [ROLES.ORG_ADMIN]);
+
+    const named = await call(admin, "POST", "/api/academics/grade-levels", {
+      name: "Explorers",
+      sort_order: 1,
+    });
+    expect(named.status).toBe(201);
+    const grade = (await named.json()) as { id: string; stage: string | null };
+    expect(grade.stage).toBeNull();
+
+    const given = await call(admin, "POST", "/api/academics/grade-levels", {
+      name: "Grade 10",
+      sort_order: 10,
+      stage: "secondary",
+    });
+    expect(((await given.json()) as { stage: string }).stage).toBe("secondary");
+
+    const changed = await call(admin, "PATCH", `/api/academics/grade-levels/${grade.id}`, {
+      stage: "kg",
+    });
+    expect(changed.status).toBe(200);
+    expect(((await changed.json()) as { stage: string }).stage).toBe("kg");
+
+    const bad = await call(admin, "PATCH", `/api/academics/grade-levels/${grade.id}`, {
+      stage: "middle",
+    });
+    expect(bad.status).toBe(400);
+
+    // Another field leaves the stage alone; null clears it.
+    const renamed = await call(admin, "PATCH", `/api/academics/grade-levels/${grade.id}`, {
+      name: "Little explorers",
+    });
+    expect(((await renamed.json()) as { stage: string }).stage).toBe("kg");
+    const cleared = await call(admin, "PATCH", `/api/academics/grade-levels/${grade.id}`, {
+      stage: null,
+    });
+    expect(((await cleared.json()) as { stage: string | null }).stage).toBeNull();
+
+    const list = await call(admin, "GET", "/api/academics/grade-levels");
+    const listed = (await list.json()) as {
+      grade_levels: { name: string; stage: string | null }[];
+    };
+    expect(listed.grade_levels.map((row) => [row.name, row.stage])).toEqual([
+      ["Little explorers", null],
+      ["Grade 10", "secondary"],
+    ]);
   });
 });
 

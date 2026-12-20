@@ -202,7 +202,20 @@ export async function updateSchoolSettings(
       `;
     }
 
-    // 3. Apply the patch. COALESCE keeps existing values for fields the caller omitted.
+    // 3. Apply the patch. COALESCE keeps existing values for fields the caller omitted. The setup
+    // guide's "saved" stamps (000306) are set the first time a card's own fields are saved: the
+    // language or time zone (school_profile), the exam system (exam_system), and the alerts and
+    // parent-app options (alerts_parent_app). Another card's save does not tick them.
+    const has = (field: keyof UpdateSchoolSettingsParams) => patch[field] !== undefined;
+    const savedProfile = has("locale") || has("timezone");
+    const savedExam = has("exam_structure") || has("exam_weights");
+    const savedAlerts =
+      has("attendance_alert_threshold") ||
+      has("absence_alert_threshold") ||
+      has("parent_discipline_visibility") ||
+      has("allow_parent_device_signin") ||
+      has("allow_voice_notes") ||
+      has("attendance_correction_window_hours");
     const afterRows = await tx<SchoolSettingsRow[]>`
       UPDATE app.school_settings SET
         locale                        = COALESCE(${patch.locale ?? null}, locale),
@@ -217,6 +230,9 @@ export async function updateSchoolSettings(
         attendance_correction_window_hours = COALESCE(${patch.attendance_correction_window_hours ?? null}, attendance_correction_window_hours),
         exam_structure                = COALESCE(${patch.exam_structure ?? null}, exam_structure),
         exam_weights                  = COALESCE(${patch.exam_weights ? tx.json(patch.exam_weights) : null}::jsonb, exam_weights),
+        profile_saved_at              = CASE WHEN ${savedProfile}::boolean THEN COALESCE(profile_saved_at, CURRENT_TIMESTAMP) ELSE profile_saved_at END,
+        exam_settings_saved_at        = CASE WHEN ${savedExam}::boolean THEN COALESCE(exam_settings_saved_at, CURRENT_TIMESTAMP) ELSE exam_settings_saved_at END,
+        alerts_saved_at               = CASE WHEN ${savedAlerts}::boolean THEN COALESCE(alerts_saved_at, CURRENT_TIMESTAMP) ELSE alerts_saved_at END,
         updated_at                    = CURRENT_TIMESTAMP
       WHERE school_id = ${schoolId}::uuid
       RETURNING

@@ -556,6 +556,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // requirePermission(SETUP_GUIDE_USE), the school-wide switch by ORGANIZATION_MANAGE_SETTINGS
   // (modules/setup/routes.ts). The unsubscribe link is public: the emailed token is the credential.
   "PUT /api/setup/steps/{stepId}/skip",
+  "POST /api/setup/groups/{groupId}/skip",
   "PUT /api/setup/reminders/me",
   "PUT /api/setup/reminders/school",
   "POST /api/setup/reminders/unsubscribe",

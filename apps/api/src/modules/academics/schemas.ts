@@ -3,6 +3,8 @@ import { uuidSchema, dateTimeSchema, dateSchema } from "@studafy/shared-schemas"
 
 import { copyYearSummarySchema } from "../grading/schemas";
 
+import { GRADE_STAGES } from "./grade-stage";
+
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------
@@ -807,6 +809,14 @@ export const gradeLevelSchema = z
       .number()
       .int()
       .openapi({ description: "Position in the school's list of grades, lowest first." }),
+    stage: z
+      .enum(GRADE_STAGES)
+      .nullable()
+      .openapi({
+        description:
+          "School stage (000306): kg, primary or secondary; null when not said. The setup guide's " +
+          "secondary-school steps apply when a grade in use is secondary.",
+      }),
     archived_at: dateTimeSchema
       .nullable()
       .openapi({ description: "When the grade was archived; null while it is in use." }),
@@ -822,6 +832,15 @@ export const createGradeLevelBodySchema = z
     name: z.string().trim().min(1).max(100).openapi({ example: "Grade 10" }),
     ...nameArInput,
     sort_order: z.number().int().min(0).max(32767),
+    stage: z
+      .enum(GRADE_STAGES)
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "School stage: kg, primary or secondary; null: not said. Omitted: guessed from the name " +
+          "(Grade 11, الثاني عشر, IGCSE… are secondary; KG, روضة… kindergarten; other grades primary).",
+      }),
   })
   .openapi("CreateGradeLevelBody");
 
@@ -830,6 +849,11 @@ export const updateGradeLevelBodySchema = z
     name: z.string().trim().min(1).max(100).optional(),
     ...nameArInput,
     sort_order: z.number().int().min(0).max(32767).optional(),
+    stage: z
+      .enum(GRADE_STAGES)
+      .nullable()
+      .optional()
+      .openapi({ description: "School stage: kg, primary or secondary; null clears it." }),
     archived: z
       .boolean()
       .optional()

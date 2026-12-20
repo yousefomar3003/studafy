@@ -113,7 +113,7 @@ const PAGES: ReadonlyMap<string, Permission | undefined> = (() => {
 })();
 
 function pathnameOf(destination: SearchDestination): string {
-  return destination.to.split("?")[0]!;
+  return destination.to.split(/[?#]/)[0]!;
 }
 
 function lookup(catalog: unknown, key: string): unknown {

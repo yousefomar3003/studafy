@@ -2,8 +2,12 @@
  * Guided-setup reminder emails (000274) against a real database: the first email a day after a
  * person becomes eligible, nothing twice on a rerun, nothing while they are making progress, and
  * nothing once their checklist is complete, they unsubscribed, the school switched reminders off,
- * or the school is older than SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS. Needs TEST_DATABASE_URL pointing
- * at a fully migrated database, like the billing job tests.
+ * or the school is older than SETUP_REMINDER_MAX_SCHOOL_AGE_DAYS. Guide v2 (000306): a school admin
+ * who does the finance themselves is reminded about it, except at a school created before v2.
+ * Needs TEST_DATABASE_URL pointing at a fully migrated database, like the billing job tests.
+ *
+ * The job runs at a fixed moment (NOW) after guide v2 shipped, and the schools are created
+ * relative to it, so the counts do not depend on the day the tests run.
  */
 
 import { DOMAIN_EVENTS } from "@studafy/constants";
@@ -22,6 +26,8 @@ const jobTest = test.skipIf(!enabled);
 
 const silentLogger = { info: () => undefined, warn: () => undefined };
 const DAY = 86_400_000;
+/** When the job "runs": after guide v2 shipped (GUIDE_V2_ADDED_ON). */
+const NOW = new Date("2027-01-10T08:00:00Z");
 
 let db: Sql | undefined;
 let usd = "";
@@ -55,18 +61,17 @@ async function admin<T>(
   return result as T;
 }
 
-/** A new school in Jordan; `ageDays` back-dates its creation, or `createdAt` sets it. */
+/** A new school in Jordan, created `ageDays` before NOW, or at `createdAt`. */
 async function school(ageDays = 0, createdAt?: Date): Promise<string> {
   const slug = `setup-${crypto.randomUUID().slice(0, 8)}`;
+  const at = createdAt ?? new Date(NOW.getTime() - ageDays * DAY);
   return admin(null, async (tx) => {
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO app.schools (
         slug, name, email, normalized_email, country_id, default_currency_id, created_at, updated_at
       ) VALUES (
         ${slug}, 'Setup School', ${`${slug}@admin.local`}, ${`${slug}@admin.local`},
-        ${jo}::uuid, ${usd}::uuid,
-        COALESCE(${createdAt ?? null}::timestamptz, now() - make_interval(days => ${ageDays})),
-        COALESCE(${createdAt ?? null}::timestamptz, now() - make_interval(days => ${ageDays}))
+        ${jo}::uuid, ${usd}::uuid, ${at}::timestamptz, ${at}::timestamptz
       )
       RETURNING id::text AS id
     `;
@@ -75,8 +80,9 @@ async function school(ageDays = 0, createdAt?: Date): Promise<string> {
 }
 
 /**
- * The finance checklist the guide first shipped with, finished: a fee structure, a fee schedule
- * and an invoice, with discounts marked not needed (Student AI billing does not apply).
+ * The finance checklist the guide first shipped with, finished: a submitted fee structure and an
+ * invoice, with discounts marked not needed (Student AI billing does not apply). The fee schedule
+ * is what the old instalments step needed; that step is gone.
  */
 async function finishOriginalFinanceSteps(schoolId: string, financeId: string): Promise<void> {
   await admin(schoolId, async (tx) => {
@@ -182,7 +188,7 @@ describe("setup reminders", () => {
   jobTest("the first email goes out a day after the person became eligible, once", async () => {
     const schoolId = await school();
     const principal = await person(schoolId, ["ORG_ADMIN"]);
-    const now = new Date();
+    const now = NOW;
 
     const first = await run(schoolId, now);
     expect(first).toMatchObject({ schools: 1, eligible: 1, sent: 0 });
@@ -202,8 +208,9 @@ describe("setup reminders", () => {
       email: principal.email,
       locale: "en",
       doneCount: 0,
-      // The school is in Jordan, so e-invoicing is on the school admin's list.
-      totalCount: 14,
+      // The school admin's 21 counted steps (the extras never count), less the parents' Student AI
+      // sign-up (no licence). The school is in Jordan, so e-invoicing is on the list.
+      totalCount: 20,
       nextStepId: "school_profile",
       unsubscribeToken: row!.unsubscribe_token,
     });
@@ -237,20 +244,20 @@ describe("setup reminders", () => {
     const schoolId = await school();
     await person(schoolId, ["ORG_ADMIN", "FINANCE", "INSTRUCTOR"]);
     await person(schoolId, ["INSTRUCTOR"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     const result = await run(schoolId, new Date(now.getTime() + DAY));
     expect(result).toMatchObject({ eligible: 1, sent: 1 });
     const [event] = await events(schoolId);
-    // 14 school admin steps + 8 finance steps (Student AI billing does not apply here). The
+    // 20 school admin steps + 8 finance steps (Student AI billing does not apply here). The
     // FINANCE role itself ticks the school admin's "finance_access" step.
-    expect(event).toMatchObject({ totalCount: 22, doneCount: 1, nextStepId: "school_profile" });
+    expect(event).toMatchObject({ totalCount: 28, doneCount: 1, nextStepId: "school_profile" });
   });
 
   jobTest("waits while the person made progress in the last 48 hours", async () => {
     const schoolId = await school();
     const principal = await person(schoolId, ["ORG_ADMIN"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
 
     // The school marks a skippable step as not needed: done + skipped goes up.
@@ -258,7 +265,7 @@ describe("setup reminders", () => {
       schoolId,
       (tx) => tx`
         INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
-        VALUES (${schoolId}::uuid, 'finance_access', ${principal.id}::uuid)
+        VALUES (${schoolId}::uuid, 'attendance_officers', ${principal.id}::uuid)
       `,
     );
     const dayOne = await run(schoolId, new Date(now.getTime() + DAY));
@@ -274,13 +281,13 @@ describe("setup reminders", () => {
     // 48 hours after the progress, the reminder goes out, counting the skipped step as finished.
     const later = await run(schoolId, new Date(now.getTime() + 3 * DAY));
     expect(later.sent).toBe(1);
-    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 14 });
+    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 20 });
   });
 
   jobTest("stops once the person's checklist is complete", async () => {
     const schoolId = await school();
     const finance = await person(schoolId, ["FINANCE"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     expect((await run(schoolId, new Date(now.getTime() + DAY))).sent).toBe(1);
     // The fees wait on the school admin's grades and sections (and opening balances on its
@@ -290,7 +297,7 @@ describe("setup reminders", () => {
       nextStepId: "bank_accounts",
     });
 
-    // Fee structure, a fee schedule, an invoice and a bank account; discounts, opening balances,
+    // A fee structure, an invoice and a bank account; discounts, petty cash, opening balances,
     // payroll and budgets marked not needed.
     await finishOriginalFinanceSteps(schoolId, finance.id);
     await admin(schoolId, async (tx) => {
@@ -300,7 +307,7 @@ describe("setup reminders", () => {
         VALUES (${schoolId}::uuid, 'Arab Bank', 'Current account', ${usd}::uuid, 'Bank - STUD',
                 'Current account - Arab Bank')
       `;
-      for (const step of ["opening_balances", "payroll_setup", "budgets"]) {
+      for (const step of ["petty_cash", "opening_balances", "payroll_setup", "budgets"]) {
         await tx`
           INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
           VALUES (${schoolId}::uuid, ${step}, ${finance.id}::uuid)
@@ -329,7 +336,7 @@ describe("setup reminders", () => {
       const first = await run(schoolId, now);
       // The finance officer finished the list they started with: no reminder row, no email. The
       // school admin still has their own unfinished steps and is reminded about those, counted
-      // without the new ones (11, not 14).
+      // without the money steps and guide v2's (10, not 20).
       expect(first.skipped.complete).toBe(1);
       expect(await reminderRow(schoolId, finance.id)).toBeUndefined();
       const later = await run(schoolId, new Date(now.getTime() + 30 * DAY));
@@ -337,14 +344,52 @@ describe("setup reminders", () => {
       expect(later.skipped.complete).toBe(1);
       const sent = await events(schoolId);
       expect(sent.every((event) => event.userId === admin1.id)).toBe(true);
-      expect(sent[0]).toMatchObject({ totalCount: 11, nextStepId: "school_profile" });
+      expect(sent[0]).toMatchObject({ totalCount: 10, nextStepId: "school_profile" });
+    },
+  );
+
+  jobTest("a school admin who does the finance themselves is reminded about it too", async () => {
+    const schoolId = await school();
+    const admin1 = await person(schoolId, ["ORG_ADMIN"]);
+    await admin(
+      schoolId,
+      (tx) => tx`
+        INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
+        VALUES (${schoolId}::uuid, 'finance_access', ${admin1.id}::uuid)
+      `,
+    );
+    const now = NOW;
+    await run(schoolId, now);
+    await run(schoolId, new Date(now.getTime() + DAY));
+    // 20 school admin steps (the skip counts as finished) + the 8 finance steps they cover.
+    expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 28 });
+  });
+
+  jobTest(
+    "a school created before guide v2 is not emailed about a role it skipped under the old guide",
+    async () => {
+      const createdAt = new Date("2026-12-01T08:00:00Z");
+      const schoolId = await school(0, createdAt);
+      const admin1 = await person(schoolId, ["ORG_ADMIN"]);
+      await admin(
+        schoolId,
+        (tx) => tx`
+          INSERT INTO app.school_setup_skips (school_id, step_id, skipped_by)
+          VALUES (${schoolId}::uuid, 'finance_access', ${admin1.id}::uuid)
+        `,
+      );
+      const now = new Date("2026-12-20T08:00:00Z");
+      await run(schoolId, now);
+      await run(schoolId, new Date(now.getTime() + DAY));
+      // Only the school admin's own original list: no finance steps.
+      expect((await events(schoolId))[0]).toMatchObject({ doneCount: 1, totalCount: 10 });
     },
   );
 
   jobTest("stops once the person unsubscribed", async () => {
     const schoolId = await school();
     const principal = await person(schoolId, ["PRINCIPAL"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     await admin(
       schoolId,
@@ -362,7 +407,7 @@ describe("setup reminders", () => {
   jobTest("stops after 8 reminders", async () => {
     const schoolId = await school();
     const principal = await person(schoolId, ["PRINCIPAL"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     await admin(
       schoolId,
@@ -386,7 +431,7 @@ describe("setup reminders", () => {
         VALUES (${schoolId}::uuid, false)
       `,
     );
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     const result = await run(schoolId, new Date(now.getTime() + DAY));
     expect(result).toMatchObject({ schools: 0, eligible: 0, sent: 0 });
@@ -407,7 +452,7 @@ describe("setup reminders", () => {
         VALUES (${arabic.id}::uuid, ${schoolId}::uuid, 'ar')
       `,
     );
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     await run(schoolId, new Date(now.getTime() + DAY));
     const sent = await events(schoolId);
@@ -418,7 +463,7 @@ describe("setup reminders", () => {
   jobTest("a school older than 90 days gets no reminders", async () => {
     const schoolId = await school(100);
     const principal = await person(schoolId, ["ORG_ADMIN"]);
-    const now = new Date();
+    const now = NOW;
     await run(schoolId, now);
     const result = await run(schoolId, new Date(now.getTime() + DAY));
     expect(result).toMatchObject({ schools: 0, sent: 0 });

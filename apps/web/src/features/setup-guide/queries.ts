@@ -87,22 +87,22 @@ export interface SetupOverall {
   /** 0–1. */
   readonly ratio: number;
   readonly complete: boolean;
-  /** The first step still to do across sections, in section order, or null. */
+  /** The next step to do across sections (earliest phase first), or null. */
   readonly nextStep: SetupStepProgress | null;
 }
 
-/** Progress across every section the caller has, as the page's header and the banner show it. */
-export function overallProgress(sections: readonly SetupSection[]): SetupOverall {
+/**
+ * Progress across every section the caller has, as the page's header and the banner show it. The
+ * next step is the progress's own `next_step_id` (the earliest phase first, across the sections).
+ */
+export function overallProgress(
+  sections: readonly SetupSection[],
+  nextStepId: string | null,
+): SetupOverall {
   const finished = sections.reduce((sum, section) => sum + section.done + section.skipped, 0);
   const total = sections.reduce((sum, section) => sum + section.total, 0);
-  let nextStep: SetupStepProgress | null = null;
-  for (const section of sections) {
-    const next = section.steps.find((step) => step.id === section.next_step_id);
-    if (next) {
-      nextStep = next;
-      break;
-    }
-  }
+  const nextStep =
+    sections.flatMap((section) => section.steps).find((step) => step.id === nextStepId) ?? null;
   return {
     finished,
     total,

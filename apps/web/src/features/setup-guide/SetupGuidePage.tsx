@@ -97,13 +97,14 @@ function StepCounts({ step }: { step: SetupStepProgress }) {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
   const key = COUNTS_KEYS[step.id];
-  if (!key || !step.counts || step.counts.total === 0) return null;
+  const counts = step.counts.find((row) => row.key === step.id);
+  if (!key || !counts || counts.total === 0) return null;
   return (
     <p className="setup-guide__step-counts">
       {t(key, {
-        count: step.counts.total,
-        done: formatNumber(step.counts.done),
-        total: formatNumber(step.counts.total),
+        count: counts.total,
+        done: formatNumber(counts.done),
+        total: formatNumber(counts.total),
       })}
     </p>
   );
@@ -170,7 +171,7 @@ function SetupGuideContent({
     );
   }
 
-  const overall = overallProgress(progress.sections);
+  const overall = overallProgress(progress.sections, progress.next_step_id);
   const pendingStepId = skip.isPending ? skip.variables.stepId : null;
   const heldRoles = new Set(progress.sections.map((section) => section.role));
 
@@ -383,18 +384,20 @@ function ChecklistSection({
       ) : null}
 
       <ol className="setup-guide__steps">
-        {section.steps.map((step, index) => (
-          <ChecklistStep
-            key={step.id}
-            step={step}
-            position={index + 1}
-            isNext={step.id === section.next_step_id}
-            language={language}
-            heldRoles={heldRoles}
-            pending={pendingStepId === step.id}
-            onSkip={onSkip}
-          />
-        ))}
+        {section.steps
+          .filter((step) => !step.extra)
+          .map((step, index) => (
+            <ChecklistStep
+              key={step.id}
+              step={step}
+              position={index + 1}
+              isNext={step.id === section.next_step_id}
+              language={language}
+              heldRoles={heldRoles}
+              pending={pendingStepId === step.id}
+              onSkip={onSkip}
+            />
+          ))}
       </ol>
     </section>
   );
