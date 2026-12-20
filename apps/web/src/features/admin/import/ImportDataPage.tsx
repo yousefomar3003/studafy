@@ -16,6 +16,13 @@ interface Step {
 }
 
 const STEPS: readonly Step[] = [
+  // Teachers first: the structure file's "teaching" sheet names teachers by employee number or
+  // email, and a row naming a teacher Studafy does not have yet is refused (structure-plan.ts).
+  {
+    key: "teachers",
+    to: "/portal/admin/teachers/import",
+    permission: PERMISSIONS.TEACHER_CREATE,
+  },
   {
     key: "structure",
     to: "/portal/admin/import/structure",
@@ -23,18 +30,14 @@ const STEPS: readonly Step[] = [
   },
   { key: "setup", to: "/portal/principal/sections", permission: PERMISSIONS.TIMETABLE_MANAGE },
   { key: "students", to: "/portal/admin/students/import" },
-  {
-    key: "teachers",
-    to: "/portal/admin/teachers/import",
-    permission: PERMISSIONS.TEACHER_CREATE,
-  },
 ];
 
 /**
  * "Import data" (`/portal/admin/import`): the one place a school starts from to bring its people
- * onto Studafy, in the order that works -- the school structure from Excel (grades, sections,
- * subjects, who teaches what) or grades and sections by hand first (so students land in their
- * class), then students with their parents from the Excel template, then teachers. Login slips
+ * onto Studafy, in the order that works -- teachers first (the structure file's teaching sheet
+ * names them), then the school structure from Excel (grades, sections, subjects, who teaches what)
+ * or grades and sections by hand (so students land in their class), then students with their
+ * parents from the Excel template. Login slips
  * are a section of their own (`/portal/admin/login-slips`). Each step is a card that links to the page that does it; past imports
  * sit in the header, out of the way of the steps. The same steps are on the school admin's setup
  * guide checklist (`/portal/setup`), which the intro links back to.

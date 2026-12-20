@@ -257,9 +257,8 @@ export function invitationRoutes(db: Database, _logger: Logger): OpenAPIHono<App
         // second invitation: both are refused before anything is written or emailed.
         await assertEmailAvailable(tx, body.email.toLowerCase().trim());
 
-        const service = createInvitationService({
-          defaultExpiryDays: 7,
-        });
+        // No expiry in the body: the school's invitation_expiry_days setting applies.
+        const service = createInvitationService();
 
         return service.create(
           tx,
@@ -338,7 +337,7 @@ export function invitationRoutes(db: Database, _logger: Logger): OpenAPIHono<App
       db,
       { schoolId: auth.schoolId, userId: auth.userId },
       async (tx) => {
-        const service = createInvitationService({ defaultExpiryDays: 7 });
+        const service = createInvitationService();
         return service.regenerate(tx, id, log);
       },
     );

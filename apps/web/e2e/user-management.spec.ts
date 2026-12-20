@@ -4,11 +4,11 @@ import type { Page, Route } from "@playwright/test";
 
 /**
  * End-to-end coverage for the user-management screens (ST-187): list, create, edit (incl. role
- * assignment), and deactivate, against a stubbed backend — the same approach as
- * `onboarding-setup.spec.ts`, no Postgres or `apps/api` process required.
+ * assignment), and deactivate, against a stubbed backend (`page.route()`), no Postgres or
+ * `apps/api` process required.
  *
- * The route lives inside `PortalLayout` (header, sidebar, notification bell), unlike the wizard
- * specs, so a broad catch-all stub is registered first for whatever else the shell fetches on
+ * The route lives inside `PortalLayout` (header, sidebar, notification bell), unlike public
+ * pages, so a broad catch-all stub is registered first for whatever else the shell fetches on
  * mount; the specific handlers below are registered after and take precedence (Playwright matches
  * routes last-registered-first).
  */

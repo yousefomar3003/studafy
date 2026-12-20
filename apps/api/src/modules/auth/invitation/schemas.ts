@@ -30,11 +30,18 @@ export const createInvitationBodySchema = z
         description: "Role to assign when the invitation is accepted.",
         example: "STUDENT",
       }),
-    expiry_days: z.number().int().min(1).max(365).optional().openapi({
-      description:
-        "Number of days until the invitation expires. Defaults to 7. Must be between 1 and 365.",
-      example: 7,
-    }),
+    expiry_days: z
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .optional()
+      .openapi({
+        description:
+          "Number of days until the invitation expires, 1 to 365. Defaults to the school's " +
+          "invitation_expiry_days setting (7 unless changed).",
+        example: 7,
+      }),
   })
   .openapi("CreateInvitation");
 
@@ -254,10 +261,18 @@ export const bulkInviteBodySchema = z
         description: "Role to assign when each invitation is accepted.",
         example: "STUDENT",
       }),
-    expiry_days: z.number().int().min(1).max(365).optional().openapi({
-      description: "Number of days until each invitation expires. Defaults to 7.",
-      example: 7,
-    }),
+    expiry_days: z
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .optional()
+      .openapi({
+        description:
+          "Number of days until each invitation expires. Defaults to the school's " +
+          "invitation_expiry_days setting (7 unless changed).",
+        example: 7,
+      }),
     recipients: z
       .array(
         z.object({

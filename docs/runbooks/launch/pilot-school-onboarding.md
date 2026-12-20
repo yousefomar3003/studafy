@@ -112,7 +112,7 @@ the diff, over-count → revoke the excess via the UI (never a bare `DELETE`).
 ### 2.3 Champion walkthrough and sign-off
 
 - Champion logs in through the activation flow (real OIDC, real `POST /auth/activate`).
-- Install walk through: the setup wizard (`/onboarding/setup`), first attendance session created
+- Install walk through: the setup guide (`/portal/setup`), first attendance session created
   and marked, one correction exercised.
 - **Sign-off closes 2.3**: liaison confirms the school can record attendance unassisted.
 

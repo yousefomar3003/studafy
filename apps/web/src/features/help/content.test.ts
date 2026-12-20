@@ -14,7 +14,6 @@ import {
   searchHelpArticles,
   slugify,
 } from "./content";
-import { ONBOARDING_STEP_ANCHORS } from "./onboarding-guide-links";
 import { SETUP_STEP_ARTICLES } from "./setup-step-articles";
 
 import type { RawArticle } from "./content";
@@ -126,8 +125,8 @@ describe("buildArticles", () => {
 });
 
 describe("slugify", () => {
-  test("produces the canonical heading anchors the onboarding wizard deep-links to", () => {
-    expect(slugify("Step 5: Staff invitations")).toBe("step-5-staff-invitations");
+  test("produces the canonical heading anchors deep links point to", () => {
+    expect(slugify("Phase 5: Go live")).toBe("phase-5-go-live");
   });
 });
 
@@ -536,27 +535,6 @@ describe("published docs", () => {
         headings: levels(article.body),
       });
     }
-  });
-
-  test("onboarding guide headings stay in sync with the wizard's step anchors", async () => {
-    const guidePath = join(
-      import.meta.dir,
-      "..",
-      "..",
-      "..",
-      "..",
-      "..",
-      "docs",
-      "help",
-      "getting-started",
-      "onboarding-guide.md",
-    );
-    const headings = (await readFile(guidePath, "utf8"))
-      .split(/\r?\n/)
-      .filter((line) => /^#{2,3} Step \d+:/.test(line))
-      .map((line) => slugify(line.replace(/^#+\s*/, "")));
-
-    expect(headings).toEqual(Object.values(ONBOARDING_STEP_ANCHORS));
   });
 });
 

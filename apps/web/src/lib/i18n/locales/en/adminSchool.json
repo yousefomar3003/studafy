@@ -155,7 +155,10 @@
       "percentRange": "Must be between 0 and 100.",
       "wholeHours": "Enter a whole number of hours.",
       "minHours": "Must be at least 1 hour.",
-      "maxHours": "Must be 8760 hours (1 year) or fewer."
+      "maxHours": "Must be 8760 hours (1 year) or fewer.",
+      "expiryDays": "Enter a whole number of days from 1 to 365.",
+      "addressTooLong": "Keep it under 500 characters",
+      "phone": "Enter a phone number using digits, with an optional + at the start."
     },
     "profile": {
       "title": "Profile",
@@ -167,6 +170,34 @@
       "role": "Role",
       "roleHelp": "Assigned by another admin from the Users screen, not editable here.",
       "updated": "Profile updated"
+    },
+    "identity": {
+      "title": "School identity",
+      "description": "Your school's name, address, phone and logo, as they appear on documents.",
+      "loadError": "The school's details could not be loaded. Refresh to try again.",
+      "name": "School name",
+      "nameAr": "School name in Arabic",
+      "address": "Address",
+      "addressHelp": "As it should be printed. Leave empty to clear it.",
+      "phone": "Phone",
+      "phoneHelp": "Digits, spaces, brackets and dashes, with an optional + at the start.",
+      "email": "Contact email",
+      "emailHelp": "The email the school registered with. To change it, contact Studafy support.",
+      "logo": "Logo",
+      "logoAlt": "School logo",
+      "noLogo": "No logo yet.",
+      "uploadLogo": "Upload a logo",
+      "replaceLogo": "Upload a new logo",
+      "removeLogo": "Remove logo",
+      "logoHelp": "PNG, JPEG or WebP, up to 2 MB.",
+      "logoUploading": "Uploading the logo...",
+      "logoChecking": "We are checking the new logo. It will show here in a moment.",
+      "logoRejected": "This logo did not pass our safety check. Upload another file.",
+      "logoWrongType": "Choose a PNG, JPEG or WebP image.",
+      "logoTooLarge": "The logo must be 2 MB or smaller.",
+      "logoUploaded": "Logo uploaded",
+      "logoRemoved": "Logo removed",
+      "updated": "School details saved"
     },
     "locale": {
       "title": "Locale and timezone",
@@ -198,6 +229,13 @@
       "showBody": "Every parent at this school will immediately be able to see their own child's resolved discipline incidents in the portal.",
       "hideBody": "Parents will immediately lose access to their child's resolved discipline incidents in the portal.",
       "updated": "Attendance alerts updated"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "description": "How long the link in an emailed invitation stays valid.",
+      "expiryDays": "Invitation link valid for (days)",
+      "expiryDaysHelp": "From 1 to 365 days. Applies to invitations you send or resend from now on; links already sent keep their date.",
+      "updated": "Invitation settings saved"
     },
     "parentApp": {
       "title": "Parent app",

@@ -120,6 +120,57 @@ describe("invitation routes", () => {
     });
   });
 
+  integrationTest("invitations last the school's invitation_expiry_days setting", async () => {
+    const auth = { schoolId: school!.id, userId: admin!.id, roles: ["ORG_ADMIN" as const] };
+    const setExpiry = (value: number) => database!.sql`
+      INSERT INTO app.school_settings (school_id, invitation_expiry_days)
+      VALUES (${school!.id}, ${value})
+      ON CONFLICT (school_id) DO UPDATE SET invitation_expiry_days = EXCLUDED.invitation_expiry_days
+    `;
+    await setExpiry(14);
+
+    const days = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 86_400_000);
+    try {
+      const createRes = await authenticatedRequest(harness!, "POST", "/api/invitations", auth, {
+        body: JSON.stringify({
+          email: `expiry-${crypto.randomUUID().slice(0, 8)}@test.local`,
+          role: "INSTRUCTOR",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+      expect(createRes.status).toBe(201);
+      const created = (await createRes.json()) as {
+        invitation: { id: string; expires_at: string };
+      };
+      expect(days(created.invitation.expires_at)).toBe(14);
+
+      // A resend gets a fresh period of the same length.
+      const resendRes = await authenticatedRequest(
+        harness!,
+        "POST",
+        `/api/invitations/${created.invitation.id}/regenerate`,
+        auth,
+      );
+      expect(resendRes.status).toBe(201);
+      const resent = (await resendRes.json()) as { invitation: { expires_at: string } };
+      expect(days(resent.invitation.expires_at)).toBe(14);
+
+      // An explicit expiry in the request still wins.
+      const explicitRes = await authenticatedRequest(harness!, "POST", "/api/invitations", auth, {
+        body: JSON.stringify({
+          email: `explicit-${crypto.randomUUID().slice(0, 8)}@test.local`,
+          role: "INSTRUCTOR",
+          expiry_days: 3,
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+      const explicit = (await explicitRes.json()) as { invitation: { expires_at: string } };
+      expect(days(explicit.invitation.expires_at)).toBe(3);
+    } finally {
+      await setExpiry(7);
+    }
+  });
+
   integrationTest(
     "revoke flips status to revoked and is visible via GET /api/audit/logs",
     async () => {

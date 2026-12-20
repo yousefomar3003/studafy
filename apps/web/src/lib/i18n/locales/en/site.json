@@ -9,8 +9,7 @@
   },
   "layouts": {
     "account": "Account",
-    "onboarding": "Onboarding",
-    "setupWizard": "Setup wizard"
+    "onboarding": "Onboarding"
   },
   "statusCard": {
     "reference": "Reference: {{requestId}}"
