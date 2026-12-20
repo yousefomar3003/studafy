@@ -8,6 +8,12 @@ const localizedTextSchema = z
   .object({ en: z.string(), ar: z.string() })
   .openapi("SetupLocalizedText");
 
+/**
+ * The same text, or null. Inline, not the named schema: a nullable reference comes out of the
+ * generated client as the text type intersected with an empty object, which nothing can satisfy.
+ */
+const optionalTextSchema = () => z.object({ en: z.string(), ar: z.string() }).nullable();
+
 /** The keys of app.school_setup_step_counts() rows, and the step each belongs to. */
 export const SETUP_COUNT_KEYS = ["students_parents", "students_placed", "classes"] as const;
 
@@ -49,7 +55,7 @@ export const setupStepProgressSchema = z
       example: "/portal/principal/years",
     }),
     skippable: z.boolean(),
-    skip_label: localizedTextSchema.nullable().openapi({
+    skip_label: optionalTextSchema().openapi({
       description:
         "What the skip button says when it is not plain 'not needed' (the invitation steps: " +
         "I'll do the principal's part myself). Null: the usual wording.",
@@ -109,7 +115,7 @@ export const setupGroupSchema = z
       .openapi({
         description: "A page that does several of the group's steps at once (quick school setup).",
       }),
-    group_skip_label: localizedTextSchema.nullable().openapi({
+    group_skip_label: optionalTextSchema().openapi({
       description:
         "The group's one-click 'none of this applies' button (POST /api/setup/groups/{groupId}/skip). " +
         "Null: the group has none.",
