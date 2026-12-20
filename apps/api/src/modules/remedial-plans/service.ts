@@ -993,12 +993,17 @@ export async function updateRemedialSettings(
   input: { family_visible: boolean },
 ): Promise<{ family_visible: boolean }> {
   const before = await familySharingEnabled(tx, schoolId);
-  // The settings row is created lazily (as app.school_settings' own service does).
+  // The settings row is created lazily (as app.school_settings' own service does). Saving it is
+  // the setup guide's remedial_sharing step (000306); it is not the school profile.
   await tx`
-    INSERT INTO app.school_settings (school_id, remedial_plans_family_visible)
-    VALUES (${schoolId}::uuid, ${input.family_visible})
+    INSERT INTO app.school_settings
+      (school_id, remedial_plans_family_visible, remedial_settings_saved_at)
+    VALUES (${schoolId}::uuid, ${input.family_visible}, CURRENT_TIMESTAMP)
     ON CONFLICT (school_id) DO UPDATE
     SET remedial_plans_family_visible = EXCLUDED.remedial_plans_family_visible,
+        remedial_settings_saved_at = COALESCE(
+          app.school_settings.remedial_settings_saved_at, CURRENT_TIMESTAMP
+        ),
         updated_at = GREATEST(CURRENT_TIMESTAMP, app.school_settings.created_at)
   `;
   await emitAuditLog(tx, {

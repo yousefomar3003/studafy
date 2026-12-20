@@ -634,6 +634,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // Guided setup (000274). Each writes its audit row inside its own transaction when something
   // changed (modules/setup/service.ts); the unsubscribe link's row names the token's owner.
   "PUT /api/setup/steps/{stepId}/skip",
+  "POST /api/setup/groups/{groupId}/skip",
   "PUT /api/setup/reminders/me",
   "PUT /api/setup/reminders/school",
   "POST /api/setup/reminders/unsubscribe",

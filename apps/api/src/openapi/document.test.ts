@@ -740,6 +740,7 @@ describe("structure", () => {
         "/api/notifications/test",
         // Guided setup (000274): the caller's setup checklists, skips and reminder switches; the
         // unsubscribe link is public (the emailed token is the credential).
+        "/api/setup/groups/{groupId}/skip",
         "/api/setup/progress",
         "/api/setup/reminders/me",
         "/api/setup/reminders/school",
@@ -1511,6 +1512,7 @@ describe("security", () => {
         // Guided setup (000274). setupGuide:use; the school-wide switch organization:manageSettings.
         "GET /api/setup/progress",
         "PUT /api/setup/steps/{stepId}/skip",
+        "POST /api/setup/groups/{groupId}/skip",
         "PUT /api/setup/reminders/me",
         "PUT /api/setup/reminders/school",
         // Data subject requests (ST-268). Bearer-authenticated, then PRIVACY_DSR_MANAGE-gated.

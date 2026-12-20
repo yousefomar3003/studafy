@@ -7,7 +7,12 @@
  * - the answer does not depend on who asks: a FINANCE caller's role scopes hide the grading set-up,
  *   but the definer function still sees it;
  * - a new year started from last year's set-up (copy-setup) and then rolled over to is as done as
- *   the old year was: the checks follow the copied rows, not anything the old year still holds.
+ *   the old year was: the checks follow the copied rows, not anything the old year still holds;
+ * - guide v2 (000306): each done check it fixed (the profile stamp, submitted fee structures,
+ *   pending invitations, placement, teachers from classes, grade rules, published grading, classes
+ *   this term, the timetable of this term, the budget of this fiscal year, scholarships without the
+ *   sibling discount) and the new not-applicable rules (homeroom teachers, secondary grades,
+ *   Tawjihi in Jordan).
  *
  * Requires a live PostgreSQL instance, gated on TEST_DATABASE_URL:
  *
@@ -31,6 +36,7 @@ import { recordLoginSlipGeneration } from "../../src/modules/users/slip-context"
 import {
   appDatabaseFor,
   assignRole,
+  createAcademicYear,
   createFullTenant,
   createSchool,
   createStudent,
@@ -147,8 +153,18 @@ describeDb("app.school_setup_done_steps()", () => {
     ]) {
       expect(done).not.toContain(id);
     }
-    // Student AI is not offered, and the school is not in Jordan (no e-invoicing).
-    expect(await notApplicable()).toEqual(["einvoicing", "student_ai_billing"]);
+    // Student AI is not offered, the school is not in Jordan (no e-invoicing, no Tawjihi), it has
+    // no secondary grade and takes attendance per subject (no homeroom registers).
+    expect(await notApplicable()).toEqual([
+      "einvoicing",
+      "external_exams",
+      "graduation_requirements",
+      "homeroom_teachers",
+      "multi_year_results",
+      "student_ai_billing",
+      "student_ai_optin",
+      "tawjihi_equivalency",
+    ]);
   });
 
   test("adding the missing people data ticks the people steps", async () => {
@@ -168,13 +184,34 @@ describeDb("app.school_setup_done_steps()", () => {
         VALUES (${tenant.schoolId}::uuid, ${family!.id}::uuid, ${parent.id}::uuid,
                 ${tenant.students[0]!.id}::uuid, 'guardian')
       `;
-      // Saving the settings page, not merely creating the row, completes the profile.
+      // Saving the language or time zone, not merely creating the row or saving another card,
+      // completes the profile (000306 profile_saved_at, stamped by the settings PATCH).
       await tx`INSERT INTO app.school_settings (school_id) VALUES (${tenant.schoolId}::uuid)`;
+      await tx`
+        UPDATE app.school_settings
+        SET remedial_plans_family_visible = true, updated_at = created_at + interval '1 minute'
+        WHERE school_id = ${tenant.schoolId}::uuid
+      `;
+      // The one student placed in a section of the year (000306: placement counts too).
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${tenant.schoolId}::uuid, 'Grade 1', 1) RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.academicYear.id}::uuid, ${grade!.id}::uuid, '1A')
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.student_sections (school_id, student_id, academic_year_id, section_id)
+        VALUES (${tenant.schoolId}::uuid, ${tenant.students[0]!.id}::uuid,
+                ${tenant.academicYear.id}::uuid, ${section!.id}::uuid)
+      `;
     });
     expect(await doneSteps(tenant.users.ORG_ADMIN.id)).not.toContain("school_profile");
     await seed(
       (tx) => tx`
-        UPDATE app.school_settings SET timezone = 'Asia/Amman', updated_at = created_at + interval '1 minute'
+        UPDATE app.school_settings SET timezone = 'Asia/Amman', profile_saved_at = CURRENT_TIMESTAMP
         WHERE school_id = ${tenant.schoolId}::uuid
       `,
     );
@@ -185,6 +222,13 @@ describeDb("app.school_setup_done_steps()", () => {
     }
     // Nobody has signed in yet.
     expect(done).not.toContain("login_slips");
+
+    // The next test builds the grading set-up from scratch: take the placement away again.
+    await seed(async (tx) => {
+      await tx`DELETE FROM app.student_sections WHERE school_id = ${tenant.schoolId}::uuid`;
+      await tx`DELETE FROM app.sections WHERE school_id = ${tenant.schoolId}::uuid`;
+      await tx`DELETE FROM app.grade_levels WHERE school_id = ${tenant.schoolId}::uuid`;
+    });
   });
 
   test("grades, subjects, weights and teacher assignments follow the grading set-up", async () => {
@@ -524,12 +568,18 @@ describeDb("app.school_setup_done_steps()", () => {
     expect(await school.done()).toContain("login_slips");
   });
 
-  test("students_parents: the counts behind the step, and the 80% rule on them", async () => {
+  test("students_parents: the counts behind the step, the 80% linked and 95% placed rules", async () => {
     const { schoolId, adminId } = await emptySchool();
     const school = asSchool(schoolId, adminId);
-    expect(await school.counts()).toEqual([
-      { step_id: "students_parents", done_count: 0, total_count: 0 },
-    ]);
+    const countsOf = async () =>
+      Object.fromEntries(
+        (await school.counts()).map((row) => [row.step_id, [row.done_count, row.total_count]]),
+      );
+    expect(await countsOf()).toEqual({
+      students_parents: [0, 0],
+      students_placed: [0, 0],
+      classes: [0, 0],
+    });
     expect(await school.done()).not.toContain("students_parents");
 
     const students: { id: string }[] = [];
@@ -537,10 +587,14 @@ describeDb("app.school_setup_done_steps()", () => {
       students.push(await createStudent(database!.sql, schoolId));
     }
     const parent = await member(schoolId, "PARENT");
-    const link = (count: number) =>
+    const admin = (fn: (tx: TransactionSql) => Promise<unknown>) =>
       database!.sql.begin(async (tx) => {
         await tx.unsafe("SET LOCAL ROLE studafy_admin");
         await tx`SELECT set_config('app.school_id', ${schoolId}, true)`;
+        await fn(tx);
+      });
+    const link = (count: number) =>
+      admin(async (tx) => {
         const [family] = await tx<{ id: string }[]>`
           INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
           VALUES (${schoolId}::uuid, 'Family', ${parent.id}::uuid) RETURNING id
@@ -555,22 +609,57 @@ describeDb("app.school_setup_done_steps()", () => {
           `;
         }
       });
+    const year = await createAcademicYear(database!.sql, schoolId);
+    let sectionId = "";
+    await admin(async (tx) => {
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${schoolId}::uuid, 'Grade 1', 1) RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${schoolId}::uuid, ${year.id}::uuid, ${grade!.id}::uuid, '1A') RETURNING id
+      `;
+      sectionId = section!.id;
+    });
+    const place = (count: number) =>
+      admin(async (tx) => {
+        for (const student of students.slice(0, count)) {
+          await tx`
+            INSERT INTO app.student_sections (school_id, student_id, academic_year_id, section_id)
+            VALUES (${schoolId}::uuid, ${student.id}::uuid, ${year.id}::uuid, ${sectionId}::uuid)
+            ON CONFLICT DO NOTHING
+          `;
+        }
+      });
 
     // 3 of 5 is 60%: counted, not done.
     await link(3);
-    expect(await school.counts()).toEqual([
-      { step_id: "students_parents", done_count: 3, total_count: 5 },
-    ]);
+    await place(5);
+    expect((await countsOf()).students_parents).toEqual([3, 5]);
     expect(await school.done()).not.toContain("students_parents");
 
     // 4 of 5 is 80%: done. Asked by a FINANCE user, whose scopes hide students: same numbers.
     await link(4);
     const finance = await createUser(database!.sql, schoolId);
     await assignRole(database!.sql, schoolId, finance.id, "FINANCE");
-    expect(await asSchool(schoolId, finance.id).counts()).toEqual([
-      { step_id: "students_parents", done_count: 4, total_count: 5 },
-    ]);
+    const asFinance = await asSchool(schoolId, finance.id).counts();
+    expect(asFinance.find((row) => row.step_id === "students_parents")).toEqual({
+      step_id: "students_parents",
+      done_count: 4,
+      total_count: 5,
+    });
     expect(await school.done()).toContain("students_parents");
+
+    // A student who is not in a section of the year: 4 of 5 placed is under 95%, not done.
+    await admin(
+      (tx) => tx`
+        DELETE FROM app.student_sections
+        WHERE school_id = ${schoolId}::uuid AND student_id = ${students[4]!.id}::uuid
+      `,
+    );
+    expect((await countsOf()).students_placed).toEqual([4, 5]);
+    expect(await school.done()).not.toContain("students_parents");
   });
 
   test("the money steps (000303) tick from the school's own rows", async () => {
@@ -640,7 +729,9 @@ describeDb("app.school_setup_done_steps()", () => {
     );
     expect(await done()).toContain("opening_balances");
 
-    // A bank account, and a budget line.
+    // A bank account, and a budget line for the fiscal year that includes today.
+    const thisYear = new Date().getUTCFullYear();
+    const fiscalYear = `${thisYear}-${thisYear + 1}`;
     await seedIn(async (tx, usd) => {
       await tx`
         INSERT INTO app.bank_accounts
@@ -652,8 +743,8 @@ describeDb("app.school_setup_done_steps()", () => {
         INSERT INTO app.finance_budgets
           (school_id, fiscal_year, account, root_type, currency_code, annual_amount_minor,
            created_by, updated_by)
-        VALUES (${schoolId}::uuid, '2026-2027', 'Utility Expenses - STUD', 'Expense', 'USD', 120000,
-                ${adminId}::uuid, ${adminId}::uuid)
+        VALUES (${schoolId}::uuid, ${fiscalYear}, 'Utility Expenses - STUD', 'Expense', 'USD',
+                120000, ${adminId}::uuid, ${adminId}::uuid)
       `;
     });
     expect(await done()).toEqual(
@@ -754,6 +845,327 @@ describeDb("app.school_setup_done_steps()", () => {
       >`SELECT app.school_setup_not_applicable_steps() AS ids`;
       return row!.ids;
     });
-    expect(ids).toEqual(["student_ai_billing"]);
+    expect(ids).not.toContain("einvoicing");
+    expect(ids).toContain("student_ai_billing");
+  });
+});
+
+/** A fresh seeded school (createFullTenant) with a seeding helper and its done/not-applicable ids. */
+async function v2School() {
+  const school = await createFullTenant(database!.sql);
+  const adminId = school.users.ORG_ADMIN.id;
+  const view = asSchool(school.schoolId, adminId);
+  const seedHere = (fn: (tx: TransactionSql) => Promise<unknown>) =>
+    database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`SELECT set_config('app.school_id', ${school.schoolId}, true)`;
+      await fn(tx);
+    });
+  const notApplicableHere = () =>
+    view.run(async (tx) => {
+      const [row] = await tx<
+        { ids: string[] }[]
+      >`SELECT app.school_setup_not_applicable_steps() AS ids`;
+      return row!.ids;
+    });
+  return { school, adminId, ...view, seed: seedHere, notApplicable: notApplicableHere };
+}
+
+describeDb("guide v2 checks (000306)", () => {
+  test("school profile, exam system, alerts and remedial sharing follow their own saved stamps", async () => {
+    const { school, done, seed: seedHere } = await v2School();
+    // Any save bumps updated_at; only the stamps count.
+    await seedHere(
+      (tx) => tx`
+        INSERT INTO app.school_settings (school_id, remedial_plans_family_visible, updated_at)
+        VALUES (${school.schoolId}::uuid, true, CURRENT_TIMESTAMP + interval '1 minute')
+      `,
+    );
+    const stamps = ["school_profile", "exam_system", "alerts_parent_app", "remedial_sharing"];
+    expect((await done()).filter((id) => stamps.includes(id))).toEqual([]);
+    await seedHere(
+      (tx) => tx`
+        UPDATE app.school_settings
+        SET profile_saved_at = now(), exam_settings_saved_at = now(), alerts_saved_at = now(),
+            remedial_settings_saved_at = now()
+        WHERE school_id = ${school.schoolId}::uuid
+      `,
+    );
+    expect((await done()).filter((id) => stamps.includes(id)).sort()).toEqual([...stamps].sort());
+  });
+
+  test("an open invitation ticks the invitation steps; a revoked or expired one does not", async () => {
+    const { school, adminId, done, seed: seedHere } = await v2School();
+    const invite = (role: string, state: "open" | "revoked" | "expired") =>
+      seedHere(
+        (tx) => tx`
+          INSERT INTO app.invitations
+            (school_id, email, normalized_email, role, token_hash, invited_by_user_id,
+             created_at, expires_at, revoked_at)
+          VALUES (${school.schoolId}::uuid, ${`${role.toLowerCase()}-${state}@example.test`},
+                  ${`${role.toLowerCase()}-${state}@example.test`}, ${role}::app.user_role,
+                  decode(md5(random()::text) || md5(random()::text), 'hex'), ${adminId}::uuid,
+                  now() - interval '30 days',
+                  CASE WHEN ${state === "expired"}::boolean
+                    THEN now() - interval '1 day' ELSE now() + interval '7 days' END,
+                  CASE WHEN ${state === "revoked"}::boolean THEN now() END)
+        `,
+      );
+    const invites = ["principal_access", "finance_access", "attendance_officers", "extra_admin"];
+    const ticked = async () => (await done()).filter((id) => invites.includes(id)).sort();
+
+    expect(await ticked()).toEqual([]);
+    await invite("PRINCIPAL", "revoked");
+    await invite("FINANCE", "expired");
+    expect(await ticked()).toEqual([]);
+
+    await invite("PRINCIPAL", "open");
+    await invite("FINANCE", "open");
+    await invite("ATTENDANCE_OFFICER", "open");
+    await invite("ORG_ADMIN", "open");
+    expect(await ticked()).toEqual([...invites].sort());
+  });
+
+  test("teachers from classes, grade rules, classes this term, published grading", async () => {
+    const { school, done, counts, seed: seedHere } = await v2School();
+    const year = school.academicYear.id;
+    let sectionId = "";
+    let otherGradeId = "";
+    await seedHere(async (tx) => {
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${school.schoolId}::uuid, 'Grade 5', 5) RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid, '5A') RETURNING id
+      `;
+      sectionId = section!.id;
+      await tx`
+        INSERT INTO app.grade_programs (school_id, academic_year_id, grade_level_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid)
+      `;
+      const [config] = await tx<{ id: string }[]>`
+        INSERT INTO app.subject_configs (school_id, academic_year_id, grade_level_id, subject_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${grade!.id}::uuid,
+                ${school.subject.id}::uuid)
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.subject_config_term_weights
+          (school_id, subject_config_id, academic_year_id, term_id, weight)
+        VALUES (${school.schoolId}::uuid, ${config!.id}::uuid, ${year}::uuid,
+                ${school.term.id}::uuid, 100)
+      `;
+      // A second grade with a section but no grade rules (no program) yet.
+      const [other] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order)
+        VALUES (${school.schoolId}::uuid, 'Grade 6', 6) RETURNING id
+      `;
+      otherGradeId = other!.id;
+      await tx`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${otherGradeId}::uuid, '6A')
+      `;
+    });
+    const classesCount = async () => (await counts()).find((row) => row.step_id === "classes");
+
+    let ids = await done();
+    // Subjects exist, so the exam system was chosen; the weights add up, but grade 6 has no rules.
+    expect(ids).toContain("exam_system");
+    expect(ids).not.toContain("weights");
+    expect(ids).not.toContain("teacher_assignments");
+    expect(ids).not.toContain("classes");
+    expect(await classesCount()).toEqual({ step_id: "classes", done_count: 0, total_count: 1 });
+
+    await seedHere(async (tx) => {
+      await tx`
+        INSERT INTO app.grade_programs (school_id, academic_year_id, grade_level_id)
+        VALUES (${school.schoolId}::uuid, ${year}::uuid, ${otherGradeId}::uuid)
+      `;
+      // A class of the section and subject: the teacher comes from it, no assignment row needed.
+      await tx`
+        INSERT INTO app.classes
+          (school_id, course_id, academic_year_id, term_id, lead_teacher_id, code, section_id)
+        VALUES (${school.schoolId}::uuid, ${school.course.id}::uuid, ${year}::uuid,
+                ${school.term.id}::uuid, ${school.teachers[0]!.id}::uuid, '5A-MATH',
+                ${sectionId}::uuid)
+      `;
+    });
+    ids = await done();
+    expect(ids).toContain("weights");
+    expect(ids).toContain("teacher_assignments");
+    expect(ids).toContain("classes");
+    expect(await classesCount()).toEqual({ step_id: "classes", done_count: 1, total_count: 1 });
+    expect(ids).not.toContain("grading_published");
+
+    await seedHere(
+      (tx) => tx`
+        UPDATE app.academic_years SET grading_config_status = 'active' WHERE id = ${year}::uuid
+      `,
+    );
+    expect(await done()).toContain("grading_published");
+  });
+
+  test("the timetable counts for the current term only", async () => {
+    const { school, adminId, done, seed: seedHere } = await v2School();
+    const thisYear = new Date().getUTCFullYear();
+    // The fixture's term ran Jan-Jun; a second term covers today.
+    let currentTermId = "";
+    await seedHere(async (tx) => {
+      const [term] = await tx<{ id: string }[]>`
+        INSERT INTO app.terms
+          (school_id, academic_year_id, code, name, sequence_number, starts_on, ends_on, status)
+        VALUES (${school.schoolId}::uuid, ${school.academicYear.id}::uuid, 'T2-NOW', 'Term 2', 2,
+                CURRENT_DATE - 1, CURRENT_DATE + 1, 'active')
+        RETURNING id
+      `;
+      currentTermId = term!.id;
+    });
+    // Versions start as drafts and are submitted, then approved (enforce_timetable_version_transition).
+    const approve = (termId: string, name: string) =>
+      seedHere(async (tx) => {
+        const [version] = await tx<{ id: string }[]>`
+          INSERT INTO app.timetable_versions (school_id, academic_year_id, term_id, name)
+          VALUES (${school.schoolId}::uuid, ${school.academicYear.id}::uuid, ${termId}::uuid,
+                  ${name})
+          RETURNING id
+        `;
+        await tx`
+          UPDATE app.timetable_versions SET status = 'pending', submitted_by_user_id = ${adminId}::uuid
+          WHERE id = ${version!.id}::uuid
+        `;
+        await tx`
+          UPDATE app.timetable_versions SET status = 'approved', approved_by_user_id = ${adminId}::uuid
+          WHERE id = ${version!.id}::uuid
+        `;
+      });
+    await approve(school.term.id, `Term 1 ${thisYear}`);
+    expect(await done()).not.toContain("timetable");
+    await approve(currentTermId, "Term 2");
+    expect(await done()).toContain("timetable");
+  });
+
+  test("fee structures: a draft or deleted one does not count, a submitted one does", async () => {
+    const { school, done, seed: seedHere } = await v2School();
+    const structure = (docname: string, status: string) =>
+      seedHere(
+        (tx) => tx`
+          INSERT INTO app.fee_structure_cache
+            (school_id, academic_year_id, currency_id, erpnext_docname, erpnext_status, title,
+             total_amount_minor, last_synced_at)
+          VALUES (${school.schoolId}::uuid, ${school.academicYear.id}::uuid,
+                  (SELECT id FROM app.currencies WHERE code = 'USD'), ${docname}, ${status},
+                  'Tuition', 100000, now())
+        `,
+      );
+    await structure("FS-DRAFT", "Draft");
+    await structure("FS-DELETED", "deleted");
+    expect(await done()).not.toContain("fee_structure");
+    await structure("FS-SUBMITTED", "Submitted");
+    expect(await done()).toContain("fee_structure");
+  });
+
+  test("the sibling discount is the admin's own step; discounts need a scholarship", async () => {
+    const { school, adminId, done, seed: seedHere } = await v2School();
+    await seedHere(
+      (tx) => tx`
+        INSERT INTO app.sibling_discount_settings (school_id, is_enabled, updated_by)
+        VALUES (${school.schoolId}::uuid, true, ${adminId}::uuid)
+      `,
+    );
+    let ids = await done();
+    expect(ids).toContain("sibling_discount");
+    expect(ids).not.toContain("discounts");
+    await seedHere(
+      (tx) => tx`
+        INSERT INTO app.scholarships (school_id, name, discount_type, percentage, created_by)
+        VALUES (${school.schoolId}::uuid, 'Merit', 'percentage', 25, ${adminId}::uuid)
+      `,
+    );
+    ids = await done();
+    expect(ids).toContain("discounts");
+  });
+
+  test("a budget counts only for the fiscal year that includes today", async () => {
+    const { school, adminId, done, seed: seedHere } = await v2School();
+    const thisYear = new Date().getUTCFullYear();
+    const budget = (fiscalYear: string) =>
+      seedHere(
+        (tx) => tx`
+          INSERT INTO app.finance_budgets
+            (school_id, fiscal_year, account, root_type, currency_code, annual_amount_minor,
+             created_by, updated_by)
+          VALUES (${school.schoolId}::uuid, ${fiscalYear}, 'Utility Expenses - STUD', 'Expense',
+                  'USD', 1000, ${adminId}::uuid, ${adminId}::uuid)
+        `,
+      );
+    await budget(`${thisYear - 3}-${thisYear - 2}`);
+    expect(await done()).not.toContain("budgets");
+    await budget(String(thisYear));
+    expect(await done()).toContain("budgets");
+  });
+
+  test("homeroom teachers apply with daily registers, and are done once every such section has one", async () => {
+    const { school, done, notApplicable: notApplicableHere, seed: seedHere } = await v2School();
+    let sectionId = "";
+    await seedHere(async (tx) => {
+      const [grade] = await tx<{ id: string }[]>`
+        INSERT INTO app.grade_levels (school_id, name, sort_order, attendance_mode)
+        VALUES (${school.schoolId}::uuid, 'KG 1', 0, 'daily') RETURNING id
+      `;
+      const [section] = await tx<{ id: string }[]>`
+        INSERT INTO app.sections (school_id, academic_year_id, grade_level_id, name)
+        VALUES (${school.schoolId}::uuid, ${school.academicYear.id}::uuid, ${grade!.id}::uuid,
+                'KG1-A')
+        RETURNING id
+      `;
+      sectionId = section!.id;
+    });
+    expect(await notApplicableHere()).not.toContain("homeroom_teachers");
+    expect(await done()).not.toContain("homeroom_teachers");
+    await seedHere(
+      (tx) => tx`
+        UPDATE app.sections SET homeroom_teacher_id = ${school.teachers[0]!.id}::uuid
+        WHERE id = ${sectionId}::uuid
+      `,
+    );
+    expect(await done()).toContain("homeroom_teachers");
+  });
+
+  test("the secondary steps apply with a secondary grade; Tawjihi only in Jordan", async () => {
+    const { school, notApplicable: notApplicableHere, seed: seedHere } = await v2School();
+    const secondarySteps = ["external_exams", "graduation_requirements", "multi_year_results"];
+    const left = async () =>
+      (await notApplicableHere()).filter(
+        (id) => secondarySteps.includes(id) || id === "tawjihi_equivalency",
+      );
+    // A grade named like a secondary one but with its stage set otherwise does not count: the
+    // stage decides, not the name.
+    await seedHere(
+      (tx) => tx`
+        INSERT INTO app.grade_levels (school_id, name, sort_order, stage)
+        VALUES (${school.schoolId}::uuid, 'Grade 11', 11, 'primary')
+      `,
+    );
+    expect(await left()).toEqual([...secondarySteps, "tawjihi_equivalency"].sort());
+
+    await seedHere(
+      (tx) => tx`
+        INSERT INTO app.grade_levels (school_id, name, sort_order, stage)
+        VALUES (${school.schoolId}::uuid, 'Grade 12', 12, 'secondary')
+      `,
+    );
+    // Outside Jordan, Tawjihi still does not apply.
+    expect(await left()).toEqual(["tawjihi_equivalency"]);
+
+    await database!.sql.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE studafy_admin");
+      await tx`
+        UPDATE app.schools SET country_id = (SELECT id FROM app.countries WHERE alpha2_code = 'JO')
+        WHERE id = ${school.schoolId}::uuid
+      `;
+    });
+    expect(await left()).toEqual([]);
   });
 });

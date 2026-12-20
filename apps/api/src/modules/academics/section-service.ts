@@ -5,7 +5,9 @@ import { CodedHttpException } from "../../coded-http-exception";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 
 import { enrollStudent, withdrawStudent } from "./enrollment-service";
+import { inferGradeStage } from "./grade-stage";
 
+import type { GradeStage } from "./grade-stage";
 import type { TransactionSql } from "postgres";
 
 // ---------------------------------------------------------------------------
@@ -19,6 +21,8 @@ export interface GradeLevelRow {
   /** Arabic name (000264); null falls back to `name`. */
   name_ar: string | null;
   sort_order: number;
+  /** School stage (000306): kg, primary or secondary; null when not said. */
+  stage: GradeStage | null;
   archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -80,7 +84,7 @@ export async function listGradeLevels(
   schoolId: string,
 ): Promise<{ rows: GradeLevelRow[]; total: number }> {
   const rows = await tx<GradeLevelRow[]>`
-    SELECT id, school_id, name, name_ar, sort_order, archived_at, created_at, updated_at
+    SELECT id, school_id, name, name_ar, sort_order, stage, archived_at, created_at, updated_at
     FROM app.grade_levels
     WHERE school_id = ${schoolId}
     ORDER BY sort_order ASC, name ASC
@@ -91,19 +95,27 @@ export async function listGradeLevels(
 export async function createGradeLevel(
   tx: TransactionSql,
   schoolId: string,
-  params: { name: string; name_ar?: string | null; sort_order: number },
+  params: {
+    name: string;
+    name_ar?: string | null;
+    sort_order: number;
+    /** Omitted: guessed from the name (inferGradeStage); null: not said. */
+    stage?: GradeStage | null;
+  },
 ): Promise<GradeLevelRow> {
+  const nameAr = cleanNameAr(params.name_ar);
+  const stage = params.stage === undefined ? inferGradeStage(params.name, nameAr) : params.stage;
   const [row] = await tx<GradeLevelRow[]>`
-    INSERT INTO app.grade_levels (school_id, name, name_ar, sort_order)
-    VALUES (${schoolId}, ${params.name}, ${cleanNameAr(params.name_ar)}, ${params.sort_order})
-    RETURNING id, school_id, name, name_ar, sort_order, archived_at, created_at, updated_at
+    INSERT INTO app.grade_levels (school_id, name, name_ar, sort_order, stage)
+    VALUES (${schoolId}, ${params.name}, ${nameAr}, ${params.sort_order}, ${stage})
+    RETURNING id, school_id, name, name_ar, sort_order, stage, archived_at, created_at, updated_at
   `;
 
   await emitAuditLog(tx, {
     action: "insert",
     targetTable: "grade_levels",
     targetId: row!.id,
-    newValues: { name: params.name },
+    newValues: { name: params.name, stage },
   });
 
   return row!;
@@ -113,12 +125,25 @@ export async function updateGradeLevel(
   tx: TransactionSql,
   schoolId: string,
   gradeLevelId: string,
-  params: { name?: string; name_ar?: string | null; sort_order?: number; archived?: boolean },
+  params: {
+    name?: string;
+    name_ar?: string | null;
+    sort_order?: number;
+    /** null clears it ("not said"); omitted keeps it. */
+    stage?: GradeStage | null;
+    archived?: boolean;
+  },
 ): Promise<GradeLevelRow> {
   const [before] = await tx<
-    { name: string; name_ar: string | null; sort_order: number; archived_at: Date | null }[]
+    {
+      name: string;
+      name_ar: string | null;
+      sort_order: number;
+      stage: GradeStage | null;
+      archived_at: Date | null;
+    }[]
   >`
-    SELECT name, name_ar, sort_order, archived_at FROM app.grade_levels
+    SELECT name, name_ar, sort_order, stage, archived_at FROM app.grade_levels
     WHERE id = ${gradeLevelId} AND school_id = ${schoolId}
   `;
   const [row] = await tx<GradeLevelRow[]>`
@@ -127,6 +152,8 @@ export async function updateGradeLevel(
         name_ar = CASE WHEN ${params.name_ar !== undefined}
           THEN ${cleanNameAr(params.name_ar)}::text ELSE name_ar END,
         sort_order = COALESCE(${params.sort_order ?? null}::smallint, sort_order),
+        stage = CASE WHEN ${params.stage !== undefined}
+          THEN ${params.stage ?? null}::text ELSE stage END,
         archived_at = CASE ${params.archived ?? null}::boolean
           WHEN true THEN COALESCE(archived_at, CURRENT_TIMESTAMP)
           WHEN false THEN NULL
@@ -134,7 +161,7 @@ export async function updateGradeLevel(
         END,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ${gradeLevelId} AND school_id = ${schoolId}
-    RETURNING id, school_id, name, name_ar, sort_order, archived_at, created_at, updated_at
+    RETURNING id, school_id, name, name_ar, sort_order, stage, archived_at, created_at, updated_at
   `;
   if (!row) {
     throw new HTTPException(404, { message: "Grade level not found" });
@@ -149,6 +176,7 @@ export async function updateGradeLevel(
           name: before.name,
           name_ar: before.name_ar,
           sort_order: before.sort_order,
+          stage: before.stage,
           archived: before.archived_at !== null,
         }
       : null,
