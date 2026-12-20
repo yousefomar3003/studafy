@@ -182,6 +182,12 @@ describe("the destinations registry is pinned to the route tree", () => {
     }
   });
 
+  test("creating classes from teacher assignments opens that dialog, like the guide's step", () => {
+    expect(destinationById("create-classes-from-assignments")?.to).toBe(
+      "/portal/principal/classes?create=assignments",
+    );
+  });
+
   test("every Families & students tab has an entry at its own address, gated as the tab is", () => {
     for (const tab of FAMILIES_AREA_TABS) {
       const entries = SEARCH_DESTINATIONS.filter((destination) => destination.to === tab.to);

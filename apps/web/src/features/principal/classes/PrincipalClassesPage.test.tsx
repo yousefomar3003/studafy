@@ -601,7 +601,7 @@ describe("PrincipalClassesPage bulk set-up", () => {
     expect(within(dialog).getByText("1 subject has no teacher")).toBeTruthy();
     expect(within(dialog).getByText("Grade 10 – C: Art")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Assign teachers" }).getAttribute("href")).toBe(
-      "/portal/principal/sections",
+      "/portal/principal/academic-setup/sections",
     );
     expect(
       within(dialog).getByText("A course will be added for subjects that have none: Arabic."),

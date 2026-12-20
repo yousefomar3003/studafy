@@ -321,10 +321,15 @@ export const SEARCH_DESTINATIONS: readonly SearchDestination[] = [
   }),
   entry("principal-classes", "page", "/portal/principal/classes", PRINCIPAL),
   // The Classes page offers both bulk actions only with timetable:manage.
-  entry("create-classes-from-assignments", "action", "/portal/principal/classes", {
-    ...PRINCIPAL,
-    alsoRequires: [P.TIMETABLE_MANAGE],
-  }),
+  entry(
+    "create-classes-from-assignments",
+    "action",
+    "/portal/principal/classes?create=assignments",
+    {
+      ...PRINCIPAL,
+      alsoRequires: [P.TIMETABLE_MANAGE],
+    },
+  ),
   entry("copy-classes-from-term", "action", "/portal/principal/classes", {
     ...PRINCIPAL,
     alsoRequires: [P.TIMETABLE_MANAGE],

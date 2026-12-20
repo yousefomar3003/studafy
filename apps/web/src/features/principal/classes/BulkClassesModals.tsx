@@ -116,7 +116,7 @@ function GeneratePreview({
             })}
             items={preview.no_teacher.map(subjectIn)}
           />
-          <LinkButton href="/portal/principal/sections" variant="tertiary">
+          <LinkButton href="/portal/principal/academic-setup/sections" variant="tertiary">
             {t("principal.classes.generate.assignTeachers")}
           </LinkButton>
         </section>
