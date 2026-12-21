@@ -38,9 +38,12 @@
 
 /* Scrolled: the bar detaches into a narrower, frosted floating pill, same as the marketing header.
  * Its grid row stays 64px (the pill is inset and translated, not resized), so the content below
- * never shifts. */
+ * never shifts. The inset never leaves the pill narrower than --portal-header-pill-min, the width
+ * its menu, brand and actions need (search label included, with room for longer Arabic labels):
+ * a flat 22% inset left a 218px pill on a phone and pushed the actions off the bar. */
 .portal-header[data-scrolled="true"] {
-  margin-inline: max(var(--space-16), 22%);
+  --portal-header-pill-min: 600px;
+  margin-inline: max(var(--space-16), min(22%, calc((100% - var(--portal-header-pill-min)) / 2)));
   border-bottom-color: transparent;
   border-radius: var(--radius-full);
   /* Frosted glass: the page shows through, blurred so the bar stays legible over any content. */
@@ -80,6 +83,16 @@
 
   .portal-header__actions {
     gap: var(--space-4);
+  }
+}
+
+/* A phone has no room for a pill: its actions already fill the full-width bar. Scrolled, the bar
+   stays full width and only turns frosted. */
+@media (max-width: 560px) {
+  .portal-header[data-scrolled="true"] {
+    margin-inline: 0;
+    border-radius: 0;
+    transform: none;
   }
 }
 
