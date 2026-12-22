@@ -163,11 +163,14 @@ function dayStatus(item: StudentSummaryItem | undefined): AttendanceStatus | nul
  * mark and their absence rates over the filter's range. The mark is the section's daily-register
  * record when one was taken (with minutes late, and correctable); otherwise the day as the reports
  * count it, which folds subject registers in a per-subject school.
+ *
+ * Every section is listed (`all_modes`), whatever mode its grade takes attendance in: the default
+ * list is the daily-register sections only, which in a per-subject school is none at all.
  */
 export async function fetchAttendanceDay(filters: AttendanceFilters): Promise<AttendanceDay> {
   const date = filters.endDate;
   const { data } = await api.GET("/api/attendance/daily-sections", {
-    params: { query: { date } },
+    params: { query: { date, all_modes: "true" } },
   });
   if (!data) throw new Error("Daily sections returned no data.");
   const sections = (data as DailySections).sections;

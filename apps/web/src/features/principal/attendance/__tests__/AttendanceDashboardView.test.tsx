@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- Bun provides this virtual test module.
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
 
 import { AuthProvider, createSessionStore } from "../../../../lib/auth";
@@ -111,6 +111,20 @@ const dailySections = {
   ],
 };
 
+// The whole school takes subject registers: no section has a daily register.
+const perSubjectSections = {
+  ...dailySections,
+  attendance_mode: "per_subject",
+  sections: dailySections.sections.map((section) => ({
+    ...section,
+    effective_attendance_mode: "per_subject",
+    register: null,
+  })),
+};
+
+let sectionsResponse: typeof dailySections = dailySections;
+let dayItemsResponse: unknown[] = [];
+
 const rosters: Record<string, { id: string; name: string }[]> = {
   "sec-a": [
     { id: "stu-1", name: "Amina Hassan" },
@@ -142,9 +156,17 @@ const getMock = mock((path: string, init?: GetInit) => {
   if (path === "/api/attendance/reports/summary") {
     const query = params.query ?? {};
     const isDay = query.start_date !== undefined && query.start_date === query.end_date;
-    return Promise.resolve({ data: summary(isDay ? dayItems : rangeItems) });
+    return Promise.resolve({ data: summary(isDay ? dayItemsResponse : rangeItems) });
   }
-  if (path === "/api/attendance/daily-sections") return Promise.resolve({ data: dailySections });
+  if (path === "/api/attendance/daily-sections") {
+    // As the API answers: without all_modes, only the sections that take a daily register.
+    const all = params.query?.all_modes === "true";
+    const data = { ...sectionsResponse };
+    data.sections = all
+      ? data.sections
+      : data.sections.filter((section) => section.effective_attendance_mode === "daily");
+    return Promise.resolve({ data });
+  }
   if (path === "/api/attendance/sections/{sectionId}/roster") {
     const sectionId = params.path!.sectionId!;
     return Promise.resolve({ data: { section_id: sectionId, students: rosters[sectionId] } });
@@ -254,6 +276,11 @@ async function renderWithRole(Page: ComponentType, role = "ORG_ADMIN", entry = P
   );
 }
 
+beforeEach(() => {
+  sectionsResponse = dailySections;
+  dayItemsResponse = dayItems;
+});
+
 afterEach(() => {
   cleanup();
   getMock.mockClear();
@@ -327,6 +354,38 @@ describe("AttendanceDashboardView", () => {
       ([path]) => path === "/api/attendance/sections/{sectionId}/roster",
     );
     expect(roster.length).toBe(2);
+  });
+
+  test("lists every student in a school that takes subject registers", async () => {
+    // The day as the reports fold each student's subject registers.
+    sectionsResponse = perSubjectSections;
+    dayItemsResponse = [
+      studentItem("stu-1", "Amina Hassan", "ST-1", { present_count: 1 }),
+      studentItem("stu-2", "Omar Saleh", "ST-2", { absent_count: 1 }),
+      studentItem("stu-3", "Lina Nasser", "ST-3", { late_count: 1 }),
+    ];
+    const Page = (await import("../views/AttendanceDashboardView")).default;
+    await renderWithRole(Page, "PRINCIPAL");
+    expect(await screen.findByText("3 students in the active view")).toBeTruthy();
+    const marks = [...document.querySelectorAll(".attendance-status")].map((el) =>
+      el.getAttribute("data-status"),
+    );
+    expect(marks.sort()).toEqual(["absent", "late", "present"]);
+    expect(screen.getAllByRole("button", { name: "Omar Saleh" }).length).toBeGreaterThan(0);
+    // The grade and section filters offer the school's sections.
+    fireEvent.click(screen.getByRole("combobox", { name: "Grade" }));
+    expect(screen.getByRole("option", { name: "Grade 10" })).toBeTruthy();
+    const sectionCalls = getMock.mock.calls.filter(
+      ([path]) => path === "/api/attendance/daily-sections",
+    );
+    expect(sectionCalls.length).toBeGreaterThan(0);
+    for (const [, init] of sectionCalls) expect(init?.params?.query?.all_modes).toBe("true");
+    // No daily register was taken, so no register records are read.
+    expect(
+      getMock.mock.calls.some(
+        ([path]) => path === "/api/attendance/daily-registers/{registerId}/records",
+      ),
+    ).toBe(false);
   });
 
   test("filters the day's rows from the URL", async () => {
