@@ -1,6 +1,14 @@
 import { LIVE_STATUSES } from "@studafy/billing";
 
+import {
+  CARRIED_DAYS_HORIZON,
+  nextDay,
+  previousDay,
+  studentAiCalendar,
+} from "./student-ai-calendar";
+
 import type { FeatureGrant } from "./resolve";
+import type { StudentAiCalendar } from "./student-ai-calendar";
 import type {
   AiEntitlement,
   ProgrammeSeatAccess,
@@ -98,10 +106,10 @@ export const licenseSeatGrants: GrantSourceAdapter = ({ user }, now) =>
     ];
   });
 
-/** The first instant of the month after a YYYY-MM-01 month (UTC). */
+/** The first day (YYYY-MM-DD) of the month after a YYYY-MM-01 month. */
 function monthEndOf(month: string): string {
   const [year, m] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(year, m, 1)).toISOString();
+  return new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 10);
 }
 
 /** The calendar date (YYYY-MM-DD) of an instant in a time zone; UTC when the zone is unknown. */
@@ -119,18 +127,29 @@ export function localDay(now: Date, timeZone: string): string {
 }
 
 /**
- * A Student AI programme seat (000252, 000272) covers its holder in a month the parent paid for, as
- * soon as they pay it (owner, 2026-11-28). In the school's own calendar:
+ * A Student AI programme seat (000252, 000272, 000310) covers its holder in a month the parent paid
+ * for, as soon as they pay it (owner, 2026-11-28), and gives back the days a late payment cost
+ * (owner, 2026-12-22; ./student-ai-calendar.ts). In the school's own calendar:
  *
  *   - the school is late paying a statement (past its due date) -> ended, until it pays
  *   - this month paid for, the licence active and inside its period -> live, for this month
- *   - this month charged but not paid yet, in its grace week -> live, until the grace ends (the
- *     grace days are part of the month: paying later gives the rest of it, not more)
+ *   - this month charged but not paid yet, in its grace week -> live, until the grace ends
+ *   - today is a day carried forward from a month paid late -> live, until the carried days run out
  *   - otherwise, with a month paid or charged -> ended (waiting for payment)
  *   - nothing paid or charged -> no grant
+ *
+ * The period reported is the stretch of Student AI today is in: the month, the grace week or the
+ * carried days, with any carried days straight after it (they follow on with no gap). Once it has
+ * stopped, the last such stretch.
  */
 function programmeSeatGrant(
-  seat: { seatId: string; planCode: string | null; licenseStatus: string },
+  seat: {
+    seatId: string;
+    planCode: string | null;
+    licenseStatus: string;
+    startsAt: string;
+    endsAt: string;
+  },
   access: ProgrammeSeatAccess,
   now: Date,
   started: boolean,
@@ -140,22 +159,69 @@ function programmeSeatGrant(
   const today = localDay(now, access.timeZone);
   const thisMonth = `${today.slice(0, 7)}-01`;
   const late = access.overdueSince !== null && today > access.overdueSince;
-  const paid = access.paid.includes(thisMonth);
-  const grace = paid
-    ? undefined
-    : access.owed.find((owed) => owed.month === thisMonth && today < owed.graceUntil);
-  const shown = paid || grace ? thisMonth : (access.paid.at(-1) ?? thisMonth);
+  const calendar = studentAiCalendar({
+    access,
+    today,
+    seatStartsOn: localDay(new Date(seat.startsAt), access.timeZone),
+    seatEndsOn: localDay(new Date(seat.endsAt), access.timeZone),
+  });
+  const day = calendar.dayOf(today);
   const inForce = seat.licenseStatus === "active" && started && !ended;
+  const period = day === "off" ? lastPeriod(access, calendar, today) : currentPeriod();
   return [
     {
       source: "school_license" as const,
       tierCode: seat.planCode,
-      live: inForce && !late && (paid || grace !== undefined),
-      periodStart: `${shown}T00:00:00.000Z`,
-      periodEnd: grace ? `${grace.graceUntil}T00:00:00.000Z` : monthEndOf(shown),
+      live: inForce && !late && day !== "off",
+      periodStart: `${period.start}T00:00:00.000Z`,
+      periodEnd: `${period.end}T00:00:00.000Z`,
       ref: `license_seats:${seat.seatId}`,
     },
   ];
+
+  /** The stretch today is in: the month, the grace week or the carried run, then carried days. */
+  function currentPeriod(): { start: string; end: string } {
+    let start = thisMonth;
+    let end: string;
+    if (day === "paid") {
+      end = monthEndOf(thisMonth);
+    } else if (day === "grace") {
+      // From today on a paid month reads as paid, so a grace day is one of an owed month.
+      end = access.owed.find((owed) => owed.month === thisMonth)?.graceUntil ?? nextDay(today);
+    } else {
+      start = today;
+      while (calendar.dayOf(previousDay(start)) === "carried") start = previousDay(start);
+      end = today;
+    }
+    return { start, end: followingCarriedDays(calendar, end) };
+  }
+}
+
+/** The first day after `end` and the carried days straight after it. */
+function followingCarriedDays(calendar: StudentAiCalendar, end: string): string {
+  let day = end;
+  for (let i = 0; i < CARRIED_DAYS_HORIZON && calendar.dayOf(day) === "carried"; i += 1) {
+    day = nextDay(day);
+  }
+  return day;
+}
+
+/**
+ * The stretch of Student AI that ended last, for a seat with none today: the last paid month (or
+ * this month) with the carried days straight after it, or a later run of carried days.
+ */
+function lastPeriod(
+  access: ProgrammeSeatAccess,
+  calendar: StudentAiCalendar,
+  today: string,
+): { start: string; end: string } {
+  const shown = access.paid.at(-1) ?? `${today.slice(0, 7)}-01`;
+  const monthPeriod = { start: shown, end: followingCarriedDays(calendar, monthEndOf(shown)) };
+  const lastCarried = calendar.carriedDays.filter((day) => day < today).at(-1);
+  if (!lastCarried || nextDay(lastCarried) <= monthPeriod.end) return monthPeriod;
+  let start = lastCarried;
+  while (calendar.dayOf(previousDay(start)) === "carried") start = previousDay(start);
+  return { start, end: nextDay(lastCarried) };
 }
 
 /**
