@@ -68,6 +68,13 @@ a step of the school admin's `Setup guide`.
 - If a licence payment is still unpaid 30 days after its due date, Studafy AI
   stops for every seat until it is paid. It starts again as soon as Studafy
   records the payment.
+- Each month of Student AI starts for a student as soon as the parent's tuition
+  carrying it is paid in full. A month not paid yet keeps Student AI for a
+  grace week (7 days from the later of the month's 1st and the tuition's due
+  date), then pauses until it is paid. If the parent pays after the grace week,
+  the days their child went without Student AI that month are given back after
+  the payment, on days Student AI would otherwise be off, until the licence
+  ends.
 - The step shows `Done` once your school has a licence that is
   `Awaiting payment`, `Active` or `Suspended`, that is, once you have accepted
   a quote.

@@ -362,7 +362,7 @@ revenue share. Nothing is billed, credited or paid before a super admin approves
   is left out of activation, the non-payment stop and resume, and the AI-stop warnings. It still
   gets the invoice-due and overdue reminders.
 
-### Programme seats and access (000252, 000272)
+### Programme seats and access (000252, 000272, 000310)
 
 - **Programme seats.** Every parent opt-in gets a seat at once: a programme seat
   (`license_seats.programme`), outside the seats the school bought on its licence -- neither
@@ -378,11 +378,26 @@ revenue share. Nothing is billed, credited or paid before a super admin approves
   - **Grace week**: a month the opt-in charges but the parent has not paid yet keeps Student AI for
     7 days from the later of the month's 1st and the due date of the tuition carrying it, then stops
     ("expired": the app shows it waiting for the month's payment) until it is paid, and comes back
-    straight away. The grace days are part of that month: paying later gives the rest of it, not
-    extra days.
+    straight away. The grace days are part of that month: they are not given back.
+  - **Days carried forward** (owner, 2026-12-22, 000310; replaces "paying later gives the rest of
+    the month, not extra days"). A parent who pays a month after its grace week gets back the days
+    their child was without Student AI in that month: from its grace end to the day the payment was
+    recorded (`student_ai_months.collected_on`), never past the month's end. Paying late in the
+    month and paying after it ended work the same way. The days are spent one a day from the
+    payment day, only on days that would otherwise have no Student AI: days of a paid month (the
+    whole calendar month) and of an owed month's grace week are skipped, so the days follow the
+    paid month, or the next month's grace week when that month is not paid yet. Late payments are
+    spent in the order they were paid. A day that already had Student AI from carried days was not
+    lost, so it is not given back twice: the resolver walks the seat's calendar from its first day
+    (`apps/api/src/modules/features/student-ai-calendar.ts`). Days that would fall on or after the
+    seat's end (the licence end) are lost. Example: grace to the 8th, paid on the 20th: 12 days
+    (8th-19th) come back after the month, after the next month's grace week if it is unpaid.
+    `app.student_ai_access` gives each paid month's payment day and grace end (`paid_detail`) for
+    this. The school's statements do not change: it is billed for the month as before.
   - **School late**: while one of the school's statement invoices is unpaid past its due date, none
-    of its programme seats give Student AI, until it is paid (or voided). Paying it refreshes every
-    programme seat holder's entitlements.
+    of its programme seats give Student AI, until it is paid (or voided). This stops paid, grace and
+    carried days alike, and carried days that fall while the school is late are not given back.
+    Paying it refreshes every programme seat holder's entitlements.
   - Nothing paid and nothing charged: no grant.
 - **Auto-billing is required.** Studafy sees what parents paid only when it bills Student AI on
   their tuition: a window is not opened while auto-billing is off, and auto-billing is not turned
