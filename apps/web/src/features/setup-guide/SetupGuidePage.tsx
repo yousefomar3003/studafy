@@ -829,8 +829,6 @@ function ChecklistStep({
         {/* eslint-disable-next-line security/detect-object-injection -- as above */}
         <p className="setup-guide__step-why">{step.why[language]}</p>
         <StepCounts step={step} />
-        <WaitingOn step={step} context={context} />
-        {step.status === "todo" ? <HowTo stepId={step.id} /> : null}
       </div>
       <div className="setup-guide__step-actions">
         <Link
@@ -874,6 +872,12 @@ function ChecklistStep({
             {t("setupGuide.undo")}
           </Button>
         ) : null}
+      </div>
+      {/* Under the row, across its full width: what the step waits on and its exact clicks. Both
+          render nothing when they have nothing to say, and the CSS hides the empty box. */}
+      <div className="setup-guide__step-more">
+        <WaitingOn step={step} context={context} />
+        {step.status === "todo" ? <HowTo stepId={step.id} /> : null}
       </div>
     </li>
   );

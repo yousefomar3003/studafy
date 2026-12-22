@@ -332,7 +332,7 @@ export interface LicenseSeatGrant {
   startsAt: string;
   endsAt: string;
   /**
-   * A Student AI programme seat (000252, 000272): what decides it, from `app.student_ai_access`.
+   * A Student AI programme seat (000252, 000272, 000310): what decides it, from `app.student_ai_access`.
    * Null (or absent) for a seat the school bought on its licence, which covers the whole licence
    * period.
    */
@@ -344,10 +344,15 @@ export interface LicenseSeatGrant {
   activeMonths?: string[] | null;
 }
 
-/** What decides a Student AI programme seat (000272). Dates are the school's local dates. */
+/** What decides a Student AI programme seat (000272, 000310). Dates are the school's local dates. */
 export interface ProgrammeSeatAccess {
   /** Months (YYYY-MM-01) the parent paid for: Student AI all month. */
   paid: string[];
+  /**
+   * The same months, with the UTC day each was paid and its grace end, for the days a late payment
+   * gives back (000310). Absent in an entry cached before it: nothing is given back.
+   */
+  paidDetail?: { month: string; collectedOn: string; graceUntil: string }[];
   /** Months the opt-in charges that are not paid yet, and the first day without Student AI. */
   owed: { month: string; graceUntil: string }[];
   /** The earliest due date of the school's unpaid statement invoices: late after it. */
@@ -373,6 +378,8 @@ interface LicenseSeatRow {
   ends_at: Date;
   programme_access: {
     paid: string[];
+    /** Absent before 000310. */
+    paid_detail?: { month: string; collected_on: string; grace_until: string }[];
     owed: { month: string; grace_until: string }[];
     overdue_since: string | null;
     time_zone: string;
@@ -517,6 +524,11 @@ export async function resolveUserEntitlement(
       programme: row.programme_access
         ? {
             paid: row.programme_access.paid,
+            paidDetail: (row.programme_access.paid_detail ?? []).map((p) => ({
+              month: p.month,
+              collectedOn: p.collected_on,
+              graceUntil: p.grace_until,
+            })),
             owed: row.programme_access.owed.map((o) => ({
               month: o.month,
               graceUntil: o.grace_until,

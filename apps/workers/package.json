@@ -45,7 +45,7 @@
     "google-auth-library": "11.3.0",
     "ioredis": "5.10.1",
     "jszip": "3.10.1",
-    "mammoth": "1.12.0",
+    "mammoth": "1.12.3",
     "pdf-lib": "1.17.1",
     "postgres": "3.4.9",
     "stripe": "22.4.0",

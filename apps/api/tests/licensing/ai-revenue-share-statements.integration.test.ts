@@ -2,7 +2,8 @@
  * The Student AI monthly statements against a real database (migrations 000251 and 000272, owner's
  * rules of 2026-11-28): a parent's tuition invoice carrying Student AI months, paid in full, makes
  * those months collected (a part payment does not) and gives the student Student AI in them at
- * once; a month not paid yet has a grace week; the month's statement gathers the collected months
+ * once; a month not paid yet has a grace week, and paying it after that gives back the days it was
+ * off (000310, owner's rule of 2026-12-22); the month's statement gathers the collected months
  * with the school's share (the conversion of the month they were collected in, the previous
  * month's upload bonus); the super admin approves it (a statement invoice for the net, due in 30
  * days, the months billed); the school late past that due date stops its programme seats until it
@@ -407,6 +408,16 @@ describe("collected months -> monthly statement -> approval -> payment -> settle
       const paidMonths = [f.months[1]!.month, f.months[2]!.month, f.months[3]!.month];
       const payerAccess = await accessOf(f, payer.userId, now);
       expect(payerAccess.programme).toMatchObject({ paid: paidMonths, overdueSince: null });
+      // Each paid month with the day it was paid and its grace end (000310), for the days a late
+      // payment gives back: the tuition is due on the first month's 1st, so every month's grace
+      // ends 7 days after its own 1st. Paid within them: nothing to give back.
+      expect(payerAccess.programme!.paidDetail).toEqual(
+        paidMonths.map((month) => ({
+          month,
+          collectedOn: ISO(now),
+          graceUntil: ISO(addDays(new Date(`${month}T00:00:00Z`), 7)),
+        })),
+      );
       // The rest of the opt-in's months (the fee item runs over the licence's 10 months) are owed.
       expect(payerAccess.programme!.owed.map((o) => o.month)).toEqual(
         f.months
@@ -569,6 +580,55 @@ describe("collected months -> monthly statement -> approval -> payment -> settle
         channel: AUTH_CHANNELS.WEB,
       });
       expect(consoleForAdmin.status).toBe(403);
+    },
+    120_000,
+  );
+
+  integrationTest(
+    "a month paid after its grace week gives back the days it was off, after the next grace week",
+    async () => {
+      const f = await fixture("Carried Days School");
+      await lockMonth(f, 2);
+      const month1 = new Date(`${f.months[1]!.month}T12:00:00Z`);
+      const month2 = new Date(`${f.months[2]!.month}T12:00:00Z`);
+      // The licence in force, so its seats cover their holders.
+      const licencePaidAt = addDays(f.start, 30);
+      await as(f.schoolId, operator, (tx) =>
+        recordPayment(
+          tx,
+          f.schoolId,
+          f.licenceInvoiceId,
+          { amountMinor: 140_000, receivedAt: licencePaidAt, bankReference: "FT-LICENCE-C" },
+          operator,
+          licencePaidAt,
+        ).then((r) => r.result),
+      );
+      // The tuition for month 2 is due on its 1st (grace to the 8th) and paid on the 21st.
+      const parent = await tuitionWithAiMonths(f, {
+        firstMonth: f.months[1]!.month,
+        count: 1,
+        totalMinor: 600,
+        paidMinor: 600,
+      });
+      const paidOn = addDays(month1, 20);
+      expect(await collect(f, paidOn)).toMatchObject({ recorded: 1 });
+
+      const access = await accessOf(f, parent.userId, addDays(month1, 25));
+      expect(access.programme!.paidDetail).toEqual([
+        {
+          month: f.months[1]!.month,
+          collectedOn: ISO(paidOn),
+          graceUntil: ISO(addDays(month1, 7)),
+        },
+      ]);
+      expect(access.live).toBe(true);
+
+      // The 13 days off (the 8th to the 20th) come back after the next month's grace week (its 1st
+      // to 7th): the 8th to the 20th of that month, then it stops until that month is paid.
+      expect((await accessOf(f, parent.userId, addDays(month2, 3))).live).toBe(true);
+      expect((await accessOf(f, parent.userId, addDays(month2, 7))).live).toBe(true);
+      expect((await accessOf(f, parent.userId, addDays(month2, 19))).live).toBe(true);
+      expect((await accessOf(f, parent.userId, addDays(month2, 20))).live).toBe(false);
     },
     120_000,
   );

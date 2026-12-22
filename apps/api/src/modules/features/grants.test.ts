@@ -257,6 +257,98 @@ describe("school-license seats in the resolver", () => {
     });
   });
 
+  // Days a late payment gives back (owner, 2026-12-22): October paid on the 20th, after its grace
+  // week (to the 8th), gives back 8-19 October (12 days), spent on days with no Student AI.
+  const paidLate = (month: string, collectedOn: string) => ({
+    month,
+    collectedOn,
+    graceUntil: `${month.slice(0, 7)}-08`,
+  });
+  const octoberPaidLate = programme({
+    paid: ["2026-10-01"],
+    paidDetail: [paidLate("2026-10-01", "2026-10-20")],
+    owed: [{ month: "2026-11-01", graceUntil: "2026-11-08" }],
+  });
+
+  test("a day carried forward from a month paid late gives Student AI, until they run out", async () => {
+    // November is unpaid and past its grace week: the 12 days run 8-19 November.
+    const features = await resolve({ seats: [seat({ programme: octoberPaidLate })] });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      source: "school_license",
+      periodStart: "2026-11-08T00:00:00.000Z",
+      periodEnd: "2026-11-20T00:00:00.000Z",
+    });
+  });
+
+  test("once the carried days run out it stops, ended on the last of them", async () => {
+    const features = await resolve({
+      seats: [seat({ programme: octoberPaidLate })],
+      now: new Date("2026-11-25T12:00:00Z"),
+    });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: false,
+      reason: "expired",
+      periodStart: "2026-11-08T00:00:00.000Z",
+      periodEnd: "2026-11-20T00:00:00.000Z",
+    });
+  });
+
+  test("the school late paying a statement stops carried days too", async () => {
+    const late = programme({ ...octoberPaidLate, overdueSince: "2026-11-14" });
+    const features = await resolve({ seats: [seat({ programme: late })] });
+
+    expect(features.ai_tutor).toMatchObject({ active: false, reason: "expired" });
+  });
+
+  test("a paid month runs on through the carried days straight after it", async () => {
+    // October (late) and November paid on 20 October, nothing charged after: the 12 days follow
+    // November, so Student AI runs to 12 December.
+    const access = programme({
+      paid: ["2026-10-01", "2026-11-01"],
+      paidDetail: [paidLate("2026-10-01", "2026-10-20"), paidLate("2026-11-01", "2026-10-20")],
+    });
+    const features = await resolve({ seats: [seat({ programme: access })] });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-12-13T00:00:00.000Z",
+    });
+  });
+
+  test("a grace week runs on through the carried days after it", async () => {
+    // As above with December charged: its grace week (1-7 December), then the 12 days.
+    const access = programme({
+      paid: ["2026-10-01", "2026-11-01"],
+      paidDetail: [paidLate("2026-10-01", "2026-10-20"), paidLate("2026-11-01", "2026-10-20")],
+      owed: [{ month: "2026-12-01", graceUntil: "2026-12-08" }],
+    });
+    const features = await resolve({
+      seats: [seat({ programme: access })],
+      now: new Date("2026-12-03T12:00:00Z"),
+    });
+
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      periodStart: "2026-12-01T00:00:00.000Z",
+      periodEnd: "2026-12-20T00:00:00.000Z",
+    });
+  });
+
+  test("carried days never run past the licence's end", async () => {
+    const features = await resolve({
+      seats: [seat({ programme: octoberPaidLate, endsAt: "2026-11-12T00:00:00.000Z" })],
+      now: new Date("2026-11-11T12:00:00Z"),
+    });
+    expect(features.ai_tutor).toMatchObject({
+      active: true,
+      periodEnd: "2026-11-12T00:00:00.000Z",
+    });
+  });
+
   test("a programme seat with nothing paid or charged covers nothing", async () => {
     const features = await resolve({ seats: [seat({ programme: programme() })] });
 

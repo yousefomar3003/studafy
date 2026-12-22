@@ -82,10 +82,18 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* Inline code in a help article is a button or field name ("Save scale"): set it in the page's own
+ * font as a small key. A monospace font spreads Arabic letters apart and reads as broken text. */
 .help-content :not(pre) > code {
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: var(--font-weight-medium);
   background: var(--color-surface);
-  padding: var(--space-4) var(--space-8);
-  border-radius: var(--radius-md);
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  /* A label stays on one line ("First period exam"); names are short enough to fit a phone. */
+  white-space: nowrap;
 }
 
 .help-content__link {
