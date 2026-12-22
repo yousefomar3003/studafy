@@ -130,8 +130,9 @@ const dailySectionsRoute = createRoute({
   description:
     "The sections whose daily register the caller may take on the date, each with that day's " +
     "register if one was opened, plus the day's attendance mode and whether it is a school day. " +
-    "A school admin, principal or the attendance officer sees every section; a homeroom teacher " +
-    "sees their own sections.",
+    "With all_modes=true, the sections of grades taking subject registers that day are listed " +
+    "too. A school admin, principal or the attendance officer sees every section; a homeroom " +
+    "teacher sees their own sections.",
   security: [{ bearerAuth: [] }],
   request: { query: dailySectionsQuerySchema },
   responses: standardResponses(
@@ -387,9 +388,9 @@ export function dailyRegisterRoutes(
 
   routes.openapi(dailySectionsRoute, async (c) => {
     const auth = requireAuth(c);
-    const { date } = c.req.valid("query");
+    const { date, all_modes } = c.req.valid("query");
     const result = await withTenantTx(database, tenantFrom(c), (tx) =>
-      listDailySections(tx, auth.schoolId, date),
+      listDailySections(tx, auth.schoolId, date, all_modes === "true"),
     );
     return c.json(result, 200);
   });
