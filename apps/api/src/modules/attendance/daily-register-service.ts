@@ -47,7 +47,7 @@ export interface DailyRegisterRow {
 
 export interface DailySectionRow {
   section_id: string;
-  /** The mode the section's grade takes attendance in on the date: always 'daily' in this list. */
+  /** The mode the section's grade takes attendance in on the date: 'daily' unless `allModes`. */
   effective_attendance_mode: AttendanceMode;
   name: string;
   name_ar: string | null;
@@ -269,11 +269,16 @@ export async function listSectionRoster(
  * the active year), not archived. Also each class of that year the caller can see, with the mode
  * its grade takes attendance in that day, so a client can tell which classes take subject
  * registers without working the modes out itself.
+ *
+ * With `allModes`, the sections of the per-subject grades are listed too, each with its real mode
+ * (and no daily register): the whole school's sections and rosters, for the principal's view of
+ * every student. Row scope is the same either way.
  */
 export async function listDailySections(
   tx: TransactionSql,
   schoolId: string,
   date: string,
+  allModes = false,
 ): Promise<{
   date: string;
   attendance_mode: AttendanceMode;
@@ -297,8 +302,12 @@ export async function listDailySections(
            (SELECT count(*)::int FROM app.section_register_roster(section.id)) AS student_count,
            section.homeroom_teacher_id,
            homeroom_user.display_name AS homeroom_teacher_name,
-           register.attendance_session_id AS register_id
+           register.attendance_session_id AS register_id,
+           section_mode.mode::text AS effective_attendance_mode
     FROM app.sections AS section
+    CROSS JOIN LATERAL (
+      SELECT app.attendance_mode_for(${date}::date, NULL, section.id) AS mode
+    ) AS section_mode
     JOIN year ON year.id = section.academic_year_id
     JOIN app.grade_levels AS grade
       ON grade.id = section.grade_level_id AND grade.school_id = section.school_id
@@ -313,7 +322,7 @@ export async function listDailySections(
     WHERE section.school_id = ${schoolId}::uuid
       AND section.archived_at IS NULL
       AND app.can_access_section_register(section.id)
-      AND app.attendance_mode_for(${date}::date, NULL, section.id) = 'daily'
+      AND (${allModes} OR section_mode.mode = 'daily')
     ORDER BY grade.sort_order, grade.name, section.name, section.id
   `;
   const classModes = await tx<{ class_id: string; effective_attendance_mode: AttendanceMode }[]>`
@@ -360,7 +369,7 @@ export async function listDailySections(
     class_modes: [...classModes],
     sections: rows.map((row) => ({
       section_id: row.section_id as string,
-      effective_attendance_mode: "daily" as const,
+      effective_attendance_mode: row.effective_attendance_mode as AttendanceMode,
       name: row.name as string,
       name_ar: (row.name_ar as string | null) ?? null,
       grade_level_id: row.grade_level_id as string,
