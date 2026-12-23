@@ -447,6 +447,15 @@ export const sectionIdParamSchema = z
 export const dailySectionsQuerySchema = z
   .object({
     date: z.string().date().openapi({ description: "The day to list registers for." }),
+    all_modes: z
+      .enum(["true", "false"])
+      .optional()
+      .openapi({
+        description:
+          "When true, also lists the sections whose grade takes subject registers that day, each " +
+          "with its real mode and no daily register: the whole school's sections, for a view of " +
+          "every student. Who sees which section is unchanged.",
+      }),
   })
   .openapi("DailyAttendanceSectionsQuery");
 
@@ -454,7 +463,9 @@ export const dailySectionSchema = z
   .object({
     section_id: uuidSchema,
     effective_attendance_mode: attendanceModeSchema.openapi({
-      description: "The mode the section's grade takes attendance in that day (always daily here).",
+      description:
+        "The mode the section's grade takes attendance in that day: always daily unless " +
+        "all_modes was asked for.",
     }),
     name: z.string(),
     name_ar: z.string().nullable(),
@@ -477,10 +488,10 @@ export const dailySectionsSchema = z
     is_school_day: z.boolean(),
     sections: z.array(dailySectionSchema).openapi({
       description:
-        "Sections whose grade takes attendance once a day that day and whose daily register the " +
-        "caller may take, in grade then name order: every such section of the day's academic " +
-        "year for a school admin, principal or the attendance officer; only their own sections " +
-        "for a homeroom teacher.",
+        "Sections whose grade takes attendance once a day that day (with all_modes, every " +
+        "section) and whose daily register the caller may take, in grade then name order: every " +
+        "such section of the day's academic year for a school admin, principal or the attendance " +
+        "officer; only their own sections for a homeroom teacher.",
     }),
     class_modes: z
       .array(
