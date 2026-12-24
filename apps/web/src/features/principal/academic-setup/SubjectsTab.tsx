@@ -1,7 +1,7 @@
 import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -26,6 +26,7 @@ import type { EditorTarget } from "./SubjectConfigEditor";
  */
 export function SubjectsTab({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const grades = useGradeLevels();
   const programs = useGradePrograms(ctx.year.id);
   const scales = useGradeScales(ctx.year.id);
@@ -53,8 +54,8 @@ export function SubjectsTab({ ctx }: { ctx: SetupContext }) {
           options={gradeList.map((g) => ({
             value: g.id,
             label: programs.data?.some((p) => p.grade_level_id === g.id)
-              ? g.name
-              : t("academicGrading.subjects.gradeNotSetUp", { name: g.name }),
+              ? localName(g.name, g.name_ar)
+              : t("academicGrading.subjects.gradeNotSetUp", { name: localName(g.name, g.name_ar) }),
           }))}
           value={grade?.id}
           onChange={setPickedGradeId}
@@ -66,7 +67,7 @@ export function SubjectsTab({ ctx }: { ctx: SetupContext }) {
             key={`${grade.id}-${program?.updated_at ?? "new"}`}
             ctx={ctx}
             gradeLevelId={grade.id}
-            gradeName={grade.name}
+            gradeName={localName(grade.name, grade.name_ar)}
             program={program}
             scales={scales.data ?? []}
           />
@@ -82,7 +83,7 @@ export function SubjectsTab({ ctx }: { ctx: SetupContext }) {
             <GradeSubjects
               ctx={ctx}
               gradeLevelId={grade.id}
-              gradeName={grade.name}
+              gradeName={localName(grade.name, grade.name_ar)}
               onEdit={setEditor}
             />
           ) : null}
@@ -391,6 +392,7 @@ function GradeSubjects({
   onEdit: (target: EditorTarget) => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const { show } = useToast();
   const configs = useGradeSubjectConfigs(ctx.year.id, gradeLevelId);
@@ -437,7 +439,7 @@ function GradeSubjects({
             label={t("academicGrading.subjects.addLabel")}
             options={available.map((subject) => ({
               value: subject.id,
-              label: `${subject.name} (${subject.code})`,
+              label: `${localName(subject.name, subject.name_ar)} (${subject.code})`,
             }))}
             value={newSubjectId}
             onChange={setNewSubjectId}
@@ -460,7 +462,7 @@ function GradeSubjects({
                   gradeLevelId,
                   sectionId: null,
                   subjectId: subject.id,
-                  subjectName: subject.name,
+                  subjectName: localName(subject.name, subject.name_ar),
                 });
               }}
             >

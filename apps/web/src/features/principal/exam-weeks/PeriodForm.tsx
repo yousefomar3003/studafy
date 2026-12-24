@@ -1,7 +1,7 @@
 import { Button, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { Badge } from "../academic-setup/components";
 import { problemMessage } from "../academic-setup/errors";
 import { useTerms } from "../school/queries";
@@ -76,6 +76,7 @@ export function PeriodFormModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const terms = useTerms(year.id);
   const grades = useGradeLevels();
@@ -146,7 +147,10 @@ export function PeriodFormModal({
                 placeholder={t("examWeeks.periods.fields.wholeYear")}
                 options={[
                   { value: "", label: t("examWeeks.periods.fields.wholeYear") },
-                  ...(terms.data ?? []).map((term) => ({ value: term.id, label: term.name })),
+                  ...(terms.data ?? []).map((term) => ({
+                    value: term.id,
+                    label: localName(term.name, term.name_ar),
+                  })),
                 ]}
                 value={draft.termId ?? ""}
                 onChange={(termId) => setDraft({ ...draft, termId: termId || undefined })}
@@ -194,7 +198,7 @@ export function PeriodFormModal({
                 {(grades.data ?? []).map((grade) => (
                   <Checkbox
                     key={grade.id}
-                    label={grade.name}
+                    label={localName(grade.name, grade.name_ar)}
                     checked={draft.gradeLevelIds.includes(grade.id)}
                     onChange={(event) =>
                       setDraft({

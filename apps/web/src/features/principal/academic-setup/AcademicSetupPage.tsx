@@ -4,7 +4,7 @@ import { NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from "
 
 import { ShortcutGroupList } from "../../../components/home/SummaryStrip";
 import { usePermissions } from "../../../lib/auth";
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
 
 import { ApprovalsTab } from "./ApprovalsTab";
@@ -127,6 +127,7 @@ const TAB_GROUPS: readonly { key: string; tabs: readonly TabDef[] }[] = [
  */
 export default function AcademicSetupPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const permissions = usePermissions();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -172,7 +173,7 @@ export default function AcademicSetupPage() {
               label={t("academicGrading.yearLabel")}
               options={yearList.map((candidate) => ({
                 value: candidate.id,
-                label: candidate.name,
+                label: localName(candidate.name, candidate.name_ar),
               }))}
               value={year?.id}
               onChange={(id) => setParams({ year: id })}

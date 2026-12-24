@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../../../lib/api";
-import { useTranslation } from "../../../lib/i18n";
+import { localizedName, useTranslation } from "../../../lib/i18n";
 import { useIsolate } from "../shared";
 import { FinanceStudentPicker } from "../students/FinanceStudentPicker";
 
@@ -218,7 +218,7 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
     ...academicYears.map((year) => ({
       value: year.id,
       label: t("finance.fees.form.yearOption", {
-        name: isolate(year.name),
+        name: isolate(localizedName(i18n.language, year.name, year.name_ar)),
         start: year.starts_on,
         end: year.ends_on,
       }),
@@ -226,12 +226,11 @@ export function FeeStructureForm({ academicYears, editing, onSaved }: FeeStructu
   ];
   const selectedYear = academicYears.find((year) => year.id === academicYearId);
 
-  const arabic = i18n.language.startsWith("ar");
   const gradeOptions: SelectOption<string>[] = [
     { value: "", label: t("finance.fees.form.allGrades") },
     ...grades.map((grade) => ({
       value: grade.id,
-      label: arabic && grade.name_ar ? grade.name_ar : grade.name,
+      label: localizedName(i18n.language, grade.name, grade.name_ar),
     })),
   ];
 

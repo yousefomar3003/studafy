@@ -3,11 +3,15 @@ import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { useTranslation } from "../../../lib/i18n";
+import { ArabicNameInputs } from "../students/ArabicNameInputs";
 import { emailConflictKey } from "../users/emailConflict";
 
 import { useCreateMember } from "./mutations";
 import { MEMBER_KINDS } from "./queries";
 import { SetupCodeDetails } from "./SetupCodeDetails";
+
+// The Arabic name fieldset is styled with the student forms.
+import "../students/students.css";
 
 import type { CreatedMember, NewMemberValues } from "./mutations";
 import type { MemberRole } from "./queries";
@@ -20,6 +24,9 @@ const EMPTY: NewMemberValues = {
   firstName: "",
   lastName: "",
   admissionNumber: "",
+  first_name_ar: "",
+  middle_name_ar: "",
+  last_name_ar: "",
   employeeNumber: "",
   email: "",
 };
@@ -153,6 +160,7 @@ export function AddMemberModal({ open, defaultRole, onClose }: AddMemberModalPro
                 {field("firstName", "adminPeople.members.add.firstName")}
                 {field("lastName", "adminPeople.members.add.lastName")}
                 {field("admissionNumber", "adminPeople.members.add.admissionNumber")}
+                <ArabicNameInputs values={values} errors={{}} onChange={set} />
               </>
             ) : (
               field("displayName", "adminPeople.members.add.fullName")

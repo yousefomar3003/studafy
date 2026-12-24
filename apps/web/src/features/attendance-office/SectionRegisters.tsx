@@ -1,7 +1,7 @@
 import { Chip, Table } from "@studafy/ui";
 import { Link } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../lib/i18n";
 
 import type { DailyRegister, DailySection } from "./queries";
 import type { ChipVariant } from "@studafy/ui";
@@ -50,6 +50,7 @@ export function SectionRegisters({
   isSchoolDay: boolean;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
 
   return (
@@ -74,8 +75,8 @@ export function SectionRegisters({
       >
         {sections.map((section) => {
           const label = t("attendanceOffice.home.sectionLabel", {
-            grade: section.grade_level_name,
-            section: section.name,
+            grade: localName(section.grade_level_name, section.grade_level_name_ar),
+            section: localName(section.name, section.name_ar),
           });
           const state = registerState(section.register);
           // Nothing to view before a register exists; on a closed day an existing one is view-only.

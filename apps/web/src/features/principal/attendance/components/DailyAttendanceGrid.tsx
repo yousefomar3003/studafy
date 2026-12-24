@@ -1,7 +1,7 @@
 import { DataGrid } from "@studafy/ui";
 import { useMemo } from "react";
 
-import { useTranslation } from "../../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../../lib/i18n";
 
 import type { AttendanceMatrixRow, AttendanceStatus } from "../types";
 import type { DataGridColumn } from "@studafy/ui";
@@ -31,6 +31,7 @@ export interface DailyAttendanceGridProps {
 
 export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAttendanceGridProps) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const columns = useMemo<DataGridColumn<AttendanceMatrixRow>[]>(
     () => [
       {
@@ -55,12 +56,12 @@ export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAtt
       {
         id: "grade",
         header: t("principal.attendance.grid.columns.grade"),
-        renderCell: (row) => row.gradeName,
+        renderCell: (row) => localName(row.gradeName, row.gradeNameAr),
       },
       {
         id: "section",
         header: t("principal.attendance.grid.columns.section"),
-        renderCell: (row) => row.sectionName,
+        renderCell: (row) => localName(row.sectionName, row.sectionNameAr),
       },
       {
         id: "status",
@@ -79,7 +80,7 @@ export function DailyAttendanceGrid({ rows, loading, onSelectStudent }: DailyAtt
         renderCell: (row) => row.minutesLate ?? "—",
       },
     ],
-    [onSelectStudent, t],
+    [localName, onSelectStudent, t],
   );
   return (
     <DataGrid

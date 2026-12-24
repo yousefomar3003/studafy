@@ -2,7 +2,7 @@ import { PERMISSIONS } from "@studafy/constants";
 import { Button, Modal } from "@studafy/ui";
 
 import { usePermissions } from "../../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../../lib/i18n";
 import { ONE_DECIMAL_PERCENT_OPTIONS } from "../../format";
 import { useRecordHistory, useStudentTimeline } from "../hooks/useAttendanceData";
 
@@ -27,6 +27,7 @@ export function StudentAttendanceHistoryModal({
   onRequestCorrection,
 }: StudentAttendanceHistoryModalProps) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const permissions = usePermissions();
   const canCorrect = permissions.has(PERMISSIONS.ATTENDANCE_RECORD_CORRECT);
@@ -59,7 +60,7 @@ export function StudentAttendanceHistoryModal({
         row
           ? t("principal.attendance.history.description", {
               admissionNumber: row.admissionNumber ?? "—",
-              classCode: `${row.gradeName} · ${row.sectionName}`,
+              classCode: `${localName(row.gradeName, row.gradeNameAr)} · ${localName(row.sectionName, row.sectionNameAr)}`,
               percent:
                 row.attendancePercent === null
                   ? "—"

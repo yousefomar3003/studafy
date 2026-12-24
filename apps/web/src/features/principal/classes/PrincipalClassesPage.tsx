@@ -167,7 +167,7 @@ const CREATE_FROM_ASSIGNMENTS = "assignments";
  * reload or Back does not open it again.
  */
 export default function PrincipalClassesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatNumber } = useFormatters();
   const queryClient = useQueryClient();
   const permissions = usePermissions();
@@ -209,7 +209,10 @@ export default function PrincipalClassesPage() {
     (teachers.data ?? []).map((teacher) => [teacher.id, teacher.display_name]),
   );
   const sectionName = new Map(
-    (sections.data ?? []).map((section) => [section.id, sectionDisplayName(section, t)]),
+    (sections.data ?? []).map((section) => [
+      section.id,
+      sectionDisplayName(section, t, i18n.language),
+    ]),
   );
 
   const lookupsReady = !selection.isPending && teachers.isSuccess && courses.isSuccess;

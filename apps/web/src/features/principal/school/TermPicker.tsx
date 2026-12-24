@@ -1,7 +1,7 @@
 import { Select } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import { pickCurrentTerm, pickCurrentYear, todayIso, useAcademicYears, useTerms } from "./queries";
 
@@ -53,11 +53,15 @@ export function useTermSelection(): TermSelection {
 /** The year and term selects. Renders no wrapper, so a page can put them in its own filter row. */
 export function TermPicker({ selection }: { selection: TermSelection }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   return (
     <>
       <Select
         label={t("principal.school.yearLabel")}
-        options={selection.years.map((year) => ({ value: year.id, label: year.name }))}
+        options={selection.years.map((year) => ({
+          value: year.id,
+          label: localName(year.name, year.name_ar),
+        }))}
         value={selection.year?.id}
         onChange={selection.setYearId}
         placeholder={t("principal.school.noYears")}
@@ -65,7 +69,10 @@ export function TermPicker({ selection }: { selection: TermSelection }) {
       />
       <Select
         label={t("principal.school.termLabel")}
-        options={selection.terms.map((term) => ({ value: term.id, label: term.name }))}
+        options={selection.terms.map((term) => ({
+          value: term.id,
+          label: localName(term.name, term.name_ar),
+        }))}
         value={selection.term?.id}
         onChange={selection.setTermId}
         placeholder={t("principal.school.noTerms")}

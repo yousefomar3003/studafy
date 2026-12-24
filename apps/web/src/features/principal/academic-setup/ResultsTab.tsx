@@ -3,7 +3,7 @@ import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
@@ -74,13 +74,14 @@ const READINESS_TONE: Record<CertificateReadinessStudent["state"], BadgeTone> = 
  * Grades are never computed here — every figure is what the API returned.
  */
 export function ResultsTab({ ctx }: { ctx: SetupContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const sections = useSections(ctx.year.id);
   const terms = useTerms(ctx.year.id);
   const [sectionId, setSectionId] = useState<string>();
   const [period, setPeriod] = useState<string>(ANNUAL);
   const list = [...(sections.data ?? [])].sort((a, b) =>
-    sectionDisplayName(a, t).localeCompare(sectionDisplayName(b, t)),
+    sectionDisplayName(a, t, i18n.language).localeCompare(sectionDisplayName(b, t, i18n.language)),
   );
   const section = list.find((s) => s.id === sectionId) ?? list[0];
   const termList = [...(terms.data ?? [])].sort((a, b) => a.sequence_number - b.sequence_number);
@@ -96,14 +97,20 @@ export function ResultsTab({ ctx }: { ctx: SetupContext }) {
       <div className="principal-school__filters">
         <Select
           label={t("academicGrading.sections.sectionLabel")}
-          options={list.map((s) => ({ value: s.id, label: sectionDisplayName(s, t) }))}
+          options={list.map((s) => ({
+            value: s.id,
+            label: sectionDisplayName(s, t, i18n.language),
+          }))}
           value={section?.id}
           onChange={setSectionId}
         />
         <Select
           label={t("academicGrading.results.period")}
           options={[
-            ...termList.map((term) => ({ value: term.id, label: term.name })),
+            ...termList.map((term) => ({
+              value: term.id,
+              label: localName(term.name, term.name_ar),
+            })),
             { value: ANNUAL, label: t("academicGrading.results.annual") },
           ]}
           value={period}
@@ -115,7 +122,7 @@ export function ResultsTab({ ctx }: { ctx: SetupContext }) {
           key={`${section.id}-${period}`}
           ctx={ctx}
           sectionId={section.id}
-          sectionLabel={sectionDisplayName(section, t)}
+          sectionLabel={sectionDisplayName(section, t, i18n.language)}
           termId={termId}
           terms={termList}
         />
@@ -138,11 +145,13 @@ function SectionResults({
   terms: Term[];
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const finalizations = useFinalizations(ctx.year.id, sectionId);
-  const periodName = (id: string | null) =>
-    id === null
-      ? t("academicGrading.results.annual")
-      : (terms.find((term) => term.id === id)?.name ?? t("academicGrading.results.term"));
+  const periodName = (id: string | null) => {
+    if (id === null) return t("academicGrading.results.annual");
+    const term = terms.find((candidate) => candidate.id === id);
+    return term ? localName(term.name, term.name_ar) : t("academicGrading.results.term");
+  };
   const current = finalizations.data?.find(
     (row) => row.status === "finalized" && row.term_id === termId,
   );

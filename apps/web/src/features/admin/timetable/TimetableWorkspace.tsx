@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ImportCsvButton } from "../../../components/ImportCsvButton";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import {
   useApproveVersion,
@@ -92,6 +92,7 @@ export interface TimetableWorkspaceProps {
  */
 export function TimetableWorkspace({ title, intro, canManage, aside }: TimetableWorkspaceProps) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatDate } = useFormatters();
   const { show } = useToast();
   const queryClient = useQueryClient();
@@ -224,7 +225,9 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
         termId,
         academicYearId: selectedTerm.academic_year_id,
         name: uniqueVersionName(
-          t("adminSchool.timetable.workspace.defaultName", { term: selectedTerm.name }),
+          t("adminSchool.timetable.workspace.defaultName", {
+            term: localName(selectedTerm.name, selectedTerm.name_ar),
+          }),
           versions,
         ),
         sourceVersionId: live?.id,
@@ -317,11 +320,11 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
   // --- Render -------------------------------------------------------------------------------
   const yearOptions: SelectOption<string>[] = (yearsQuery.data ?? []).map((year) => ({
     value: year.id,
-    label: year.name,
+    label: localName(year.name, year.name_ar),
   }));
   const termOptions: SelectOption<string>[] = (termsQuery.data ?? []).map((term) => ({
     value: term.id,
-    label: term.name,
+    label: localName(term.name, term.name_ar),
   }));
 
   const loadingReference =
@@ -541,7 +544,7 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
             { value: ALL, label: t("adminSchool.timetable.workspace.allGrades") },
             ...(gradeLevelsQuery.data ?? []).map((grade) => ({
               value: grade.id,
-              label: grade.name,
+              label: localName(grade.name, grade.name_ar),
             })),
           ]}
           value={gradeFilter}
@@ -551,7 +554,10 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
           label={t("adminSchool.timetable.workspace.sectionFilter")}
           options={[
             { value: ALL, label: t("adminSchool.timetable.workspace.allSections") },
-            ...gradeSections.map((section) => ({ value: section.id, label: section.name })),
+            ...gradeSections.map((section) => ({
+              value: section.id,
+              label: localName(section.name, section.name_ar),
+            })),
           ]}
           value={sectionFilter}
           onChange={setSectionFilter}

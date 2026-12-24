@@ -29,7 +29,7 @@ export function HomeroomTeacherModal({
   section: Section | null;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const teachers = useTeacherContacts();
   const save = useSetHomeroomTeacher();
@@ -73,7 +73,7 @@ export function HomeroomTeacherModal({
       description={
         section
           ? t("principal.sections.homeroomModal.description", {
-              section: sectionDisplayName(section, t),
+              section: sectionDisplayName(section, t, i18n.language),
             })
           : undefined
       }

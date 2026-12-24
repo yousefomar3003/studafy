@@ -1,6 +1,6 @@
 import { Card } from "@studafy/ui";
 
-import { useFormatters, useTranslation } from "../../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../../lib/i18n";
 import { ONE_DECIMAL_PERCENT_OPTIONS, WHOLE_PERCENT_OPTIONS } from "../../format";
 
 import type { AttendanceMatrixRow } from "../types";
@@ -15,6 +15,7 @@ export function ThresholdBreachList({
   onSelectStudent: (row: AttendanceMatrixRow) => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const breaches = rows.filter((row) => row.absentPercent > BREACH_THRESHOLD);
   return (
@@ -44,7 +45,7 @@ export function ThresholdBreachList({
               <button type="button" onClick={() => onSelectStudent(row)}>
                 <span>
                   <strong>{row.studentName}</strong>
-                  <small>{`${row.gradeName} · ${row.sectionName}`}</small>
+                  <small>{`${localName(row.gradeName, row.gradeNameAr)} · ${localName(row.sectionName, row.sectionNameAr)}`}</small>
                 </span>
                 <span>{formatNumber(row.absentPercent / 100, ONE_DECIMAL_PERCENT_OPTIONS)}</span>
               </button>

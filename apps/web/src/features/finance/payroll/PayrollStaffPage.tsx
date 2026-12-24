@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { FinancePageHeader, FinanceToolbar } from "../shared";
 
@@ -40,6 +40,7 @@ import type { FormEvent } from "react";
  */
 export default function PayrollStaffPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const money = useMoney();
   const [searchParams] = useSearchParams();
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -126,7 +127,7 @@ export default function PayrollStaffPage() {
                 <Table.Row key={profile.id}>
                   <Table.Cell>
                     <Link to={`/portal/finance/payroll/staff/${profile.id}`}>
-                      {profile.staff_name}
+                      {localName(profile.staff_name, profile.full_name_ar)}
                     </Link>
                     {profile.has_account ? null : (
                       <span className="payroll__note"> · {t("payroll.staff.noAccount")}</span>

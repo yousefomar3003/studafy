@@ -4,7 +4,7 @@ import { Button, Checkbox, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useCourses, useTeacherContacts, useTerms } from "../school/queries";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
@@ -64,7 +64,8 @@ export function ClassFormModal({
   defaultTermId,
   onClose,
 }: ClassFormModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const create = useCreateClass();
   const update = useUpdateClass();
@@ -140,7 +141,10 @@ export function ClassFormModal({
     .sort((a, b) => a.code.localeCompare(b.code))
     .map((course) => ({
       value: course.id,
-      label: t("principal.classes.form.courseOption", { code: course.code, name: course.name }),
+      label: t("principal.classes.form.courseOption", {
+        code: course.code,
+        name: localName(course.name, course.name_ar),
+      }),
     }));
   const teacherOptions = [...(teachers.data ?? [])]
     .sort((a, b) => a.display_name.localeCompare(b.display_name))
@@ -149,7 +153,7 @@ export function ClassFormModal({
     { value: NO_SECTION, label: t("principal.classes.section.none") },
     ...(sections.data ?? []).map((candidate) => ({
       value: candidate.id,
-      label: sectionDisplayName(candidate, t),
+      label: sectionDisplayName(candidate, t, i18n.language),
     })),
   ];
   const statusOptions = CLASS_STATUSES.map((value) => ({
@@ -235,7 +239,10 @@ export function ClassFormModal({
             </div>
             <Select
               label={t("principal.classes.form.year")}
-              options={years.map((year) => ({ value: year.id, label: year.name }))}
+              options={years.map((year) => ({
+                value: year.id,
+                label: localName(year.name, year.name_ar),
+              }))}
               value={yearId}
               onChange={(id) => {
                 setYearId(id);
@@ -248,7 +255,10 @@ export function ClassFormModal({
             />
             <Select
               label={t("principal.classes.form.term")}
-              options={(terms.data ?? []).map((term) => ({ value: term.id, label: term.name }))}
+              options={(terms.data ?? []).map((term) => ({
+                value: term.id,
+                label: localName(term.name, term.name_ar),
+              }))}
               value={termId}
               onChange={setTermId}
               placeholder={t("principal.school.noTerms")}

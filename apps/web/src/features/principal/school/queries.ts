@@ -234,7 +234,15 @@ export function useAllStudents() {
   return useQuery({ queryKey: [KEY, "students"], queryFn: fetchAllStudents });
 }
 
-export function studentDisplayName(student: StudentProfile): string {
+/**
+ * A student's name in the UI language (`locale`, English when omitted). The Arabic name is used
+ * only when both its first and last parts are set; otherwise the English name stands in whole, so
+ * a row never mixes scripts.
+ */
+export function studentDisplayName(student: StudentProfile, locale = "en"): string {
+  const first = student.first_name_ar?.trim();
+  const last = student.last_name_ar?.trim();
+  if (locale.toLowerCase().startsWith("ar") && first && last) return `${first} ${last}`;
   return studentFullName(student);
 }
 

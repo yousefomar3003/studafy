@@ -26,12 +26,15 @@ mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock } }
 const loadModal = async (): Promise<ComponentType<AddMemberModalProps>> =>
   (await import("./AddMemberModal")).AddMemberModal;
 
-function renderModal(Modal: ComponentType<AddMemberModalProps>) {
+function renderModal(
+  Modal: ComponentType<AddMemberModalProps>,
+  defaultRole: AddMemberModalProps["defaultRole"] = "PARENT",
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <Modal open defaultRole="PARENT" onClose={() => undefined} />
+        <Modal open defaultRole={defaultRole} onClose={() => undefined} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -145,5 +148,40 @@ describe("AddMemberModal: an email the school already has", () => {
     } finally {
       await i18next.changeLanguage("en");
     }
+  });
+});
+
+describe("AddMemberModal: a student's Arabic name", () => {
+  test("sends the Arabic name parts the school typed and leaves blank ones out", async () => {
+    postMock
+      .mockImplementationOnce(() =>
+        Promise.resolve<unknown>({ data: { user_id: "user-2", member_codes: ["STU-100001"] } }),
+      )
+      // No setup code: the account still counts as created (the code is recovered by a reset).
+      .mockImplementationOnce(() => Promise.reject(new Error("no code")));
+    renderModal(await loadModal(), "STUDENT");
+    const fill = (name: RegExp, value: string) =>
+      fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+    fill(/^First name/, "Rana");
+    fill(/^Last name/, "Haddad");
+    fill(/^Admission number/, "A-1");
+    fill(/^Arabic first name/, " رنا ");
+    fill(/^Arabic family name/, "حداد");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await screen.findByRole("status");
+    expect(postMock.mock.calls[0]).toEqual([
+      "/api/students",
+      {
+        body: {
+          first_name: "Rana",
+          last_name: "Haddad",
+          admission_number: "A-1",
+          first_name_ar: "رنا",
+          last_name_ar: "حداد",
+          status: "enrolled",
+        },
+      },
+    ]);
   });
 });

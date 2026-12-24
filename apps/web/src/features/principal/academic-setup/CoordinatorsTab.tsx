@@ -1,7 +1,7 @@
 import { Button, Checkbox, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects, useTeacherContacts } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -25,6 +25,7 @@ import type { SubjectCoordinator } from "./subject-coordinators";
  */
 export function CoordinatorsTab({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const canEdit = ctx.can.manage;
   const coordinators = useSubjectCoordinators(ctx.year.id);
@@ -46,7 +47,11 @@ export function CoordinatorsTab({ ctx }: { ctx: SetupContext }) {
           </Button>
         ) : null}
       </div>
-      <p className="ag-muted">{t("academicGrading.coordinators.help", { year: ctx.year.name })}</p>
+      <p className="ag-muted">
+        {t("academicGrading.coordinators.help", {
+          year: localName(ctx.year.name, ctx.year.name_ar),
+        })}
+      </p>
       <Table caption={t("academicGrading.coordinators.caption")} hideCaption>
         <Table.Header>
           <Table.Row>
@@ -165,6 +170,7 @@ function CoordinatorModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const subjects = useSubjects(coordinator === null);
   const staff = useTeacherContacts();
@@ -215,7 +221,9 @@ function CoordinatorModal({
               name: coordinator.user_name,
               subject: coordinator.subject_name,
             })
-          : t("academicGrading.coordinators.addTitle", { year: ctx.year.name })
+          : t("academicGrading.coordinators.addTitle", {
+              year: localName(ctx.year.name, ctx.year.name_ar),
+            })
       }
     >
       <Modal.Body>
@@ -225,7 +233,7 @@ function CoordinatorModal({
               label={t("academicGrading.coordinators.subject")}
               options={(subjects.data ?? []).map((subject) => ({
                 value: subject.id,
-                label: subject.name,
+                label: localName(subject.name, subject.name_ar),
               }))}
               value={subjectId}
               onChange={setSubjectId}
@@ -260,7 +268,7 @@ function CoordinatorModal({
             {(grades.data ?? []).map((grade) => (
               <Checkbox
                 key={grade.id}
-                label={grade.name}
+                label={localName(grade.name, grade.name_ar)}
                 checked={gradeLevelIds.includes(grade.id)}
                 onChange={(event) => toggle(grade.id, event.target.checked)}
               />

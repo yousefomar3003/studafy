@@ -8,7 +8,7 @@ import { useCreateTerm, useCreateYear, useUpdateTerm, useUpdateYear } from "./mu
 
 import type { AcademicYear, Term } from "../../admin/timetable/queries";
 
-/** Mirrors the API's year and term bodies: a 1–50 character code and a 1–200 character name. */
+/** Mirrors the API's year and term bodies: a 1–50 character code and 1–200 character names. */
 const MAX_CODE_LENGTH = 50;
 const MAX_NAME_LENGTH = 200;
 
@@ -38,6 +38,7 @@ export function PeriodModal({ target, onClose }: PeriodModalProps) {
   const createTerm = useCreateTerm();
   const updateTerm = useUpdateTerm();
   const [name, setName] = useState("");
+  const [nameAr, setNameAr] = useState("");
   const [code, setCode] = useState("");
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
@@ -50,6 +51,7 @@ export function PeriodModal({ target, onClose }: PeriodModalProps) {
   useEffect(() => {
     if (!target) return;
     setName(existing?.name ?? "");
+    setNameAr(existing?.name_ar ?? "");
     setCode(existing?.code ?? "");
     // The API sends these dates as midnight-UTC timestamps; a date input takes only `YYYY-MM-DD`.
     setStartsOn(existing?.starts_on.slice(0, 10) ?? "");
@@ -73,6 +75,8 @@ export function PeriodModal({ target, onClose }: PeriodModalProps) {
     if (!target || !canSubmit) return;
     const fields = {
       name: name.trim(),
+      // Blank clears a saved Arabic name; the app then shows the English one.
+      name_ar: nameAr.trim() || null,
       code: code.trim(),
       starts_on: startsOn,
       ends_on: endsOn,
@@ -120,6 +124,15 @@ export function PeriodModal({ target, onClose }: PeriodModalProps) {
             maxLength={MAX_NAME_LENGTH}
             placeholder={t(`${prefix}.namePlaceholder`)}
             onChange={(event) => setName(event.target.value)}
+          />
+          <Input
+            label={t("principal.years.nameAr")}
+            helperText={t("principal.years.nameArHelper")}
+            value={nameAr}
+            maxLength={MAX_NAME_LENGTH}
+            dir="rtl"
+            lang="ar"
+            onChange={(event) => setNameAr(event.target.value)}
           />
           <Input
             label={t(`${prefix}.code`)}

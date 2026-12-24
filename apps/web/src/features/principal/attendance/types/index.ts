@@ -33,8 +33,11 @@ export interface AttendanceMatrixRow {
   admissionNumber: string | null;
   gradeId: string;
   gradeName: string;
+  /** Arabic names, shown instead of the English ones in an Arabic UI when set. */
+  gradeNameAr?: string | null;
   sectionId: string;
   sectionName: string;
+  sectionNameAr?: string | null;
   sessionDate: string;
   status: AttendanceStatus | null;
   minutesLate: number | null;
@@ -60,8 +63,8 @@ export interface AttendanceTimelineEntry {
 export type CorrectableTimelineEntry = AttendanceTimelineEntry & { recordId: string };
 
 export interface AttendanceMetadata {
-  grades: { id: string; name: string }[];
-  sections: { id: string; name: string; gradeId: string }[];
+  grades: { id: string; name: string; name_ar: string | null }[];
+  sections: { id: string; name: string; name_ar: string | null; gradeId: string }[];
 }
 
 /** The daily table's data: the day's rows and the grades and sections they span. */

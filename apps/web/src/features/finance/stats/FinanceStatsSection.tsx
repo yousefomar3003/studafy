@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { DashboardTile } from "../../../components/DashboardTile";
 import { TileFooterLink } from "../../../components/ViewOnly";
-import { useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
+import { localizedName, useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
 import { BarList, ColumnChart, DonutChart, StackedBar } from "../../school-stats/charts";
 import {
   STATS_INTERVALS,
@@ -112,7 +112,9 @@ export function FinanceStatsSection() {
     data ? formatCurrency(toMajor(minor, minorUnit), data.currency) : "—";
   const percent = (value: number) => formatNumber(value, { style: "percent" });
   const gradeName = (grade: { name: string | null; name_ar: string | null }) =>
-    (locale === "ar" ? grade.name_ar : null) ?? grade.name ?? t("finance.stats.byGrade.unplaced");
+    grade.name === null && grade.name_ar === null
+      ? t("finance.stats.byGrade.unplaced")
+      : localizedName(locale, grade.name, grade.name_ar);
 
   // --- Filters --------------------------------------------------------------------------------
   const periodOptions: SelectOption<StatsPeriod>[] = STATS_PERIODS.map((value) => ({

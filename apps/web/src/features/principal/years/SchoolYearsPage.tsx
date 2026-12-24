@@ -2,7 +2,7 @@ import { Button, Card, Checkbox, Modal, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { apiErrorDescription } from "../../../lib/api-error";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears, useTerms } from "../school/queries";
 
 import { CopySetupModal } from "./CopySetupModal";
@@ -54,6 +54,7 @@ function parseIsoDate(value: string): Date {
  */
 export default function SchoolYearsPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatDate, formatNumber } = useFormatters();
   const { show } = useToast();
   const years = useAcademicYears();
@@ -123,7 +124,9 @@ export default function SchoolYearsPage() {
       onSuccess: (result) => {
         show({
           variant: "success",
-          title: t("principal.years.rollover.done", { name: rolloverYear.name }),
+          title: t("principal.years.rollover.done", {
+            name: localName(rolloverYear.name, rolloverYear.name_ar),
+          }),
           description: t("principal.years.rollover.archived", {
             count: result.enrollments_archived,
           }),
@@ -154,11 +157,17 @@ export default function SchoolYearsPage() {
           <Card as="section" aria-labelledby="years-start-heading">
             <Card.Header>
               <h2 id="years-start-heading">
-                {t("principal.years.startPrompt.title", { name: yearToStart.name })}
+                {t("principal.years.startPrompt.title", {
+                  name: localName(yearToStart.name, yearToStart.name_ar),
+                })}
               </h2>
             </Card.Header>
             <Card.Body>
-              <p>{t("principal.years.startPrompt.body", { name: yearToStart.name })}</p>
+              <p>
+                {t("principal.years.startPrompt.body", {
+                  name: localName(yearToStart.name, yearToStart.name_ar),
+                })}
+              </p>
               <Button type="button" onClick={() => openRollover(yearToStart)}>
                 {t("principal.years.rollover.start")}
               </Button>
@@ -202,7 +211,7 @@ export default function SchoolYearsPage() {
                     aria-pressed={year.id === selected?.id}
                     onClick={() => setPickedYearId(year.id)}
                   >
-                    {year.name}
+                    {localName(year.name, year.name_ar)}
                   </button>
                 </Table.Cell>
                 <Table.Cell>{year.code}</Table.Cell>
@@ -217,7 +226,9 @@ export default function SchoolYearsPage() {
                     <Button
                       type="button"
                       variant="tertiary"
-                      aria-label={t("principal.years.yearList.editLabel", { name: year.name })}
+                      aria-label={t("principal.years.yearList.editLabel", {
+                        name: localName(year.name, year.name_ar),
+                      })}
                       onClick={() => setModal({ kind: "year", year })}
                     >
                       {t("principal.years.edit")}
@@ -227,7 +238,7 @@ export default function SchoolYearsPage() {
                         type="button"
                         variant="tertiary"
                         aria-label={t("principal.years.copySetup.startLabel", {
-                          name: year.name,
+                          name: localName(year.name, year.name_ar),
                         })}
                         onClick={() => setCopyTarget(year)}
                       >
@@ -239,7 +250,7 @@ export default function SchoolYearsPage() {
                         type="button"
                         variant="secondary"
                         aria-label={t("principal.years.rollover.startLabel", {
-                          name: year.name,
+                          name: localName(year.name, year.name_ar),
                         })}
                         onClick={() => openRollover(year)}
                       >
@@ -250,7 +261,7 @@ export default function SchoolYearsPage() {
                       type="button"
                       variant="tertiary"
                       aria-label={t("principal.years.yearList.deleteLabel", {
-                        name: year.name,
+                        name: localName(year.name, year.name_ar),
                       })}
                       onClick={() => setPendingDelete({ kind: "year", year })}
                     >
@@ -268,7 +279,9 @@ export default function SchoolYearsPage() {
         <div className="sections-page__head">
           <h2 id="terms-heading">
             {selected
-              ? t("principal.years.termList.headingFor", { name: selected.name })
+              ? t("principal.years.termList.headingFor", {
+                  name: localName(selected.name, selected.name_ar),
+                })
               : t("principal.years.termList.heading")}
           </h2>
           <Button
@@ -306,7 +319,7 @@ export default function SchoolYearsPage() {
             {termList.map((term) => (
               <Table.Row key={term.id}>
                 <Table.Cell>{formatNumber(term.sequence_number)}</Table.Cell>
-                <Table.Cell>{term.name}</Table.Cell>
+                <Table.Cell>{localName(term.name, term.name_ar)}</Table.Cell>
                 <Table.Cell>{term.code}</Table.Cell>
                 <Table.Cell>{dateRange(term)}</Table.Cell>
                 <Table.Cell>
@@ -319,7 +332,9 @@ export default function SchoolYearsPage() {
                     <Button
                       type="button"
                       variant="tertiary"
-                      aria-label={t("principal.years.termList.editLabel", { name: term.name })}
+                      aria-label={t("principal.years.termList.editLabel", {
+                        name: localName(term.name, term.name_ar),
+                      })}
                       onClick={() =>
                         setModal({
                           kind: "term",
@@ -334,7 +349,9 @@ export default function SchoolYearsPage() {
                     <Button
                       type="button"
                       variant="tertiary"
-                      aria-label={t("principal.years.termList.deleteLabel", { name: term.name })}
+                      aria-label={t("principal.years.termList.deleteLabel", {
+                        name: localName(term.name, term.name_ar),
+                      })}
                       onClick={() => setPendingDelete({ kind: "term", term })}
                     >
                       {t("principal.years.delete.action")}
@@ -360,7 +377,10 @@ export default function SchoolYearsPage() {
         open={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
         title={t("principal.years.delete.title", {
-          name: pendingDelete?.kind === "year" ? pendingDelete.year.name : pendingDelete?.term.name,
+          name:
+            pendingDelete?.kind === "year"
+              ? localName(pendingDelete.year.name, pendingDelete.year.name_ar)
+              : localName(pendingDelete?.term.name, pendingDelete?.term.name_ar),
         })}
       >
         <Modal.Body>
@@ -387,17 +407,21 @@ export default function SchoolYearsPage() {
       <Modal
         open={rolloverYear !== null}
         onClose={() => setRolloverYear(null)}
-        title={t("principal.years.rollover.title", { name: rolloverYear?.name })}
+        title={t("principal.years.rollover.title", {
+          name: localName(rolloverYear?.name, rolloverYear?.name_ar),
+        })}
       >
         <Modal.Body>
           <div className="sections-form">
             <p>
               {activeYear
                 ? t("principal.years.rollover.bodyWithActive", {
-                    name: rolloverYear?.name,
-                    current: activeYear.name,
+                    name: localName(rolloverYear?.name, rolloverYear?.name_ar),
+                    current: localName(activeYear.name, activeYear.name_ar),
                   })
-                : t("principal.years.rollover.bodyFirst", { name: rolloverYear?.name })}
+                : t("principal.years.rollover.bodyFirst", {
+                    name: localName(rolloverYear?.name, rolloverYear?.name_ar),
+                  })}
             </p>
             {activeYear ? <p>{t("principal.years.rollover.irreversible")}</p> : null}
             <Checkbox

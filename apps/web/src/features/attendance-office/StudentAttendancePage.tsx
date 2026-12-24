@@ -2,7 +2,7 @@ import { Card, Chip, Table } from "@studafy/ui";
 import { useParams } from "react-router-dom";
 
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../lib/i18n";
 import { ONE_DECIMAL_PERCENT_OPTIONS } from "../principal/format";
 import { studentDisplayName } from "../principal/school/queries";
 import { TermPicker, useTermSelection } from "../principal/school/TermPicker";
@@ -31,7 +31,8 @@ const STATUS_VARIANT: Record<string, ChipVariant> = {
  * sessions of classes they teach. View-only for every role.
  */
 export default function StudentAttendancePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   usePortalBack("/portal/attendance");
   const { formatNumber } = useFormatters();
   const { studentId = "" } = useParams();
@@ -48,7 +49,7 @@ export default function StudentAttendancePage() {
 
   const totals = summary.data?.totals;
   const hasRecords = (totals?.total_records ?? 0) > 0;
-  const name = student.data ? studentDisplayName(student.data) : "";
+  const name = student.data ? studentDisplayName(student.data, i18n.language) : "";
   const percent = (value: number) => formatNumber(value / 100, ONE_DECIMAL_PERCENT_OPTIONS);
 
   const tiles = [
@@ -98,7 +99,9 @@ export default function StudentAttendancePage() {
 
       <section aria-labelledby="student-term-title" className="attendance-office__section">
         <h2 id="student-term-title">
-          {t("attendanceOffice.student.termTitle", { term: term?.name ?? "" })}
+          {t("attendanceOffice.student.termTitle", {
+            term: term ? localName(term.name, term.name_ar) : "",
+          })}
         </h2>
         {summary.isError ? (
           <p className="attendance-office__muted">{t("attendanceOffice.student.error")}</p>

@@ -13,7 +13,7 @@ import { useStudentSearch } from "./queries";
  * in classes they teach.
  */
 export function StudentSearch() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const resultsId = useId();
   const [term, setTerm] = useState("");
   const deferred = useDeferredValue(term);
@@ -43,7 +43,7 @@ export function StudentSearch() {
             {results.map((student) => (
               <li key={student.id}>
                 <Link to={`/portal/attendance/students/${student.id}`}>
-                  {studentDisplayName(student)}
+                  {studentDisplayName(student, i18n.language)}
                 </Link>
                 <span className="attendance-office__muted">{student.admission_number}</span>
               </li>

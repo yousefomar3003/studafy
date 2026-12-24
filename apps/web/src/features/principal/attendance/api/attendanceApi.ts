@@ -216,8 +216,10 @@ export async function fetchAttendanceDay(filters: AttendanceFilters): Promise<At
         admissionNumber: range?.admission_number ?? day?.admission_number ?? null,
         gradeId: section.grade_level_id,
         gradeName: section.grade_level_name,
+        gradeNameAr: section.grade_level_name_ar,
         sectionId: section.section_id,
         sectionName: section.name,
+        sectionNameAr: section.name_ar,
         sessionDate: date,
         status: record ? toStatus(record.status) : dayStatus(day),
         minutesLate: record?.minutes_late ?? null,
@@ -229,16 +231,22 @@ export async function fetchAttendanceDay(filters: AttendanceFilters): Promise<At
     }
   });
 
-  const grades = new Map<string, string>();
-  for (const section of sections) grades.set(section.grade_level_id, section.grade_level_name);
+  const grades = new Map<string, { name: string; name_ar: string | null }>();
+  for (const section of sections) {
+    grades.set(section.grade_level_id, {
+      name: section.grade_level_name,
+      name_ar: section.grade_level_name_ar,
+    });
+  }
   return {
     date,
     rows,
     metadata: {
-      grades: [...grades].map(([id, name]) => ({ id, name })),
+      grades: [...grades].map(([id, grade]) => ({ id, ...grade })),
       sections: sections.map((section) => ({
         id: section.section_id,
         name: section.name,
+        name_ar: section.name_ar,
         gradeId: section.grade_level_id,
       })),
     },

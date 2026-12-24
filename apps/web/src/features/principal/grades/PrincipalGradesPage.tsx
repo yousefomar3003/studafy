@@ -37,7 +37,7 @@ function assessmentColumns(submissions: readonly GradeSubmission[]) {
  * the academic setup's official results, linked above the table.
  */
 export default function PrincipalGradesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatNumber } = useFormatters();
   const selection = useTermSelection();
   const classes = useClassesForTerm(selection.term?.id);
@@ -48,7 +48,9 @@ export default function PrincipalGradesPage() {
   const gradebook = useClassGradebook(klass?.id);
   const students = useAllStudents();
 
-  const nameById = new Map((students.data ?? []).map((s) => [s.id, studentDisplayName(s)]));
+  const nameById = new Map(
+    (students.data ?? []).map((s) => [s.id, studentDisplayName(s, i18n.language)]),
+  );
   const submissions = [...(gradebook.data?.submissions ?? [])].sort((a, b) =>
     (nameById.get(a.student_id) ?? "").localeCompare(nameById.get(b.student_id) ?? ""),
   );

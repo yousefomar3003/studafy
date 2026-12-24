@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { Loading } from "../../../components/Loading";
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
 import { FinancePageHeader } from "../shared";
@@ -34,6 +34,7 @@ import type { FormEvent } from "react";
  */
 export default function PayrollStaffDetailPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { profileId = "" } = useParams<{ profileId: string }>();
   const query = useQuery({
     queryKey: payrollKeys.profile(profileId),
@@ -50,7 +51,8 @@ export default function PayrollStaffDetailPage() {
     <div className="payroll">
       <FinancePageHeader
         helpTo={helpPath("payroll-setup")}
-        title={profile.staff_name}
+        // `full_name_ar` is set only for someone with no account; `staff_name` covers everyone.
+        title={localName(profile.staff_name, profile.full_name_ar)}
         description={[profile.employee_number, profile.job_title, profile.email]
           .filter(Boolean)
           .join(" · ")}

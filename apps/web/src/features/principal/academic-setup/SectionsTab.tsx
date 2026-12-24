@@ -1,7 +1,7 @@
 import { Button, Chip, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects, useTeacherContacts } from "../school/queries";
 import { sectionDisplayName, useSectionStudents, useSections } from "../sections/queries";
 
@@ -36,12 +36,12 @@ type PendingAction =
  * exemptions.
  */
 export function SectionsTab({ ctx }: { ctx: SetupContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sections = useSections(ctx.year.id);
   const [pickedId, setPickedId] = useState<string>();
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const list = [...(sections.data ?? [])].sort((a, b) =>
-    sectionDisplayName(a, t).localeCompare(sectionDisplayName(b, t)),
+    sectionDisplayName(a, t, i18n.language).localeCompare(sectionDisplayName(b, t, i18n.language)),
   );
   const section = list.find((s) => s.id === pickedId) ?? list[0];
 
@@ -59,7 +59,10 @@ export function SectionsTab({ ctx }: { ctx: SetupContext }) {
       <div className="principal-school__filters">
         <Select
           label={t("academicGrading.sections.sectionLabel")}
-          options={list.map((s) => ({ value: s.id, label: sectionDisplayName(s, t) }))}
+          options={list.map((s) => ({
+            value: s.id,
+            label: sectionDisplayName(s, t, i18n.language),
+          }))}
           value={section?.id}
           onChange={setPickedId}
         />
@@ -80,7 +83,7 @@ function SectionDetail({
   section: Section;
   onEdit: (target: EditorTarget) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const data = useSectionGradingSubjects(section.id);
   const createOverride = useCreateOverride();
@@ -91,7 +94,7 @@ function SectionDetail({
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [assignFor, setAssignFor] = useState<SectionGradingSubject | null>(null);
   const canEdit = ctx.can.manage && ctx.configEditable;
-  const label = sectionDisplayName(section, t);
+  const label = sectionDisplayName(section, t, i18n.language);
 
   const fail = (title: string) => (error: unknown) =>
     show({ variant: "error", title, description: problemMessage(error, t) });
@@ -540,6 +543,7 @@ function SectionOnlySubject({
   onEdit: (target: EditorTarget) => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const subjects = useSubjects(ctx.can.manage);
   const [subjectId, setSubjectId] = useState<string>();
   const taken = new Set(existing.map((subject) => subject.subject_id));
@@ -551,7 +555,7 @@ function SectionOnlySubject({
         label={t("academicGrading.sections.addSectionOnly")}
         options={available.map((subject) => ({
           value: subject.id,
-          label: `${subject.name} (${subject.code})`,
+          label: `${localName(subject.name, subject.name_ar)} (${subject.code})`,
         }))}
         value={subjectId}
         onChange={setSubjectId}
@@ -571,7 +575,7 @@ function SectionOnlySubject({
               gradeLevelId: section.grade_level_id,
               sectionId: section.id,
               subjectId: subject.id,
-              subjectName: subject.name,
+              subjectName: localName(subject.name, subject.name_ar),
             });
           }}
         >

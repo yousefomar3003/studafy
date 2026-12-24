@@ -35,7 +35,7 @@ function apiErrorDescription(error: unknown): string | undefined {
  * like `LinkGuardianModal`, this is a debounced search list instead.
  */
 export function SectionStudentsModal({ section, onClose }: SectionStudentsModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const sectionId = section?.id;
   const students = useSectionStudents(sectionId);
@@ -113,7 +113,9 @@ export function SectionStudentsModal({ section, onClose }: SectionStudentsModalP
     <Modal
       open
       onClose={onClose}
-      title={t("principal.sections.students.title", { section: sectionDisplayName(section, t) })}
+      title={t("principal.sections.students.title", {
+        section: sectionDisplayName(section, t, i18n.language),
+      })}
       description={t("principal.sections.students.description")}
     >
       <Modal.Body>
@@ -136,7 +138,7 @@ export function SectionStudentsModal({ section, onClose }: SectionStudentsModalP
         {debouncedSearch.trim() ? (
           <ul className="sections-list" aria-label={t("principal.sections.students.searchResults")}>
             {matches.map((student) => {
-              const name = studentDisplayName(student);
+              const name = studentDisplayName(student, i18n.language);
               const placed = placedIds.has(student.id);
               return (
                 <li key={student.id} className="sections-list__row">

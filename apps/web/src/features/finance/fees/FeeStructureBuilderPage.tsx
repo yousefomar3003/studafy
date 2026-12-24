@@ -3,7 +3,7 @@ import { Button, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { FinancePageHeader, FinanceToolbar, useIsolate, useMoney } from "../shared";
 
@@ -35,6 +35,7 @@ import type { SelectOption } from "@studafy/ui";
 export default function FeeStructureBuilderPage() {
   const { t } = useTranslation();
   const isolate = useIsolate();
+  const localName = useLocalizedName();
   const { money } = useMoney();
   const [academicYearId, setAcademicYearId] = useState("");
   const [selectedErpnextName, setSelectedErpnextName] = useState<string | null>(null);
@@ -56,7 +57,10 @@ export default function FeeStructureBuilderPage() {
 
   const yearFilterOptions: SelectOption<string>[] = [
     { value: "", label: t("finance.fees.builder.allYears") },
-    ...years.map((year) => ({ value: year.id, label: isolate(year.name) })),
+    ...years.map((year) => ({
+      value: year.id,
+      label: isolate(localName(year.name, year.name_ar)),
+    })),
   ];
 
   function handleSaved() {

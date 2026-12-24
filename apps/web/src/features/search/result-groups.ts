@@ -1,3 +1,4 @@
+import { localizedName } from "../../lib/i18n";
 import { studentFullName } from "../../lib/student-name";
 
 import { materialIngestStatusLabel, studentStatusLabel, userStatusLabel } from "./labels";
@@ -42,6 +43,7 @@ const money = (amount: string | null | undefined, currency: string | null | unde
 type Describe<T extends SearchType> = (
   hit: SearchHitOf<T>,
   t?: Translate,
+  locale?: string,
 ) => { title: string; subtitle: string };
 
 /**
@@ -113,15 +115,20 @@ const DESCRIBE: { [T in SearchType]: Describe<T> } = {
     subtitle: join(money(hit.amount, hit.currency), day(hit.expense_date)),
   }),
   notifications: (hit) => ({ title: hit.title, subtitle: join(day(hit.created_at)) }),
-  // Both names: the palette has no language here, and a list is often looked for in either.
-  custom_lists: (hit) => ({
-    title: hit.name_en,
-    subtitle: join(hit.name_ar !== hit.name_en && hit.name_ar),
+  // The name in the reader's language only (English when there is no locale or no Arabic name).
+  custom_lists: (hit, _t, locale) => ({
+    title: localizedName(locale ?? "en", hit.name_en, hit.name_ar),
+    subtitle: "",
   }),
 };
 
-function describe<T extends SearchType>(type: T, hit: SearchHitOf<T>, t?: Translate) {
-  return (DESCRIBE[type] as Describe<T>)(hit, t);
+function describe<T extends SearchType>(
+  type: T,
+  hit: SearchHitOf<T>,
+  t?: Translate,
+  locale?: string,
+) {
+  return (DESCRIBE[type] as Describe<T>)(hit, t, locale);
 }
 
 /**
@@ -133,6 +140,7 @@ export function buildResultGroups(
   result: GlobalSearchResult,
   permissions: ReadonlySet<Permission>,
   t?: Translate,
+  locale?: string,
 ): SearchResultGroup[] {
   const groups: SearchResultGroup[] = [];
   for (const type of SEARCH_TYPES) {
@@ -143,7 +151,7 @@ export function buildResultGroups(
       total: Math.max(result.totals?.[type] ?? hits.length, hits.length),
       items: hits.map((hit) => ({
         key: `${type}:${hit.id}`,
-        ...describe(type, hit, t),
+        ...describe(type, hit, t, locale),
         href: recordHref(type, hit, permissions),
       })),
     });

@@ -2,7 +2,7 @@ import { Button, Checkbox, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
 import { LinkButton } from "../../../components/LinkButton";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { localizedName, useFormatters, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
 import { sectionDisplayName } from "../sections/queries";
 
@@ -34,8 +34,12 @@ function resultLabel(student: PromotionPreviewStudent, t: TFunction): string {
   }
 }
 
-function targetLabel(section: PromotionTargetSection, t: TFunction): string {
-  return sectionDisplayName({ grade_level_name: section.grade_level_name, name: section.name }, t);
+function targetLabel(section: PromotionTargetSection, t: TFunction, locale: string): string {
+  return sectionDisplayName(
+    { grade_level_name: section.grade_level_name, name: section.name },
+    t,
+    locale,
+  );
 }
 
 /**
@@ -47,7 +51,10 @@ function targetLabel(section: PromotionTargetSection, t: TFunction): string {
  * the source year is never changed, and running it again is safe.
  */
 export default function PromotionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const yearName = (year: { name: string; name_ar?: string | null } | undefined) =>
+    year ? localizedName(locale, year.name, year.name_ar) : "";
   const { formatNumber } = useFormatters();
   const { show } = useToast();
   const years = useAcademicYears();
@@ -118,7 +125,7 @@ export default function PromotionPage() {
   const destinationOptions = [
     ...targetSections.map((section) => ({
       value: sectionChoice(section.id),
-      label: targetLabel(section, t),
+      label: targetLabel(section, t, locale),
     })),
     { value: GRADUATE, label: t("principal.promotion.choice.graduate") },
     { value: SKIP, label: t("principal.promotion.choice.skip") },
@@ -136,6 +143,7 @@ export default function PromotionPage() {
         label: sectionDisplayName(
           { grade_level_name: student.source_grade_level_name, name: student.source_section_name },
           t,
+          locale,
         ),
         students: [student],
       });
@@ -191,7 +199,7 @@ export default function PromotionPage() {
       <div className="principal-school__filters">
         <Select
           label={t("principal.promotion.fromYear")}
-          options={yearList.map((year) => ({ value: year.id, label: year.name }))}
+          options={yearList.map((year) => ({ value: year.id, label: yearName(year) }))}
           value={source?.id}
           onChange={(value) => resetFor(() => setPickedSource(value))}
           placeholder={t("principal.school.noYears")}
@@ -199,7 +207,7 @@ export default function PromotionPage() {
         />
         <Select
           label={t("principal.promotion.toYear")}
-          options={targetOptions.map((year) => ({ value: year.id, label: year.name }))}
+          options={targetOptions.map((year) => ({ value: year.id, label: yearName(year) }))}
           value={target?.id}
           onChange={(value) => resetFor(() => setPickedTarget(value))}
           placeholder={t("principal.promotion.noTargetYear")}
@@ -275,7 +283,7 @@ export default function PromotionPage() {
                 <Table.Body columnCount={3}>
                   {targetSections.map((section) => (
                     <Table.Row key={section.id}>
-                      <Table.Cell>{targetLabel(section, t)}</Table.Cell>
+                      <Table.Cell>{targetLabel(section, t, locale)}</Table.Cell>
                       <Table.Cell>{formatNumber(section.student_count)}</Table.Cell>
                       <Table.Cell>{formatNumber(incoming.get(section.id) ?? 0)}</Table.Cell>
                     </Table.Row>
@@ -386,7 +394,7 @@ export default function PromotionPage() {
                               t("principal.promotion.doneGraduated")
                             ) : student.done === "placed" ? (
                               t("principal.promotion.donePlaced", {
-                                section: placedIn ? targetLabel(placedIn, t) : "",
+                                section: placedIn ? targetLabel(placedIn, t, locale) : "",
                               })
                             ) : (
                               <Select
@@ -438,12 +446,12 @@ export default function PromotionPage() {
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
-        title={t("principal.promotion.confirmTitle", { target: target?.name ?? "" })}
+        title={t("principal.promotion.confirmTitle", { target: yearName(target) })}
         description={t("principal.promotion.confirmDescription", {
           place: counts.place,
           graduate: counts.graduate,
           skip: counts.skip,
-          target: target?.name ?? "",
+          target: yearName(target),
         })}
       >
         <Modal.Footer>

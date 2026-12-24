@@ -2,7 +2,7 @@ import { JORDAN_PRIVATE_SCHOOL, localize } from "@studafy/grading-engine";
 import { Button, Checkbox, Input, Modal } from "@studafy/ui";
 import { useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import { Badge } from "./components";
 import { problemMessage } from "./errors";
@@ -24,6 +24,7 @@ const MAX_SECTIONS = 12;
  */
 export function QuickSetupDialog({ ctx, onClose }: { ctx: SetupContext; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const locale: TemplateLocale = i18n.language.startsWith("ar") ? "ar" : "en";
   const preview = usePreviewQuickSetup();
   const apply = useApplyQuickSetup();
@@ -55,7 +56,9 @@ export function QuickSetupDialog({ ctx, onClose }: { ctx: SetupContext; onClose:
       open
       size="wide"
       onClose={onClose}
-      title={t("academicGrading.quickSetup.title", { year: ctx.year.name })}
+      title={t("academicGrading.quickSetup.title", {
+        year: localName(ctx.year.name, ctx.year.name_ar),
+      })}
       description={localize(SETUP.description, locale)}
     >
       <Modal.Body>

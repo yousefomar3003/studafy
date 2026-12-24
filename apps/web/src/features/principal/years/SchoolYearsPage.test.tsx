@@ -195,6 +195,9 @@ describe("SchoolYearsPage", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: /^Name/ }), {
       target: { value: "Term 2" },
     });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Arabic name/ }), {
+      target: { value: " الفصل الثاني " },
+    });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /^Code/ }), {
       target: { value: "T2" },
     });
@@ -216,6 +219,7 @@ describe("SchoolYearsPage", () => {
         params: { path: { yearId: "year-1" } },
         body: {
           name: "Term 2",
+          name_ar: "الفصل الثاني",
           code: "T2",
           starts_on: "2027-02-01",
           ends_on: "2027-06-30",

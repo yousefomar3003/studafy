@@ -12,6 +12,10 @@ export interface NewMemberValues {
   firstName: string;
   lastName: string;
   admissionNumber: string;
+  /** Student, optional: the Arabic spelling, shown when the app or a document is in Arabic. */
+  first_name_ar: string;
+  middle_name_ar: string;
+  last_name_ar: string;
   /** Teacher. */
   employeeNumber: string;
   /** Optional for everyone: members sign in with their ID and a password. */
@@ -74,6 +78,18 @@ export function useCreateMember() {
   });
 }
 
+/** The Arabic name parts the school typed; blank ones are left out rather than sent empty. */
+function arabicNames(values: NewMemberValues) {
+  const names: { first_name_ar?: string; middle_name_ar?: string; last_name_ar?: string } = {};
+  const first = values.first_name_ar.trim();
+  const middle = values.middle_name_ar.trim();
+  const last = values.last_name_ar.trim();
+  if (first) names.first_name_ar = first;
+  if (middle) names.middle_name_ar = middle;
+  if (last) names.last_name_ar = last;
+  return names;
+}
+
 async function createAccount(values: NewMemberValues): Promise<Omit<CreatedMember, "setup">> {
   const email = values.email.trim() || undefined;
   let userId: string;
@@ -83,6 +99,7 @@ async function createAccount(values: NewMemberValues): Promise<Omit<CreatedMembe
         first_name: values.firstName.trim(),
         last_name: values.lastName.trim(),
         admission_number: values.admissionNumber.trim(),
+        ...arabicNames(values),
         // Added by the school to sign in straight away, so already enrolled.
         status: "enrolled",
       },

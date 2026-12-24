@@ -2,7 +2,7 @@ import { Select, Table } from "@studafy/ui";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -23,6 +23,7 @@ const LIMITS = [3, 5, 10, 20, 50] as const;
  */
 export function TopStudentsTab({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const grades = useGradeLevels();
   const programs = useGradePrograms(ctx.year.id);
   const terms = useTerms(ctx.year.id);
@@ -52,14 +53,17 @@ export function TopStudentsTab({ ctx }: { ctx: SetupContext }) {
         <div className="principal-school__filters">
           <Select
             label={t("academicGrading.topStudents.grade")}
-            options={gradeList.map((g) => ({ value: g.id, label: g.name }))}
+            options={gradeList.map((g) => ({ value: g.id, label: localName(g.name, g.name_ar) }))}
             value={grade?.id}
             onChange={setPickedGradeId}
           />
           <Select
             label={t("academicGrading.results.period")}
             options={[
-              ...termList.map((term) => ({ value: term.id, label: term.name })),
+              ...termList.map((term) => ({
+                value: term.id,
+                label: localName(term.name, term.name_ar),
+              })),
               { value: ANNUAL, label: t("academicGrading.results.annual") },
             ]}
             value={period}

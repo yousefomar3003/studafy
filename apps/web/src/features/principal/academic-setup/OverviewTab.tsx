@@ -2,7 +2,7 @@ import { Button, Checkbox, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import { Badge, ConfirmModal, QueryState, SeverityBadge, YearStatusBadge } from "./components";
 import { setupHref } from "./context";
@@ -464,6 +464,7 @@ function StatusDialog({
 /** Starts a draft year from another year's configuration. Marks and results are never copied. */
 function CopyYearDialog({ ctx, onClose }: { ctx: SetupContext; onClose: () => void }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const copy = useCopyGradingYear();
   const sources = ctx.years.filter((candidate) => candidate.id !== ctx.year.id);
   const [sourceId, setSourceId] = useState(sources[0]?.id);
@@ -486,7 +487,9 @@ function CopyYearDialog({ ctx, onClose }: { ctx: SetupContext; onClose: () => vo
     <Modal
       open
       onClose={onClose}
-      title={t("academicGrading.overview.copy.title", { year: ctx.year.name })}
+      title={t("academicGrading.overview.copy.title", {
+        year: localName(ctx.year.name, ctx.year.name_ar),
+      })}
       description={t("academicGrading.overview.copy.description")}
     >
       <Modal.Body>
@@ -496,7 +499,10 @@ function CopyYearDialog({ ctx, onClose }: { ctx: SetupContext; onClose: () => vo
           <div className="ag-form">
             <Select
               label={t("academicGrading.overview.copy.source")}
-              options={sources.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+              options={sources.map((candidate) => ({
+                value: candidate.id,
+                label: localName(candidate.name, candidate.name_ar),
+              }))}
               value={sourceId}
               onChange={setSourceId}
               placeholder={t("academicGrading.overview.copy.noSource")}

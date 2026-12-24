@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { LinkButton } from "../../../components/LinkButton";
 import { apiErrorDescription } from "../../../lib/api-error";
-import { useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
+import { localizedName, useFormatters, useLocale, useTranslation } from "../../../lib/i18n";
 import { useTermsForYears } from "../school/queries";
 
 import {
@@ -194,7 +194,11 @@ export function GenerateClassesModal({
     <Modal open={open} onClose={onClose} title={t("principal.classes.generate.title")}>
       <Modal.Body>
         <div className="sections-form">
-          <p>{t("principal.classes.generate.intro", { term: term?.name ?? "" })}</p>
+          <p>
+            {t("principal.classes.generate.intro", {
+              term: term ? localizedName(locale, term.name, term.name_ar) : "",
+            })}
+          </p>
           <section aria-labelledby="classes-generate-preview" aria-busy={preview.isFetching}>
             <h3 id="classes-generate-preview" className="years-copy__subheading">
               {t("principal.classes.bulk.previewHeading")}
@@ -338,7 +342,9 @@ export function CopyClassesModal({
   const preview = useCopyClassesPreview(input);
   const toCreate = preview.data?.counts.to_create ?? 0;
 
-  const yearName = new Map(years.map((year) => [year.id, year.name]));
+  const yearName = new Map(
+    years.map((year) => [year.id, localizedName(locale, year.name, year.name_ar)]),
+  );
   const sources = [...allTerms]
     .filter((candidate) => candidate.id !== term?.id)
     .sort((a, b) => b.starts_on.localeCompare(a.starts_on))
@@ -346,7 +352,7 @@ export function CopyClassesModal({
       value: candidate.id,
       label: t("principal.classes.copy.termOption", {
         year: yearName.get(candidate.academic_year_id) ?? "",
-        term: candidate.name,
+        term: localizedName(locale, candidate.name, candidate.name_ar),
       }),
     }));
 
@@ -373,7 +379,9 @@ export function CopyClassesModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={t("principal.classes.copy.title", { term: term?.name ?? "" })}
+      title={t("principal.classes.copy.title", {
+        term: term ? localizedName(locale, term.name, term.name_ar) : "",
+      })}
     >
       <Modal.Body>
         <div className="sections-form">

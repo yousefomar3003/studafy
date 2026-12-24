@@ -3,7 +3,7 @@ import { hasErrors } from "@studafy/grading-engine";
 import { Button, Checkbox, Input, Select, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 
 import {
@@ -143,6 +143,7 @@ function EditorForm({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const { show } = useToast();
   const [draft, setDraft] = useState(initial);
@@ -502,7 +503,9 @@ function EditorForm({
               {terms.map((term) => (
                 <Input
                   key={term.id}
-                  label={t("academicGrading.editor.termWeight", { term: term.name })}
+                  label={t("academicGrading.editor.termWeight", {
+                    term: localName(term.name, term.name_ar),
+                  })}
                   type="number"
                   min={0}
                   max={100}
@@ -804,6 +807,7 @@ function AssessmentRows({
   onRemove: (key: string) => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   if (assessments.length === 0) {
     return (
       <p className="ag-muted">
@@ -839,7 +843,10 @@ function AssessmentRows({
               {category.scope === "term" ? (
                 <Select
                   label={t("academicGrading.editor.term")}
-                  options={terms.map((term) => ({ value: term.id, label: term.name }))}
+                  options={terms.map((term) => ({
+                    value: term.id,
+                    label: localName(term.name, term.name_ar),
+                  }))}
                   value={assessment.termId ?? undefined}
                   onChange={(termId) => onChange(assessment.key, { termId })}
                   disabled={readOnly}
