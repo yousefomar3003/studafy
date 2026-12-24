@@ -1012,7 +1012,7 @@
     "promotionLink": "Move students to next year",
     "importLink": "Import from Excel",
     "nameAr": "Arabic name",
-    "nameArHelper": "Optional. Shown on Arabic and bilingual documents.",
+    "nameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic.",
     "homeroomModal": {
       "title": "Homeroom teacher",
       "description": "The homeroom teacher of {{section}} can take its daily attendance register when the school takes attendance once a day.",
@@ -1231,6 +1231,8 @@
     "startsOn": "Starts on",
     "endsOn": "Ends on",
     "datesInvalid": "The end date must be after the start date.",
+    "nameAr": "Arabic name",
+    "nameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic.",
     "columns": {
       "name": "Name",
       "code": "Code",

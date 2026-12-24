@@ -29,7 +29,7 @@ import "../school/principal-school.css";
  * read-only as on the roll: no admission data, no enrolment changes — those are the admin's.
  */
 export default function PrincipalStudentPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { studentId } = useParams<{ studentId: string }>();
   const permissions = usePermissions();
   const canReadRecords = permissions.has(PERMISSIONS.STUDENT_RECORD_READ);
@@ -53,7 +53,9 @@ export default function PrincipalStudentPage() {
   const profile = student.data;
   return (
     <>
-      <h1>{studentDisplayName(profile) || t("records.principal.studentFallback")}</h1>
+      <h1>
+        {studentDisplayName(profile, i18n.language) || t("records.principal.studentFallback")}
+      </h1>
       <p>
         {t("records.principal.statusLabel")}:{" "}
         {t(`principal.students.status.${profile.status}`, profile.status)}

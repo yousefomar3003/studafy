@@ -2,7 +2,7 @@ import { Button, Modal, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { apiErrorDescription } from "../../../lib/api-error";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { AddCourseModal } from "../classes/AddCourseModal";
 import { useCourses, useSubjects } from "../school/queries";
 
@@ -28,6 +28,7 @@ const COLUMN_COUNT = 5;
 export default function SubjectsCoursesPage() {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const subjects = useSubjects();
   const courses = useCourses();
@@ -73,12 +74,14 @@ export default function SubjectsCoursesPage() {
     }
   }
 
+  const itemName = (target: CatalogItem) => localName(target.item.name, target.item.name_ar);
+
   const rowActions = (target: CatalogItem) => (
     <div className="sections-page__row-actions">
       <Button
         type="button"
         variant="tertiary"
-        aria-label={t("principal.catalog.editLabel", { name: target.item.name })}
+        aria-label={t("principal.catalog.editLabel", { name: itemName(target) })}
         onClick={() => setEditing(target)}
       >
         {t("principal.catalog.edit")}
@@ -86,7 +89,7 @@ export default function SubjectsCoursesPage() {
       <Button
         type="button"
         variant="tertiary"
-        aria-label={t("principal.catalog.removeLabel", { name: target.item.name })}
+        aria-label={t("principal.catalog.removeLabel", { name: itemName(target) })}
         onClick={() => setRemoving(target)}
       >
         {t("principal.catalog.remove.action")}
@@ -128,8 +131,7 @@ export default function SubjectsCoursesPage() {
           {subjectList.flatMap((subject) => [
             <Table.Row key={subject.id}>
               <Table.Cell>
-                <strong>{subject.name}</strong>
-                <ArabicName value={subject.name_ar} />
+                <strong>{localName(subject.name, subject.name_ar)}</strong>
               </Table.Cell>
               <Table.Cell>{subject.code}</Table.Cell>
               <Table.Cell>
@@ -150,8 +152,7 @@ export default function SubjectsCoursesPage() {
                 <Table.Row key={course.id}>
                   <Table.Cell>
                     <span className="catalog-page__course">
-                      {course.name}
-                      <ArabicName value={course.name_ar} />
+                      {localName(course.name, course.name_ar)}
                     </span>
                   </Table.Cell>
                   <Table.Cell>{course.code}</Table.Cell>
@@ -174,12 +175,14 @@ export default function SubjectsCoursesPage() {
       <Modal
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title={t("principal.catalog.remove.title", { name: removing?.item.name })}
+        title={t("principal.catalog.remove.title", { name: removing ? itemName(removing) : "" })}
       >
         <Modal.Body>
           <p>
             {removeBlocked
-              ? t("principal.catalog.remove.blockedSubject", { name: removing?.item.name })
+              ? t("principal.catalog.remove.blockedSubject", {
+                  name: removing ? itemName(removing) : "",
+                })
               : removing?.kind === "subject"
                 ? t("principal.catalog.remove.subjectBody")
                 : t("principal.catalog.remove.courseBody")}
@@ -207,15 +210,5 @@ export default function SubjectsCoursesPage() {
         </Modal.Footer>
       </Modal>
     </>
-  );
-}
-
-/** A subject's or course's Arabic name, beside its English one; nothing when it has none. */
-function ArabicName({ value }: { value?: string | null }) {
-  if (!value) return null;
-  return (
-    <span className="catalog-page__name-ar" lang="ar" dir="rtl">
-      {value}
-    </span>
   );
 }

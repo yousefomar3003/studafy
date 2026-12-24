@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 
 import { useCreateCourse, useCreateSubject } from "./mutations";
@@ -39,6 +39,7 @@ function saveErrorDescription(error: unknown, t: TFunction): string | undefined 
  */
 export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const subjects = useSubjects(open);
   const createSubject = useCreateSubject();
@@ -79,7 +80,7 @@ export function AddCourseModal({ open, onClose, onCreated }: AddCourseModalProps
       value: subject.id,
       label: t("principal.classes.courseModal.subjectOption", {
         code: subject.code,
-        name: subject.name,
+        name: localName(subject.name, subject.name_ar),
       }),
     })),
     { value: NEW_SUBJECT, label: t("principal.classes.courseModal.newSubject") },

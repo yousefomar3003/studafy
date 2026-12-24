@@ -3,7 +3,7 @@ import { Button, Card, Checkbox, FilterBar, Select, Table } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
 import { usePermissions } from "../../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../../lib/i18n";
 import { ONE_DECIMAL_PERCENT_OPTIONS } from "../../format";
 import { AttendanceExportToolbar } from "../components/AttendanceExportToolbar";
 import { AttendanceSummaryCards } from "../components/AttendanceSummaryCards";
@@ -29,6 +29,7 @@ const INTERVALS: readonly TrendInterval[] = ["day", "week", "month", "term"];
 
 export default function AttendanceDashboardView() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatDate, formatNumber } = useFormatters();
   const { filters, updateFilters, clearFilters } = useAttendanceFilters();
   const summary = useAttendanceSummary(filters, filters.view === "class" ? "class" : "student");
@@ -71,29 +72,35 @@ export default function AttendanceDashboardView() {
 
   const grades: SelectOption<string>[] = [
     { value: "all", label: t("principal.attendance.dashboard.allGrades") },
-    ...(metadata?.grades.map((grade) => ({ value: grade.id, label: grade.name })) ?? []),
+    ...(metadata?.grades.map((grade) => ({
+      value: grade.id,
+      label: localName(grade.name, grade.name_ar),
+    })) ?? []),
   ];
   const sections: SelectOption<string>[] = [
     { value: "all", label: t("principal.attendance.dashboard.allSections") },
     ...(metadata?.sections
       .filter((section) => !filters.grade || section.gradeId === filters.grade)
-      .map((section) => ({ value: section.id, label: section.name })) ?? []),
+      .map((section) => ({ value: section.id, label: localName(section.name, section.name_ar) })) ??
+      []),
   ];
+  const chosenGrade = metadata?.grades.find((grade) => grade.id === filters.grade);
+  const chosenSection = metadata?.sections.find((item) => item.id === filters.sectionId);
   const chips = [
     filters.grade
       ? {
           id: "grade",
-          label:
-            metadata?.grades.find((grade) => grade.id === filters.grade)?.name ??
-            t("principal.attendance.dashboard.grade"),
+          label: chosenGrade
+            ? localName(chosenGrade.name, chosenGrade.name_ar)
+            : t("principal.attendance.dashboard.grade"),
         }
       : null,
     filters.sectionId
       ? {
           id: "section",
-          label:
-            metadata?.sections.find((item) => item.id === filters.sectionId)?.name ??
-            t("principal.attendance.dashboard.section"),
+          label: chosenSection
+            ? localName(chosenSection.name, chosenSection.name_ar)
+            : t("principal.attendance.dashboard.section"),
         }
       : null,
     filters.status

@@ -1,7 +1,7 @@
 import { Button, Checkbox, Modal, Select } from "@studafy/ui";
 import { useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useGradeLevels } from "../sections/queries";
 
 import { Badge, QueryState, SeverityBadge } from "./components";
@@ -26,6 +26,7 @@ export function CurriculumTemplateDialog({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const locale = i18n.language.startsWith("ar") ? "ar" : "en";
   const templates = useCurriculumTemplates(locale);
   const grades = useGradeLevels();
@@ -51,7 +52,9 @@ export function CurriculumTemplateDialog({
       open
       size="wide"
       onClose={onClose}
-      title={t("academicGrading.templates.title", { year: ctx.year.name })}
+      title={t("academicGrading.templates.title", {
+        year: localName(ctx.year.name, ctx.year.name_ar),
+      })}
       description={t("academicGrading.templates.description")}
     >
       <Modal.Body>
@@ -83,7 +86,7 @@ export function CurriculumTemplateDialog({
                   gradeList.map((grade) => (
                     <Checkbox
                       key={grade.id}
-                      label={grade.name}
+                      label={localName(grade.name, grade.name_ar)}
                       checked={gradeIds.includes(grade.id)}
                       onChange={(event) => toggleGrade(grade.id, event.target.checked)}
                     />

@@ -7,7 +7,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 
 import { usePortalBack } from "../../layouts/portal/PortalBackLink";
 import { usePermissions } from "../../lib/auth";
-import { useTranslation } from "../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../lib/i18n";
 import { CorrectionRequestModal } from "../principal/attendance/components/CorrectionRequestModal";
 import { todayIso } from "../principal/school/queries";
 
@@ -89,6 +89,7 @@ function lateWithoutMinutes(mark: Mark): boolean {
  */
 export default function SectionRegisterPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   usePortalBack("/portal/attendance");
   const { show } = useToast();
   const permissions = usePermissions();
@@ -221,8 +222,8 @@ export default function SectionRegisterPage() {
   const isPending = roster.isPending || daily.isPending;
   const sectionLabel = section
     ? t("attendanceOffice.home.sectionLabel", {
-        grade: section.grade_level_name,
-        section: section.name,
+        grade: localName(section.grade_level_name, section.grade_level_name_ar),
+        section: localName(section.name, section.name_ar),
       })
     : "";
   const title = t("attendanceOffice.register.title", { class: sectionLabel, date });

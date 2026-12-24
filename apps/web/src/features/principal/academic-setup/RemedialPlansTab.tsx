@@ -1,7 +1,7 @@
 import { Button, Checkbox, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -66,6 +66,7 @@ function ReviewDate({ value, overdue }: { value: string | null; overdue: boolean
  */
 export function RemedialPlansTab({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const grades = useGradeLevels();
   const subjects = useSubjects();
   const [gradeLevelId, setGradeLevelId] = useState<string>(ALL);
@@ -84,7 +85,9 @@ export function RemedialPlansTab({ ctx }: { ctx: SetupContext }) {
   return (
     <section className="ag-block" aria-labelledby="ag-remedial-heading">
       <h2 id="ag-remedial-heading">{t("academicGrading.remedial.heading")}</h2>
-      <p className="ag-muted">{t("academicGrading.remedial.help", { year: ctx.year.name })}</p>
+      <p className="ag-muted">
+        {t("academicGrading.remedial.help", { year: localName(ctx.year.name, ctx.year.name_ar) })}
+      </p>
       <SharingSetting canManage={ctx.can.manage} />
       {counts ? (
         <ul
@@ -109,7 +112,10 @@ export function RemedialPlansTab({ ctx }: { ctx: SetupContext }) {
           label={t("academicGrading.remedial.filters.grade")}
           options={[
             { value: ALL, label: t("academicGrading.remedial.filters.allGrades") },
-            ...(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name })),
+            ...(grades.data ?? []).map((grade) => ({
+              value: grade.id,
+              label: localName(grade.name, grade.name_ar),
+            })),
           ]}
           value={gradeLevelId}
           onChange={setGradeLevelId}
@@ -118,7 +124,10 @@ export function RemedialPlansTab({ ctx }: { ctx: SetupContext }) {
           label={t("academicGrading.remedial.filters.subject")}
           options={[
             { value: ALL, label: t("academicGrading.remedial.filters.allSubjects") },
-            ...(subjects.data ?? []).map((subject) => ({ value: subject.id, label: subject.name })),
+            ...(subjects.data ?? []).map((subject) => ({
+              value: subject.id,
+              label: localName(subject.name, subject.name_ar),
+            })),
           ]}
           value={subjectId}
           onChange={setSubjectId}

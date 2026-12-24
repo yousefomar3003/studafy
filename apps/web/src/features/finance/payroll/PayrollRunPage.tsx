@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { Loading } from "../../../components/Loading";
-import { useLocale, useTranslation } from "../../../lib/i18n";
+import { localizedName, useLocale, useTranslation } from "../../../lib/i18n";
 import { helpPath } from "../../help/content";
 import { todayIsoDate } from "../queries";
 import { ExportExcelButton, FinancePageHeader, FinanceToolbar } from "../shared";
@@ -265,7 +265,7 @@ export default function PayrollRunPage() {
               {run.lines.map((line) => (
                 <Table.Row key={line.id}>
                   <Table.Cell>
-                    {line.staff_name}
+                    {localizedName(locale, line.staff_name, line.staff_name_ar)}
                     <span className="payroll__note"> · {line.employee_number}</span>
                     {line.user_id === null ? (
                       // No Studafy account: they never see the payslip in the app, so it is printed.

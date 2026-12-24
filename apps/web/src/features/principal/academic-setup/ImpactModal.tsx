@@ -1,4 +1,4 @@
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import { Badge, ConfirmModal, QueryState } from "./components";
 import { useConfigImpact } from "./queries";
@@ -24,12 +24,14 @@ export function ImpactModal({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const impact = useConfigImpact(configId);
-  const termName = (termId: string | null) =>
-    termId === null
-      ? t("academicGrading.results.annual")
-      : (terms.find((term) => term.id === termId)?.name ?? t("academicGrading.results.term"));
+  const termName = (termId: string | null) => {
+    if (termId === null) return t("academicGrading.results.annual");
+    const term = terms.find((candidate) => candidate.id === termId);
+    return term ? localName(term.name, term.name_ar) : t("academicGrading.results.term");
+  };
 
   return (
     <ConfirmModal

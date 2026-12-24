@@ -166,7 +166,7 @@ export function SearchPalette({ onClose }: SearchPaletteProps) {
     // newer query's instant groups.
     const answered = searchQuery.data && searchQuery.data.query === debounced.text;
     if (recordsEnabled && answered && debounced.text === text && debounced.type === instant.type) {
-      for (const group of buildResultGroups(searchQuery.data!, permissions, t)) {
+      for (const group of buildResultGroups(searchQuery.data!, permissions, t, i18n.language)) {
         const items = [...group.items];
         if (group.total > group.items.length) {
           items.push({

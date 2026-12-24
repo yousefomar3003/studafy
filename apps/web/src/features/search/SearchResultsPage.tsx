@@ -38,7 +38,7 @@ export default function SearchResultsPage() {
 }
 
 function SearchResults() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const permissions = usePermissions();
   const [params] = useSearchParams();
@@ -66,7 +66,7 @@ function SearchResults() {
   const chipTypes = SEARCH_TYPES.filter((candidate) => (totals?.[candidate] ?? 0) > 0);
   const active = type ? filtered : overview;
   const groups: SearchResultGroup[] = active.data
-    ? buildResultGroups(active.data, permissions, t)
+    ? buildResultGroups(active.data, permissions, t, i18n.language)
     : [];
   const typeTotal = type ? (filtered.data?.totals?.[type] ?? 0) : 0;
   const pages = Math.min(MAX_PAGES, Math.max(1, Math.ceil(typeTotal / SEARCH_RESULTS_PAGE_SIZE)));

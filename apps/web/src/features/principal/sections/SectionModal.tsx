@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { localizedName, useTranslation } from "../../../lib/i18n";
 
 import { useCreateSection, useRenameSection } from "./mutations";
 import { sectionDisplayName } from "./queries";
@@ -34,7 +34,7 @@ export function SectionModal({
   grades,
   onClose,
 }: SectionModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { show } = useToast();
   const create = useCreateSection();
   const rename = useRenameSection();
@@ -98,14 +98,17 @@ export function SectionModal({
           ? t("principal.sections.sectionModal.editTitle")
           : t("principal.sections.sectionModal.addTitle")
       }
-      description={section ? sectionDisplayName(section, t) : undefined}
+      description={section ? sectionDisplayName(section, t, i18n.language) : undefined}
     >
       <Modal.Body>
         <div className="sections-form">
           {section ? null : (
             <Select
               label={t("principal.sections.sectionModal.grade")}
-              options={grades.map((grade) => ({ value: grade.id, label: grade.name }))}
+              options={grades.map((grade) => ({
+                value: grade.id,
+                label: localizedName(i18n.language, grade.name, grade.name_ar),
+              }))}
               value={gradeId}
               onChange={setGradeId}
               placeholder={t("principal.sections.sectionModal.gradePlaceholder")}

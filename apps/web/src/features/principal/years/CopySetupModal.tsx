@@ -2,7 +2,7 @@ import { Button, Checkbox, Modal, Select, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
 import { apiErrorDescription } from "../../../lib/api-error";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 
 import { useCopyYearSetup, useCopyYearSetupPreview } from "./mutations";
 
@@ -87,6 +87,7 @@ function Summary({ summary }: { summary: CopyYearSetupResult }) {
  */
 export function CopySetupModal({ target, years, onCopied, onClose }: CopySetupModalProps) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const [sourceId, setSourceId] = useState<string>();
   const [includeTeachers, setIncludeTeachers] = useState(true);
@@ -115,7 +116,9 @@ export function CopySetupModal({ target, years, onCopied, onClose }: CopySetupMo
         onCopied?.(target.id);
         show({
           variant: "success",
-          title: t("principal.years.copySetup.done", { name: target.name }),
+          title: t("principal.years.copySetup.done", {
+            name: localName(target.name, target.name_ar),
+          }),
         });
       },
       onError: (error) =>
@@ -133,7 +136,9 @@ export function CopySetupModal({ target, years, onCopied, onClose }: CopySetupMo
     <Modal
       open={target !== null}
       onClose={onClose}
-      title={t("principal.years.copySetup.title", { name: target?.name })}
+      title={t("principal.years.copySetup.title", {
+        name: localName(target?.name, target?.name_ar),
+      })}
     >
       <Modal.Body>
         <div className="sections-form">
@@ -147,10 +152,17 @@ export function CopySetupModal({ target, years, onCopied, onClose }: CopySetupMo
             </section>
           ) : (
             <>
-              <p>{t("principal.years.copySetup.intro", { name: target?.name })}</p>
+              <p>
+                {t("principal.years.copySetup.intro", {
+                  name: localName(target?.name, target?.name_ar),
+                })}
+              </p>
               <Select
                 label={t("principal.years.copySetup.source")}
-                options={sources.map((year) => ({ value: year.id, label: year.name }))}
+                options={sources.map((year) => ({
+                  value: year.id,
+                  label: localName(year.name, year.name_ar),
+                }))}
                 value={sourceId}
                 onChange={setSourceId}
               />

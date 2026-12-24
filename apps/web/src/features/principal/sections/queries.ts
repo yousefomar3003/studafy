@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../../lib/api";
+import { localizedName } from "../../../lib/i18n";
 import {
   EMPTY_FILTERS,
   fetchStudentsPage,
@@ -40,14 +41,19 @@ export function useSections(yearId: string | undefined) {
   });
 }
 
-/** "Grade 10 – C": how a section is named wherever it stands on its own (selects, lists). */
+/**
+ * "Grade 10 – C": how a section is named wherever it stands on its own (selects, lists). The grade
+ * and section names follow `locale` (the UI language), falling back to English when either has no
+ * Arabic name.
+ */
 export function sectionDisplayName(
-  section: Pick<Section, "grade_level_name" | "name">,
+  section: Pick<Section, "grade_level_name" | "grade_level_name_ar" | "name" | "name_ar">,
   t: TFunction,
+  locale: string,
 ): string {
   return t("principal.sections.sectionLabel", {
-    grade: section.grade_level_name,
-    section: section.name,
+    grade: localizedName(locale, section.grade_level_name, section.grade_level_name_ar),
+    section: localizedName(locale, section.name, section.name_ar),
   });
 }
 

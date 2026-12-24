@@ -6,13 +6,14 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
 
 import { AuthProvider } from "../../../lib/auth";
+import { localeStore } from "../../../lib/i18n";
 import { expectNoA11yViolations } from "../../../lib/test/axe";
 import { createTestSessionStore } from "../../../lib/test/session";
 
 import type { ComponentType } from "react";
 
 /**
- * Subjects & courses: lists each subject with its courses (and their Arabic names), renames a
+ * Subjects & courses: lists each subject with its courses (named in the UI's language), renames a
  * course without resending its unchanged credit hours (fixed once grades are published), sets a
  * course's own Arabic name, and removes a subject. Plus an
  * accessibility pass.
@@ -109,11 +110,27 @@ describe("SubjectsCoursesPage", () => {
     expect(await screen.findByText("Course saved")).toBeTruthy();
   });
 
-  test("gives a course its own Arabic name and shows it beside the English one", async () => {
+  test("names each subject and course in the UI's language only", async () => {
+    await renderPage();
+    expect(await screen.findByText("Mathematics")).toBeTruthy();
+    expect(screen.queryByText("الرياضيات")).toBeNull();
+    cleanup();
+
+    localeStore.setLocale("ar");
+    try {
+      await renderPage();
+      expect(await screen.findByText("الرياضيات")).toBeTruthy();
+      expect(screen.queryByText("Mathematics")).toBeNull();
+      // A course with no Arabic name keeps its English one.
+      expect(screen.getByText("Algebra I")).toBeTruthy();
+    } finally {
+      localeStore.setLocale("en");
+    }
+  });
+
+  test("gives a course its own Arabic name", async () => {
     await renderPage();
 
-    // The subject's Arabic name shows in the list.
-    expect(await screen.findByText("الرياضيات")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Edit Algebra I" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit course" });
     const arabic = within(dialog).getByRole("textbox", { name: /^Arabic name/ });

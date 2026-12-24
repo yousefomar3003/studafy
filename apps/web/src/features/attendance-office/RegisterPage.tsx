@@ -58,7 +58,7 @@ function apiErrorDescription(error: unknown): string | undefined {
  * holders of `attendance:record:correct` (the officer and the principal).
  */
 export default function RegisterPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   usePortalBack("/portal/attendance");
   const { show } = useToast();
   const permissions = usePermissions();
@@ -89,7 +89,10 @@ export default function RegisterPage() {
   const [correcting, setCorrecting] = useState<CorrectableTimelineEntry | null>(null);
 
   const namesById = new Map(
-    (students.data ?? []).map((student) => [student.id, studentDisplayName(student)]),
+    (students.data ?? []).map((student) => [
+      student.id,
+      studentDisplayName(student, i18n.language),
+    ]),
   );
   const recordByStudent = new Map(
     (records.data ?? []).map((record) => [record.student_id, record]),

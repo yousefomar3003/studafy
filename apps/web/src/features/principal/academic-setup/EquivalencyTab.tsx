@@ -8,7 +8,7 @@ import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
 import { buildCsv, downloadCsv } from "../../../lib/csv";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -374,6 +374,7 @@ function EquivalencyGradeList({
   sets: readonly EquivalencyRuleSet[];
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const grades = useGradeLevels();
   const [setId, setSetId] = useState<string | undefined>(sets[0]?.id);
@@ -425,7 +426,9 @@ function EquivalencyGradeList({
     <section className="ag-block" aria-labelledby="ag-equivalency-list-heading">
       <h2 id="ag-equivalency-list-heading">{t("academicGrading.equivalency.list.heading")}</h2>
       <p className="ag-muted">
-        {t("academicGrading.equivalency.list.help", { year: ctx.year.name })}
+        {t("academicGrading.equivalency.list.help", {
+          year: localName(ctx.year.name, ctx.year.name_ar),
+        })}
       </p>
       <div className="ag-row ag-grid ag-grid--dense">
         <Select
@@ -437,7 +440,10 @@ function EquivalencyGradeList({
         <Select
           label={t("academicGrading.equivalency.list.grade")}
           placeholder={t("academicGrading.equivalency.list.gradePlaceholder")}
-          options={(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name }))}
+          options={(grades.data ?? []).map((grade) => ({
+            value: grade.id,
+            label: localName(grade.name, grade.name_ar),
+          }))}
           value={gradeLevelId}
           disabled={grades.isPending}
           onChange={setGradeLevelId}
@@ -519,6 +525,7 @@ function EquivalencySetEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const save = useSaveEquivalencyRuleSet();
   const grades = useGradeLevels();
@@ -745,7 +752,7 @@ function EquivalencySetEditor({
           {(grades.data ?? []).map((grade) => (
             <Checkbox
               key={grade.id}
-              label={grade.name}
+              label={localName(grade.name, grade.name_ar)}
               checked={draft.gradeLevelIds.includes(grade.id)}
               onChange={(event) =>
                 patch({
@@ -886,7 +893,7 @@ function EquivalencySetEditor({
                   {(subjects.data ?? []).map((subject) => (
                     <Checkbox
                       key={subject.id}
-                      label={`${subject.name} (${subject.code})`}
+                      label={`${localName(subject.name, subject.name_ar)} (${subject.code})`}
                       checked={part.requiredSubjectIds.includes(subject.id)}
                       onChange={(event) =>
                         patchPart(part.key, {

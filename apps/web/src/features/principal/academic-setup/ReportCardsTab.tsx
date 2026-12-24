@@ -1,7 +1,7 @@
 import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
@@ -234,13 +234,14 @@ function SettingsForm({
 // ---------------------------------------------------------------------------
 
 function NotesEditor({ ctx }: { ctx: SetupContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const sections = useSections(ctx.year.id);
   const terms = useTerms(ctx.year.id);
   const [sectionId, setSectionId] = useState<string>();
   const [period, setPeriod] = useState<string>(ANNUAL);
   const list = [...(sections.data ?? [])].sort((a, b) =>
-    sectionDisplayName(a, t).localeCompare(sectionDisplayName(b, t)),
+    sectionDisplayName(a, t, i18n.language).localeCompare(sectionDisplayName(b, t, i18n.language)),
   );
   const section = list.find((s) => s.id === sectionId) ?? list[0];
   const termList = [...(terms.data ?? [])].sort((a, b) => a.sequence_number - b.sequence_number);
@@ -259,14 +260,20 @@ function NotesEditor({ ctx }: { ctx: SetupContext }) {
         <div className="principal-school__filters">
           <Select
             label={t("academicGrading.sections.sectionLabel")}
-            options={list.map((s) => ({ value: s.id, label: sectionDisplayName(s, t) }))}
+            options={list.map((s) => ({
+              value: s.id,
+              label: sectionDisplayName(s, t, i18n.language),
+            }))}
             value={section?.id}
             onChange={setSectionId}
           />
           <Select
             label={t("academicGrading.results.period")}
             options={[
-              ...termList.map((term) => ({ value: term.id, label: term.name })),
+              ...termList.map((term) => ({
+                value: term.id,
+                label: localName(term.name, term.name_ar),
+              })),
               { value: ANNUAL, label: t("academicGrading.results.annual") },
             ]}
             value={period}

@@ -1,7 +1,7 @@
 import { Button, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useTerms } from "../school/queries";
 
 import { usePlanCoverage, usePlanDetail, usePlanReviews, useReviewPlan } from "./academic-planning";
@@ -47,6 +47,7 @@ function PlanStatusBadge({ status }: { status: PlanStatus }) {
 
 function CoverageBlock({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatDate } = useFormatters();
   const terms = useTerms(ctx.year.id);
   const termList = [...(terms.data ?? [])].sort((a, b) => a.sequence_number - b.sequence_number);
@@ -67,7 +68,10 @@ function CoverageBlock({ ctx }: { ctx: SetupContext }) {
         <div className="principal-school__filters">
           <Select
             label={t("academicGrading.plans.term")}
-            options={termList.map((term) => ({ value: term.id, label: term.name }))}
+            options={termList.map((term) => ({
+              value: term.id,
+              label: localName(term.name, term.name_ar),
+            }))}
             value={termId}
             onChange={setPickedTermId}
           />
@@ -347,12 +351,15 @@ function PlanContent({
   detail: NonNullable<ReturnType<typeof usePlanDetail>["data"]>;
 }) {
   const { t } = useTranslation();
-  const outcomeList = (outcomes: readonly { id: string; code: string; text: string }[]) =>
+  const localName = useLocalizedName();
+  const outcomeList = (
+    outcomes: readonly { id: string; code: string; text: string; text_ar?: string | null }[],
+  ) =>
     outcomes.length === 0 ? null : (
       <ul>
         {outcomes.map((outcome) => (
           <li key={outcome.id}>
-            <strong>{outcome.code}</strong> {outcome.text}
+            <strong>{outcome.code}</strong> {localName(outcome.text, outcome.text_ar)}
           </li>
         ))}
       </ul>

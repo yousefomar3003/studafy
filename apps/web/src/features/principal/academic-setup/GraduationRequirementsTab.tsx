@@ -2,7 +2,7 @@ import { GRADUATION_RULE_TYPES, validateGraduationRule } from "@studafy/grading-
 import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import {
   sectionDisplayName,
@@ -274,7 +274,7 @@ export function GraduationRequirementsTab({ ctx }: { ctx: SetupContext }) {
 
 /** Check a saved set against one student of the selected year, whether or not it applies. */
 function GraduationPreview({ ctx, sets }: { ctx: SetupContext; sets: readonly GraduationSet[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [setId, setSetId] = useState<string | undefined>(sets[0]?.id);
   const [sectionId, setSectionId] = useState<string | undefined>(undefined);
   const [studentId, setStudentId] = useState<string | undefined>(undefined);
@@ -298,7 +298,7 @@ function GraduationPreview({ ctx, sets }: { ctx: SetupContext; sets: readonly Gr
           placeholder={t("academicGrading.graduation.preview.sectionPlaceholder")}
           options={(sections.data ?? []).map((section) => ({
             value: section.id,
-            label: sectionDisplayName(section, t),
+            label: sectionDisplayName(section, t, i18n.language),
           }))}
           value={sectionId}
           disabled={sections.isPending}
@@ -343,6 +343,7 @@ function GraduationPreview({ ctx, sets }: { ctx: SetupContext; sets: readonly Gr
 /** Students of a grade in the selected year with a set not met, or not met yet. */
 function NotOnTrackReport({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatNumber } = useFormatters();
   const grades = useGradeLevels();
   const [gradeLevelId, setGradeLevelId] = useState<string | undefined>(undefined);
@@ -356,13 +357,18 @@ function NotOnTrackReport({ ctx }: { ctx: SetupContext }) {
     <section className="ag-block" aria-labelledby="ag-graduation-report-heading">
       <h2 id="ag-graduation-report-heading">{t("academicGrading.graduation.report.heading")}</h2>
       <p className="ag-muted">
-        {t("academicGrading.graduation.report.help", { year: ctx.year.name })}
+        {t("academicGrading.graduation.report.help", {
+          year: localName(ctx.year.name, ctx.year.name_ar),
+        })}
       </p>
       <div className="ag-row ag-grid ag-grid--dense">
         <Select
           label={t("academicGrading.graduation.report.grade")}
           placeholder={t("academicGrading.graduation.report.gradePlaceholder")}
-          options={(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name }))}
+          options={(grades.data ?? []).map((grade) => ({
+            value: grade.id,
+            label: localName(grade.name, grade.name_ar),
+          }))}
           value={gradeLevelId}
           disabled={grades.isPending}
           onChange={setGradeLevelId}
@@ -444,6 +450,7 @@ function GraduationSetEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const save = useSaveGraduationSet();
   const grades = useGradeLevels();
@@ -532,7 +539,10 @@ function GraduationSetEditor({
             placeholder={t("academicGrading.graduation.everyYear")}
             options={[
               { value: "", label: t("academicGrading.graduation.everyYear") },
-              ...ctx.years.map((year) => ({ value: year.id, label: year.name })),
+              ...ctx.years.map((year) => ({
+                value: year.id,
+                label: localName(year.name, year.name_ar),
+              })),
             ]}
             value={draft.fromYearId ?? ""}
             onChange={(id) => patch({ fromYearId: id === "" ? undefined : id })}
@@ -556,7 +566,7 @@ function GraduationSetEditor({
           {(grades.data ?? []).map((grade) => (
             <Checkbox
               key={grade.id}
-              label={grade.name}
+              label={localName(grade.name, grade.name_ar)}
               checked={draft.gradeLevelIds.includes(grade.id)}
               onChange={(event) =>
                 patch({
@@ -629,7 +639,7 @@ function GraduationSetEditor({
                 {(subjects.data ?? []).map((subject) => (
                   <Checkbox
                     key={subject.id}
-                    label={`${subject.name} (${subject.code})`}
+                    label={`${localName(subject.name, subject.name_ar)} (${subject.code})`}
                     checked={rule.subjectIds.includes(subject.id)}
                     onChange={(event) =>
                       patchRule(rule.key, {

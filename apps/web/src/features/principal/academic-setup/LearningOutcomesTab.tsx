@@ -2,7 +2,7 @@ import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studaf
 import { useState } from "react";
 
 import { FileDropZone } from "../../../components/FileDropZone";
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import { useGradeLevels } from "../sections/queries";
 
@@ -181,6 +181,7 @@ function SettingsBlock({ ctx, settings }: { ctx: SetupContext; settings: Plannin
 
 function CatalogueBlock({ ctx }: { ctx: SetupContext }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const canManage = ctx.can.manage;
   const subjects = useSubjects();
@@ -232,7 +233,10 @@ function CatalogueBlock({ ctx }: { ctx: SetupContext }) {
           label={t("academicGrading.outcomes.subject")}
           options={[
             { value: ALL, label: t("academicGrading.outcomes.allSubjects") },
-            ...(subjects.data ?? []).map((subject) => ({ value: subject.id, label: subject.name })),
+            ...(subjects.data ?? []).map((subject) => ({
+              value: subject.id,
+              label: localName(subject.name, subject.name_ar),
+            })),
           ]}
           value={subjectId}
           onChange={setSubjectId}
@@ -241,7 +245,10 @@ function CatalogueBlock({ ctx }: { ctx: SetupContext }) {
           label={t("academicGrading.outcomes.grade")}
           options={[
             { value: ALL, label: t("academicGrading.outcomes.allGrades") },
-            ...(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name })),
+            ...(grades.data ?? []).map((grade) => ({
+              value: grade.id,
+              label: localName(grade.name, grade.name_ar),
+            })),
           ]}
           value={gradeId}
           onChange={setGradeId}
@@ -276,14 +283,7 @@ function CatalogueBlock({ ctx }: { ctx: SetupContext }) {
                   <Badge tone="neutral">{t("academicGrading.outcomes.archived")}</Badge>
                 ) : null}
               </Table.Cell>
-              <Table.Cell>
-                {outcome.text}
-                {outcome.text_ar ? (
-                  <div className="ag-muted" dir="rtl" lang="ar">
-                    {outcome.text_ar}
-                  </div>
-                ) : null}
-              </Table.Cell>
+              <Table.Cell>{localName(outcome.text, outcome.text_ar)}</Table.Cell>
               <Table.Cell>
                 {outcome.subject_name} · {outcome.grade_level_name}
               </Table.Cell>
@@ -370,6 +370,7 @@ function OutcomeModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const subjects = useSubjects(outcome === null);
   const grades = useGradeLevels();
@@ -428,7 +429,7 @@ function OutcomeModal({
               label={t("academicGrading.outcomes.subject")}
               options={(subjects.data ?? []).map((subject) => ({
                 value: subject.id,
-                label: subject.name,
+                label: localName(subject.name, subject.name_ar),
               }))}
               value={subjectId}
               onChange={setSubjectId}
@@ -437,7 +438,10 @@ function OutcomeModal({
             />
             <Select
               label={t("academicGrading.outcomes.grade")}
-              options={(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name }))}
+              options={(grades.data ?? []).map((grade) => ({
+                value: grade.id,
+                label: localName(grade.name, grade.name_ar),
+              }))}
               value={gradeId}
               onChange={setGradeId}
               placeholder={t("academicGrading.outcomes.pickGrade")}

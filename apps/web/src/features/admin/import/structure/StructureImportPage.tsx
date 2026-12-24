@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { ImportPage, ImportUploadCard } from "../../../../components/ImportPage";
 import { downloadBlob } from "../../../../lib/csv";
-import { useTranslation } from "../../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../../lib/i18n";
 import { fetchAcademicYears } from "../../timetable/queries";
 
 import {
@@ -50,6 +50,7 @@ function backTo(from: string | null): string | undefined {
  */
 export default function StructureImportPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const [searchParams] = useSearchParams();
   const back = backTo(searchParams.get("from"));
   const [record, setRecord] = useState<StructureImport | null>(null);
@@ -68,8 +69,10 @@ export default function StructureImportPage() {
           value: year.id,
           label:
             year.status === "active"
-              ? t("adminPeople.structureImport.upload.activeYear", { name: year.name })
-              : year.name,
+              ? t("adminPeople.structureImport.upload.activeYear", {
+                  name: localName(year.name, year.name_ar),
+                })
+              : localName(year.name, year.name_ar),
         })),
     [years.data, t],
   );

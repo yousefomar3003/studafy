@@ -32,7 +32,7 @@ function calendarDay(value: string): Date {
  * Each name opens the student's page (PrincipalStudentPage), where their record is kept.
  */
 export default function PrincipalStudentsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatDate } = useFormatters();
   const students = useAllStudents();
   const [search, setSearch] = useState("");
@@ -43,7 +43,11 @@ export default function PrincipalStudentsPage() {
     .filter((student) => status === ALL || student.status === status)
     .filter(
       (student) =>
-        needle === "" || studentDisplayName(student).toLocaleLowerCase().includes(needle),
+        // Either the English or the Arabic name finds the student, whatever the UI language.
+        needle === "" ||
+        [studentDisplayName(student), studentDisplayName(student, "ar")].some((name) =>
+          name.toLocaleLowerCase().includes(needle),
+        ),
     )
     .sort((a, b) => studentDisplayName(a).localeCompare(studentDisplayName(b)));
 
@@ -92,7 +96,7 @@ export default function PrincipalStudentsPage() {
             <Table.Row key={student.id}>
               <Table.Cell>
                 <Link to={`/portal/principal/students/${student.id}`}>
-                  {studentDisplayName(student)}
+                  {studentDisplayName(student, i18n.language)}
                 </Link>
               </Table.Cell>
               <Table.Cell>{student.admission_number || "—"}</Table.Cell>

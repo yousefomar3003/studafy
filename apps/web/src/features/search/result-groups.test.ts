@@ -124,7 +124,7 @@ describe("buildResultGroups", () => {
     expect(group!.items[0]!.href).toBeUndefined();
   });
 
-  test("a custom list opens its list page, titled by both its names", () => {
+  test("a custom list opens its list page, titled in the reader's language", () => {
     const list = { id: "l-1", name_en: "Lockers", name_ar: "الخزائن", archived: false, rank: 0.3 };
     for (const permissions of [ADMIN, PRINCIPAL, FINANCE]) {
       expect(buildResultGroups(resultWith({ custom_lists: [list] }), permissions)).toEqual([
@@ -135,13 +135,20 @@ describe("buildResultGroups", () => {
             {
               key: "custom_lists:l-1",
               title: "Lockers",
-              subtitle: "الخزائن",
+              subtitle: "",
               href: "/portal/lists/l-1",
             },
           ],
         },
       ]);
     }
+    const [arabic] = buildResultGroups(
+      resultWith({ custom_lists: [list] }),
+      ADMIN,
+      undefined,
+      "ar",
+    );
+    expect(arabic?.items[0]?.title).toBe("الخزائن");
     // A parent never holds customList:use: the hit (which the API would never send) has no link.
     const [group] = buildResultGroups(
       resultWith({ custom_lists: [list] }),

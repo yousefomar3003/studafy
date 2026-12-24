@@ -2,7 +2,7 @@ import { MULTI_YEAR_LIMITS, validateMultiYearYears } from "@studafy/grading-engi
 import { Button, Checkbox, Input, Select, Table, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useGradeLevels } from "../sections/queries";
 
 import { Badge, ConfirmModal, SeverityBadge } from "./components";
@@ -206,6 +206,7 @@ function MultiYearEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const save = useSaveMultiYearConfig();
   const grades = useGradeLevels();
@@ -310,7 +311,10 @@ function MultiYearEditor({
             <Select
               label={t("academicGrading.multiYear.gradeLabel", { n: index + 1 })}
               placeholder={t("academicGrading.multiYear.gradePlaceholder")}
-              options={(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name }))}
+              options={(grades.data ?? []).map((grade) => ({
+                value: grade.id,
+                label: localName(grade.name, grade.name_ar),
+              }))}
               value={entry.gradeLevelId}
               disabled={grades.isPending}
               onChange={(gradeLevelId) => patchYear(entry.key, { gradeLevelId })}

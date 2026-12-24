@@ -2,7 +2,7 @@ import { Button, Select, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { ConfirmModal } from "../academic-setup/components";
 import { problemMessage } from "../academic-setup/errors";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
@@ -28,6 +28,7 @@ import "./exam-weeks.css";
  */
 export default function ExamWeeksPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const [params, setParams] = useSearchParams();
   const years = useAcademicYears();
   const yearList = years.data ?? [];
@@ -49,7 +50,10 @@ export default function ExamWeeksPage() {
       <div className="principal-school__filters">
         <Select
           label={t("examWeeks.yearLabel")}
-          options={yearList.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+          options={yearList.map((candidate) => ({
+            value: candidate.id,
+            label: localName(candidate.name, candidate.name_ar),
+          }))}
           value={year?.id}
           onChange={(id) => setParams({ year: id })}
           placeholder={t("examWeeks.noYears")}

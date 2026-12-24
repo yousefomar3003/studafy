@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { FileDropZone } from "../../components/FileDropZone";
 import { usePermissions } from "../../lib/auth";
 import { parseCsv } from "../../lib/csv";
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../lib/i18n";
 import { isXlsxFile, xlsxToCsv } from "../../lib/xlsx";
 import { useMoney } from "../platform/licensing/format";
 import { useDebounced } from "../platform/licensing/useDebounced";
@@ -492,6 +492,7 @@ function OpenWindowModal({ today, onClose }: { today: string; onClose: () => voi
   const { t } = useTranslation();
   const { show } = useToast();
   const open = useOpenStudentAiWindow();
+  const localName = useLocalizedName();
   const years = useAcademicYears();
   const grades = useGradeLevels();
   const current = pickCurrentYear(years.data ?? []);
@@ -547,7 +548,10 @@ function OpenWindowModal({ today, onClose }: { today: string; onClose: () => voi
             setYearId(value);
             setSectionIds([]);
           }}
-          options={(years.data ?? []).map((year) => ({ value: year.id, label: year.name }))}
+          options={(years.data ?? []).map((year) => ({
+            value: year.id,
+            label: localName(year.name, year.name_ar),
+          }))}
         />
         <Input
           label={t("schoolLicense.studentAi.window.opensOn")}
@@ -571,7 +575,7 @@ function OpenWindowModal({ today, onClose }: { today: string; onClose: () => voi
           {(grades.data ?? []).map((grade) => (
             <Checkbox
               key={grade.id}
-              label={grade.name}
+              label={localName(grade.name, grade.name_ar)}
               checked={gradeIds.includes(grade.id)}
               onChange={(event) =>
                 setGradeIds((prev) => toggle(prev, grade.id, event.target.checked))
@@ -588,8 +592,8 @@ function OpenWindowModal({ today, onClose }: { today: string; onClose: () => voi
               <Checkbox
                 key={section.id}
                 label={t("schoolLicense.seats.sectionName", {
-                  grade: section.grade_level_name,
-                  section: section.name,
+                  grade: localName(section.grade_level_name, section.grade_level_name_ar),
+                  section: localName(section.name, section.name_ar),
                 })}
                 checked={sectionIds.includes(section.id)}
                 onChange={(event) =>
@@ -669,6 +673,7 @@ function StudentsSection({
   const [releasing, setReleasing] = useState<AiOptInStudentRow | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  const localName = useLocalizedName();
   const years = useAcademicYears();
   const yearId = overview.window?.academicYear.id ?? pickCurrentYear(years.data ?? [])?.id;
   const grades = useGradeLevels();
@@ -749,7 +754,10 @@ function StudentsSection({
           onChange={(gradeLevelId) => setFilter({ gradeLevelId, sectionId: "" })}
           options={[
             { value: "", label: t("schoolLicense.seats.anyGrade") },
-            ...(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name })),
+            ...(grades.data ?? []).map((grade) => ({
+              value: grade.id,
+              label: localName(grade.name, grade.name_ar),
+            })),
           ]}
         />
         <Select
@@ -761,8 +769,8 @@ function StudentsSection({
             ...sectionOptions.map((section) => ({
               value: section.id,
               label: t("schoolLicense.seats.sectionName", {
-                grade: section.grade_level_name,
-                section: section.name,
+                grade: localName(section.grade_level_name, section.grade_level_name_ar),
+                section: localName(section.name, section.name_ar),
               }),
             })),
           ]}

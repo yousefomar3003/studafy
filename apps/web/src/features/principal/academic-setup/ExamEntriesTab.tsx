@@ -3,7 +3,7 @@ import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studaf
 import { useState } from "react";
 
 import { downloadBlob } from "../../../lib/csv";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSubjects } from "../school/queries";
 import {
   sectionDisplayName,
@@ -348,6 +348,7 @@ function SubjectPicker({
   onChange: (next: SubjectChoice) => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const subjects = useSubjects();
   const set = (subjectId: string, changes: Partial<{ tier: string; optionCode: string }>) => {
     const next = new Map(value);
@@ -367,7 +368,7 @@ function SubjectPicker({
         return (
           <div key={subject.id} className="ag-row ag-grid ag-grid--dense">
             <Checkbox
-              label={subject.name}
+              label={localName(subject.name, subject.name_ar)}
               checked={chosen !== undefined}
               onChange={(event) => {
                 const next = new Map(value);
@@ -379,14 +380,18 @@ function SubjectPicker({
             {chosen ? (
               <>
                 <Input
-                  label={t("academicGrading.examEntries.tierFor", { subject: subject.name })}
+                  label={t("academicGrading.examEntries.tierFor", {
+                    subject: localName(subject.name, subject.name_ar),
+                  })}
                   helperText={t("academicGrading.examEntries.tierHelp")}
                   value={chosen.tier}
                   maxLength={40}
                   onChange={(event) => set(subject.id, { tier: event.target.value })}
                 />
                 <Input
-                  label={t("academicGrading.examEntries.optionCodeFor", { subject: subject.name })}
+                  label={t("academicGrading.examEntries.optionCodeFor", {
+                    subject: localName(subject.name, subject.name_ar),
+                  })}
                   value={chosen.optionCode}
                   maxLength={40}
                   onChange={(event) => set(subject.id, { optionCode: event.target.value })}
@@ -404,7 +409,8 @@ type EnterMode = "grade" | "section" | "students";
 
 /** Enter a whole grade, a section, or students chosen from a section. */
 function EnterStudentsForm({ ctx, session }: { ctx: SetupContext; session: ExamSession }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const grades = useGradeLevels();
   const sections = useSections(ctx.year.id);
@@ -479,7 +485,10 @@ function EnterStudentsForm({ ctx, session }: { ctx: SetupContext; session: ExamS
           <Select
             label={t("academicGrading.examEntries.grade")}
             placeholder={t("academicGrading.examEntries.gradePlaceholder")}
-            options={(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name }))}
+            options={(grades.data ?? []).map((grade) => ({
+              value: grade.id,
+              label: localName(grade.name, grade.name_ar),
+            }))}
             value={gradeId}
             onChange={setGradeId}
           />
@@ -489,7 +498,7 @@ function EnterStudentsForm({ ctx, session }: { ctx: SetupContext; session: ExamS
             placeholder={t("academicGrading.examEntries.sectionPlaceholder")}
             options={(sections.data ?? []).map((section) => ({
               value: section.id,
-              label: sectionDisplayName(section, t),
+              label: sectionDisplayName(section, t, i18n.language),
             }))}
             value={sectionId}
             onChange={(id) => {

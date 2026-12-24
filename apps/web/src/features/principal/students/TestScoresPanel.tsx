@@ -4,7 +4,7 @@ import { Button, Card, Input, Modal, Select, Table, useToast } from "@studafy/ui
 import { useMemo, useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { ConfirmModal, Num, TextArea } from "../academic-setup/components";
 import { problemMessage } from "../academic-setup/errors";
 import { useStudentExamEntries } from "../academic-setup/exam-entries";
@@ -211,6 +211,7 @@ function ResultForm({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   // Editing a result of an archived exam still needs that exam's components.
   const exams = useExternalExams(result !== null);
@@ -337,7 +338,7 @@ function ResultForm({
                 placeholder={t("academicGrading.testScores.subjectPlaceholder")}
                 options={(subjects.data ?? []).map((subject) => ({
                   value: subject.id,
-                  label: subject.name,
+                  label: localName(subject.name, subject.name_ar),
                 }))}
                 value={subjectId}
                 required

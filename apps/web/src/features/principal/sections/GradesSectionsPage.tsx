@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { LinkButton } from "../../../components/LinkButton";
 import { usePermissions } from "../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { localizedName, useFormatters, useTranslation } from "../../../lib/i18n";
 import { pickCurrentYear, useAcademicYears } from "../school/queries";
 
 import { GradeLevelModal } from "./GradeLevelModal";
@@ -36,13 +36,15 @@ function deleteErrorDescription(error: unknown, t: TFunction): string | undefine
   return error.detail ?? error.title;
 }
 
-function deleteTitle(pending: PendingDelete | null, t: TFunction): string {
+function deleteTitle(pending: PendingDelete | null, t: TFunction, locale: string): string {
   if (pending?.kind === "grade") {
-    return t("principal.sections.delete.gradeTitle", { name: pending.grade.name });
+    return t("principal.sections.delete.gradeTitle", {
+      name: localizedName(locale, pending.grade.name, pending.grade.name_ar),
+    });
   }
   if (pending?.kind === "section") {
     return t("principal.sections.delete.sectionTitle", {
-      section: sectionDisplayName(pending.section, t),
+      section: sectionDisplayName(pending.section, t, locale),
     });
   }
   return t("principal.sections.delete.action");
@@ -55,7 +57,8 @@ function deleteTitle(pending: PendingDelete | null, t: TFunction): string {
  * the timetable builder filters by grade and section.
  */
 export default function GradesSectionsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
   const { formatNumber } = useFormatters();
   const { show } = useToast();
   const permissions = usePermissions();
@@ -162,7 +165,7 @@ export default function GradesSectionsPage() {
           >
             {gradeList.map((grade) => (
               <Table.Row key={grade.id}>
-                <Table.Cell>{grade.name}</Table.Cell>
+                <Table.Cell>{localizedName(locale, grade.name, grade.name_ar)}</Table.Cell>
                 <Table.Cell>
                   {grade.stage
                     ? t(`principal.sections.stage.${grade.stage}`)
@@ -177,7 +180,9 @@ export default function GradesSectionsPage() {
                     <Button
                       type="button"
                       variant="tertiary"
-                      aria-label={t("principal.sections.grades.editLabel", { name: grade.name })}
+                      aria-label={t("principal.sections.grades.editLabel", {
+                        name: localizedName(locale, grade.name, grade.name_ar),
+                      })}
                       onClick={() => setGradeModal({ grade })}
                     >
                       {t("principal.sections.edit")}
@@ -185,7 +190,9 @@ export default function GradesSectionsPage() {
                     <Button
                       type="button"
                       variant="tertiary"
-                      aria-label={t("principal.sections.grades.deleteLabel", { name: grade.name })}
+                      aria-label={t("principal.sections.grades.deleteLabel", {
+                        name: localizedName(locale, grade.name, grade.name_ar),
+                      })}
                       onClick={() => setPendingDelete({ kind: "grade", grade })}
                     >
                       {t("principal.sections.delete.action")}
@@ -212,7 +219,10 @@ export default function GradesSectionsPage() {
         <div className="principal-school__filters">
           <Select
             label={t("principal.school.yearLabel")}
-            options={yearList.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+            options={yearList.map((candidate) => ({
+              value: candidate.id,
+              label: localizedName(locale, candidate.name, candidate.name_ar),
+            }))}
             value={year?.id}
             onChange={setPickedYearId}
             placeholder={t("principal.school.noYears")}
@@ -247,11 +257,13 @@ export default function GradesSectionsPage() {
             }
           >
             {sectionList.map((section) => {
-              const label = sectionDisplayName(section, t);
+              const label = sectionDisplayName(section, t, locale);
               return (
                 <Table.Row key={section.id}>
-                  <Table.Cell>{section.grade_level_name}</Table.Cell>
-                  <Table.Cell>{section.name}</Table.Cell>
+                  <Table.Cell>
+                    {localizedName(locale, section.grade_level_name, section.grade_level_name_ar)}
+                  </Table.Cell>
+                  <Table.Cell>{localizedName(locale, section.name, section.name_ar)}</Table.Cell>
                   <Table.Cell>{formatNumber(section.student_count)}</Table.Cell>
                   <Table.Cell>
                     {section.homeroom_teacher_name ??
@@ -329,7 +341,7 @@ export default function GradesSectionsPage() {
       <Modal
         open={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
-        title={deleteTitle(pendingDelete, t)}
+        title={deleteTitle(pendingDelete, t, locale)}
         description={
           pendingDelete?.kind === "grade"
             ? t("principal.sections.delete.gradeDescription")

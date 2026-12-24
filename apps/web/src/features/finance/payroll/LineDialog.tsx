@@ -2,7 +2,7 @@ import { ApiError } from "@studafy/api-client";
 import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useState } from "react";
 
-import { useLocale, useTranslation } from "../../../lib/i18n";
+import { localizedName, useLocale, useTranslation } from "../../../lib/i18n";
 
 import { useMoney } from "./labels";
 import { useUpdatePayrollLine } from "./mutations";
@@ -111,7 +111,12 @@ export function LineDialog({ run, line, onClose }: LineDialogProps) {
     );
 
   return (
-    <Modal open onClose={onClose} size="wide" title={line.staff_name}>
+    <Modal
+      open
+      onClose={onClose}
+      size="wide"
+      title={localizedName(locale, line.staff_name, line.staff_name_ar)}
+    >
       <form onSubmit={handleSubmit}>
         <Modal.Body>
           <div className="payroll__form">

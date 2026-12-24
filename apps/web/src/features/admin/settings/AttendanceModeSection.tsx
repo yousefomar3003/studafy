@@ -3,7 +3,7 @@ import { Checkbox, Radio, RadioGroup, Select, useToast } from "@studafy/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { useTranslation } from "../../../lib/i18n";
+import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { WEEKDAYS } from "../timetable/constants";
 import { GRADE_LEVELS_KEY, fetchGradeLevels } from "../timetable/queries";
 
@@ -50,6 +50,7 @@ export function schoolDaysLabel(days: readonly number[], t: TFunction): string {
  */
 export function AttendanceModeSection() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const settings = useQuery({
     queryKey: ATTENDANCE_SETTINGS_KEY,
@@ -178,7 +179,7 @@ export function AttendanceModeSection() {
           {grades.map((grade) => (
             <Select<GradeModeChoice>
               key={grade.id}
-              label={grade.name}
+              label={localName(grade.name, grade.name_ar)}
               options={gradeModeOptions}
               value={gradeModes.get(grade.id) ?? SAME_AS_SCHOOL}
               onChange={(choice) => setGradeMode(grade.id, choice)}

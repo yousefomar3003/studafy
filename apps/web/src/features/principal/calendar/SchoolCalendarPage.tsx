@@ -3,7 +3,7 @@ import { Button } from "@studafy/ui";
 import { useState } from "react";
 
 import { usePermissions } from "../../../lib/auth";
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useSearchParamFlag } from "../../../lib/use-search-param-flag";
 import {
   todayIso,
@@ -81,6 +81,7 @@ interface EventForm {
  */
 export default function SchoolCalendarPage() {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { formatDate } = useFormatters();
   const canManage = usePermissions().has(PERMISSIONS.CALENDAR_EVENT_MANAGE);
   const today = todayIso();
@@ -119,7 +120,7 @@ export default function SchoolCalendarPage() {
       entries.push({
         key: `term-start-${term.id}`,
         date: term.starts_on,
-        label: t("principal.calendar.termStarts", { term: term.name }),
+        label: t("principal.calendar.termStarts", { term: localName(term.name, term.name_ar) }),
         tone: "term",
       });
     }
@@ -127,7 +128,7 @@ export default function SchoolCalendarPage() {
       entries.push({
         key: `term-end-${term.id}`,
         date: term.ends_on,
-        label: t("principal.calendar.termEnds", { term: term.name }),
+        label: t("principal.calendar.termEnds", { term: localName(term.name, term.name_ar) }),
         tone: "term",
       });
     }

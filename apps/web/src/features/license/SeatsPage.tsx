@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { usePermissions } from "../../lib/auth";
-import { useFormatters, useTranslation } from "../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../lib/i18n";
 import { useDebounced } from "../platform/licensing/useDebounced";
 import { pickCurrentYear, useAcademicYears } from "../principal/school/queries";
 import { useGradeLevels, useSectionClasses, useSections } from "../principal/sections/queries";
@@ -133,6 +133,7 @@ function AudienceSeats({
   const [pending, setPending] = useState<Pending | null>(null);
   const [result, setResult] = useState<AssignResult | null>(null);
 
+  const localName = useLocalizedName();
   const years = useAcademicYears();
   const year = pickCurrentYear(years.data ?? []);
   const grades = useGradeLevels();
@@ -175,13 +176,16 @@ function AudienceSeats({
             const section = sectionOptions.find((s) => s.id === filters.sectionId);
             return section
               ? t("schoolLicense.seats.sectionName", {
-                  grade: section.grade_level_name,
-                  section: section.name,
+                  grade: localName(section.grade_level_name, section.grade_level_name_ar),
+                  section: localName(section.name, section.name_ar),
                 })
               : null;
           })()
         : scope.kind === "grade"
-          ? (grades.data?.find((g) => g.id === filters.gradeLevelId)?.name ?? null)
+          ? (() => {
+              const grade = grades.data?.find((g) => g.id === filters.gradeLevelId);
+              return grade ? localName(grade.name, grade.name_ar) : null;
+            })()
           : null;
 
   function errorToast(error: unknown) {
@@ -267,7 +271,10 @@ function AudienceSeats({
           onChange={(gradeLevelId) => setFilter({ gradeLevelId, sectionId: "", classId: "" })}
           options={[
             { value: "", label: t("schoolLicense.seats.anyGrade") },
-            ...(grades.data ?? []).map((grade) => ({ value: grade.id, label: grade.name })),
+            ...(grades.data ?? []).map((grade) => ({
+              value: grade.id,
+              label: localName(grade.name, grade.name_ar),
+            })),
           ]}
         />
         <Select
@@ -279,8 +286,8 @@ function AudienceSeats({
             ...sectionOptions.map((section) => ({
               value: section.id,
               label: t("schoolLicense.seats.sectionName", {
-                grade: section.grade_level_name,
-                section: section.name,
+                grade: localName(section.grade_level_name, section.grade_level_name_ar),
+                section: localName(section.name, section.name_ar),
               }),
             })),
           ]}

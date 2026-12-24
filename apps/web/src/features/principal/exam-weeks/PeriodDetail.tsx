@@ -1,7 +1,7 @@
 import { Button, Checkbox, Input, Modal, Select, Table, useToast } from "@studafy/ui";
 import { useMemo, useState } from "react";
 
-import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { ConfirmModal, SeverityBadge } from "../academic-setup/components";
 import { problemMessage } from "../academic-setup/errors";
 import { useSubjects, useTeacherContacts } from "../school/queries";
@@ -471,6 +471,7 @@ function SlotFormModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const localName = useLocalizedName();
   const { show } = useToast();
   const { formatNumber } = useFormatters();
   const subjects = useSubjects();
@@ -549,7 +550,7 @@ function SlotFormModal({
                 placeholder={t("examWeeks.slots.fields.subjectPlaceholder")}
                 options={(subjects.data ?? []).map((subject) => ({
                   value: subject.id,
-                  label: subject.name,
+                  label: localName(subject.name, subject.name_ar),
                 }))}
                 value={draft.subjectId}
                 disabled={subjects.isPending}

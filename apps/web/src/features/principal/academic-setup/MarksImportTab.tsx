@@ -33,7 +33,7 @@ function markText(t: TFunction, status: Change["new_status"] | null, text: strin
  * the same rules as typing the marks: locked sheets and assessments stay locked.
  */
 export function MarksImportTab({ ctx }: { ctx: SetupContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { locale } = useLocale();
   const { formatNumber } = useFormatters();
   const { show } = useToast();
@@ -140,7 +140,7 @@ export function MarksImportTab({ ctx }: { ctx: SetupContext }) {
           label={t("academicGrading.marksImport.section")}
           options={(sections.data ?? []).map((section) => ({
             value: section.id,
-            label: sectionDisplayName(section, t),
+            label: sectionDisplayName(section, t, i18n.language),
           }))}
           value={sectionId}
           placeholder={t("academicGrading.marksImport.choose")}
