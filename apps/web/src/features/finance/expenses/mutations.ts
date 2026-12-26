@@ -80,3 +80,14 @@ export function useSubmitExpense(expenseId: string) {
     },
   });
 }
+
+/** `DELETE /api/finance/expenses/{expenseId}` — a draft only (409 otherwise); its ERPNext draft goes too. */
+export function useDeleteExpense(expenseId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      await api.DELETE("/api/finance/expenses/{expenseId}", {
+        params: { path: { expenseId } },
+      });
+    },
+  });
+}

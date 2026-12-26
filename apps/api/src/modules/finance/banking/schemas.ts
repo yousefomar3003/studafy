@@ -47,6 +47,11 @@ export const bankAccountSchema = z
     currency_minor_unit: z.number().int(),
     gl_account: z.string().openapi({ description: "ERPNext ledger (Account docname)." }),
     erpnext_bank_account: z.string().openapi({ description: "ERPNext Bank Account docname." }),
+    disabled: z.boolean().openapi({
+      description:
+        "Archived: its statements and reconciliation stay, but it takes no new statement import " +
+        "and no mode of payment.",
+    }),
     // A union, not `.nullable()`: that would make the shared component itself nullable, and with it
     // the statement-mapping request body.
     statement_mapping: z.union([statementMappingSchema, z.null()]),
@@ -83,6 +88,29 @@ export const createBankAccountBodySchema = z
     }),
   })
   .openapi("FinanceCreateBankAccountBody");
+
+export const updateBankAccountBodySchema = z
+  .object({
+    bank_name: z.string().trim().min(1).max(140).optional(),
+    account_name: z.string().trim().min(1).max(140).optional(),
+    iban: z.string().trim().max(42).optional().openapi({ description: "Empty clears it." }),
+    account_number: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .openapi({ description: "Empty clears it." }),
+    disabled: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Disable (archive) or enable the account. A disabled account keeps its history; one a " +
+          "bank mode of payment deposits into cannot be disabled (409).",
+      }),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: "No fields to update" })
+  .openapi("FinanceUpdateBankAccountBody");
 
 export const bankLedgerOptionsSchema = z
   .object({

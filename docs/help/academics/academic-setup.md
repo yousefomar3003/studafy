@@ -56,7 +56,7 @@ principal; see [The setup guide](/help/onboarding-guide).
 
 - **Principal:** on your `Home` page, under **Academics**, click
   `Academic setup →`.
-- **School admin:** on your `Home` page, under **School year & grades**, click
+- **School admin:** on your `Home` page, under **School year & classes**, click
   `Academic setup →`.
 - From the `Setup guide`, `Open` next to a step goes straight to the right
   page.
@@ -67,15 +67,18 @@ Pick the **Academic year** at the top. If there is none, the page says
 
 ## The Overview page
 
-`Overview` shows **Grading for** the year with its status, the year's counts,
-a `Setup checklist`, any problems to fix, and a table of grades.
+`Overview` shows **Grading for** the year with its status, the year's
+**Readiness** counts, a `Setup checklist` and a **Grades** table (its
+**With problems** column counts the subjects that still need fixing).
 
 - `Start quick school setup` creates the grades, sections, two semesters,
   subjects and weights in one go, for you to adjust afterwards.
-- `Use a curriculum template` adds a ready-made set of subjects and weights.
+- `Use a curriculum template` sets up a curriculum's grading scale, result
+  format and assessment categories for the grades you choose. It adds no
+  subjects.
 - `Copy from a previous year` copies last year's set-up into this year.
-- `Publish` checks everything and opens mark entry to teachers (see
-  [Publish grading](/help/publish-grading)).
+- `Publish` checks everything, lists any problems to fix first, and opens mark
+  entry to teachers (see [Publish grading](/help/publish-grading)).
 
 The year's grading status is `Draft` (rules can change freely; teachers can't
 enter marks yet), `Published` (teachers enter marks; changes that affect
@@ -110,7 +113,8 @@ The pages are grouped in three menus:
    subject in every section a teacher.
 3. For secondary grades, the principal adds external exams, graduation
    requirements, multi-year results and Tawjihi equivalency rules, or clicks
-   **We don't teach secondary** on the guide.
+   **We don't teach secondary** on the guide. A grade counts as secondary when
+   its **Stage** is `Secondary` on the `Grades & sections` page.
 4. The principal publishes grading from `Overview`, so teachers can enter
    marks.
 

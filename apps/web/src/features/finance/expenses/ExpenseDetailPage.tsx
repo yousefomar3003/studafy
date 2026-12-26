@@ -1,9 +1,9 @@
 import { ApiError } from "@studafy/api-client";
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, useToast } from "@studafy/ui";
+import { Button, Card, Modal, useToast } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
@@ -15,6 +15,7 @@ import { EXPENSE_DOCUMENT_TYPE_LABEL_KEYS, expenseStatusLabel, expenseStatusTone
 import {
   uploadFileToPresignedUrl,
   useConfirmExpenseAttachment,
+  useDeleteExpense,
   useRequestExpenseUploadUrl,
   useSubmitExpense,
 } from "./mutations";
@@ -31,7 +32,7 @@ import "./expenses.css";
  *
  * With `billing:update`: a draft can be corrected (ERPNext refuses edits to a submitted document,
  * so the page does not offer them) and posted to the ledger, and a receipt can be attached to one
- * that has none.
+ * that has none. A draft can also be deleted (with its ERPNext draft); a posted expense cannot.
  */
 export default function ExpenseDetailPage() {
   const { t } = useTranslation();
@@ -43,10 +44,13 @@ export default function ExpenseDetailPage() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const navigate = useNavigate();
   const fileInputId = useId();
   const requestUploadUrl = useRequestExpenseUploadUrl();
   const confirmAttachment = useConfirmExpenseAttachment(expenseId ?? "");
   const submitExpense = useSubmitExpense(expenseId ?? "");
+  const deleteExpense = useDeleteExpense(expenseId ?? "");
   const query = useQuery({
     queryKey: expenseQueryKey(expenseId ?? ""),
     queryFn: () => fetchExpense(expenseId as string),
@@ -72,6 +76,28 @@ export default function ExpenseDetailPage() {
           title: t("finance.expenses.detail.postError"),
           description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
         }),
+    });
+  }
+
+  function remove() {
+    deleteExpense.mutate(undefined, {
+      onSuccess: () => {
+        show({ variant: "success", title: t("finance.expenses.detail.deletedToast") });
+        setConfirmingDelete(false);
+        queryClient.removeQueries({ queryKey: expenseQueryKey(expenseId ?? "") });
+        void queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] });
+        navigate("/portal/finance/expenses");
+      },
+      onError: (error) => {
+        setConfirmingDelete(false);
+        // A 409 means it was posted in the meantime: show it as it now is.
+        refresh();
+        show({
+          variant: "error",
+          title: t("finance.expenses.detail.deleteError"),
+          description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
+        });
+      },
     });
   }
 
@@ -160,6 +186,13 @@ export default function ExpenseDetailPage() {
                       <Button type="button" loading={submitExpense.isPending} onClick={post}>
                         {t("finance.expenses.detail.post")}
                       </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => setConfirmingDelete(true)}
+                      >
+                        {t("finance.expenses.detail.delete")}
+                      </Button>
                     </div>
                   </div>
                 )
@@ -203,6 +236,28 @@ export default function ExpenseDetailPage() {
               )}
             </Card.Body>
           </Card>
+          {confirmingDelete ? (
+            <Modal
+              open
+              onClose={() => setConfirmingDelete(false)}
+              title={t("finance.expenses.detail.deleteTitle")}
+              description={t("finance.expenses.detail.deleteDescription")}
+            >
+              <Modal.Footer>
+                <Button type="button" variant="tertiary" onClick={() => setConfirmingDelete(false)}>
+                  {t("finance.common.cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  loading={deleteExpense.isPending}
+                  onClick={remove}
+                >
+                  {t("finance.expenses.detail.delete")}
+                </Button>
+              </Modal.Footer>
+            </Modal>
+          ) : null}
         </>
       )}
     </>

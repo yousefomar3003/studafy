@@ -33,6 +33,25 @@ const PUBLISHED_ANNOUNCEMENT = {
   updated_at: NOW,
 };
 
+const SCHEDULED_ANNOUNCEMENT = {
+  ...PUBLISHED_ANNOUNCEMENT,
+  id: "ann-2",
+  title: "Sports day",
+  status: "scheduled",
+  scheduled_at: "2099-01-01T09:00:00.000Z",
+  published_at: null,
+  recipient_count: 0,
+  notified_count: 0,
+};
+
+const WITHDRAWN_ANNOUNCEMENT = {
+  ...PUBLISHED_ANNOUNCEMENT,
+  id: "ann-3",
+  title: "Old notice",
+  status: "withdrawn",
+  withdrawn_at: NOW,
+};
+
 function historyResponse(items: Record<string, unknown>[]) {
   return { items, next_cursor: null };
 }
@@ -54,8 +73,12 @@ const postMock = mock((_path: string, _init?: unknown) =>
   Promise.resolve<unknown>({ data: PUBLISHED_ANNOUNCEMENT }),
 );
 
+const patchMock = mock((_path: string, _init?: unknown) =>
+  Promise.resolve<unknown>({ data: { ...SCHEDULED_ANNOUNCEMENT, title: "Edited title" } }),
+);
+
 mock.module("../../../lib/api", () => ({
-  api: { GET: getMock, POST: postMock, PATCH: postMock, DELETE: postMock },
+  api: { GET: getMock, POST: postMock, PATCH: patchMock, DELETE: postMock },
 }));
 
 const loadAnnouncementsPage = async (): Promise<ComponentType> =>
@@ -101,6 +124,7 @@ afterEach(() => {
   getMock.mockReset();
   getMock.mockImplementation(defaultGetImplementation);
   postMock.mockClear();
+  patchMock.mockClear();
 });
 
 describe("AnnouncementsPage", () => {
@@ -187,5 +211,92 @@ describe("AnnouncementsPage", () => {
     expect(await grid.findByText("Campus closed Friday")).toBeTruthy();
     expect(grid.getByText("Mandatory")).toBeTruthy();
     expect(grid.getByText("5 / 5")).toBeTruthy();
+  });
+
+  describe("history row actions", () => {
+    async function openHistory() {
+      getMock.mockImplementation((path: string) => {
+        if (path === "/api/announcements") {
+          return Promise.resolve<unknown>({
+            data: historyResponse([
+              SCHEDULED_ANNOUNCEMENT,
+              PUBLISHED_ANNOUNCEMENT,
+              WITHDRAWN_ANNOUNCEMENT,
+            ]),
+          });
+        }
+        return defaultGetImplementation(path);
+      });
+      await renderAsOrgAdmin(await loadAnnouncementsPage());
+      fireEvent.click(screen.getByRole("tab", { name: "History" }));
+      return within(await screen.findByRole("region", { name: "Announcement history" }));
+    }
+
+    test("offer edit and cancel when scheduled, withdraw when published, nothing once withdrawn", async () => {
+      const grid = await openHistory();
+
+      expect(await grid.findByRole("button", { name: "Edit “Sports day”" })).toBeTruthy();
+      expect(grid.getByRole("button", { name: "Cancel “Sports day”" })).toBeTruthy();
+      expect(grid.getByRole("button", { name: "Withdraw “Campus closed Friday”" })).toBeTruthy();
+      expect(grid.getByText("Withdrawn")).toBeTruthy();
+      expect(grid.queryByRole("button", { name: /Old notice/ })).toBeNull();
+    });
+
+    test("withdraw warns that delivered pushes can't be recalled, then withdraws", async () => {
+      const grid = await openHistory();
+
+      fireEvent.click(await grid.findByRole("button", { name: "Withdraw “Campus closed Friday”" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      expect(dialog.getByText(/can't be recalled/)).toBeTruthy();
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+
+      await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+      const [path, init] = postMock.mock.calls[0]! as [string, { params: unknown }];
+      expect(path).toBe("/api/announcements/{announcementId}/withdraw");
+      expect(init.params).toEqual({ path: { announcementId: "ann-1" } });
+      expect(await screen.findByText("Announcement withdrawn")).toBeTruthy();
+    });
+
+    test("cancel asks first, then cancels the scheduled announcement", async () => {
+      const grid = await openHistory();
+
+      fireEvent.click(await grid.findByRole("button", { name: "Cancel “Sports day”" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel announcement" }));
+
+      await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+      const [path, init] = postMock.mock.calls[0]! as [string, { params: unknown }];
+      expect(path).toBe("/api/announcements/{announcementId}/cancel");
+      expect(init.params).toEqual({ path: { announcementId: "ann-2" } });
+      expect(await screen.findByText("Announcement cancelled")).toBeTruthy();
+    });
+
+    test("edit opens the compose form filled in, and saves the change", async () => {
+      const grid = await openHistory();
+
+      fireEvent.click(await grid.findByRole("button", { name: "Edit “Sports day”" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const title = dialog.getByLabelText("Title", { exact: false }) as HTMLInputElement;
+      expect(title.value).toBe("Sports day");
+      fireEvent.change(title, { target: { value: "Edited title" } });
+      fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+      const [path, init] = patchMock.mock.calls[0]! as [
+        string,
+        { params: unknown; body: Record<string, unknown> },
+      ];
+      expect(path).toBe("/api/announcements/{announcementId}");
+      expect(init.params).toEqual({ path: { announcementId: "ann-2" } });
+      expect(init.body).toMatchObject({
+        title: "Edited title",
+        audience_type: "role",
+        audience_role: "INSTRUCTOR",
+      });
+      expect(new Date(init.body.scheduled_at as string).toISOString()).toBe(
+        "2099-01-01T09:00:00.000Z",
+      );
+      expect(await screen.findByText("Announcement updated")).toBeTruthy();
+    });
   });
 });

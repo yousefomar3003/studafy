@@ -46,6 +46,8 @@ export interface BankAccountRow {
   currency_minor_unit: number;
   gl_account: string;
   erpnext_bank_account: string;
+  /** Archived: kept with its history, offered for no new statement import or mode of payment. */
+  disabled: boolean;
   statement_mapping: StatementMapping | null;
   last_import: {
     imported_at: string;
@@ -57,7 +59,7 @@ export interface BankAccountRow {
 
 const ROW_SELECT = `
   ba.id, ba.bank_name, ba.account_name, ba.iban, ba.account_number, ba.gl_account,
-  ba.erpnext_bank_account, ba.statement_mapping, ba.created_at,
+  ba.erpnext_bank_account, ba.disabled, ba.statement_mapping, ba.created_at,
   c.code AS currency, c.minor_unit AS currency_minor_unit,
   li.created_at AS last_imported_at, li.last_date::text AS last_import_date,
   li.closing_balance_minor AS last_closing_balance_minor
@@ -88,6 +90,7 @@ function toRow(row: Record<string, unknown>): BankAccountRow {
     currency_minor_unit: minorUnit,
     gl_account: row.gl_account as string,
     erpnext_bank_account: row.erpnext_bank_account as string,
+    disabled: row.disabled as boolean,
     statement_mapping: (row.statement_mapping as StatementMapping | null) ?? null,
     last_import: row.last_imported_at
       ? {
@@ -108,7 +111,7 @@ export async function listBankAccounts(
     SELECT ${tx.unsafe(ROW_SELECT)}
     FROM ${tx.unsafe(ROW_FROM)}
     WHERE ba.school_id = ${schoolId}::uuid
-    ORDER BY lower(ba.bank_name), lower(ba.account_name), ba.id
+    ORDER BY ba.disabled, lower(ba.bank_name), lower(ba.account_name), ba.id
   `;
   return rows.map(toRow);
 }
@@ -127,6 +130,15 @@ export async function getBankAccount(
     throw new CodedHttpException(404, ERROR_CODES.RESOURCE_NOT_FOUND, "Bank account not found");
   }
   return toRow(row);
+}
+
+/** A disabled account keeps its history but takes nothing new: no statement, no mode of payment. */
+function bankAccountDisabled(): CodedHttpException {
+  return new CodedHttpException(
+    409,
+    ERROR_CODES.CONFLICT_STATE_MISMATCH,
+    "This bank account is disabled; enable it first",
+  );
 }
 
 /** An IBAN without spaces, upper case, or null when its ISO 13616 check digits are wrong. */
@@ -295,6 +307,7 @@ export async function setPaymentModeAccount(
   acceptLanguage?: string,
 ): Promise<{ company: string; modes: PaymentModeAccount[] }> {
   const account = await getBankAccount(tx, schoolId, params.bank_account_id);
+  if (account.disabled) throw bankAccountDisabled();
   const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
   const currency = await companyCurrency(erpnext, company, acceptLanguage);
   if (account.currency !== currency) {
@@ -501,6 +514,130 @@ export async function createBankAccount(
 }
 
 // ---------------------------------------------------------------------------
+// Edit, disable and enable
+// ---------------------------------------------------------------------------
+
+export interface UpdateBankAccountParams {
+  bank_name?: string;
+  account_name?: string;
+  /** Empty clears it. */
+  iban?: string;
+  /** Empty clears it. */
+  account_number?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Change an account's descriptive details, or disable (archive) or enable it, in Studafy and on its
+ * ERPNext Bank Account. The ledger, the currency and the ERPNext docname stay: statement lines,
+ * Bank Transactions and cleared payments keep pointing at the same records.
+ *
+ * A disabled account keeps its statements and can still be reconciled, but takes no new import and
+ * no mode of payment. One a bank mode of payment still deposits fee payments into cannot be
+ * disabled: those payments would keep landing on an account nobody imports statements for.
+ */
+export async function updateBankAccount(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  bankAccountId: string,
+  params: UpdateBankAccountParams,
+  acceptLanguage?: string,
+): Promise<BankAccountRow> {
+  const before = await getBankAccount(tx, schoolId, bankAccountId);
+
+  const next = {
+    bank_name: params.bank_name?.trim() ?? before.bank_name,
+    account_name: params.account_name?.trim() ?? before.account_name,
+    iban: before.iban,
+    account_number:
+      params.account_number === undefined
+        ? before.account_number
+        : params.account_number.trim() || null,
+    disabled: params.disabled ?? before.disabled,
+  };
+  if (params.iban !== undefined) {
+    if (params.iban.trim() === "") {
+      next.iban = null;
+    } else {
+      next.iban = normalizeIban(params.iban);
+      if (!next.iban) {
+        throw new CodedHttpException(400, ERROR_CODES.VALIDATION_FAILED, "The IBAN is not valid");
+      }
+    }
+  }
+
+  const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
+    (key) => next[key] !== before[key],
+  );
+  if (changed.length === 0) return before;
+
+  if (next.disabled && !before.disabled) {
+    const company = await resolveCompany(tx, erpnext, schoolId, acceptLanguage);
+    const modes = (await bankModeAccounts(erpnext, company, acceptLanguage)).filter(
+      (mode) => mode.default_account === before.gl_account,
+    );
+    if (modes.length > 0) {
+      throw new CodedHttpException(
+        409,
+        ERROR_CODES.CONFLICT_STATE_MISMATCH,
+        `Fee payments by ${modes.map((mode) => mode.mode_of_payment).join(", ")} are deposited ` +
+          "into this account; choose another account for them first",
+      );
+    }
+  }
+
+  // The ERPNext Bank Account first: if ERPNext refuses (an IBAN it rejects), nothing is saved.
+  const erpnextChanges: Record<string, unknown> = {};
+  if (changed.includes("bank_name")) {
+    if (!(await getDoc(erpnext, "Bank", next.bank_name, acceptLanguage))) {
+      await insertDoc(erpnext, "Bank", { bank_name: next.bank_name }, acceptLanguage);
+    }
+    erpnextChanges.bank = next.bank_name;
+  }
+  if (changed.includes("account_name")) erpnextChanges.account_name = next.account_name;
+  // ERPNext clears a field sent empty.
+  if (changed.includes("iban")) erpnextChanges.iban = next.iban ?? "";
+  if (changed.includes("account_number"))
+    erpnextChanges.bank_account_no = next.account_number ?? "";
+  if (changed.includes("disabled")) erpnextChanges.disabled = next.disabled ? 1 : 0;
+  await updateDoc(
+    erpnext,
+    "Bank Account",
+    before.erpnext_bank_account,
+    erpnextChanges,
+    acceptLanguage,
+  );
+
+  await tx`
+    UPDATE app.bank_accounts
+    SET bank_name = ${next.bank_name},
+        account_name = ${next.account_name},
+        iban = ${next.iban},
+        account_number = ${next.account_number},
+        disabled = ${next.disabled},
+        updated_at = CURRENT_TIMESTAMP
+    WHERE school_id = ${schoolId}::uuid AND id = ${bankAccountId}::uuid
+  `;
+
+  const oldValues: Record<string, JSONValue> = {};
+  const newValues: Record<string, JSONValue> = {};
+  for (const key of changed) {
+    oldValues[key] = before[key];
+    newValues[key] = next[key];
+  }
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "bank_accounts",
+    targetId: bankAccountId,
+    oldValues,
+    newValues,
+  });
+
+  return getBankAccount(tx, schoolId, bankAccountId);
+}
+
+// ---------------------------------------------------------------------------
 // Statement mapping
 // ---------------------------------------------------------------------------
 
@@ -584,6 +721,7 @@ async function parseUpload(
   upload: StatementUpload,
 ): Promise<ParsedUpload> {
   const account = await getBankAccount(tx, schoolId, bankAccountId);
+  if (account.disabled) throw bankAccountDisabled();
   if (upload.rows.length > MAX_STATEMENT_ROWS + upload.mapping.header_row) {
     throw new CodedHttpException(
       400,

@@ -57,8 +57,9 @@ on records of people who already exist and does not create students or users.
 
 ## Build the forms
 
-Open Admin → `School settings` → **School records** and click
-`Edit the record forms`, or open Principal → `School records`. Pick the
+On your `Home` page, click `School settings →`, then `Edit the record forms`
+in the **School records** card. You can also click `School records` on your
+`Home` page, or, as a principal, open Principal → `School records`. Pick the
 `Student record`, `Parent record`, `Staff record` or `Class record` tab.
 
 1. Click `Add field`. Pick its **Type**: `Short text`, `Long text`, `Number`,
@@ -84,8 +85,8 @@ Open Admin → `School settings` → **School records** and click
    you publish. The button is greyed out while there is nothing new to publish.
 
 Until a form is published, staff cannot fill that record in. The setup guide's
-`Publish a record template` step is done once any one of the four forms has
-been published.
+**Choose what you keep on students and parents** step is done once any one of
+the four forms has been published.
 
 Publishing creates a new version. Changing a field later never rewrites
 answers already given. Archiving a field takes it off the form at the next
@@ -151,8 +152,8 @@ or contract type, a class's homeroom notes or bus group. Open the
   `Leadership only`.
 - **Class records** are filled in by whoever manages the classes. A class's own
   teachers see the fields you set to `Teachers, finance and leadership`. Open
-  one from `Classes` (`Record`); admins reach Classes from `Class records` on
-  the admin home.
+  one from `Classes` (`Record`); admins reach it from `Classes →` on their
+  `Home` page.
 - When you import users, teachers or classes from a file, any column Studafy
   does not know can be kept as a record field afterwards: choose
   `Keep as a record field`, check the preview, and confirm. Only the rows that
@@ -170,4 +171,7 @@ is imported without a parent link, and the preview tells you so. Link the
 parent yourself from the student's `Guardians` tab or from the `Needs linking`
 tab of the finance page **Families & students**.
 Brothers and sisters in the same file who share a new parent email get one new
-parent account between them.
+parent account between them. A student email that already belongs to another
+account, such as the parent's, is refused and that row is skipped. See
+[Import students from a CSV file](/help/import-students) for the other
+columns.

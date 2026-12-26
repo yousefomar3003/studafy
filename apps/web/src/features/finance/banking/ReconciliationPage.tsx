@@ -95,7 +95,7 @@ export default function ReconciliationPage() {
         }
         backTo="/portal/finance/banking"
         links={
-          account && canManage
+          account && canManage && !account.disabled
             ? [
                 {
                   label: t("financeBanking.accounts.importStatement"),

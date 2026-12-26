@@ -122,7 +122,9 @@
       "statusLabel": "الحالة",
       "status": {
         "scheduled": "مجدول",
-        "published": "منشور"
+        "published": "منشور",
+        "cancelled": "ملغى",
+        "withdrawn": "مسحوب"
       },
       "audienceRole": "الدور: {{role}}",
       "audienceClass": "الصف: {{code}}",
@@ -133,14 +135,48 @@
         "status": "الحالة",
         "when": "الموعد",
         "reach": "الوصول",
-        "sentBy": "المُرسِل"
+        "sentBy": "المُرسِل",
+        "actions": "الإجراءات"
       },
       "reach": "{{notified}} / {{recipients}}",
       "caption": "سجل الإعلانات",
       "loadError": "تعذّر تحميل الإعلانات.",
       "empty": "لا توجد إعلانات بعد.",
       "previous": "السابق",
-      "next": "التالي"
+      "next": "التالي",
+      "actions": {
+        "edit": "تعديل",
+        "editLabel": "تعديل «{{title}}»",
+        "cancel": "إلغاء",
+        "cancelLabel": "إلغاء «{{title}}»",
+        "withdraw": "سحب",
+        "withdrawLabel": "سحب «{{title}}»"
+      },
+      "cancelDialog": {
+        "title": "إلغاء هذا الإعلان؟",
+        "body": "لن يُرسل «{{title}}». سيبقى في السجل بحالة ملغى.",
+        "confirm": "إلغاء الإعلان",
+        "keep": "الإبقاء عليه",
+        "done": "تم إلغاء الإعلان",
+        "failed": "تعذّر إلغاء الإعلان"
+      },
+      "withdrawDialog": {
+        "title": "سحب هذا الإعلان؟",
+        "body": "سيُزال «{{title}}» من إشعارات جميع المستلمين ويبقى في السجل بحالة مسحوب.",
+        "pushWarning": "لا يمكن استرجاع الإشعارات الفورية التي وصلت بالفعل إلى الهواتف.",
+        "confirm": "سحب",
+        "keep": "الإبقاء عليه",
+        "done": "تم سحب الإعلان",
+        "failed": "تعذّر سحب الإعلان"
+      }
+    },
+    "edit": {
+      "title": "تعديل الإعلان",
+      "save": "حفظ التغييرات",
+      "saveAndPublish": "حفظ ونشر الآن",
+      "saved": "تم تحديث الإعلان",
+      "failed": "تعذّر حفظ الإعلان",
+      "close": "إغلاق"
     }
   },
   "settings": {
@@ -355,7 +391,9 @@
       "publishFailed": "تعذّر نشر الجدول",
       "discarded": "تم تجاهل المسودة",
       "discardFailed": "تعذّر تجاهل المسودة",
-      "returnFailed": "تعذّرت إعادة الجدول إلى مسودة"
+      "returnFailed": "تعذّرت إعادة الجدول إلى مسودة",
+      "renamed": "تمت إعادة تسمية المسودة",
+      "renameFailed": "تعذّرت إعادة تسمية المسودة"
     },
     "editModal": {
       "title": "تعديل الحصة",
@@ -449,7 +487,12 @@
       "summary_few": "{{count}} حصص أسبوعيًا · {{classes}} صف",
       "summary_many": "{{count}} حصة أسبوعيًا · {{classes}} صف",
       "summary_other": "{{count}} حصة أسبوعيًا · {{classes}} صف",
-      "defaultName": "جدول {{term}}"
+      "defaultName": "جدول {{term}}",
+      "rename": "إعادة التسمية",
+      "renameLabel": "إعادة تسمية المسودة {{name}}",
+      "renameTitle": "إعادة تسمية المسودة",
+      "renameField": "الاسم",
+      "renameSave": "حفظ الاسم"
     },
     "import": {
       "title": "استيراد الحصص",

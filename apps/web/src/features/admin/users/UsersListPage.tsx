@@ -15,6 +15,7 @@ import { CreateUserModal } from "./CreateUserModal";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
 import { EditUserModal } from "./EditUserModal";
 import { fetchUsersPage, USERS_LIST_KEY, usersListQueryKey } from "./queries";
+import { ReactivateUserDialog } from "./ReactivateUserDialog";
 import { ASSIGNABLE_ROLES, createUserSchema, ROLE_LABEL_KEYS, STATUS_LABEL_KEYS } from "./schema";
 import { UserSessionsPanel } from "./UserSessionsPanel";
 
@@ -98,6 +99,7 @@ export default function UsersListPage() {
   const createOpen = createClicked || createParam === "1" || createRole !== undefined;
   const [editingUser, setEditingUser] = useState<UserWithRoles | null>(null);
   const [deactivatingUser, setDeactivatingUser] = useState<UserWithRoles | null>(null);
+  const [reactivatingUser, setReactivatingUser] = useState<UserWithRoles | null>(null);
   const [sessionsUser, setSessionsUser] = useState<UserWithRoles | null>(null);
 
   const roleOptions: SelectOption<Role | "">[] = [
@@ -127,6 +129,10 @@ export default function UsersListPage() {
   // of staff's (`staffRecord:read`).
   const canReadRecords = permissions.has(PERMISSIONS.STUDENT_RECORD_READ);
   const canReadStaffRecords = permissions.has(PERMISSIONS.STAFF_RECORD_READ);
+  // The same permissions the API checks: name/phone (and reactivating) `user:update`, the role
+  // `role:assign`, deactivating `user:suspend`.
+  const canUpdate = permissions.has(PERMISSIONS.USER_UPDATE);
+  const canSuspend = permissions.has(PERMISSIONS.USER_SUSPEND);
 
   const columns: DataGridColumn<UserWithRoles>[] = [
     {
@@ -172,9 +178,11 @@ export default function UsersListPage() {
       header: t("adminPeople.users.list.columns.actions"),
       renderCell: (user) => (
         <div className="users-list__actions">
-          <Button variant="tertiary" onClick={() => setEditingUser(user)}>
-            {t("adminPeople.users.list.edit")}
-          </Button>
+          {canUpdate ? (
+            <Button variant="tertiary" onClick={() => setEditingUser(user)}>
+              {t("adminPeople.users.list.edit")}
+            </Button>
+          ) : null}
           <Button variant="tertiary" onClick={() => setSessionsUser(user)}>
             {t("adminPeople.users.list.sessions")}
           </Button>
@@ -200,9 +208,14 @@ export default function UsersListPage() {
               {t("records.staff.openShort")}
             </LinkButton>
           ) : null}
-          {user.status !== "suspended" && user.status !== "archived" ? (
+          {canSuspend && user.status !== "suspended" && user.status !== "archived" ? (
             <Button variant="tertiary" onClick={() => setDeactivatingUser(user)}>
               {t("adminPeople.users.list.deactivate")}
+            </Button>
+          ) : null}
+          {canUpdate && user.status === "suspended" ? (
+            <Button variant="tertiary" onClick={() => setReactivatingUser(user)}>
+              {t("adminPeople.users.list.reactivate")}
             </Button>
           ) : null}
         </div>
@@ -352,9 +365,15 @@ export default function UsersListPage() {
         canFillRecords={permissions.has(PERMISSIONS.STUDENT_RECORD_UPDATE)}
       />
 
-      <EditUserModal user={editingUser} onClose={() => setEditingUser(null)} />
+      <EditUserModal
+        user={editingUser}
+        onClose={() => setEditingUser(null)}
+        canChangeRole={permissions.has(PERMISSIONS.ROLE_ASSIGN)}
+      />
 
       <DeactivateUserDialog user={deactivatingUser} onClose={() => setDeactivatingUser(null)} />
+
+      <ReactivateUserDialog user={reactivatingUser} onClose={() => setReactivatingUser(null)} />
 
       <UserSessionsPanel user={sessionsUser} onClose={() => setSessionsUser(null)} />
     </>

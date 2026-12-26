@@ -277,7 +277,7 @@ export const announcementSearchHitSchema = z
   .object({
     id: uuidSchema,
     title: z.string(),
-    status: z.enum(["scheduled", "published"]),
+    status: z.enum(["scheduled", "published", "cancelled", "withdrawn"]),
     audience_type: z.enum(["school", "role", "class"]),
     scheduled_at: dateTimeSchema,
     published_at: dateTimeSchema.nullable(),

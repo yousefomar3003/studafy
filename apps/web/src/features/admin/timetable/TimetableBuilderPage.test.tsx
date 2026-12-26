@@ -492,6 +492,27 @@ describe("TimetableBuilderPage", () => {
     expect(screen.queryAllByRole("button", { name: /MATH-101, Sunday period 1/ })).toHaveLength(0);
   });
 
+  test("renames a draft", async () => {
+    state.versions = [version({ id: "draft-1" })];
+    const Page = await loadPage();
+    await renderAs(Page, "ORG_ADMIN");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Rename the draft Term 1 timetable" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Rename draft" });
+    const field = within(dialog).getByRole("textbox", { name: /Name/ });
+    expect((field as HTMLInputElement).value).toBe("Term 1 timetable");
+    fireEvent.change(field, { target: { value: "Term 1 – final" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
+
+    await screen.findByText("Draft renamed");
+    expect(patchMock).toHaveBeenCalledWith("/api/academics/timetable-versions/{versionId}", {
+      params: { path: { versionId: "draft-1" } },
+      body: { name: "Term 1 – final" },
+    });
+  });
+
   test("viewers without timetable:manage get the live timetable read-only", async () => {
     seedLiveTimetable();
     const Page = await loadPage();

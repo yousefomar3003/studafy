@@ -62,8 +62,9 @@ saved, on or off: either way the school has decided.
 
 ### Set the rule (school admin)
 
-1. On the finance home, under **Settings**, click `Late fees`. From the setup
-   guide, click `Open` next to **Decide on late fees**.
+1. In the setup guide, click `Open` next to **Decide on late fees**, or search
+   for `Late fee settings`. (Your finance home is view only; finance staff
+   find `Late fees` on theirs, under **Settings**.)
 2. Tick **Charge late fees**.
 3. Under **Late fee**, choose `A fixed amount` per late invoice or instalment,
    or `A percentage of what is overdue`.

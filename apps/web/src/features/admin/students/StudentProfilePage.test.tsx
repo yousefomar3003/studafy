@@ -250,6 +250,34 @@ describe("StudentProfilePage", () => {
     await screen.findByText("No guardians linked yet.");
   });
 
+  test("edits a guardian's relationship through the families API", async () => {
+    guardians = [{ parent_user_id: "parent-1", relationship: "mother", family_id: "family-1" }];
+
+    await renderAsOrgAdmin(await loadStudentProfilePage());
+    await screen.findByRole("heading", { name: "Amara Chen" });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Guardians" }));
+    await screen.findByText("Morgan Lee");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit relationship" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit link" });
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Relationship" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Guardian" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith(
+        "/api/families/{familyId}/links/{parentUserId}/{studentId}",
+        {
+          params: {
+            path: { familyId: "family-1", parentUserId: "parent-1", studentId: "student-1" },
+          },
+          body: { relationship: "guardian" },
+        },
+      ),
+    );
+  });
+
   test("?tab=records opens the student's record for a caller holding studentRecord:read", async () => {
     await renderAsOrgAdmin(
       await loadStudentProfilePage(),

@@ -277,7 +277,7 @@ export interface FamilySearchHit {
 export interface AnnouncementSearchHit {
   id: string;
   title: string;
-  status: "scheduled" | "published";
+  status: "scheduled" | "published" | "cancelled" | "withdrawn";
   audience_type: "school" | "role" | "class";
   scheduled_at: string;
   published_at: string | null;

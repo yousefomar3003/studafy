@@ -69,7 +69,8 @@
         "status": "Status",
         "lastActive": "Last active",
         "actions": "Actions"
-      }
+      },
+      "reactivate": "Reactivate"
     },
     "form": {
       "email": "Email",
@@ -93,7 +94,7 @@
     },
     "deactivate": {
       "title": "Deactivate user",
-      "body": "This immediately suspends the account and signs it out everywhere. It cannot be undone from this screen.",
+      "body": "This immediately suspends the account and signs it out everywhere. The account and its history are kept: you can reactivate it later, and the user then signs in again.",
       "checking": "Checking active sessions…",
       "noSessions": "This user has no active sessions or registered devices.",
       "consequence": "This will end $t(adminPeople.users.deactivate.sessionCount, {\"count\": {{sessionCount}} }) across $t(adminPeople.users.deactivate.deviceCount, {\"count\": {{deviceCount}} }), and cancel any pending invitations for this account.",
@@ -117,6 +118,13 @@
       "activeSessions_one": "{{count}} active session",
       "activeSessions_other": "{{count}} active sessions",
       "revokeDevice": "Revoke device"
+    },
+    "reactivate": {
+      "title": "Reactivate user",
+      "body": "The account becomes active again and the user can sign in. Sessions ended when it was deactivated stay ended.",
+      "confirm": "Reactivate",
+      "successToast": "{{name}} reactivated",
+      "error": "Couldn't reactivate user"
     }
   },
   "staff": {
@@ -129,7 +137,7 @@
       "submit": "Send invitation",
       "sentToast": "Invitation sent to {{name}} at {{email}}.",
       "error": "Couldn't send the invitation.",
-      "alreadyMember": "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
+      "alreadyMember": "Someone in your school already uses this email, so there is no one to invite. Manage their account from Manage users on Home instead.",
       "alreadyInvited": "This email has already been invited and hasn't accepted yet.",
       "resendExisting": "Resend invitation"
     },
@@ -259,7 +267,8 @@
         "withdrawn": "withdrawn",
         "completed": "completed",
         "cancelled": "cancelled"
-      }
+      },
+      "editRelationship": "Edit relationship"
     },
     "linkGuardian": {
       "title": "Add guardian",
@@ -317,7 +326,7 @@
         "parent_name": "The parent's full name. Give a name or an email, plus the relationship.",
         "parent_relationship": "One of {{values}} (Arabic words such as أم or أب work too).",
         "parent_phone": "Required for every parent a row gives, for example +965 5000 1234. Arabic digits work too.",
-        "grade": "The grade to place the student in, spelled as in Academics, for example Grade 1.",
+        "grade": "The grade to place the student in, spelled as on the Grades & sections page, for example Grade 1.",
         "section": "The section of that grade, for example A. Leave blank if the grade has only one section.",
         "family": "Any number or code you choose. Brothers and sisters with the same family number share their parents, so you only type the parents once."
       },
@@ -405,23 +414,23 @@
           "details": "Details"
         },
         "siblingParent": "Joins the new parent created on line {{line}} (siblings share one parent)",
-        "parentAccountExists": "This parent email already belongs to an account, so no link is made. The student is still imported: link the parent from the student's Guardians tab or Finance > Unlinked.",
+        "parentAccountExists": "This parent email already belongs to an account, so no link is made. The student is still imported: link the parent from the student's Guardians tab or the Family links page.",
         "recordValue": "{{field}}: {{value}}",
-        "parentConflictsBanner_one": "{{count}} row names a parent email that already belongs to an account. Those students are imported without a parent link; link the parent yourself from the student's Guardians tab or Finance > Unlinked. An import never matches people by email.",
-        "parentConflictsBanner_other": "{{count}} rows name a parent email that already belongs to an account. Those students are imported without a parent link; link the parent yourself from the student's Guardians tab or Finance > Unlinked. An import never matches people by email.",
+        "parentConflictsBanner_one": "{{count}} row names a parent email that already belongs to an account. Those students are imported without a parent link; link the parent yourself from the student's Guardians tab or the Family links page. An import never matches people by email.",
+        "parentConflictsBanner_other": "{{count}} rows name a parent email that already belongs to an account. Those students are imported without a parent link; link the parent yourself from the student's Guardians tab or the Family links page. An import never matches people by email.",
         "newSecondParentAccount": "Creates a second parent account in the same household",
         "parentsKept": "Already has a parent in Studafy, so the import adds none",
         "parentEmailInOtherFamily": "Another family in this file already uses this parent email, so this parent is not linked. The student is still imported: link the parent from the student's Guardians tab.",
         "placeIn": "Placed in {{where}}",
         "moveTo": "Moved to {{where}}",
         "placementConflicts": {
-          "NO_ACADEMIC_YEAR": "Not placed in a class: there is no current or upcoming academic year yet. Add one in Academics, then import again.",
+          "NO_ACADEMIC_YEAR": "Not placed in a class: there is no current or upcoming academic year yet. Add one on the School years & terms page, then import again.",
           "GRADE_NOT_FOUND": "Not placed in a class: no grade called “{{grade}}” has sections this year.",
           "SECTION_NOT_FOUND": "Not placed in a class: {{grade}} has no section “{{section}}” this year.",
           "SECTION_REQUIRED": "Not placed in a class: {{grade}} has several sections, so give the section."
         },
-        "placementConflictsBanner_one": "{{count}} student will be imported without a class, because their grade or section was not found. Check the spelling against Academics, or place them by hand afterwards.",
-        "placementConflictsBanner_other": "{{count}} students will be imported without a class, because their grade or section was not found. Check the spelling against Academics, or place them by hand afterwards."
+        "placementConflictsBanner_one": "{{count}} student will be imported without a class, because their grade or section was not found. Check the spelling against the Grades & sections page, or place them by hand afterwards.",
+        "placementConflictsBanner_other": "{{count}} students will be imported without a class, because their grade or section was not found. Check the spelling against the Grades & sections page, or place them by hand afterwards."
       },
       "page": {
         "title": "Import students",
@@ -797,6 +806,26 @@
       "all": "Everyone unlinked",
       "students": "Students without parents",
       "parents": "Parents without children"
+    },
+    "tabs": {
+      "unlinked": "Unlinked",
+      "linked": "Linked"
+    },
+    "linked": {
+      "caption": "Parent–child links",
+      "search": "Find a parent (name, email or Studafy ID)",
+      "columns": {
+        "parent": "Parent",
+        "child": "Child",
+        "relationship": "Relationship",
+        "actions": "Actions"
+      },
+      "empty": "No parent is linked to a student yet.",
+      "error": "Couldn't load the links.",
+      "edit": "Edit",
+      "editLabel": "Edit the link between {{parent}} and {{child}}",
+      "unlink": "Unlink",
+      "unlinkLabel": "Unlink {{parent}} from {{child}}"
     }
   },
   "teachers": {
@@ -837,7 +866,9 @@
     "importTitle": "Import teachers",
     "emailOptional": "Email (optional)",
     "phone": "Phone",
-    "importIntro": "Download the Excel template, fill in one row per teacher with their name, employee number and phone, then upload it. An email is optional: teachers without one sign in with their TCH- ID."
+    "importIntro": "Download the Excel template, fill in one row per teacher with their name, employee number and phone, then upload it. An email is optional: teachers without one sign in with their TCH- ID.",
+    "deactivateLabel": "Deactivate {{name}}'s account",
+    "reactivateLabel": "Reactivate {{name}}'s account"
   },
   "importData": {
     "title": "Import data",
@@ -1029,5 +1060,20 @@
       "signInWith": "Sign in with"
     },
     "signInWith": "The Studafy app on your phone"
+  },
+  "familyLinkActions": {
+    "editTitle": "Edit link",
+    "linkDescription": "{{parent}} and {{child}}",
+    "relationship": "Relationship",
+    "moveHint": "To move this link to another household, search for it below. Leave the search empty to keep the current household.",
+    "moveTo": "Moves to the {{family}} household.",
+    "keepHousehold": "Keep the current household",
+    "savedToast": "Link updated",
+    "saveError": "Couldn't update the link",
+    "unlinkTitle": "Unlink parent",
+    "unlinkBody": "The parent will no longer see this child's school life or fees. Linking them again later is a new link.",
+    "unlinkConfirm": "Unlink",
+    "unlinkedToast": "{{parent}} unlinked from {{child}}",
+    "unlinkError": "Couldn't unlink the parent"
   }
 }

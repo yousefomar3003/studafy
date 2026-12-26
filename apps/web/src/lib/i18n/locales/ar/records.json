@@ -142,7 +142,8 @@
       "children": "الأبناء",
       "email": "البريد الإلكتروني",
       "memberId": "رقم Studafy",
-      "status": "الحالة"
+      "status": "الحالة",
+      "actions": "الإجراءات"
     },
     "empty": "لا يوجد أولياء أمور بعد. يظهرون هنا بعد الاستيراد أو عند إضافتهم من صفحة المستخدمين.",
     "error": "تعذّر تحميل أولياء الأمور.",
@@ -170,6 +171,19 @@
       "lastSignIn": "آخر تسجيل دخول",
       "never": "أبدًا"
     },
-    "backToParents": "العودة إلى أولياء الأمور"
+    "backToParents": "العودة إلى أولياء الأمور",
+    "actions": {
+      "edit": "تعديل",
+      "editLabel": "تعديل {{name}}",
+      "editContact": "تعديل بيانات التواصل",
+      "deactivate": "إلغاء التنشيط",
+      "deactivateLabel": "إلغاء تنشيط {{name}}",
+      "reactivate": "إعادة التنشيط",
+      "reactivateLabel": "إعادة تنشيط {{name}}",
+      "changeRelationship": "تغيير صلة القرابة",
+      "changeRelationshipLabel": "تغيير صلة القرابة بـ{{name}}",
+      "unlink": "فك الربط",
+      "unlinkLabel": "فك الربط عن {{name}}"
+    }
   }
 }

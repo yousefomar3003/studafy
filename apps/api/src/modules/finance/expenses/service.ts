@@ -1,6 +1,7 @@
 import { ERROR_CODES, isServableUploadScanStatus } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
+import { ErpNextError } from "../../../erpnext/client";
 import { schoolToday } from "../../../lib/school-today";
 import { parseStorageKey } from "../../../lib/storage/keys";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
@@ -153,6 +154,11 @@ function translateErpNextError(error: unknown): never {
   translateSharedErpNextError(error, {
     notFound: { code: ERROR_CODES.EXPENSE_NOT_FOUND, message: "Expense not found" },
   });
+}
+
+/** ERPNext answered 404: the document is not (or no longer) there. */
+function isErpNextNotFound(error: unknown): boolean {
+  return error instanceof ErpNextError && error.kind === "http" && error.status === 404;
 }
 
 /** An expense whose date is resolved: the request's, or the school's local today (QA-044). */
@@ -801,6 +807,86 @@ export async function submitExpense(
   });
 
   return getExpense(tx, schoolId, updated!.id, storage);
+}
+
+/**
+ * Delete a draft expense: its ERPNext draft is deleted (a draft was never posted, so there is
+ * nothing to cancel), then its row. A posted or cancelled expense is a ledger record and answers
+ * 409, also when ERPNext reports the draft was submitted there since the last sync. An ERPNext
+ * draft already gone is not an error. Returns the receipt's
+ * storage key, if any, for the caller to free once the delete has committed.
+ */
+export async function deleteExpense(
+  tx: TransactionSql,
+  erpnext: TenantErpNext,
+  schoolId: string,
+  expenseId: string,
+  acceptLanguage?: string,
+): Promise<{ attachmentStorageKey: string | null }> {
+  const [before] = await tx<Record<string, unknown>[]>`
+    SELECT ${tx.unsafe(CACHE_COLUMNS)}
+    FROM app.expense_cache AS ec
+    JOIN app.currencies AS c ON c.id = ec.currency_id
+    WHERE ec.school_id = ${schoolId}::uuid
+      AND (ec.id = ${expenseId}::uuid OR ec.erpnext_docname = ${expenseId})
+    FOR UPDATE OF ec
+  `;
+  if (!before) {
+    throw new CodedHttpException(404, ERROR_CODES.EXPENSE_NOT_FOUND, "Expense not found");
+  }
+  const notDraft = () =>
+    new CodedHttpException(
+      409,
+      ERROR_CODES.CONFLICT_STATE_MISMATCH,
+      "Only a draft expense can be deleted; ERPNext keeps a posted one as it is",
+    );
+  if (before.erpnext_status !== "draft") throw notDraft();
+
+  const id = before.id as string;
+  const documentType = before.document_type as ExpenseDocumentType;
+  const erpnextName = before.erpnext_name as string | null;
+  if (erpnextName) {
+    const path = `${ERPNEXT_RESOURCES[documentType]}/${encodeURIComponent(erpnextName)}`;
+    let doc: ErpNextExpenseDoc | null = null;
+    try {
+      doc = (await erpnext.get<{ data: ErpNextExpenseDoc }>(path, { acceptLanguage })).data.data;
+    } catch (error) {
+      if (!isErpNextNotFound(error)) translateErpNextError(error);
+    }
+    // Submitted (or cancelled) in ERPNext since the last sync: a ledger record now, kept.
+    if (doc && (doc.docstatus ?? 0) !== 0) throw notDraft();
+    if (doc) {
+      try {
+        await erpnext.delete(path, { acceptLanguage });
+      } catch (error) {
+        if (!isErpNextNotFound(error)) translateErpNextError(error);
+      }
+    }
+  }
+
+  await tx`
+    DELETE FROM app.expense_cache WHERE school_id = ${schoolId}::uuid AND id = ${id}::uuid
+  `;
+
+  const attachmentStorageKey = (before.attachment_storage_key as string | null) ?? null;
+  await emitAuditLog(tx, {
+    action: "delete",
+    targetTable: "expense_cache",
+    targetId: id,
+    oldValues: {
+      erpnext_doctype: ERPNEXT_DOCTYPES[documentType],
+      erpnext_name: erpnextName,
+      erpnext_status: "draft",
+      category: before.category as string,
+      vendor: before.vendor as string,
+      amount_minor: Number(before.amount_minor as string | number),
+      currency: before.currency as string,
+      expense_date: before.expense_date as string,
+      attachment_storage_key: attachmentStorageKey,
+    },
+  });
+
+  return { attachmentStorageKey };
 }
 
 /**

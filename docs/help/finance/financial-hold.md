@@ -67,8 +67,9 @@ decided.
 
 ### Turn it on (school admin)
 
-1. On the finance home, under **Settings**, click `Financial hold`. From the
-   setup guide, click `Open` next to **Decide on the financial hold**.
+1. In the setup guide, click `Open` next to **Decide on the financial hold**,
+   or search for `Financial hold settings`. (Your finance home is view only;
+   finance staff find `Financial hold` on theirs, under **Settings**.)
 2. Tick **Turn on the financial hold**.
 3. Enter the amount, the number of days, or both. Leave the amount blank to
    hold for any amount past the days; leave the days blank to count

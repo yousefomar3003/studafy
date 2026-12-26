@@ -44,6 +44,8 @@ class _FakeAnnouncementsClient extends Fake implements AnnouncementsClient {
           status: AnnouncementStatus.published,
           scheduledAt: now,
           publishedAt: now,
+          cancelledAt: null,
+          withdrawnAt: null,
           recipientCount: 1,
           notifiedCount: 1,
           createdAt: now,

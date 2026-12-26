@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
@@ -31,12 +31,17 @@ let expense = makeExpense();
 const getMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: expense }));
 const patchMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: expense }));
 
-mock.module("../../../lib/api", () => ({ api: { GET: getMock, PATCH: patchMock, POST: mock() } }));
+const deleteMock = mock((_path: string, _init?: unknown) => Promise.resolve({ data: undefined }));
+
+mock.module("../../../lib/api", () => ({
+  api: { GET: getMock, PATCH: patchMock, POST: mock(), DELETE: deleteMock },
+}));
 
 afterEach(() => {
   cleanup();
   getMock.mockClear();
   patchMock.mockClear();
+  deleteMock.mockClear();
   expense = makeExpense();
 });
 
@@ -70,11 +75,38 @@ describe("ExpenseDetailPage", () => {
     });
   });
 
+  test("deleting a draft asks first, in danger red, then deletes it", async () => {
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this draft expense?" });
+    expect(deleteMock).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole("button", { name: "Delete draft" });
+    expect(confirm.className).toContain("sf-button--danger");
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(callTo(deleteMock.mock.calls, "/api/finance/expenses/{expenseId}")).toEqual({
+        params: { path: { expenseId: "expense-1" } },
+      }),
+    );
+    expect(await screen.findByText("Draft expense deleted")).toBeTruthy();
+  });
+
+  test("a refused delete is reported and the expense stays", async () => {
+    deleteMock.mockImplementationOnce(() => Promise.reject(new Error("409")));
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this draft expense?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete draft" }));
+    expect(await screen.findByText("The draft could not be deleted.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Utilities" })).toBeTruthy();
+  });
+
   test("a submitted expense offers no edit, but a receipt can still be attached", async () => {
     expense = makeExpense({ erpnext_status: "submitted" });
     await renderPage();
     await screen.findByRole("heading", { name: "Utilities" });
     expect(screen.queryByRole("button", { name: "Edit expense" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete draft" })).toBeNull();
     expect(screen.getByLabelText("Attach a receipt")).toBeTruthy();
   });
 
@@ -82,6 +114,7 @@ describe("ExpenseDetailPage", () => {
     await renderPage(["SUPPORT_AGENT"]);
     await screen.findByRole("heading", { name: "Utilities" });
     expect(screen.queryByRole("button", { name: "Edit expense" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete draft" })).toBeNull();
     expect(screen.queryByLabelText("Attach a receipt")).toBeNull();
   });
 });

@@ -14,12 +14,16 @@ export const announcementAudienceTypeSchema = z.enum(["school", "role", "class"]
     "role, or everyone actively enrolled in one class.",
 });
 
-export const announcementStatusSchema = z.enum(["scheduled", "published"]).openapi({
-  description:
-    "'scheduled' means it has not been published yet (scheduled_at may be in the future or " +
-    "briefly in the past while the sweep catches up); 'published' means recipients were resolved " +
-    "and notified.",
-});
+export const announcementStatusSchema = z
+  .enum(["scheduled", "published", "cancelled", "withdrawn"])
+  .openapi({
+    description:
+      "'scheduled' means it has not been published yet (scheduled_at may be in the future or " +
+      "briefly in the past while the sweep catches up); 'published' means recipients were resolved " +
+      "and notified; 'cancelled' means it was stopped before publishing and never sent; " +
+      "'withdrawn' means it was published and then taken back — it no longer appears in any " +
+      "recipient's notifications, though pushes already delivered could not be recalled.",
+  });
 
 // ---------------------------------------------------------------------------
 // Create
@@ -109,10 +113,21 @@ export const announcementSchema = z
     status: announcementStatusSchema,
     scheduled_at: dateTimeSchema,
     published_at: dateTimeSchema.nullable(),
-    recipient_count: z.number().int().nonnegative().openapi({
-      description:
-        "Size of the resolved audience at publish time. Zero until status is 'published'.",
+    cancelled_at: dateTimeSchema.nullable().openapi({
+      description: "When it was cancelled. Set only when status is 'cancelled'.",
     }),
+    withdrawn_at: dateTimeSchema.nullable().openapi({
+      description: "When it was withdrawn. Set only when status is 'withdrawn'.",
+    }),
+    recipient_count: z
+      .number()
+      .int()
+      .nonnegative()
+      .openapi({
+        description:
+          "Size of the resolved audience at publish time. Zero until status is 'published', and " +
+          "kept when it is withdrawn.",
+      }),
     notified_count: z
       .number()
       .int()
@@ -136,7 +151,7 @@ export type Announcement = z.infer<typeof announcementSchema>;
 export const announcementListQuerySchema = paginationQuerySchema
   .extend({
     status: announcementStatusSchema.optional().openapi({
-      description: "Restrict to one status. Omitted returns both.",
+      description: "Restrict to one status. Omitted returns every status.",
     }),
   })
   .openapi("AnnouncementListQuery");
@@ -147,3 +162,18 @@ export const announcementListSchema = z
     next_cursor: z.string().nullable(),
   })
   .openapi("AnnouncementList");
+
+// ---------------------------------------------------------------------------
+// Edit / cancel / withdraw
+// ---------------------------------------------------------------------------
+
+export const announcementIdParamSchema = z.object({
+  announcementId: uuidSchema.openapi({ param: { name: "announcementId", in: "path" } }),
+});
+
+/**
+ * Editing a scheduled announcement replaces everything compose accepts, validated the same way —
+ * including scheduled_at: omitted or already due publishes it now, a future instant reschedules it.
+ */
+export const updateAnnouncementBodySchema = createAnnouncementBodySchema;
+export type UpdateAnnouncementBody = CreateAnnouncementBody;

@@ -109,7 +109,7 @@ instead. Click `Undo` to put the step back on your list.
   `Resend invitation` instead.
 - **Inviting someone who already has an account.** The form shows
   `Someone in your school already uses this email, so there is no one to invite.`
-  Manage their account under `Admin` instead.
+  Manage their account from `Manage users →` on your `Home` page instead.
 - **Skipping the step and forgetting the principal's list.** Once you click
   `I'll do the principal's part myself`, the principal's steps are yours. They
   appear under **Principal** in your `Setup guide`.

@@ -1,5 +1,5 @@
 import { ApiError } from "@studafy/api-client";
-import { Button, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -10,6 +10,7 @@ import {
   useApproveVersion,
   useDiscardDraft,
   usePublishVersion,
+  useRenameVersion,
   useReturnToDraft,
   useStartEditing,
 } from "./mutations";
@@ -105,6 +106,8 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
   const [teacherFilter, setTeacherFilter] = useState(ALL);
   const [weekOpen, setWeekOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // The draft being renamed and the name typed so far; null when the dialog is closed.
+  const [renaming, setRenaming] = useState<{ versionId: string; name: string } | null>(null);
 
   const yearsQuery = useQuery({ queryKey: ACADEMIC_YEARS_KEY, queryFn: fetchAcademicYears });
   const termsQuery = useQuery({
@@ -152,6 +155,7 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
   const discard = useDiscardDraft();
   const approve = useApproveVersion();
   const returnToDraft = useReturnToDraft();
+  const rename = useRenameVersion();
 
   // Default to the active year, then its active term — re-derived whenever the parent selection
   // changes and the child has no selection of its own yet.
@@ -317,6 +321,26 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
     );
   }
 
+  function handleRename() {
+    const name = renaming?.name.trim() ?? "";
+    if (!renaming || name === "") return;
+    rename.mutate(
+      { versionId: renaming.versionId, termId, name },
+      {
+        onSuccess: () => {
+          show({ variant: "success", title: t("adminSchool.timetable.toast.renamed") });
+          setRenaming(null);
+        },
+        onError: (err) =>
+          show({
+            variant: "error",
+            title: t("adminSchool.timetable.toast.renameFailed"),
+            description: apiErrorDescription(err),
+          }),
+      },
+    );
+  }
+
   // --- Render -------------------------------------------------------------------------------
   const yearOptions: SelectOption<string>[] = (yearsQuery.data ?? []).map((year) => ({
     value: year.id,
@@ -414,6 +438,15 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
           {live ? (
             <Button variant="tertiary" onClick={() => setView("live")}>
               {t("adminSchool.timetable.workspace.viewLive")}
+            </Button>
+          ) : null}
+          {canManage ? (
+            <Button
+              variant="tertiary"
+              aria-label={t("adminSchool.timetable.workspace.renameLabel", { name: shown.name })}
+              onClick={() => setRenaming({ versionId: shown.id, name: shown.name })}
+            >
+              {t("adminSchool.timetable.workspace.rename")}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={() => setConfirmDiscard(true)}>
@@ -594,6 +627,45 @@ export function TimetableWorkspace({ title, intro, canManage, aside }: Timetable
           settings={settingsQuery.data}
         />
       ) : null}
+
+      <Modal
+        open={renaming !== null}
+        onClose={() => setRenaming(null)}
+        title={t("adminSchool.timetable.workspace.renameTitle")}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleRename();
+          }}
+        >
+          <Modal.Body>
+            <Input
+              label={t("adminSchool.timetable.workspace.renameField")}
+              value={renaming?.name ?? ""}
+              maxLength={200}
+              required
+              onChange={(event) =>
+                setRenaming((current) =>
+                  current ? { ...current, name: event.target.value } : null,
+                )
+              }
+            />
+          </Modal.Body>
+          <Modal.Footer>
+            <Button type="button" variant="secondary" onClick={() => setRenaming(null)}>
+              {t("adminSchool.timetable.editModal.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              loading={rename.isPending}
+              disabled={(renaming?.name.trim() ?? "") === ""}
+            >
+              {t("adminSchool.timetable.workspace.renameSave")}
+            </Button>
+          </Modal.Footer>
+        </form>
+      </Modal>
 
       <Modal
         open={confirmDiscard}

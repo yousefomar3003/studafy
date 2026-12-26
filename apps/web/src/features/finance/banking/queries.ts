@@ -7,6 +7,7 @@ type Schemas = components["schemas"];
 export type BankAccount = Schemas["FinanceBankAccount"];
 export type BankLedgerOptions = Schemas["FinanceBankLedgerOptions"];
 export type CreateBankAccountBody = Schemas["FinanceCreateBankAccountBody"];
+export type UpdateBankAccountBody = Schemas["FinanceUpdateBankAccountBody"];
 export type StatementMapping = Schemas["FinanceStatementMapping"];
 export type StatementPreview = Schemas["FinanceStatementPreview"];
 export type StatementPreviewLine = Schemas["FinanceStatementPreviewLine"];
@@ -63,6 +64,19 @@ export async function setPaymentModeAccount(
 export async function createBankAccount(body: CreateBankAccountBody): Promise<BankAccount> {
   const { data } = await api.POST("/api/finance/bank-accounts", { body });
   if (!data) throw new Error("Bank account creation returned no data.");
+  return data as BankAccount;
+}
+
+/** Edit the account's details, or disable (archive) or enable it; never deleted. */
+export async function updateBankAccount(
+  bankAccountId: string,
+  body: UpdateBankAccountBody,
+): Promise<BankAccount> {
+  const { data } = await api.PATCH("/api/finance/bank-accounts/{bankAccountId}", {
+    params: { path: { bankAccountId } },
+    body,
+  });
+  if (!data) throw new Error("Saving the bank account returned no data.");
   return data as BankAccount;
 }
 

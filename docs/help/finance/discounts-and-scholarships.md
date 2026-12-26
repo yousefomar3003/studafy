@@ -62,9 +62,13 @@ discounts add up, and the total never takes an invoice below zero. Only
 invoices generated from then on are discounted; invoices already issued do not
 change.
 
-In the setup guide, the step **Set sibling discounts and scholarships** ticks
-itself once the sibling discount is on or at least one scholarship is
-`Active`. If your school gives no discounts, click `Not needed` on the step.
+The setup guide has two steps for this page:
+
+- The finance officer's step **Set up scholarships** ticks itself once at
+  least one scholarship is `Active`. If your school gives no scholarships,
+  click `Not needed` on the step.
+- The school admin's step **Decide on the sibling discount** ticks itself once
+  the sibling discount rule has been saved, on or off.
 
 ## How to do it
 
@@ -106,11 +110,14 @@ The **Sibling discount** panel shows whether it is `On` or `Off`, the
 and when it was **Last changed**. Finance sees the note "Only the school admin
 can change this rule."
 
-To turn it on, ask the school admin. On the same page they click
-`Set up sibling discount` (or `Edit rule`), tick
+To turn it on, ask the school admin. Their finance home is view only, so they
+open this page from the setup guide (`Open` next to
+**Decide on the sibling discount**) or by searching for `Scholarships`. There
+they click `Set up sibling discount` (or `Edit rule`), tick
 `Apply the sibling discount to new invoices`, set each tier's
 **From child number** (2 to 20) and **Discount**, and click `Save rule`. Each
-tier applies from that child onward until a higher tier takes over.
+tier applies from that child onward until a higher tier takes over. To decide
+against it, they untick the box and click `Save rule`.
 
 ## Common mistakes
 

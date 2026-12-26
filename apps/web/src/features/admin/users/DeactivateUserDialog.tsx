@@ -9,17 +9,26 @@ import { useDeactivateUser } from "./mutations";
 
 import type { UserWithRoles } from "./queries";
 
+/** The account to act on: any screen's user row carries these (Users, Parents, Teachers, …). */
+export type AccountTarget = Pick<UserWithRoles, "id" | "display_name" | "email">;
+
 export interface DeactivateUserDialogProps {
-  user: UserWithRoles | null;
+  user: AccountTarget | null;
   onClose: () => void;
 }
 
 /**
- * Confirms before `PATCH /api/users/{userId}/deactivate`, which is irreversible from this screen
- * (there is no "reactivate" flow yet) and immediately revokes every session and device the user
- * holds. The consequence text is real data from the ST-187 admin session/device listing endpoints —
+ * Confirms before `PATCH /api/users/{userId}/deactivate`, which immediately revokes every session
+ * and device the user holds. Users are never deleted (their history stays); a deactivated account
+ * can be switched back on with `ReactivateUserDialog`, but the ended sessions stay ended. The consequence text is real data from the ST-187 admin session/device listing endpoints —
  * `enabled: open` so it is fetched only while the dialog is actually up, matching DeviceSessionsPanel.
  */
+/** "Name (email)", or whichever of the two the account has. */
+export function accountLabel(user: AccountTarget): string {
+  if (user.display_name && user.email) return `${user.display_name} (${user.email})`;
+  return user.display_name ?? user.email ?? "";
+}
+
 export function DeactivateUserDialog({ user, onClose }: DeactivateUserDialogProps) {
   const { t } = useTranslation();
   const { show } = useToast();
@@ -55,7 +64,7 @@ export function DeactivateUserDialog({ user, onClose }: DeactivateUserDialogProp
         show({
           variant: "success",
           title: t("adminPeople.users.deactivate.successToast", {
-            name: user.display_name ?? user.email,
+            name: user.display_name ?? user.email ?? "",
           }),
           description: t("adminPeople.users.deactivate.successDescription", {
             revoked: result.revoked,
@@ -83,7 +92,7 @@ export function DeactivateUserDialog({ user, onClose }: DeactivateUserDialogProp
       open={open}
       onClose={onClose}
       title={t("adminPeople.users.deactivate.title")}
-      description={user ? `${user.display_name ?? user.email} (${user.email})` : undefined}
+      description={user ? accountLabel(user) : undefined}
     >
       <Modal.Body>
         <p>{t("adminPeople.users.deactivate.body")}</p>

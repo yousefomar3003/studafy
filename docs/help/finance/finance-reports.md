@@ -45,7 +45,9 @@ order: 19
 
 All finance reports are on one page: on the finance home, under **Reports**,
 click `Reports →`. Each report is a tab with its own filters. Charts on the
-finance home open the report behind them.
+finance home open the report behind them. The school admin's finance home is
+view only and does not link here, so they search for `Finance reports`, or for
+a report by name, such as `Trial balance`.
 
 ## Run and download a report
 

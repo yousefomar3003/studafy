@@ -110,9 +110,13 @@ next one. `Batch history` on the Invoices page lists earlier batches.
 Each invoice is issued as it is created. Check their status on the Invoices
 page: a payment can be recorded only against an invoice shown as `Issued`.
 
-In the setup guide, the step **Generate the first invoices** ticks itself
+In the setup guide, the step
+**Issue the first invoices, in one payment or instalments** ticks itself
 once an invoice that is not cancelled has been issued since the current
-school year started.
+school year started. Until the steps it depends on are done or marked not
+needed (the fee structure, scholarships, opening balances, bank accounts, how
+Student AI is billed, and the school admin's VAT, JoFotara and sibling
+discount decisions, among others), it lists them under `Do this first:`.
 
 ## Running a batch again
 

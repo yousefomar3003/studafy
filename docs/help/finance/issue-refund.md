@@ -57,8 +57,10 @@ The refund is now `Pending approval`. Nothing has been paid back yet.
 
 ## Approve or reject a refund
 
-The approver opens `Finance`, then `Refunds →`. Refunds waiting for a decision
-show `Approve` and `Reject` on their row.
+The approver opens the **Refunds and corrections** page. The school admin's
+finance home is view only and has no link to it, so search for
+`Refunds and corrections` (finance staff use `Refunds →` on the finance home).
+Refunds waiting for a decision show `Approve` and `Reject` on their row.
 
 - **Approve:** click `Approve`, check the invoice, amount and reason, then
   click `Approve refund`. The refund is recorded in the school's books as a

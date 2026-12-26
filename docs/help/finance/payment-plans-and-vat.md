@@ -67,8 +67,10 @@ The **Student (optional)** field holds one student, so this page creates plans
 for structures made for one student. A structure left without a student, for
 a whole grade, cannot be split into installments here.
 
-In the setup guide, the step **Create a payment schedule** ticks itself once
-any installment or fee schedule exists.
+The setup guide has no separate step for payment plans. The finance
+officer's step **Issue the first invoices, in one payment or instalments**
+ticks itself once any invoice is issued this school year, in one payment or in
+installments.
 
 ## Charge VAT on fees
 
@@ -77,7 +79,10 @@ and see "Only a school admin can change these settings." Whether your fees are
 taxable depends on your country and the fee, so check with your accountant
 first.
 
-1. On the finance home, under **Settings**, click `Sales tax (VAT)`.
+1. Open the tax settings. The school admin's finance home is view only, so
+   they click `Open` next to **Decide on VAT** in the setup guide, or search
+   for `Sales tax (VAT) settings`. Finance staff find `Sales tax (VAT)` on the
+   finance home, under **Settings**.
 2. Tick `Charge tax on new invoices`.
 3. Check the **Tax name on invoices**. It defaults to VAT.
 4. Enter the **Rate**, between 0 and 100, and the **Tax account** the tax

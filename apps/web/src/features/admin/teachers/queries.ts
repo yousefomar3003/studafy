@@ -12,6 +12,8 @@ export type UpdateTeacherInput = components["schemas"]["UpdateTeacherBody"];
 export interface TeacherRow extends TeacherProfile {
   display_name: string;
   email: string | null;
+  /** The teacher's account (sign-in) status, apart from their employment status. */
+  account_status: components["schemas"]["UserListItem"]["status"] | null;
 }
 
 /** Every employment status, in the order the status pickers list them. */
@@ -55,6 +57,7 @@ async function fetchTeacherRows(): Promise<TeacherRow[]> {
         ...teacher,
         display_name: user?.display_name ?? user?.email ?? teacher.employee_number,
         email: user?.email ?? null,
+        account_status: user?.status ?? null,
       };
     })
     .sort((a, b) => a.display_name.localeCompare(b.display_name));

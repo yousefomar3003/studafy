@@ -40,7 +40,7 @@ function useDebounced(value: string): string {
   return debounced;
 }
 
-function useRelationshipOptions(): SelectOption<GuardianRelationship>[] {
+export function useRelationshipOptions(): SelectOption<GuardianRelationship>[] {
   const { t } = useTranslation();
   return (Object.entries(RELATIONSHIP_LABEL_KEYS) as [GuardianRelationship, string][]).map(
     ([value, key]) => ({ value, label: t(key) }),

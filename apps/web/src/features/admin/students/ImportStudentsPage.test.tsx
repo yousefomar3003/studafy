@@ -635,7 +635,7 @@ describe("ImportStudentsPage", () => {
     expect(preview.getByText(/Joins the new parent created on line 2/)).toBeTruthy();
     expect(preview.getByText(/already belongs to an account, so no link is made/)).toBeTruthy();
     expect(preview.getByRole("status").textContent).toContain(
-      "Guardians tab or Finance > Unlinked",
+      "Guardians tab or the Family links page",
     );
   });
 

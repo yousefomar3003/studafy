@@ -368,6 +368,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PUT /api/finance/fee-structures/{feeStructureId}/students",
   "POST /api/finance/expenses",
   "PATCH /api/finance/expenses/{expenseId}",
+  "DELETE /api/finance/expenses/{expenseId}",
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
@@ -389,6 +390,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // Bank accounts, statement imports and reconciliation (000293/000294), and petty cash (000295).
   // auditAction declares each; emitAuditLog writes the row in the service's transaction.
   "POST /api/finance/bank-accounts",
+  "PATCH /api/finance/bank-accounts/{bankAccountId}",
   "PUT /api/finance/bank-accounts/payment-modes",
   "PUT /api/finance/bank-accounts/{bankAccountId}/statement-mapping",
   "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports/preview",
@@ -416,6 +418,10 @@ const EXPECTED_MUTATING_ROUTES = [
   "POST /api/audit/logs/export",
   // ST-194. Announcement composition, gated on NOTIFICATION_MANAGE via requirePermission.
   "POST /api/announcements",
+  // Edit / cancel / withdraw take compose's gate (NOTIFICATION_MANAGE or NOTIFICATION_SEND, canAnnounce).
+  "PATCH /api/announcements/{announcementId}",
+  "POST /api/announcements/{announcementId}/cancel",
+  "POST /api/announcements/{announcementId}/withdraw",
   // School calendar entries (000121), gated on CALENDAR_EVENT_MANAGE via requirePermission.
   "POST /api/school-events",
   "PATCH /api/school-events/{eventId}",

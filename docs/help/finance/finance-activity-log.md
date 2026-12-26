@@ -34,14 +34,15 @@ order: 20
 # See who did what in finance
 
 The finance activity log lists every change made in finance, newest first:
-payments, invoices, refunds, fees and discounts, expenses and budgets, bank
-and petty cash, payroll, reports and settings. Finance staff and the school
-admin can open it.
+payments, invoices, refunds, fees and discounts, expenses, suppliers and
+budgets, bank and petty cash, payroll, reports, settings and the school's
+Studafy subscription. Finance staff and the school admin can open it.
 
 ## Open the log
 
-On the finance home, under **Reports**, click `Activity log`. The page
-**Finance activity** shows the last 30 days unless you pick dates.
+On the finance home, under **Reports**, click `Activity log`. The school
+admin's finance home is view only, so they search for
+`Finance activity log` instead. The page **Finance activity** shows the last 30 days unless you pick dates.
 
 Each row shows **When**, **Who** and **What happened**, for example "Recorded
 a payment" or "Changed late fee settings". Changes made by Studafy itself,

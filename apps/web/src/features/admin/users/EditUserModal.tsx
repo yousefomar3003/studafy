@@ -15,7 +15,11 @@ import type { FormEvent } from "react";
 
 const EMPTY_VALUES: EditUserValues = { display_name: "", phone: "", role: ASSIGNABLE_ROLES[0]! };
 
-function valuesFor(user: UserWithRoles): EditUserValues {
+/** The account being edited. Screens other than Users may not know its roles (Parents). */
+export type EditableUser = Pick<UserWithRoles, "id" | "display_name" | "email" | "phone"> &
+  Partial<Pick<UserWithRoles, "roles">>;
+
+function valuesFor(user: EditableUser): EditUserValues {
   return {
     display_name: user.display_name ?? "",
     phone: user.phone ?? "",
@@ -23,20 +27,22 @@ function valuesFor(user: UserWithRoles): EditUserValues {
     // won't appear in the picker; falling back to their current role keeps the field truthful
     // rather than silently substituting a different one the picker does offer. The cast is what
     // lets a platform role sit here; editUserSchema then refuses to save it.
-    role: (user.roles[0] as EditUserValues["role"] | undefined) ?? ASSIGNABLE_ROLES[0]!,
+    role: (user.roles?.[0] as EditUserValues["role"] | undefined) ?? ASSIGNABLE_ROLES[0]!,
   };
 }
 
 export interface EditUserModalProps {
-  user: UserWithRoles | null;
+  user: EditableUser | null;
   onClose: () => void;
+  /** `role:assign`, and the screen knows the user's roles: shows the role picker. */
+  canChangeRole?: boolean;
 }
 
 /**
  * Combines `PATCH /api/users/{userId}` (display name, phone) and `PATCH .../role` behind one save
- * action.
+ * action. Without `canChangeRole` only the name and phone are edited.
  */
-export function EditUserModal({ user, onClose }: EditUserModalProps) {
+export function EditUserModal({ user, onClose, canChangeRole = true }: EditUserModalProps) {
   const { t } = useTranslation();
   const { show } = useToast();
   const updateUser = useUpdateUser();
@@ -71,13 +77,17 @@ export function EditUserModal({ user, onClose }: EditUserModalProps) {
     event.preventDefault();
     if (!user) return;
 
-    const result = editUserSchema.safeParse(values);
+    const showRole = canChangeRole && user.roles !== undefined;
+    // A role that is not shown is not saved, so it is not checked either.
+    const result = editUserSchema.safeParse(
+      showRole ? values : { ...values, role: ASSIGNABLE_ROLES[0]! },
+    );
     if (!result.success) {
       setErrors(fieldErrors(result.error));
       return;
     }
 
-    const currentRole = user.roles[0] as Role | undefined;
+    const currentRole = user.roles?.[0] as Role | undefined;
     const tasks: Promise<unknown>[] = [];
     const nameChanged = result.data.display_name !== (user.display_name ?? "");
     const phone = result.data.phone === "" ? null : normalizePhoneNumber(result.data.phone);
@@ -91,7 +101,7 @@ export function EditUserModal({ user, onClose }: EditUserModalProps) {
         }),
       );
     }
-    if (result.data.role !== currentRole) {
+    if (showRole && result.data.role !== currentRole) {
       tasks.push(updateUserRole.mutateAsync({ userId: user.id, role: result.data.role }));
     }
 
@@ -118,7 +128,7 @@ export function EditUserModal({ user, onClose }: EditUserModalProps) {
       open={user !== null}
       onClose={onClose}
       title={t("adminPeople.users.edit.title")}
-      description={user?.email ?? undefined}
+      description={user ? (user.email ?? user.display_name ?? undefined) : undefined}
     >
       <form onSubmit={handleSubmit} noValidate aria-label={t("adminPeople.users.edit.title")}>
         <Modal.Body>
@@ -138,13 +148,15 @@ export function EditUserModal({ user, onClose }: EditUserModalProps) {
             onChange={(e) => setField("phone", e.target.value)}
             error={errors.phone && t(errors.phone)}
           />
-          <Select
-            label={t("adminPeople.users.form.role")}
-            options={roleOptions}
-            value={values.role}
-            onChange={(value) => setField("role", value)}
-            required
-          />
+          {canChangeRole && user?.roles !== undefined ? (
+            <Select
+              label={t("adminPeople.users.form.role")}
+              options={roleOptions}
+              value={values.role}
+              onChange={(value) => setField("role", value)}
+              required
+            />
+          ) : null}
         </Modal.Body>
         <Modal.Footer>
           <Button type="button" variant="tertiary" onClick={onClose}>

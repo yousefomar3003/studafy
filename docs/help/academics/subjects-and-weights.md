@@ -43,8 +43,10 @@ order: 2
 
 Before teachers can enter marks, every grade needs its subjects, and every
 subject needs assessment weights that add up to 100%. You do both on the
-`Grades & subjects` tab of Academic setup. To create a subject or a grading
-scale first, see [Set up subjects and grading scales](/help/academic-setup).
+`Grades & subjects` tab of Academic setup. To add a subject the school
+doesn't have yet, see
+[Add the subjects each grade studies](/help/add-subjects); for the grading
+scale, see [Set the grading scale for the year](/help/grading-scale).
 
 ## What it is
 

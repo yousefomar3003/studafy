@@ -58,7 +58,8 @@ below whose employment status is not `Left the school` or `Archived`.
 
 1. In the sidebar, open `Staff accounts`.
 2. Under **Invite an admin, principal or finance staff member**, enter their
-   **Email** and pick the **Role**: `Principal`, `Finance` or `Org admin`.
+   **Full name** and **Email**, and pick the **Role**: `Principal`, `Finance`
+   or `Org admin`.
 3. Click `Send invitation`.
 
 Studafy emails them an invitation link. They open it and choose
@@ -92,6 +93,12 @@ details now: the code is shown only once. They sign in to the mobile app with
 the ID and the code, and choose their own password the first time. A code
 works for 14 days. Click `Add another` for the next person, or `Done`.
 
+You can also add a teacher on the `Teachers` page: click `Add teacher`, fill
+in **Full name** and **Employee number** (both required), and if you like
+**Phone (optional)** and **Email (optional)**, then click `Add teacher`. The
+teacher is added straight away. No setup code is shown here: they sign in
+once you give them their login slip.
+
 If someone forgets their password, or their code expires before they use it,
 open `School members`, click `Show teachers` (or `Show attendance officers`),
 find them and click `Reset password`. You get a new setup code for them alone.
@@ -122,7 +129,7 @@ codes as a file.
 - **Adding a teacher from `Users`.** A user created with `New user` and the
   `Instructor` role gets no employment record, so they are not listed on
   `Teachers` and the setup step stays open. Add teachers on `School members`
-  or import them on `Teachers`.
+  or on `Teachers` (`Add teacher` or `Import file`).
 - **Reusing an employee number.** Each teacher needs their own. A number
   another teacher already has is refused: `Add member` shows
   `Couldn't create the account.`, and an import reports that row as failed.

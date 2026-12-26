@@ -82,6 +82,8 @@ export default function StatementImportPage() {
             ? t("financeBanking.accounts.loadError")
             : t("financeBanking.common.accountNotFound")}
         </p>
+      ) : account.disabled ? (
+        <p role="alert">{t("financeBanking.accounts.disabledImport")}</p>
       ) : (
         <StatementImport key={account.id} account={account} />
       )}

@@ -1,7 +1,7 @@
 import { ROLES } from "@studafy/constants";
 import { z } from "zod";
 
-import type { CreateAnnouncementBody } from "./queries";
+import type { Announcement, CreateAnnouncementBody } from "./queries";
 import type { Role } from "@studafy/constants";
 
 export type AnnouncementAudienceType = "school" | "role" | "class";
@@ -88,6 +88,30 @@ export const EMPTY_COMPOSE_VALUES: ComposeAnnouncementValues = {
   audience_class_id: undefined,
   scheduled_at_local: "",
 };
+
+/** An instant as a `datetime-local` value ("2026-08-20T09:00") in the device's own time zone — the
+ * inverse of the `new Date(scheduled_at_local)` parse in `toCreateAnnouncementBody`. */
+export function toDateTimeLocal(iso: string): string {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/** Form values for editing an existing (scheduled) announcement. */
+export function toComposeValues(announcement: Announcement): ComposeAnnouncementValues {
+  return {
+    title: announcement.title,
+    body: announcement.body,
+    mandatory: announcement.mandatory,
+    audience_type: announcement.audience_type,
+    audience_role: announcement.audience_role ?? undefined,
+    audience_class_id: announcement.audience_class_id ?? undefined,
+    scheduled_at_local: toDateTimeLocal(announcement.scheduled_at),
+  };
+}
 
 /** Maps a `ZodError` to one message per field (a translation key — resolve it with `t()` where it is
  * displayed), keeping only the first issue per path — matches
