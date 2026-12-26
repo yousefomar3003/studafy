@@ -68,7 +68,9 @@ was approved. If salaries are paid outside Studafy, click `Not needed`.
 
 ### Save the payroll settings
 
-1. On the finance home, under **Settings**, click `Payroll settings`.
+1. On the finance home, under **Settings**, click `Payroll settings`. The
+   school admin's finance home is view only, so they search for
+   `Payroll settings` instead.
 2. Enter the **Payroll currency**, for example JOD. It must match the
    school's books.
 3. Choose the **Social security scheme**:
@@ -99,7 +101,7 @@ cleaners, guards and nannies, need no account: see **Staff without an
 account** below.
 
 1. Open `Staff salaries` from the finance home, or `Staff and salaries` from
-   the payroll pages.
+   the payroll pages. The school admin can search for `Staff and salaries`.
 2. Click `Add a staff member` and choose the **Staff member**.
 3. Fill in their details: **Employee number**, **Nationality** (a two-letter
    code such as JO or SA), **Bank**, **IBAN** and **Start date**.
@@ -120,8 +122,10 @@ account** below.
    click `Add to payroll`.
 
 They are paid in every month like everyone else. They cannot sign in, so they
-never see a payslip in Studafy: print theirs from the payroll month. An Arabic
-payslip shows their Arabic name. The list marks them `No account`.
+never see a payslip in Studafy: print theirs from the payroll month, where
+their row says `No account: print the payslip`. An Arabic payslip shows their
+Arabic name, and so do the payroll pages when Studafy is in Arabic; without
+an Arabic name, the English one is shown. The list marks them `No account`.
 
 To give someone a raise, open them from the list, click `Change salary`, enter
 the new salary and the date it applies from, and click `Save salary`. Months

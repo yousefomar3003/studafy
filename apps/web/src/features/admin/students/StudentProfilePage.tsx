@@ -13,6 +13,7 @@ import { FinancialHoldTag } from "../../finance/financial-hold/FinancialHoldBadg
 import { useStudentHolds } from "../../finance/financial-hold/queries";
 import { calendarDay } from "../../records/fields";
 import { RecordsPanel } from "../../records/RecordsPanel";
+import { EditFamilyLinkModal } from "../people-links/FamilyLinkActions";
 
 import { ArabicNameInputs } from "./ArabicNameInputs";
 import { LinkGuardianModal } from "./LinkGuardianModal";
@@ -38,6 +39,7 @@ import "./students.css";
 
 import type { GuardianContact, StudentProfile } from "./queries";
 import type { EditAdmissionValues, EditStudentValues } from "./schema";
+import type { FamilyLinkTarget } from "../people-links/FamilyLinkActions";
 import type { SelectOption } from "@studafy/ui";
 import type { FormEvent } from "react";
 
@@ -415,12 +417,22 @@ function AdmissionSection({ student, canEdit }: AdmissionSectionProps) {
 
 interface GuardiansTabProps {
   studentId: string;
+  /** The student's name, for the relationship dialog. */
+  studentName: string;
   canManage: boolean;
+  /** `parent:link`: may change a guardian's relationship to the student. */
+  canEditRelationship: boolean;
   /** `studentRecord:read`: each guardian links to their own record. */
   canReadRecords: boolean;
 }
 
-function GuardiansTab({ studentId, canManage, canReadRecords }: GuardiansTabProps) {
+function GuardiansTab({
+  studentId,
+  studentName,
+  canManage,
+  canEditRelationship,
+  canReadRecords,
+}: GuardiansTabProps) {
   const { t } = useTranslation();
   const guardiansQuery = useQuery({
     queryKey: studentGuardiansQueryKey(studentId),
@@ -428,6 +440,7 @@ function GuardiansTab({ studentId, canManage, canReadRecords }: GuardiansTabProp
   });
   const [linkOpen, setLinkOpen] = useState(false);
   const [removingGuardian, setRemovingGuardian] = useState<GuardianContact | null>(null);
+  const [editingLink, setEditingLink] = useState<FamilyLinkTarget | null>(null);
 
   return (
     <>
@@ -464,6 +477,26 @@ function GuardiansTab({ studentId, canManage, canReadRecords }: GuardiansTabProp
                   {t("records.admin.openRecords")}
                 </Link>
               ) : null}
+              {canEditRelationship ? (
+                <Button
+                  variant="tertiary"
+                  onClick={() =>
+                    setEditingLink({
+                      familyId: guardian.family_id,
+                      parentUserId: guardian.parent_user_id,
+                      studentId,
+                      relationship: guardian.relationship,
+                      parentName:
+                        guardian.user?.display_name ??
+                        guardian.user?.email ??
+                        t("adminPeople.students.unlinkGuardian.guardianFallback"),
+                      childName: studentName,
+                    })
+                  }
+                >
+                  {t("adminPeople.students.profile.editRelationship")}
+                </Button>
+              ) : null}
               {canManage ? (
                 <Button variant="tertiary" onClick={() => setRemovingGuardian(guardian)}>
                   {t("adminPeople.students.profile.removeGuardian")}
@@ -480,6 +513,7 @@ function GuardiansTab({ studentId, canManage, canReadRecords }: GuardiansTabProp
         guardian={removingGuardian}
         onClose={() => setRemovingGuardian(null)}
       />
+      <EditFamilyLinkModal link={editingLink} onClose={() => setEditingLink(null)} />
     </>
   );
 }
@@ -616,7 +650,9 @@ export default function StudentProfilePage() {
         <Tabs.Panel value="guardians">
           <GuardiansTab
             studentId={student.id}
+            studentName={fullName(student)}
             canManage={canEdit}
+            canEditRelationship={permissions.has(PERMISSIONS.PARENT_LINK)}
             canReadRecords={canReadRecords}
           />
         </Tabs.Panel>

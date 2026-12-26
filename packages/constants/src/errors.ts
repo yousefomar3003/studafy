@@ -408,6 +408,11 @@ export const ERROR_CODES = {
   // ST-238) tried to send something the scoped path forbids: a non-class audience, a mandatory
   // notice, or a class they do not teach.
   ANNOUNCEMENT_SCOPE_FORBIDDEN: "ANNOUNCEMENT_SCOPE_FORBIDDEN",
+  // The announcement to edit, cancel or withdraw doesn't exist in this school.
+  ANNOUNCEMENT_NOT_FOUND: "ANNOUNCEMENT_NOT_FOUND",
+  // The announcement is no longer in the state the change needs: only a scheduled one can be edited
+  // or cancelled (it may have just been published), only a published one can be withdrawn.
+  ANNOUNCEMENT_STATUS_CONFLICT: "ANNOUNCEMENT_STATUS_CONFLICT",
 
   // Submissions — hand-in window, enrollment scope, and grading state (ST-104).
   SUBMISSION_NOT_FOUND: "SUBMISSION_NOT_FOUND",

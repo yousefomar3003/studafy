@@ -620,7 +620,12 @@
       "post": "Post to the ledger",
       "postedToast": "Expense posted to the ledger",
       "postError": "The expense could not be posted.",
-      "postHint": "A draft is not in the accounts yet. Once posted it can no longer be edited here."
+      "postHint": "A draft is not in the accounts yet. Once posted it can no longer be edited here.",
+      "delete": "Delete draft",
+      "deleteTitle": "Delete this draft expense?",
+      "deleteDescription": "The draft is deleted here and in the accounting system. It was never posted, so the books do not change. This cannot be undone.",
+      "deletedToast": "Draft expense deleted",
+      "deleteError": "The draft could not be deleted."
     },
     "new": {
       "title": "Record an expense",

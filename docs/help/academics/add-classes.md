@@ -130,6 +130,9 @@ on the `Classes` page, usually in one click from the teacher assignments.
   **Lead teacher** and **Grade section**, type a **Class code** and click
   `Add class`. `Add new course` and `Add new teacher` add a missing one from
   the same window. Leave **Capacity** blank for no limit.
+- In `Add new course`, **Course Arabic name** (and **Subject Arabic name**,
+  for a `New subject…`) are optional. When the app is in Arabic it shows the
+  Arabic name, and the English one when the Arabic is left blank.
 - Click `Import file` and `Download template`. Fill in **Class code**,
   **Course code**, **Term** (blank means the term you picked),
   **Lead teacher employee number**, **Capacity** and **Status**, then choose

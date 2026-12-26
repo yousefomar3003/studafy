@@ -18,6 +18,7 @@
 .announcements-compose__actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-8);
   margin-top: var(--space-16);
 }
 
@@ -39,4 +40,10 @@
 .announcements-history__mandatory-chip {
   margin-inline-start: var(--space-8);
   display: inline-block;
+}
+
+.announcements-history__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }

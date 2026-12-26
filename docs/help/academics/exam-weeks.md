@@ -62,8 +62,8 @@ room's everyday **Capacity**. A room with neither seats nobody. Click
 
 Click `Add exam period`. Give it a **Name** (for example "Term 1 finals"), a
 **Kind** (`Midterm`, `Final`, `Monthly`, `Mock` or `Other`), optionally a
-**Term**, the **First day** and **Last day**, and tick the **Grades it
-covers**. The days must fall within the academic year, and a period's name
+**Term** (or `Not tied to a term`), the **First day** and **Last day**, and
+tick the **Grades it covers** (`Select all grades` ticks every grade). The days must fall within the academic year, and a period's name
 must be new for that year. Click `Save exam period`. The period starts as a
 `Draft`.
 

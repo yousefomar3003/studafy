@@ -5,6 +5,9 @@ keywords:
   [
     "finance",
     "finance home",
+    "finance overview",
+    "finance statistics",
+    "view only",
     "dashboard",
     "charts",
     "quick actions",
@@ -26,6 +29,8 @@ keywords_ar:
     "المالية",
     "الصفحة الرئيسية للمالية",
     "لوحة المعلومات",
+    "نظرة عامة على المالية",
+    "إحصاءات المالية",
     "المخططات",
     "إجراءات سريعة",
     "الرسوم",
@@ -62,6 +67,12 @@ top:
   **Settings**.
 - **Headline numbers**: collections against what is due this term, money
   **Collected this month**, and the number of **Overdue families**.
+- **Finance statistics**: what was **Invoiced** and **Collected** in the
+  period, what is **Outstanding** and what is **Overdue**, with charts of
+  collections over time, **Invoices by status**, **How late is what's owed**,
+  what each grade owes and **How money came in**. Filter them by **Period**,
+  **Grade** and **Group by**, and by **Currency** when the school bills in
+  more than one.
 - **Charts** in three sections, each opening the page or report behind it.
 
 ### Money coming in
@@ -87,9 +98,15 @@ top:
 - **Payroll for** this month: the staff count, the cost and where the month
   stands. Shown to whoever handles payroll.
 
-The school admin sees the same page as a read-only overview: the numbers,
-charts, reports and the settings that are the admin's to set, without the
-quick actions or the day-to-day pages.
+The school admin sees this page view only: it says
+`View only. The finance team runs this area; here you can follow its figures.`
+and shows the **Finance statistics**, **Recent payments**, **Overdue families**,
+**Spend vs budget**, **Bank balances** and, for whoever handles payroll, the
+payroll tile. It has no quick actions, shortcuts, setup progress or headline
+numbers, and the overdue, payments and budgets pages it opens are view only
+too. The school admin opens the settings that are theirs to set (VAT, late
+fees, the financial hold, e-invoicing and the sibling discount) from the setup
+guide or by searching for them.
 
 ### Families & students
 
@@ -129,8 +146,8 @@ Step by step: [Create an invoice batch](/help/create-invoice-batch).
 1. Pick a published fee structure.
 2. Enter a **Period title** (e.g. "Spring 2026 Term 1") and optionally a due
    date.
-3. Choose the **Target students**: every enrolled student, students in
-   specific classes, or **Specific students**.
+3. Choose the **Target students**: every enrolled student,
+   `Chosen grades or sections`, or `Specific students`.
 4. `Start batch`.
 
 The batch runs in the background; you can leave the page. Past runs are under

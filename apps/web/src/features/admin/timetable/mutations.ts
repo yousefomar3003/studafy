@@ -33,6 +33,32 @@ export function useCreateVersion() {
   });
 }
 
+export interface RenameVersionVariables {
+  versionId: string;
+  termId: string;
+  name: string;
+}
+
+/** `PATCH /api/academics/timetable-versions/{versionId}`: renames a draft (409 for any other status,
+ * and for a name another version of the term already has). */
+export function useRenameVersion() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ versionId, name }: RenameVersionVariables) => {
+      const { data } = await api.PATCH("/api/academics/timetable-versions/{versionId}", {
+        params: { path: { versionId } },
+        body: { name },
+      });
+      if (!data) throw new Error("Timetable version rename returned no data.");
+      return data as TimetableVersion;
+    },
+    onSuccess: (_data, { termId }) => {
+      void queryClient.invalidateQueries({ queryKey: versionsQueryKey(termId) });
+    },
+  });
+}
+
 export interface DeleteVersionVariables {
   versionId: string;
   termId: string;

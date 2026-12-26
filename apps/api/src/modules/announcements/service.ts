@@ -5,7 +5,8 @@ import { CodedHttpException } from "../../coded-http-exception";
 import { decodeKeysetCursor, encodeKeysetCursor } from "../../lib/keyset-cursor";
 import { emitAuditLog } from "../../middleware/auditEmitter";
 
-import type { CreateAnnouncementBody } from "./schemas";
+import type { CreateAnnouncementBody, UpdateAnnouncementBody } from "./schemas";
+import type { AnnouncementStatus } from "@studafy/announcements";
 import type { TransactionSql } from "postgres";
 
 // ---------------------------------------------------------------------------
@@ -24,9 +25,11 @@ export interface AnnouncementListRow {
   audience_role: string | null;
   audience_class_id: string | null;
   audience_class_code: string | null;
-  status: "scheduled" | "published";
+  status: AnnouncementStatus;
   scheduled_at: Date;
   published_at: Date | null;
+  cancelled_at: Date | null;
+  withdrawn_at: Date | null;
   recipient_count: number;
   notified_count: number;
   created_at: Date;
@@ -36,7 +39,7 @@ export interface AnnouncementListRow {
 export interface ListAnnouncementsParams {
   limit: number;
   cursor?: string;
-  status?: "scheduled" | "published";
+  status?: AnnouncementStatus;
 }
 
 export interface CreateAnnouncementOptions {
@@ -66,7 +69,7 @@ const ANNOUNCEMENT_SELECT = `
   a.id, a.school_id, a.created_by, u.display_name AS created_by_name,
   a.title, a.body, a.mandatory, a.audience_type, a.audience_role,
   a.audience_class_id, c.code AS audience_class_code,
-  a.status, a.scheduled_at, a.published_at,
+  a.status, a.scheduled_at, a.published_at, a.cancelled_at, a.withdrawn_at,
   coalesce(reach.recipient_count, 0) AS recipient_count,
   coalesce(reach.notified_count, 0) AS notified_count,
   a.created_at, a.updated_at
@@ -99,20 +102,15 @@ async function selectAnnouncementById(
 // ---------------------------------------------------------------------------
 
 /**
- * Creates an announcement and, when its instant is already due, publishes it in the same
- * transaction — so "compose and send now" is one atomic commit rather than a create that then
- * depends on a best-effort follow-up step (the cost SAD_21 documents for enqueueing after commit).
- * A future `scheduled_at` instead leaves the row for the workers' publish sweep
- * (apps/workers/src/queues/announcements) to claim later.
+ * The rules a composed (or edited) announcement must meet beyond its schema: the scoped teacher
+ * path's narrower surface, and a class audience that exists in this school.
  */
-export async function createAnnouncement(
+async function assertComposable(
   tx: TransactionSql,
   schoolId: string,
-  createdBy: string,
   input: CreateAnnouncementBody,
-  now: Date,
-  options: CreateAnnouncementOptions = {},
-): Promise<AnnouncementListRow> {
+  options: CreateAnnouncementOptions,
+): Promise<void> {
   if (options.restrictToTaughtClass) {
     if (input.audience_type !== "class") {
       throw new CodedHttpException(
@@ -170,11 +168,33 @@ export async function createAnnouncement(
       );
     }
   }
+}
 
-  const scheduledAt =
-    input.scheduled_at !== undefined && new Date(input.scheduled_at) > now
-      ? new Date(input.scheduled_at)
-      : now;
+/** The instant to publish at: a future scheduled_at, or now when it is omitted or already due. */
+function publishInstant(input: CreateAnnouncementBody, now: Date): Date {
+  return input.scheduled_at !== undefined && new Date(input.scheduled_at) > now
+    ? new Date(input.scheduled_at)
+    : now;
+}
+
+/**
+ * Creates an announcement and, when its instant is already due, publishes it in the same
+ * transaction — so "compose and send now" is one atomic commit rather than a create that then
+ * depends on a best-effort follow-up step (the cost SAD_21 documents for enqueueing after commit).
+ * A future `scheduled_at` instead leaves the row for the workers' publish sweep
+ * (apps/workers/src/queues/announcements) to claim later.
+ */
+export async function createAnnouncement(
+  tx: TransactionSql,
+  schoolId: string,
+  createdBy: string,
+  input: CreateAnnouncementBody,
+  now: Date,
+  options: CreateAnnouncementOptions = {},
+): Promise<AnnouncementListRow> {
+  await assertComposable(tx, schoolId, input, options);
+
+  const scheduledAt = publishInstant(input, now);
 
   const [created] = await tx<{ id: string }[]>`
     INSERT INTO app.announcements
@@ -214,6 +234,216 @@ export async function createAnnouncement(
   const row = await selectAnnouncementById(tx, schoolId, announcementId);
   if (!row) throw new Error("Announcement vanished within its own creating transaction");
   return row;
+}
+
+// ---------------------------------------------------------------------------
+// Edit / cancel / withdraw
+// ---------------------------------------------------------------------------
+
+interface LockedAnnouncement {
+  id: string;
+  created_by: string;
+  title: string;
+  body: string;
+  mandatory: boolean;
+  audience_type: "school" | "role" | "class";
+  audience_role: string | null;
+  audience_class_id: string | null;
+  status: AnnouncementStatus;
+  scheduled_at: Date;
+}
+
+/**
+ * Locks the announcement row for the rest of the transaction and checks the caller may change it
+ * and that it is in `expected` status.
+ *
+ * The lock is what makes edit/cancel safe against the publish sweep and the immediate-publish path:
+ * both claim a row with `UPDATE ... WHERE status = 'scheduled'` (packages/announcements), which
+ * takes the same row lock. If a publish holds it first, this waits for that commit and then reads
+ * the row as 'published' — and refuses with 409. If this holds it first, the publisher's UPDATE
+ * waits, re-reads the row as 'cancelled' (or with a later scheduled_at) and claims nothing.
+ *
+ * The scoped teacher path (`restrictToTaughtClass`) may only change announcements it composed.
+ */
+async function lockAnnouncement(
+  tx: TransactionSql,
+  schoolId: string,
+  actorId: string,
+  announcementId: string,
+  expected: AnnouncementStatus,
+  options: CreateAnnouncementOptions,
+): Promise<LockedAnnouncement> {
+  const [row] = await tx<LockedAnnouncement[]>`
+    SELECT id, created_by, title, body, mandatory, audience_type, audience_role,
+           audience_class_id, status, scheduled_at
+    FROM app.announcements
+    WHERE id = ${announcementId}::uuid AND school_id = ${schoolId}::uuid
+    FOR UPDATE
+  `;
+  if (!row) {
+    throw new CodedHttpException(404, ERROR_CODES.ANNOUNCEMENT_NOT_FOUND, "Announcement not found");
+  }
+  if (options.restrictToTaughtClass && row.created_by !== actorId) {
+    throw new CodedHttpException(
+      403,
+      ERROR_CODES.ANNOUNCEMENT_SCOPE_FORBIDDEN,
+      "You can only change announcements you sent",
+    );
+  }
+  if (row.status !== expected) {
+    throw new CodedHttpException(
+      409,
+      ERROR_CODES.ANNOUNCEMENT_STATUS_CONFLICT,
+      expected === "scheduled"
+        ? `Only a scheduled announcement can be changed; this one is ${row.status}`
+        : `Only a published announcement can be withdrawn; this one is ${row.status}`,
+    );
+  }
+  return row;
+}
+
+async function selectAfterChange(
+  tx: TransactionSql,
+  schoolId: string,
+  announcementId: string,
+): Promise<AnnouncementListRow> {
+  const row = await selectAnnouncementById(tx, schoolId, announcementId);
+  if (!row) throw new Error("Announcement vanished within its own changing transaction");
+  return row;
+}
+
+/**
+ * Edits a scheduled announcement: everything compose accepts, validated the same way. A
+ * scheduled_at that is omitted or already due publishes it now, in this transaction, as compose
+ * does; a future one reschedules it.
+ */
+export async function updateAnnouncement(
+  tx: TransactionSql,
+  schoolId: string,
+  actorId: string,
+  announcementId: string,
+  input: UpdateAnnouncementBody,
+  now: Date,
+  options: CreateAnnouncementOptions = {},
+): Promise<AnnouncementListRow> {
+  const before = await lockAnnouncement(
+    tx,
+    schoolId,
+    actorId,
+    announcementId,
+    "scheduled",
+    options,
+  );
+  await assertComposable(tx, schoolId, input, options);
+
+  const scheduledAt = publishInstant(input, now);
+
+  await tx`
+    UPDATE app.announcements
+    SET title = ${input.title},
+        body = ${input.body},
+        mandatory = ${input.mandatory},
+        audience_type = ${input.audience_type},
+        audience_role = ${input.audience_role ?? null}::app.user_role,
+        audience_class_id = ${input.audience_class_id ?? null}::uuid,
+        scheduled_at = ${scheduledAt}::timestamptz,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${announcementId}::uuid AND school_id = ${schoolId}::uuid AND status = 'scheduled'
+  `;
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "announcements",
+    targetId: announcementId,
+    oldValues: {
+      title: before.title,
+      mandatory: before.mandatory,
+      audience_type: before.audience_type,
+      audience_role: before.audience_role,
+      audience_class_id: before.audience_class_id,
+      scheduled_at: before.scheduled_at.toISOString(),
+    },
+    newValues: {
+      title: input.title,
+      mandatory: input.mandatory,
+      audience_type: input.audience_type,
+      audience_role: input.audience_role ?? null,
+      audience_class_id: input.audience_class_id ?? null,
+      scheduled_at: scheduledAt.toISOString(),
+      restrict_to_taught_class: options.restrictToTaughtClass === true,
+    },
+  });
+
+  if (scheduledAt <= now) {
+    await publishAnnouncement(tx, schoolId, announcementId, now);
+  }
+
+  return selectAfterChange(tx, schoolId, announcementId);
+}
+
+/** Cancels a scheduled announcement so it is never published. It stays in the history. */
+export async function cancelAnnouncement(
+  tx: TransactionSql,
+  schoolId: string,
+  actorId: string,
+  announcementId: string,
+  options: CreateAnnouncementOptions = {},
+): Promise<AnnouncementListRow> {
+  await lockAnnouncement(tx, schoolId, actorId, announcementId, "scheduled", options);
+
+  await tx`
+    UPDATE app.announcements
+    SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP, cancelled_by = ${actorId}::uuid,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${announcementId}::uuid AND school_id = ${schoolId}::uuid AND status = 'scheduled'
+  `;
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "announcements",
+    targetId: announcementId,
+    oldValues: { status: "scheduled" },
+    newValues: { status: "cancelled" },
+  });
+
+  return selectAfterChange(tx, schoolId, announcementId);
+}
+
+/**
+ * Withdraws a published announcement: deletes the inbox rows it wrote (through
+ * app.withdraw_announcement_notifications, 000313 — they belong to other users), so it leaves every
+ * recipient's notification list, unread count and search. The recipient snapshot stays, so the
+ * history keeps its reach. Pushes already delivered to devices cannot be recalled; one still pending
+ * is never sent, because the push consumer only sends rows that still exist.
+ */
+export async function withdrawAnnouncement(
+  tx: TransactionSql,
+  schoolId: string,
+  actorId: string,
+  announcementId: string,
+  options: CreateAnnouncementOptions = {},
+): Promise<AnnouncementListRow> {
+  await lockAnnouncement(tx, schoolId, actorId, announcementId, "published", options);
+
+  await tx`
+    UPDATE app.announcements
+    SET status = 'withdrawn', withdrawn_at = CURRENT_TIMESTAMP, withdrawn_by = ${actorId}::uuid,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${announcementId}::uuid AND school_id = ${schoolId}::uuid AND status = 'published'
+  `;
+  const [removed] = await tx<{ count: number }[]>`
+    SELECT app.withdraw_announcement_notifications(${announcementId}::uuid) AS count
+  `;
+
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "announcements",
+    targetId: announcementId,
+    oldValues: { status: "published" },
+    newValues: { status: "withdrawn", removed_notifications: removed?.count ?? 0 },
+  });
+
+  return selectAfterChange(tx, schoolId, announcementId);
 }
 
 // ---------------------------------------------------------------------------

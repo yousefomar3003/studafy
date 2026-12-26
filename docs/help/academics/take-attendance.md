@@ -84,8 +84,11 @@ anyone who is not present and click `Submit register`.
   what. `Attendance reports` has the exports.
 - **Principal:** on your `Home` page, click `Attendance →`. The
   `Attendance monitoring` page shows attendance by class and the
-  `Daily attendance` of every student, with filters for grade, section and
-  status. Click a student to see their attendance history.
+  `Daily attendance` of every student placed in a section, with filters for
+  grade, section and status. A student's mark comes from the daily register
+  when one was taken, otherwise from their subject registers that day; a day
+  with no register shows `Not taken`. Click a student to see their attendance
+  history.
 
 ## Correct a record
 
@@ -98,7 +101,8 @@ reason is kept in the attendance history.
   **Reason**, and click `Submit correction`.
 - **Principal (web):** on `Attendance monitoring`, click the student, click
   `Request correction` on the record, pick the **Corrected status**, enter
-  the **Reason**, and click `Submit correction`.
+  the **Reason**, and click `Submit correction`. Only daily-register records
+  can be corrected here; the others show `Read only`.
 
 Corrections are allowed within the correction window: 48 hours by default,
 set by the school admin under School settings → **Attendance alerts** →

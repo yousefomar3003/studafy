@@ -9,12 +9,20 @@ import { openApiValidationHook } from "../../openapi/hook";
 import { standardResponses } from "../../openapi/responses";
 
 import {
+  announcementIdParamSchema,
   announcementListQuerySchema,
   announcementListSchema,
   announcementSchema,
   createAnnouncementBodySchema,
+  updateAnnouncementBodySchema,
 } from "./schemas";
-import { createAnnouncement, listAnnouncements } from "./service";
+import {
+  cancelAnnouncement,
+  createAnnouncement,
+  listAnnouncements,
+  updateAnnouncement,
+  withdrawAnnouncement,
+} from "./service";
 
 import type { Database } from "../../db/client";
 import type { AppEnv } from "../../middleware/requestId";
@@ -84,6 +92,69 @@ const createAnnouncementRoute = createRoute({
   ),
 });
 
+const updateAnnouncementRoute = createRoute({
+  middleware: [canAnnounce] as const,
+  method: "patch",
+  path: "/api/announcements/{announcementId}",
+  tags: ["Announcements"],
+  operationId: "updateAnnouncement",
+  summary: "Edit a scheduled announcement",
+  description:
+    "Replaces a scheduled announcement's title, message, mandatory flag, audience and schedule, " +
+    "validated as compose validates them. Publishes it now when scheduled_at is omitted or already " +
+    "due. 409 once it has been published (the sweep may have just sent it), cancelled or withdrawn. " +
+    "A caller with notification:send but not notification:manage may only edit their own.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: announcementIdParamSchema,
+    body: {
+      required: true,
+      content: { "application/json": { schema: updateAnnouncementBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    { 200: { description: "The edited announcement.", schema: announcementSchema } },
+    [400, 401, 403, 404, 409, 500],
+  ),
+});
+
+const cancelAnnouncementRoute = createRoute({
+  middleware: [canAnnounce] as const,
+  method: "post",
+  path: "/api/announcements/{announcementId}/cancel",
+  tags: ["Announcements"],
+  operationId: "cancelAnnouncement",
+  summary: "Cancel a scheduled announcement",
+  description:
+    "Stops a scheduled announcement before it is published; it stays in the history as " +
+    "'cancelled' and is never sent. 409 if it has already been published.",
+  security: [{ bearerAuth: [] }],
+  request: { params: announcementIdParamSchema },
+  responses: standardResponses(
+    { 200: { description: "The cancelled announcement.", schema: announcementSchema } },
+    [401, 403, 404, 409, 500],
+  ),
+});
+
+const withdrawAnnouncementRoute = createRoute({
+  middleware: [canAnnounce] as const,
+  method: "post",
+  path: "/api/announcements/{announcementId}/withdraw",
+  tags: ["Announcements"],
+  operationId: "withdrawAnnouncement",
+  summary: "Withdraw a published announcement",
+  description:
+    "Removes a published announcement from every recipient's notifications (list, unread count, " +
+    "search); it stays in the history as 'withdrawn' with its reach. Push notifications already " +
+    "delivered to devices cannot be recalled. 409 unless it is published.",
+  security: [{ bearerAuth: [] }],
+  request: { params: announcementIdParamSchema },
+  responses: standardResponses(
+    { 200: { description: "The withdrawn announcement.", schema: announcementSchema } },
+    [401, 403, 404, 409, 500],
+  ),
+});
+
 /**
  * Announcement management (ST-194): compose/publish with audience targeting (school/role/class) and
  * a mandatory flag, scheduled publishing, and history with reach stats.
@@ -91,6 +162,8 @@ const createAnnouncementRoute = createRoute({
  * `GET` (history) is gated on `notification:manage` — only SUPER_ADMIN and ORG_ADMIN hold it
  * (`packages/constants/src/permissions.ts`), the same narrower-than-the-admin-dashboard-default
  * pattern the audit explorer uses (see `apps/api/src/modules/audit/routes.ts`).
+ *
+ * `PATCH /{id}` (edit), `POST /{id}/cancel` and `POST /{id}/withdraw` take compose's permission.
  *
  * `POST` (compose) additionally accepts the scoped teacher path (ST-238): a caller holding
  * `notification:send` but not `notification:manage` may compose, but only a non-mandatory notice to
@@ -106,6 +179,9 @@ export function announcementRoutes(database: Database): OpenAPIHono<AppEnv> {
     c.req.method === "GET" ? manageOnly(c, next) : next(),
   );
   routes.use("/api/announcements", auditAction("insert", "announcements"));
+  routes.use("/api/announcements/:announcementId", auditAction("update", "announcements"));
+  routes.use("/api/announcements/:announcementId/cancel", auditAction("update", "announcements"));
+  routes.use("/api/announcements/:announcementId/withdraw", auditAction("update", "announcements"));
 
   routes.openapi(listAnnouncementsRoute, async (c) => {
     const auth = requireAuth(c);
@@ -138,6 +214,48 @@ export function announcementRoutes(database: Database): OpenAPIHono<AppEnv> {
     );
 
     return c.json(announcement, 201);
+  });
+
+  // Edit, cancel and withdraw take the same permission as compose; the scoped teacher path may only
+  // change its own announcements (checked in the service, under the row lock).
+  routes.openapi(updateAnnouncementRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { announcementId } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const scoped = !hasPermission(auth.roles, PERMISSIONS.NOTIFICATION_MANAGE);
+
+    const announcement = await withTenantTx(database, tenantFrom(c), (tx) =>
+      updateAnnouncement(tx, auth.schoolId, auth.userId, announcementId, body, new Date(), {
+        restrictToTaughtClass: scoped,
+      }),
+    );
+    return c.json(announcement, 200);
+  });
+
+  routes.openapi(cancelAnnouncementRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { announcementId } = c.req.valid("param");
+    const scoped = !hasPermission(auth.roles, PERMISSIONS.NOTIFICATION_MANAGE);
+
+    const announcement = await withTenantTx(database, tenantFrom(c), (tx) =>
+      cancelAnnouncement(tx, auth.schoolId, auth.userId, announcementId, {
+        restrictToTaughtClass: scoped,
+      }),
+    );
+    return c.json(announcement, 200);
+  });
+
+  routes.openapi(withdrawAnnouncementRoute, async (c) => {
+    const auth = requireAuth(c);
+    const { announcementId } = c.req.valid("param");
+    const scoped = !hasPermission(auth.roles, PERMISSIONS.NOTIFICATION_MANAGE);
+
+    const announcement = await withTenantTx(database, tenantFrom(c), (tx) =>
+      withdrawAnnouncement(tx, auth.schoolId, auth.userId, announcementId, {
+        restrictToTaughtClass: scoped,
+      }),
+    );
+    return c.json(announcement, 200);
   });
 
   return routes;

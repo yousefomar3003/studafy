@@ -1,9 +1,14 @@
 import { ApiError } from "@studafy/api-client";
+import { PERMISSIONS } from "@studafy/constants";
 import { Button, Card, DataGrid, Input, Modal, useToast } from "@studafy/ui";
 import { useEffect, useState } from "react";
 
+import { usePermissions } from "../../../lib/auth";
 import { buildCsv, downloadCsv } from "../../../lib/csv";
 import { useFormatters, useTranslation } from "../../../lib/i18n";
+import { DeactivateUserDialog } from "../users/DeactivateUserDialog";
+import { EditUserModal } from "../users/EditUserModal";
+import { ReactivateUserDialog } from "../users/ReactivateUserDialog";
 import { STATUS_LABEL_KEYS } from "../users/schema";
 
 import { AddMemberModal } from "./AddMemberModal";
@@ -26,7 +31,8 @@ const SEARCH_DEBOUNCE_MS = 300;
  * school has, each with their member ID — STU/TCH/PAR/ATT, then the school number and a sequence —
  * which is also their username. Adds members without an email, and issues one-time setup codes
  * (QA-11) — to one member as a password reset, or to every member of a role who cannot sign in yet
- * as a downloaded sheet.
+ * as a downloaded sheet. Each member's name and phone can be edited (`user:update`), and their
+ * account switched off (`user:suspend`) or back on (`user:update`); members are never deleted.
  */
 export default function SchoolMembersPage() {
   const { t } = useTranslation();
@@ -38,6 +44,12 @@ export default function SchoolMembersPage() {
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<MemberListItem | null>(null);
   const [issued, setIssued] = useState<IssuedMember | null>(null);
+  const [editing, setEditing] = useState<MemberListItem | null>(null);
+  const [deactivating, setDeactivating] = useState<MemberListItem | null>(null);
+  const [reactivating, setReactivating] = useState<MemberListItem | null>(null);
+  const permissions = usePermissions();
+  const canUpdate = permissions.has(PERMISSIONS.USER_UPDATE);
+  const canSuspend = permissions.has(PERMISSIONS.USER_SUSPEND);
 
   const [role, setRole] = useState<MemberRole>("STUDENT");
   const [searchInput, setSearchInput] = useState("");
@@ -103,9 +115,26 @@ export default function SchoolMembersPage() {
       id: "actions",
       header: t("adminPeople.members.columns.actions"),
       renderCell: (user) => (
-        <Button variant="tertiary" onClick={() => setResetting(user)}>
-          {t("adminPeople.members.reset.action")}
-        </Button>
+        <div className="users-list__actions">
+          {canUpdate ? (
+            <Button variant="tertiary" onClick={() => setEditing(user)}>
+              {t("adminPeople.users.list.edit")}
+            </Button>
+          ) : null}
+          <Button variant="tertiary" onClick={() => setResetting(user)}>
+            {t("adminPeople.members.reset.action")}
+          </Button>
+          {canSuspend && user.status !== "suspended" && user.status !== "archived" ? (
+            <Button variant="tertiary" onClick={() => setDeactivating(user)}>
+              {t("adminPeople.users.list.deactivate")}
+            </Button>
+          ) : null}
+          {canUpdate && user.status === "suspended" ? (
+            <Button variant="tertiary" onClick={() => setReactivating(user)}>
+              {t("adminPeople.users.list.reactivate")}
+            </Button>
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -262,6 +291,10 @@ export default function SchoolMembersPage() {
       </div>
 
       <AddMemberModal open={adding} defaultRole={role} onClose={() => setAdding(false)} />
+
+      <EditUserModal user={editing} onClose={() => setEditing(null)} canChangeRole={false} />
+      <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} />
+      <ReactivateUserDialog user={reactivating} onClose={() => setReactivating(null)} />
 
       <Modal
         open={resetting !== null}

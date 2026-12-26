@@ -56,10 +56,10 @@ finance staff watch for failures.
 
 ## Why it matters
 
-The school admin's setup guide step
-**Connect to the national e-invoicing system (JoFotara)** applies to schools
-in Jordan only. It shows `Done` once e-invoicing is on in production; a dry
-run does not count. Turn it on before the first invoices.
+The school admin's setup guide step **Connect to JoFotara** applies to
+schools in Jordan only, and comes after **Decide on VAT**. It shows `Done`
+once e-invoicing is on in production; a dry run does not count. Turn it on
+before the first invoices.
 
 ## How to do it
 
@@ -69,7 +69,9 @@ You need the school's details from the JoFotara portal: the tax
 identification number, the income source sequence, the registered name and
 the API Client-Id and Secret-Key.
 
-1. On the finance home, under **Settings**, click `Government e-invoicing`.
+1. In the setup guide, click `Open` next to **Connect to JoFotara**, or search
+   for `Government e-invoicing settings`. (Your finance home is view only;
+   finance staff find `Government e-invoicing` on theirs, under **Settings**.)
 2. Under **Taxpayer**, enter the **Tax identification number (TIN)**, the
    **Income source sequence** and the **Registered name**, exactly as in the
    JoFotara portal.

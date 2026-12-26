@@ -77,6 +77,12 @@ Finance keeps a list, **Needs linking**, of everyone who is not in a family yet.
      name. Search for each child, choose the relationship, then click
      `Link children`.
 
+As school admin you have the same lists on `Family links →` on your `Home`
+page. Under **Show**, pick `Everyone unlinked`, `Students without parents` or
+`Parents without children`, and use the same buttons. The setup guide's
+**Import students into their sections and link parents** step opens it on the
+students without parents.
+
 ## Link while adding someone
 
 When you add a student with `New student`, you can pick existing parents under
@@ -84,10 +90,15 @@ When you add a student with `New student`, you can pick existing parents under
 
 ## Parents from a CSV import
 
-An import creates and links a parent only for a parent email that is new to
-Studafy. If the email already belongs to an account, the student is imported
-without a link and the preview lists them under **Parents to link by hand**.
-Link them with one of the ways above.
+An import creates and links a new parent account for each parent a row gives
+with an email that is new to Studafy, or with a name and no email. It never
+links a parent who already has an account: if the email already belongs to an
+account, the student is imported without a link and the preview lists them
+under **Parents to link by hand**. Link them with one of the ways above.
+
+Don't put the parent's email in the student email column. A student email
+that belongs to another account, such as the parent's, is refused and that row
+is skipped, so the student never shares the parent's account.
 
 ## Remove a link
 

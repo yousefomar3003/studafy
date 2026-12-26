@@ -61,6 +61,9 @@ start the school year first: see
 - A **section** is one group of a grade in one academic year, such as `A`. Each
   has a **Grade**, a **Section name** and an optional **Arabic name**. The app
   shows it as the grade and section together, for example `Grade 10 – A`.
+- Names show in the language you use the app in: in Arabic the app shows the
+  Arabic names, for example `الصف العاشر – أ`, and falls back to the English
+  name where the Arabic one is blank.
 - Each section gets its own timetable, and its students are enrolled in its
   classes.
 - There are three ways to add them: one by one on this page, all at once with
@@ -105,7 +108,8 @@ To place students in a section by hand, click `Students` on the section's row,
 find a student by name or admission number and click `Add`. Adding a student
 moves them out of any other section this year and enrols them in this
 section's classes. When you import students, the file's Grade and Section
-columns can place them for you.
+columns can place them for you, spelled with either the English or the Arabic
+names.
 
 ### Quick school setup
 
@@ -154,8 +158,8 @@ afterwards.
 - **Putting the grade in the section name.** Name the section `A`, not
   `10A`. The app adds the grade itself and shows `Grade 10 – A`.
 - **Leaving out the Arabic name.** It is optional, but Arabic and bilingual
-  documents show it. Add it under `Edit` for a grade or `Rename` for a
-  section.
+  documents and the app in Arabic show it; without it, Arabic readers see the
+  English name. Add it under `Edit` for a grade or `Rename` for a section.
 - **Deleting a section that is in use.** A section with classes or students
   can't be deleted, and you see
   `This section still has classes or students. Move them out first.`

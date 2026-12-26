@@ -25,7 +25,40 @@ const UNLINKED_PARENT = {
   created_at: "2026-08-01T00:00:00.000Z",
 };
 
+const LINKED_PARENT = {
+  user_id: "parent-2",
+  display_name: "Hassan Ali",
+  email: "hassan@example.test",
+  phone: null,
+  member_code: "PAR-100002",
+  status: "active",
+  last_login_at: null,
+  children: [
+    {
+      student_id: "student-2",
+      first_name: "Ali",
+      last_name: "Hassan",
+      admission_number: null,
+      relationship: "father",
+      class_label: null,
+    },
+  ],
+};
+
 const getMock = mock((path: string) => {
+  if (path === "/api/parents") {
+    return Promise.resolve<unknown>({ data: { parents: [LINKED_PARENT], next_cursor: null } });
+  }
+  if (path === "/api/students/{studentId}/guardians") {
+    return Promise.resolve<unknown>({
+      data: [{ family_id: "family-1", parent_user_id: "parent-2", relationship: "father" }],
+    });
+  }
+  if (path === "/api/families") {
+    return Promise.resolve<unknown>({
+      data: { families: [{ id: "family-2", display_name: "Saleh family" }], total: 1 },
+    });
+  }
   if (path === "/api/finance/unlinked/students") {
     return Promise.resolve<unknown>({ data: { students: [UNLINKED_STUDENT], total: 1 } });
   }
@@ -35,7 +68,12 @@ const getMock = mock((path: string) => {
   return Promise.resolve<unknown>({ data: {} });
 });
 
-mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: mock() } }));
+const patchMock = mock((_path: string, _init?: unknown) => Promise.resolve<unknown>({ data: {} }));
+const deleteMock = mock((_path: string, _init?: unknown) => Promise.resolve<unknown>({}));
+
+mock.module("../../../lib/api", () => ({
+  api: { GET: getMock, POST: mock(), PATCH: patchMock, DELETE: deleteMock },
+}));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./FamilyLinksPage")).default;
 
@@ -68,7 +106,14 @@ const PARENTS = { name: "Parents with no children" };
 afterEach(() => {
   cleanup();
   getMock.mockClear();
+  patchMock.mockClear();
+  deleteMock.mockClear();
 });
+
+const LINK_PATH = "/api/families/{familyId}/links/{parentUserId}/{studentId}";
+const LINK_PARAMS = {
+  params: { path: { familyId: "family-1", parentUserId: "parent-2", studentId: "student-2" } },
+};
 
 describe("FamilyLinksPage", () => {
   test("lists students without parents and parents without children, with the admin's fixes", async () => {
@@ -136,5 +181,56 @@ describe("FamilyLinksPage", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Everyone unlinked" }));
     await waitFor(() => expect(screen.getByRole("region", PARENTS)).toBeTruthy());
     expect(screen.getByTestId("location").textContent).toBe("/portal/admin/family-links");
+  });
+
+  test("the Linked tab lists existing links and keeps the tab in the URL", async () => {
+    await renderAt("/portal/admin/family-links");
+    await screen.findByRole("region", STUDENTS);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Linked" }));
+
+    const table = await screen.findByRole("table", { name: "Parent–child links" });
+    expect(await within(table).findByText("Hassan Ali")).toBeTruthy();
+    expect(within(table).getByText("Ali Hassan")).toBeTruthy();
+    expect(within(table).getByText("Father")).toBeTruthy();
+    expect(screen.getByTestId("location").textContent).toBe(
+      "/portal/admin/family-links?tab=linked",
+    );
+  });
+
+  test("a link moves to another household and changes relationship in one save", async () => {
+    await renderAt("/portal/admin/family-links?tab=linked");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Edit the link between Hassan Ali and Ali Hassan",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit link" });
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Relationship" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Guardian" }));
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Search families" }), {
+      target: { value: "Saleh" },
+    });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Saleh family" }));
+    expect(within(dialog).getByText("Moves to the Saleh family household.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith(LINK_PATH, {
+        ...LINK_PARAMS,
+        body: { relationship: "guardian", target_family_id: "family-2" },
+      }),
+    );
+  });
+
+  test("a link is removed only after confirmation", async () => {
+    await renderAt("/portal/admin/family-links?tab=linked");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Unlink Hassan Ali from Ali Hassan" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Unlink parent" });
+    expect(deleteMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(LINK_PATH, LINK_PARAMS));
   });
 });

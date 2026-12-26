@@ -275,7 +275,7 @@ describe("StaffAccountsPage", () => {
 
       expect(
         await within(form).findByText(
-          "Someone in your school already uses this email, so there is no one to invite. Manage their account under Admin instead.",
+          "Someone in your school already uses this email, so there is no one to invite. Manage their account from Manage users on Home instead.",
         ),
       ).toBeTruthy();
       expect(within(form).queryByRole("button", { name: "Resend invitation" })).toBeNull();
@@ -324,7 +324,7 @@ describe("StaffAccountsPage", () => {
         let form = await submitInvite("head@alpha.test");
         expect(
           await within(form).findByText(
-            "يستخدم أحد أعضاء مدرستك هذا البريد الإلكتروني بالفعل، فلا حاجة إلى دعوته. يمكنك إدارة حسابه من صفحة الإدارة.",
+            "يستخدم أحد أعضاء مدرستك هذا البريد الإلكتروني بالفعل، فلا حاجة إلى دعوته. يمكنك إدارة حسابه من «إدارة المستخدمين» في الصفحة الرئيسية.",
           ),
         ).toBeTruthy();
         cleanup();

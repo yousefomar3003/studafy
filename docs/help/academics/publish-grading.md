@@ -70,8 +70,9 @@ mark entry. You do it once a year, from the `Overview` tab of Academic setup.
    **Publish grading so teachers can enter marks**. You can also click
    `Academic setup →` on the principal's home page.
 2. Check **Academic year**: it must be the school's current year.
-3. On the `Overview` tab, read `Readiness` and `Issues`. Fix anything listed,
-   for example `Subjects with problems` on the `Grades & subjects` tab.
+3. On the `Overview` tab, read `Readiness` and the `Setup checklist`. Fix
+   anything that needs it, for example click `Subjects with problems` and fix
+   those subjects on the `Grades & subjects` tab.
 4. Click `Publish`. The window **Publish the grading configuration?** runs the
    check.
 5. If it says `Everything required is in place.`, click `Publish`. You see

@@ -13,6 +13,7 @@ keywords:
     "import from excel",
     "school structure",
     "copy from a previous year",
+    "arabic name",
     "setup guide",
   ]
 title_ar: "إضافة المواد التي يدرسها كل صف"
@@ -29,6 +30,7 @@ keywords_ar:
     "قالب منهاج",
     "استيراد من Excel",
     "هيكل المدرسة",
+    "الاسم بالعربية",
     "دليل الإعداد",
   ]
 roles: [ORG_ADMIN, PRINCIPAL]
@@ -89,7 +91,11 @@ grades and sections and the exam system.
 A subject missing from **Add a subject** is not in the school's list yet.
 Search for `Subjects & courses`, click `Add course`, pick `New subject…` under
 **Subject**, fill in the **Subject name**, **Subject code**, **Course name**
-and **Course code**, and click `Add course`.
+and **Course code**, and click `Add course`. **Subject Arabic name** and
+**Course Arabic name** are optional: when the app is in Arabic it shows the
+Arabic name, and the English one when the Arabic is left blank. To add or
+change an Arabic name later, click `Edit` next to the subject or course and
+fill in **Arabic name**.
 
 ### Quick school setup
 

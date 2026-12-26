@@ -291,9 +291,9 @@
       "keywords": "notifications, inbox, alerts, messages, updates, bell, unread"
     },
     "notification-preferences": {
-      "title": "Notification preferences",
-      "where": "Notifications › Preferences",
-      "keywords": "notification settings, email alerts, push notifications, mute, unsubscribe, alert preferences, stop emails"
+      "title": "Notification settings",
+      "where": "Notifications › Notification settings",
+      "keywords": "notification settings, email alerts, push notifications, mute, unsubscribe, alert preferences, stop emails, notification preferences"
     },
     "settings": {
       "title": "Settings",
@@ -306,9 +306,9 @@
       "keywords": "my account, profile, my details, my name, language, personal settings, my profile"
     },
     "account-sessions": {
-      "title": "Signed-in devices",
-      "where": "Account › Sessions",
-      "keywords": "sessions, devices, sign out, log out everywhere, security, active logins, revoke device, phones"
+      "title": "Devices & sessions",
+      "where": "Account › Devices & sessions",
+      "keywords": "sessions, devices, sign out, log out everywhere, security, active logins, revoke device, phones, signed-in devices, devices & sessions"
     },
     "delete-account": {
       "title": "Delete my account",
@@ -367,17 +367,17 @@
     },
     "platform-import-signals": {
       "title": "Unused import columns",
-      "where": "Platform › Import columns",
+      "where": "Studafy platform › Import columns",
       "keywords": "import columns, unmapped headers, unused columns, product signal, csv headers, schools import"
     },
     "platform-plans": {
       "title": "Plans & pricing",
-      "where": "Studafy platform › Plans",
+      "where": "Studafy platform › Plans & pricing",
       "keywords": "plans, subscription plans, packages, price list, plan limits, pricing plans"
     },
     "platform-settings": {
       "title": "Platform settings",
-      "where": "Studafy platform › Settings",
+      "where": "Studafy platform › Platform settings",
       "keywords": "platform settings, configuration, sales email, global settings, platform options"
     },
     "look-up-account": {
@@ -428,7 +428,7 @@
     "admin-dashboard": {
       "title": "Admin dashboard",
       "where": "Admin",
-      "keywords": "admin, administration, school admin, admin console, admin home, management"
+      "keywords": "admin, administration, school admin, admin console, admin home, management, school overview"
     },
     "admin-users": {
       "title": "Users",
@@ -472,17 +472,17 @@
     },
     "import-students": {
       "title": "Import students",
-      "where": "Admin › Students › Import",
-      "keywords": "import, csv, excel, spreadsheet, upload students, bulk add, student list file, migrate data"
+      "where": "Admin › Import data",
+      "keywords": "import, csv, excel, spreadsheet, upload students, bulk add, student list file, migrate data, import students and parents"
     },
     "import-teachers": {
       "title": "Import teachers",
-      "where": "Admin › Teachers › Import",
+      "where": "Admin › Import data",
       "keywords": "import teachers, teacher file, excel, csv, upload teachers, bulk add teachers, staff list, employee numbers"
     },
     "import-history": {
       "title": "Import history",
-      "where": "Admin › Students › Import history",
+      "where": "Admin › Import data › Past imports",
       "keywords": "import history, past imports, original file, download csv, unmapped columns, unused columns, extra columns, map columns, uploaded files"
     },
     "build-timetable": {
@@ -506,13 +506,13 @@
       "keywords": "settings, school profile, school name, logo, configuration, preferences, close school"
     },
     "build-record-templates": {
-      "title": "Build record templates",
-      "where": "Admin › Settings › Records",
-      "keywords": "record templates, custom fields, student form, parent form, medical information, emergency contact, data fields, registration form, staff form, class form, staff record, class record, qualification, contract type"
+      "title": "Edit the record forms",
+      "where": "Admin › Settings › School records",
+      "keywords": "record templates, custom fields, student form, parent form, medical information, emergency contact, registration form, staff form, class form, staff record, class record, qualification, contract type, school records, record forms"
     },
     "missing-information": {
       "title": "Missing information",
-      "where": "Admin › Records › Missing",
+      "where": "Admin › Missing information",
       "keywords": "missing information, incomplete records, missing fields, data gaps, follow up, required fields, empty records"
     },
     "create-announcement": {
@@ -528,7 +528,7 @@
     "principal-dashboard": {
       "title": "Principal dashboard",
       "where": "Principal",
-      "keywords": "principal, school leadership, head teacher, headmaster, leadership dashboard, principal home"
+      "keywords": "principal, school leadership, head teacher, headmaster, leadership dashboard, principal home, leadership overview"
     },
     "discipline": {
       "title": "Discipline incidents",
@@ -541,24 +541,24 @@
       "keywords": "reported messages, safeguarding, complaints, abuse report, message review, flagged messages"
     },
     "principal-attendance": {
-      "title": "Attendance overview",
+      "title": "Attendance monitoring",
       "where": "Principal › Attendance",
-      "keywords": "attendance overview, absences, absence rate, late arrivals, attendance trends, students at risk, truancy"
+      "keywords": "attendance overview, absences, absence rate, late arrivals, attendance trends, students at risk, truancy, attendance monitoring"
     },
     "evaluations": {
       "title": "Teacher evaluations",
-      "where": "Principal › Evaluations",
+      "where": "Principal › Teacher evaluations",
       "keywords": "evaluations, teacher appraisal, performance review, observation, staff review, teacher assessment"
     },
     "start-evaluation": {
       "title": "Start a teacher evaluation",
-      "where": "Principal › Evaluations",
+      "where": "Principal › Teacher evaluations",
       "keywords": "new evaluation, evaluate teacher, classroom observation, appraise teacher, performance review, start review"
     },
     "evaluation-templates": {
       "title": "Evaluation criteria templates",
-      "where": "Principal › Evaluations › Templates",
-      "keywords": "criteria, rubric, evaluation template, scoring rubric, evaluation form, appraisal criteria, staff evaluation criteria, teacher evaluation"
+      "where": "Principal › Teacher evaluations › Criteria templates",
+      "keywords": "criteria, rubric, evaluation template, scoring rubric, evaluation form, appraisal criteria, staff evaluation criteria, teacher evaluation, criteria templates"
     },
     "principal-grades": {
       "title": "Grades overview",
@@ -591,9 +591,9 @@
       "keywords": "exam timetable, exam schedule, exam period, finals, midterms, exam rooms, seating plan, seat numbers, invigilators, invigilation, door sheets, first exam, second exam, final exam"
     },
     "plan-exam-week": {
-      "title": "Plan an exam week",
+      "title": "Add an exam period",
       "where": "Principal › Exam weeks",
-      "keywords": "plan exams, new exam week, exam timetable, exam schedule, first exam, second exam, final exam, midterm, seating plan, invigilators"
+      "keywords": "plan exams, new exam week, exam timetable, exam schedule, first exam, second exam, final exam, midterm, seating plan, invigilators, plan an exam week, add exam period, exam period"
     },
     "grades-sections": {
       "title": "Grades & sections",
@@ -612,17 +612,17 @@
     },
     "academic-subjects": {
       "title": "Grades & subjects",
-      "where": "Principal › Academic setup › Subjects",
+      "where": "Principal › Academic setup › Grades & subjects",
       "keywords": "subjects, subject list, grade subjects, courses per grade, subject rules, weightings, assessments, passing mark"
     },
     "set-up-predicted-grades": {
       "title": "Turn on predicted grades",
-      "where": "Principal › Academic setup › Subjects",
+      "where": "Principal › Academic setup › Grades & subjects",
       "keywords": "predicted grades, predictions, forecast grades, expected grades, predicted marks, ib predicted, university applications, show predictions to parents"
     },
     "set-up-class-rank": {
       "title": "Set up class rank",
-      "where": "Principal › Academic setup › Subjects",
+      "where": "Principal › Academic setup › Grades & subjects",
       "keywords": "class rank, rank, ranking, percentile, position in class, first in class, top of class, rank on report card"
     },
     "academic-sections": {
@@ -632,7 +632,7 @@
     },
     "academic-scales": {
       "title": "Grading scales",
-      "where": "Principal › Academic setup › Scales",
+      "where": "Principal › Academic setup › Grading scales",
       "keywords": "grading scale, grade scale, letter grades, grade boundaries, gpa, mark bands, grade bands"
     },
     "academic-external-exams": {
@@ -667,12 +667,12 @@
     },
     "academic-results": {
       "title": "Results & certificates",
-      "where": "Principal › Academic setup › Results",
+      "where": "Principal › Academic setup › Results & certificates",
       "keywords": "results, finalize results, report cards, certificates, term results, annual results, transcripts, print certificate, certificate, final average"
     },
     "print-certificates": {
       "title": "Print certificates",
-      "where": "Principal › Academic setup › Results",
+      "where": "Principal › Academic setup › Results & certificates",
       "keywords": "print certificate, certificate, certificates, report card, end of year certificate, term certificate, school certificate, transcript"
     },
     "academic-top-students": {
@@ -696,13 +696,13 @@
       "keywords": "document language, bilingual, arabic and english, report card language, certificate language, arabic names, bilingual names, transcript language, print in arabic"
     },
     "build-record-templates-principal": {
-      "title": "Build record templates",
-      "where": "Principal › School › Records",
-      "keywords": "record templates, custom fields, student form, parent form, medical information, emergency contact, data fields, registration form, staff form, class form, staff record, class record, qualification, contract type"
+      "title": "Edit the record forms",
+      "where": "Principal › School records",
+      "keywords": "record templates, custom fields, student form, parent form, medical information, emergency contact, registration form, staff form, class form, staff record, class record, qualification, contract type, school records, record forms"
     },
     "missing-information-principal": {
       "title": "Missing information",
-      "where": "Principal › Records › Missing",
+      "where": "Principal › Missing information",
       "keywords": "missing information, incomplete records, missing fields, data gaps, follow up, required fields, empty records"
     },
     "principal-students": {
@@ -717,13 +717,13 @@
     },
     "take-attendance": {
       "title": "Take attendance",
-      "where": "Attendance › Registers",
-      "keywords": "take attendance, mark attendance, register, roll call, mark absent, mark present, morning register"
+      "where": "Attendance › Daily registers",
+      "keywords": "take attendance, mark attendance, register, roll call, mark absent, mark present, morning register, daily registers"
     },
     "correct-attendance": {
       "title": "Correct attendance",
-      "where": "Attendance › Registers",
-      "keywords": "correct attendance, fix register, change absence, excuse absence, late note, amend attendance"
+      "where": "Attendance › Daily registers",
+      "keywords": "correct attendance, fix register, change absence, excuse absence, late note, amend attendance, daily registers"
     },
     "attendance-reports": {
       "title": "Attendance reports",
@@ -757,8 +757,8 @@
     },
     "license-invoices": {
       "title": "License invoices",
-      "where": "License › Invoices",
-      "keywords": "license invoices, studafy invoices, subscription bill, pay license, receipts, billing history"
+      "where": "License › Invoices and payments",
+      "keywords": "license invoices, studafy invoices, subscription bill, pay license, receipts, billing history, invoices and payments"
     },
     "license-storage": {
       "title": "Storage",
@@ -817,7 +817,7 @@
     },
     "issue-refund": {
       "title": "Request a refund or credit note",
-      "where": "Finance › Refunds › New",
+      "where": "Finance › Refunds › Request refund",
       "keywords": "issue refund, refund parent, give money back, return payment, overpayment, credit note, reimburse, cash refund, bank refund"
     },
     "print-refund-receipt": {
@@ -831,9 +831,9 @@
       "keywords": "scholarships, discounts, financial aid, bursary, fee waiver, sibling discount, awards, siblings discount"
     },
     "request-scholarship": {
-      "title": "Request a scholarship",
+      "title": "Award a scholarship",
       "where": "Finance › Scholarships",
-      "keywords": "request scholarship, award scholarship, apply discount, fee waiver, financial aid, bursary request, give discount"
+      "keywords": "request scholarship, award scholarship, apply discount, fee waiver, financial aid, bursary request, give discount, award to a student"
     },
     "finance-reports": {
       "title": "Finance reports",
@@ -907,7 +907,7 @@
     },
     "record-expense": {
       "title": "Record an expense",
-      "where": "Finance › Expenses › New",
+      "where": "Finance › Expenses › Record expense",
       "keywords": "record expense, new expense, add expense, purchase, receipt, spending, petty cash, supplier bill"
     },
     "budgets": {
@@ -942,12 +942,12 @@
     },
     "payroll-settings": {
       "title": "Payroll settings",
-      "where": "Finance › Payroll › Settings",
+      "where": "Finance › Payroll › Payroll settings",
       "keywords": "payroll settings, set up payroll, payroll setup, social security, ssc, gosi, contribution rates, payroll currency, salary bank account"
     },
     "payslip-settings": {
       "title": "Payslip settings",
-      "where": "Finance › Payroll › Settings › Payslips",
+      "where": "Finance › Payroll › Payroll settings › Payslips",
       "keywords": "payslip settings, payslips, payslip, salary slip, payslip language, bilingual payslip, when staff see payslips, hide payslips, year to date, payslip footer, iban on payslip"
     },
     "bank-accounts": {
@@ -967,12 +967,12 @@
     },
     "invoice-batches": {
       "title": "Invoice batch history",
-      "where": "Finance › Invoices › Batches",
+      "where": "Finance › Invoice runs",
       "keywords": "invoice runs, batch history, past batches, failed invoices, billing run, generated invoices, batch results, invoices created"
     },
     "tax-settings": {
       "title": "Sales tax (VAT) settings",
-      "where": "Finance › Settings › Tax",
+      "where": "Finance › Settings › Sales tax (VAT)",
       "keywords": "vat, tax, sales tax, tax rate, trn, tax registration number, tax exempt, zero-rated, value added tax"
     },
     "financial-hold": {
@@ -987,7 +987,7 @@
     },
     "student-ai-billing": {
       "title": "Student AI on tuition",
-      "where": "Finance › Settings › Student AI",
+      "where": "Finance › Settings › Student AI on tuition",
       "keywords": "student ai, ai fee, ai on tuition, auto billing, fee schedule, opted in, paid with tuition, ai seats"
     },
     "school-years": {
@@ -1067,12 +1067,12 @@
     },
     "login-slips": {
       "title": "Print login slips",
-      "where": "Admin › Import data",
+      "where": "Admin › Login slips",
       "keywords": "login slips, sign-in codes, setup codes, passwords, print, first sign-in, student IDs"
     },
     "principal-parents": {
       "title": "Parents",
-      "where": "Principal › Records › Parents",
+      "where": "Principal › Parents",
       "keywords": "parents, mothers, fathers, parent phone, parent contact, parent email, children, families"
     },
     "platform-announcements": {
@@ -1097,13 +1097,13 @@
     },
     "platform-ai-programme-schools": {
       "title": "Student AI schools",
-      "where": "Studafy platform › Student AI › Schools",
+      "where": "Studafy platform › Student AI schools",
       "keywords": "student ai, revenue share, conversion, upload consistency, payouts, owed, forfeited, studafy net per seat, ledger"
     },
     "platform-ai-programme-statements": {
       "title": "Student AI monthly statements",
-      "where": "Studafy platform › Student AI › Statements",
-      "keywords": "student ai, monthly statement, approve, hold, reject, revenue share, collected months, opt-in, billing, net"
+      "where": "Studafy platform › Student AI statements",
+      "keywords": "student ai, monthly statement, approve, hold, reject, revenue share, collected months, opt-in, billing, net, student ai statements"
     },
     "license-student-ai-results": {
       "title": "Student AI results",
@@ -1117,7 +1117,7 @@
     },
     "student-ai-statements": {
       "title": "Student AI monthly statements",
-      "where": "Finance › Student AI earnings",
+      "where": "Finance › Student AI earnings › Monthly statements",
       "keywords": "student ai, monthly statement, statements, revenue share, months collected, owed to studafy, approved statement, ai statement"
     },
     "finance-activity": {
@@ -1127,7 +1127,7 @@
     },
     "academic-coordinators": {
       "title": "Subject coordinators",
-      "where": "Principal › Academic setup › Coordinators",
+      "where": "Principal › Academic setup › Subject coordinators",
       "keywords": "subject coordinator, coordinator, head of department, hod, department head, subject lead, ib coordinator, assign coordinator, منسق"
     },
     "academic-outcomes": {
@@ -1172,7 +1172,7 @@
     },
     "einvoicing-settings": {
       "title": "Government e-invoicing settings",
-      "where": "Finance › Settings › E-invoicing",
+      "where": "Finance › Settings › Government e-invoicing",
       "keywords": "e-invoicing, einvoice, jofotara, istd, tax authority, qr code, client id, secret key, tin, income source sequence"
     },
     "einvoices": {

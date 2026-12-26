@@ -1,20 +1,30 @@
+import { PERMISSIONS } from "@studafy/constants";
 import { Button, Input, Table } from "@studafy/ui";
 import { useDeferredValue, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { usePermissions } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/i18n";
+import { DeactivateUserDialog } from "../../admin/users/DeactivateUserDialog";
+import { EditUserModal } from "../../admin/users/EditUserModal";
+import { ReactivateUserDialog } from "../../admin/users/ReactivateUserDialog";
 
-import { childLabel } from "./ParentDetailsCard";
+import { childLabel, parentAccount } from "./ParentDetailsCard";
 import { useParentDirectory } from "./queries";
+
+import type { ParentSummary } from "./queries";
+import type { EditableUser } from "../../admin/users/EditUserModal";
 
 import "../../principal/school/principal-school.css";
 
-const COLUMN_COUNT = 6;
+const COLUMN_COUNT = 7;
 
 /**
  * Parents (`/portal/principal/parents`): every parent of the school with their phone, email,
  * Studafy ID and children, searchable by name, email or ID. Each name opens the parent's page:
- * their contact details and their school-defined record. Gated on `user:read`.
+ * their contact details and their school-defined record. Gated on `user:read`; each row's Edit
+ * (`user:update`) and Deactivate (`user:suspend`) / Reactivate (`user:update`) act on the parent's
+ * account. A parent is never deleted: their history stays, and deactivating signs them out.
  */
 export default function ParentDirectoryPage() {
   const { t } = useTranslation();
@@ -22,6 +32,15 @@ export default function ParentDirectoryPage() {
   const deferred = useDeferredValue(search.trim());
   const directory = useParentDirectory(deferred);
   const parents = directory.data?.pages.flatMap((page) => page.parents) ?? [];
+  const permissions = usePermissions();
+  const canUpdate = permissions.has(PERMISSIONS.USER_UPDATE);
+  const canSuspend = permissions.has(PERMISSIONS.USER_SUSPEND);
+  // Held as accounts, mapped once on click: the dialogs reset their form when `user` changes.
+  const [editing, setEditing] = useState<EditableUser | null>(null);
+  const [deactivating, setDeactivating] = useState<EditableUser | null>(null);
+  const [reactivating, setReactivating] = useState<EditableUser | null>(null);
+  const nameOf = (parent: ParentSummary) =>
+    parent.display_name ?? parent.email ?? t("records.principal.parentFallback");
 
   return (
     <>
@@ -46,6 +65,7 @@ export default function ParentDirectoryPage() {
             <Table.HeaderCell>{t("records.parents.columns.email")}</Table.HeaderCell>
             <Table.HeaderCell>{t("records.parents.columns.memberId")}</Table.HeaderCell>
             <Table.HeaderCell>{t("records.parents.columns.status")}</Table.HeaderCell>
+            <Table.HeaderCell>{t("records.parents.columns.actions")}</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
         <Table.Body
@@ -57,9 +77,7 @@ export default function ParentDirectoryPage() {
             <Table.Row key={parent.user_id}>
               {/* A name stays on one line; the long children column wraps instead. */}
               <Table.Cell style={{ whiteSpace: "nowrap" }}>
-                <Link to={`/portal/principal/parents/${parent.user_id}`}>
-                  {parent.display_name ?? parent.email ?? t("records.principal.parentFallback")}
-                </Link>
+                <Link to={`/portal/principal/parents/${parent.user_id}`}>{nameOf(parent)}</Link>
               </Table.Cell>
               <Table.Cell>{parent.phone ? <span dir="ltr">{parent.phone}</span> : "—"}</Table.Cell>
               <Table.Cell>
@@ -83,6 +101,42 @@ export default function ParentDirectoryPage() {
                 )}
               </Table.Cell>
               <Table.Cell>{t(`records.parents.status.${parent.status}`)}</Table.Cell>
+              <Table.Cell style={{ whiteSpace: "nowrap" }}>
+                {canUpdate ? (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    aria-label={t("records.parents.actions.editLabel", { name: nameOf(parent) })}
+                    onClick={() => setEditing(parentAccount(parent))}
+                  >
+                    {t("records.parents.actions.edit")}
+                  </Button>
+                ) : null}
+                {canSuspend && parent.status !== "suspended" && parent.status !== "archived" ? (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    aria-label={t("records.parents.actions.deactivateLabel", {
+                      name: nameOf(parent),
+                    })}
+                    onClick={() => setDeactivating(parentAccount(parent))}
+                  >
+                    {t("records.parents.actions.deactivate")}
+                  </Button>
+                ) : null}
+                {canUpdate && parent.status === "suspended" ? (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    aria-label={t("records.parents.actions.reactivateLabel", {
+                      name: nameOf(parent),
+                    })}
+                    onClick={() => setReactivating(parentAccount(parent))}
+                  >
+                    {t("records.parents.actions.reactivate")}
+                  </Button>
+                ) : null}
+              </Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -97,6 +151,10 @@ export default function ParentDirectoryPage() {
           {t("records.parents.loadMore")}
         </Button>
       ) : null}
+
+      <EditUserModal user={editing} onClose={() => setEditing(null)} canChangeRole={false} />
+      <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} />
+      <ReactivateUserDialog user={reactivating} onClose={() => setReactivating(null)} />
     </>
   );
 }

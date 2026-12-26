@@ -46,7 +46,8 @@ money has left the bank. Set up payroll first (see
 
 ## Prepare the month
 
-1. On the finance home, under **Payroll**, click `Payroll →`.
+1. On the finance home, under **Payroll**, click `Payroll →`. The school
+   admin's finance home is view only, so they search for `Payroll` instead.
 2. Under **Prepare a month**, choose the **Month**.
 3. Click `Prepare payroll`.
 
@@ -103,7 +104,9 @@ Under **Downloads**:
 
 Click `Payslip` on a row for one person's payslip. Whether staff also see
 their payslip in Studafy depends on the payslip settings; the page says when
-they will. See [See your payslips](/help/my-payslips).
+they will. See [See your payslips](/help/my-payslips). Staff without a
+Studafy account never see theirs in the app: their row says
+`No account: print the payslip`, so print it and hand it to them.
 
 ## Common mistakes
 

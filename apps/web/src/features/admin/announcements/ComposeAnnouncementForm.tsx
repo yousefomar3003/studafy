@@ -17,11 +17,11 @@ import {
   toCreateAnnouncementBody,
 } from "./schema";
 
-import type { Announcement } from "./queries";
+import type { Announcement, CreateAnnouncementBody } from "./queries";
 import type { AnnouncementAudienceType, ComposeAnnouncementValues } from "./schema";
 import type { Role } from "@studafy/constants";
 import type { SelectOption } from "@studafy/ui";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 export interface ComposeAnnouncementFormProps {
   /** Fires once the announcement is created (published immediately or scheduled), so the page can
@@ -31,8 +31,66 @@ export interface ComposeAnnouncementFormProps {
 
 const AUDIENCE_TYPES: AnnouncementAudienceType[] = ["school", "role", "class"];
 
+export function ComposeAnnouncementForm({ onCreated }: ComposeAnnouncementFormProps) {
+  const { t } = useTranslation();
+  const { show } = useToast();
+  const createAnnouncement = useCreateAnnouncement();
+
+  return (
+    <Card as="section" aria-label={t("adminSchool.announcements.compose.ariaLabel")}>
+      <Card.Body>
+        <AnnouncementForm
+          ariaLabel={t("adminSchool.announcements.compose.ariaLabel")}
+          initialValues={EMPTY_COMPOSE_VALUES}
+          pending={createAnnouncement.isPending}
+          submitLabel={(later) =>
+            later
+              ? t("adminSchool.announcements.compose.schedule")
+              : t("adminSchool.announcements.compose.publishNow")
+          }
+          onSubmit={(body, reset) =>
+            createAnnouncement.mutate(body, {
+              onSuccess: (announcement) => {
+                show({
+                  variant: "success",
+                  title:
+                    announcement.status === "published"
+                      ? t("adminSchool.announcements.compose.published")
+                      : t("adminSchool.announcements.compose.scheduled"),
+                });
+                reset();
+                onCreated(announcement);
+              },
+              onError: (error) => {
+                show({
+                  variant: "error",
+                  title: t("adminSchool.announcements.compose.sendFailed"),
+                  description:
+                    error instanceof ApiError ? (error.detail ?? error.title) : undefined,
+                });
+              },
+            })
+          }
+        />
+      </Card.Body>
+    </Card>
+  );
+}
+
+export interface AnnouncementFormProps {
+  ariaLabel: string;
+  initialValues: ComposeAnnouncementValues;
+  pending: boolean;
+  /** The submit button's text, given whether the chosen instant is in the future. */
+  submitLabel: (scheduledForLater: boolean) => string;
+  /** Called with the validated wire body; `reset` clears the form back to `initialValues`. */
+  onSubmit: (body: CreateAnnouncementBody, reset: () => void) => void;
+  /** Rendered before the submit button (an edit dialog's Close). */
+  secondaryAction?: ReactNode;
+}
+
 /**
- * Compose/publish/schedule an announcement (ST-194). Plain `useState` + `zod.safeParse` on submit,
+ * The announcement form (ST-194), shared by compose and by editing a scheduled announcement. Plain `useState` + `zod.safeParse` on submit,
  * matching `users/CreateUserModal.tsx` — no react-hook-form in this codebase.
  *
  * Audience is a `RadioGroup` rather than three independent fields because exactly one shape is ever
@@ -40,14 +98,19 @@ const AUDIENCE_TYPES: AnnouncementAudienceType[] = ["school", "role", "class"];
  * then switching to "school" must clear the chosen class, not just hide it, or a stale
  * `audience_class_id` could be submitted alongside `audience_type: "school"`.
  */
-export function ComposeAnnouncementForm({ onCreated }: ComposeAnnouncementFormProps) {
+export function AnnouncementForm({
+  ariaLabel,
+  initialValues,
+  pending,
+  submitLabel,
+  onSubmit,
+  secondaryAction,
+}: AnnouncementFormProps) {
   const { t } = useTranslation();
-  const { show } = useToast();
-  const createAnnouncement = useCreateAnnouncement();
   const bodyId = useId();
   const scheduleId = useId();
 
-  const [values, setValues] = useState<ComposeAnnouncementValues>(EMPTY_COMPOSE_VALUES);
+  const [values, setValues] = useState<ComposeAnnouncementValues>(initialValues);
   const [errors, setErrors] = useState<Partial<Record<keyof ComposeAnnouncementValues, string>>>(
     {},
   );
@@ -97,7 +160,7 @@ export function ComposeAnnouncementForm({ onCreated }: ComposeAnnouncementFormPr
   }
 
   function reset() {
-    setValues(EMPTY_COMPOSE_VALUES);
+    setValues(initialValues);
     setErrors({});
   }
 
@@ -109,26 +172,7 @@ export function ComposeAnnouncementForm({ onCreated }: ComposeAnnouncementFormPr
       return;
     }
 
-    createAnnouncement.mutate(toCreateAnnouncementBody(result.data), {
-      onSuccess: (announcement) => {
-        show({
-          variant: "success",
-          title:
-            announcement.status === "published"
-              ? t("adminSchool.announcements.compose.published")
-              : t("adminSchool.announcements.compose.scheduled"),
-        });
-        reset();
-        onCreated(announcement);
-      },
-      onError: (error) => {
-        show({
-          variant: "error",
-          title: t("adminSchool.announcements.compose.sendFailed"),
-          description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
-        });
-      },
-    });
+    onSubmit(toCreateAnnouncementBody(result.data), reset);
   }
 
   const isScheduledForLater =
@@ -137,134 +181,123 @@ export function ComposeAnnouncementForm({ onCreated }: ComposeAnnouncementFormPr
     new Date(values.scheduled_at_local ?? "").getTime() > Date.now();
 
   return (
-    <Card as="section" aria-label={t("adminSchool.announcements.compose.ariaLabel")}>
-      <Card.Body>
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          aria-label={t("adminSchool.announcements.compose.ariaLabel")}
-        >
-          <div className="announcements-compose__fields">
-            <Input
-              label={t("adminSchool.announcements.compose.titleLabel")}
-              value={values.title}
-              onChange={(e) => setField("title", e.target.value)}
-              error={errorText("title")}
+    <form onSubmit={handleSubmit} noValidate aria-label={ariaLabel}>
+      <div className="announcements-compose__fields">
+        <Input
+          label={t("adminSchool.announcements.compose.titleLabel")}
+          value={values.title}
+          onChange={(e) => setField("title", e.target.value)}
+          error={errorText("title")}
+          required
+          autoFocus
+        />
+
+        <div className="sf-field">
+          <label className="sf-field__label" htmlFor={bodyId}>
+            {t("adminSchool.announcements.compose.messageLabel")}
+            <span className="sf-field__required" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <div className="sf-input announcements-compose__body-input">
+            <textarea
+              id={bodyId}
+              className="sf-input__control"
+              rows={6}
+              maxLength={5000}
+              value={values.body}
+              onChange={(e) => setField("body", e.target.value)}
+              aria-invalid={errors.body ? true : undefined}
               required
-              autoFocus
             />
+          </div>
+          {errors.body ? (
+            <p className="sf-field__error" role="alert">
+              {errorText("body")}
+            </p>
+          ) : null}
+        </div>
 
-            <div className="sf-field">
-              <label className="sf-field__label" htmlFor={bodyId}>
-                {t("adminSchool.announcements.compose.messageLabel")}
-                <span className="sf-field__required" aria-hidden="true">
-                  *
-                </span>
-              </label>
-              <div className="sf-input announcements-compose__body-input">
-                <textarea
-                  id={bodyId}
-                  className="sf-input__control"
-                  rows={6}
-                  maxLength={5000}
-                  value={values.body}
-                  onChange={(e) => setField("body", e.target.value)}
-                  aria-invalid={errors.body ? true : undefined}
-                  required
-                />
-              </div>
-              {errors.body ? (
-                <p className="sf-field__error" role="alert">
-                  {errorText("body")}
-                </p>
-              ) : null}
-            </div>
+        <Checkbox
+          label={t("adminSchool.announcements.compose.mandatory")}
+          checked={values.mandatory}
+          onChange={(e) => setField("mandatory", e.target.checked)}
+        />
 
-            <Checkbox
-              label={t("adminSchool.announcements.compose.mandatory")}
-              checked={values.mandatory}
-              onChange={(e) => setField("mandatory", e.target.checked)}
+        <RadioGroup
+          label={t("adminSchool.announcements.compose.audienceLabel")}
+          name="audience_type"
+          value={values.audience_type}
+          onChange={(value) => setAudienceType(value as AnnouncementAudienceType)}
+          error={errorText("audience_type")}
+        >
+          {AUDIENCE_TYPES.map((type) => (
+            <Radio
+              key={type}
+              value={type}
+              // eslint-disable-next-line security/detect-object-injection -- `type` comes from iterating this module's own fixed `AUDIENCE_TYPES` list, not user input
+              label={t(AUDIENCE_TYPE_LABEL_KEYS[type])}
             />
+          ))}
+        </RadioGroup>
 
-            <RadioGroup
-              label={t("adminSchool.announcements.compose.audienceLabel")}
-              name="audience_type"
-              value={values.audience_type}
-              onChange={(value) => setAudienceType(value as AnnouncementAudienceType)}
-              error={errorText("audience_type")}
-            >
-              {AUDIENCE_TYPES.map((type) => (
-                <Radio
-                  key={type}
-                  value={type}
-                  // eslint-disable-next-line security/detect-object-injection -- `type` comes from iterating this module's own fixed `AUDIENCE_TYPES` list, not user input
-                  label={t(AUDIENCE_TYPE_LABEL_KEYS[type])}
-                />
-              ))}
-            </RadioGroup>
+        {values.audience_type === "role" ? (
+          <Select
+            label={t("adminSchool.announcements.compose.roleLabel")}
+            options={roleOptions}
+            value={values.audience_role}
+            onChange={(value) => setField("audience_role", value)}
+            error={errorText("audience_role")}
+            required
+          />
+        ) : null}
 
-            {values.audience_type === "role" ? (
-              <Select
-                label={t("adminSchool.announcements.compose.roleLabel")}
-                options={roleOptions}
-                value={values.audience_role}
-                onChange={(value) => setField("audience_role", value)}
-                error={errorText("audience_role")}
-                required
-              />
-            ) : null}
+        {values.audience_type === "class" ? (
+          <Select
+            label={t("adminSchool.announcements.compose.classLabel")}
+            options={classOptions}
+            value={values.audience_class_id}
+            onChange={(value) => setField("audience_class_id", value)}
+            error={errorText("audience_class_id")}
+            placeholder={
+              classesQuery.isPending
+                ? t("adminSchool.announcements.compose.loadingClasses")
+                : t("adminSchool.announcements.compose.selectClass")
+            }
+            disabled={classesQuery.isPending}
+            required
+          />
+        ) : null}
 
-            {values.audience_type === "class" ? (
-              <Select
-                label={t("adminSchool.announcements.compose.classLabel")}
-                options={classOptions}
-                value={values.audience_class_id}
-                onChange={(value) => setField("audience_class_id", value)}
-                error={errorText("audience_class_id")}
-                placeholder={
-                  classesQuery.isPending
-                    ? t("adminSchool.announcements.compose.loadingClasses")
-                    : t("adminSchool.announcements.compose.selectClass")
-                }
-                disabled={classesQuery.isPending}
-                required
-              />
-            ) : null}
-
-            <div className="sf-field">
-              <label className="sf-field__label" htmlFor={scheduleId}>
-                {t("adminSchool.announcements.compose.publishAtLabel")}
-              </label>
-              <div className="sf-input">
-                <input
-                  id={scheduleId}
-                  type="datetime-local"
-                  className="sf-input__control"
-                  value={values.scheduled_at_local}
-                  onChange={(e) => setField("scheduled_at_local", e.target.value)}
-                  aria-invalid={errors.scheduled_at_local ? true : undefined}
-                />
-              </div>
-              <p className="sf-field__helper">
-                {t("adminSchool.announcements.compose.publishAtHelp")}
-              </p>
-              {errors.scheduled_at_local ? (
-                <p className="sf-field__error" role="alert">
-                  {errorText("scheduled_at_local")}
-                </p>
-              ) : null}
-            </div>
+        <div className="sf-field">
+          <label className="sf-field__label" htmlFor={scheduleId}>
+            {t("adminSchool.announcements.compose.publishAtLabel")}
+          </label>
+          <div className="sf-input">
+            <input
+              id={scheduleId}
+              type="datetime-local"
+              className="sf-input__control"
+              value={values.scheduled_at_local}
+              onChange={(e) => setField("scheduled_at_local", e.target.value)}
+              aria-invalid={errors.scheduled_at_local ? true : undefined}
+            />
           </div>
+          <p className="sf-field__helper">{t("adminSchool.announcements.compose.publishAtHelp")}</p>
+          {errors.scheduled_at_local ? (
+            <p className="sf-field__error" role="alert">
+              {errorText("scheduled_at_local")}
+            </p>
+          ) : null}
+        </div>
+      </div>
 
-          <div className="announcements-compose__actions">
-            <Button type="submit" loading={createAnnouncement.isPending}>
-              {isScheduledForLater
-                ? t("adminSchool.announcements.compose.schedule")
-                : t("adminSchool.announcements.compose.publishNow")}
-            </Button>
-          </div>
-        </form>
-      </Card.Body>
-    </Card>
+      <div className="announcements-compose__actions">
+        {secondaryAction}
+        <Button type="submit" loading={pending}>
+          {submitLabel(isScheduledForLater)}
+        </Button>
+      </div>
+    </form>
   );
 }

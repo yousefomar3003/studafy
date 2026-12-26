@@ -164,4 +164,30 @@ describe("UsersListPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "New user" });
     expect(within(dialog).queryByRole("group", { name: "Link children (optional)" })).toBeNull();
   });
+
+  test("a suspended user offers Reactivate (not Deactivate), which PATCHes the status back", async () => {
+    getMock.mockImplementation((path: string) =>
+      Promise.resolve<unknown>(
+        path === "/api/users"
+          ? { data: { users: [{ ...USER, status: "suspended" }], next_cursor: null } }
+          : { data: { ...USER, status: "active" } },
+      ),
+    );
+    await renderPage(await loadUsersListPage());
+    const grid = within(await screen.findByRole("region", { name: "School users" }));
+    await grid.findByText("Jamie Chen");
+    expect(grid.queryByRole("button", { name: "Deactivate" })).toBeNull();
+
+    fireEvent.click(grid.getByRole("button", { name: "Reactivate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reactivate user" });
+    expect(getMock).not.toHaveBeenCalledWith("/api/users/{userId}", expect.anything());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reactivate" }));
+
+    await waitFor(() =>
+      expect(getMock).toHaveBeenCalledWith("/api/users/{userId}", {
+        params: { path: { userId: "user-1" } },
+        body: { status: "active" },
+      }),
+    );
+  });
 });

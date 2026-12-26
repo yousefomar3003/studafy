@@ -75,6 +75,9 @@ The `Settings` page is a set of cards. Each card has its own
   phone and whether parents and teachers can send voice messages in chats.
 - `Invitations` sets how many days an emailed invitation link stays valid
   (**Invitation link valid for (days)**, from 1 to 365).
+- `School records` has no fields of its own: `Edit the record forms` opens the
+  student, parent, staff and class record forms; see
+  [Student and parent records](/help/student-and-parent-records).
 
 ## Why it matters
 
@@ -94,8 +97,8 @@ The `Settings` page is a set of cards. Each card has its own
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Set the school's language and time zone**. You can also open `Admin` and
-   click `School settings →`.
+   **Set the school's language and time zone**. You can also click
+   `School settings →` on your `Home` page.
 2. In `Locale and timezone`, pick the **Default language**, for example
    `العربية` or `English`.
 3. Check the **Timezone**. If it is wrong, open the list and pick the city

@@ -10,8 +10,10 @@ import { enqueueUploadScans } from "../../../lib/storage/upload-scan";
 import { auditAction } from "../../../middleware/auditEmitter";
 import { requireAuth } from "../../../middleware/authContext";
 import { requirePermission } from "../../../middleware/authz";
+import { onlyMethods } from "../../../middleware/only-methods";
 import { openApiValidationHook } from "../../../openapi/hook";
-import { standardResponses } from "../../../openapi/responses";
+import { requestIdHeaders, standardResponses } from "../../../openapi/responses";
+import { freeStoredObjects } from "../../storage/free-objects";
 
 import {
   confirmAttachmentBodySchema,
@@ -30,6 +32,7 @@ import {
 import {
   confirmAttachment,
   createExpense,
+  deleteExpense,
   getExpense,
   getMonthlySummary,
   listExpenseAccountOptions,
@@ -146,6 +149,24 @@ const updateRouteDef = createRoute({
   ),
 });
 
+const deleteRouteDef = createRoute({
+  method: "delete",
+  path: "/api/finance/expenses/{expenseId}",
+  tags: ["Finance"],
+  operationId: "deleteExpense",
+  summary: "Delete a draft expense",
+  description:
+    "Deletes a draft expense and its ERPNext draft (never posted, so nothing is cancelled). A " +
+    "posted or cancelled expense is a ledger record and answers 409, also when it was submitted " +
+    "in ERPNext since the last sync.",
+  security: [{ bearerAuth: [] }],
+  request: { params: expenseIdParamSchema },
+  responses: {
+    ...standardResponses({}, [400, 401, 403, 404, 409, 429, 500, 503]),
+    204: { description: "Deleted.", headers: requestIdHeaders },
+  },
+});
+
 const uploadUrlRoute = createRoute({
   method: "post",
   path: "/api/finance/expenses/upload-url",
@@ -251,6 +272,10 @@ export function expenseRoutes(
 
   routes.use("/api/finance/expenses", auditAction("insert", "expense_cache"));
   routes.use("/api/finance/expenses/:expenseId", auditAction("update", "expense_cache"));
+  routes.use(
+    "/api/finance/expenses/:expenseId",
+    onlyMethods(["DELETE"], auditAction("delete", "expense_cache")),
+  );
   routes.use("/api/finance/expenses/upload-url", auditAction("insert", "expense_cache"));
   routes.use(
     "/api/finance/expenses/:expenseId/attachments",
@@ -378,6 +403,21 @@ export function expenseRoutes(
     }
 
     return c.json(toResponse(row), 200);
+  });
+
+  routes.openapi(deleteRouteDef, async (c) => {
+    const auth = requireAuth(c);
+    const { expenseId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+    const { attachmentStorageKey } = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, auth.schoolId);
+      return deleteExpense(tx, erpnext, auth.schoolId, expenseId, acceptLanguage);
+    });
+    // After the commit: the draft's receipt goes with it unless another row still points at it.
+    await freeStoredObjects(storage, tenantTxRunner(database, tenantFrom(c)), auth.schoolId, [
+      attachmentStorageKey,
+    ]);
+    return c.body(null, 204);
   });
 
   routes.openapi(uploadUrlRoute, async (c) => {

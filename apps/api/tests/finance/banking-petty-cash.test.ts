@@ -26,8 +26,10 @@ import {
   importStatement,
   listBankLedgerOptions,
   listPaymentModeAccounts,
+  listBankAccounts,
   previewStatement,
   setPaymentModeAccount,
+  updateBankAccount,
 } from "../../src/modules/finance/banking/service";
 import {
   createBox,
@@ -855,6 +857,156 @@ describeDb("where fee payments by bank are deposited", () => {
       ),
       404,
     );
+  });
+});
+
+describeDb("editing, disabling and enabling a bank account", () => {
+  test("details change in Studafy and on the ERPNext Bank Account; the ledger and docname stay", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = fakeSite();
+    const userId = fixture.users.ORG_ADMIN.id;
+    const account = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Arab Bank",
+        account_name: "Current",
+        iban: "JO94 CBJO 0010 0000 0000 0131 0003 02",
+      }),
+    );
+
+    const edited = await asFinance(fixture, (tx) =>
+      updateBankAccount(tx, site.client, fixture.schoolId, account.id, {
+        bank_name: "Housing Bank",
+        account_name: "Main",
+        iban: "",
+        account_number: " 0012345 ",
+      }),
+    );
+    expect(edited).toMatchObject({
+      bank_name: "Housing Bank",
+      account_name: "Main",
+      iban: null,
+      account_number: "0012345",
+      gl_account: account.gl_account,
+      erpnext_bank_account: account.erpnext_bank_account,
+      disabled: false,
+    });
+    expect(site.docs("Bank").has("Housing Bank")).toBe(true);
+    expect(site.docs("Bank Account").get(account.erpnext_bank_account)).toMatchObject({
+      bank: "Housing Bank",
+      account_name: "Main",
+      iban: "",
+      bank_account_no: "0012345",
+    });
+
+    const [audit] = await asFinance(
+      fixture,
+      (tx) => tx<{ old_values: Record<string, unknown>; new_values: Record<string, unknown> }[]>`
+        SELECT old_values, new_values FROM app.audit_logs
+        WHERE target_table = 'bank_accounts' AND target_id = ${account.id}::uuid
+          AND action = 'update'
+      `,
+    );
+    expect(audit!.old_values).toMatchObject({ bank_name: "Arab Bank", account_name: "Current" });
+    expect(audit!.new_values).toMatchObject({ bank_name: "Housing Bank", iban: null });
+
+    // Nothing changed: ERPNext is not written to.
+    const puts = site.calls.length;
+    await asFinance(fixture, (tx) =>
+      updateBankAccount(tx, site.client, fixture.schoolId, account.id, { account_name: "Main" }),
+    );
+    expect(site.calls.length).toBe(puts);
+
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        updateBankAccount(tx, site.client, fixture.schoolId, account.id, { iban: "JO00 BAD" }),
+      ),
+      400,
+    );
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        updateBankAccount(tx, site.client, fixture.schoolId, crypto.randomUUID(), {
+          account_name: "X",
+        }),
+      ),
+      404,
+    );
+  });
+
+  test("a disabled account keeps its history but takes no import or mode of payment", async () => {
+    const fixture = await createFullTenant(database!.sql);
+    const site = fakeSite();
+    const userId = fixture.users.ORG_ADMIN.id;
+    // Takes "Bank - STUD", the ledger the bank modes of payment deposit into.
+    const fees = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Arab Bank",
+        account_name: "Fees",
+        gl_account: "Bank - STUD",
+      }),
+    );
+    const other = await asFinance(fixture, (tx) =>
+      createBankAccount(tx, site.client, fixture.schoolId, userId, {
+        bank_name: "Arab Bank",
+        account_name: "Savings",
+      }),
+    );
+    const upload = { file_name: "dec.csv", rows: ROWS, mapping: MAPPING };
+    await asFinance(fixture, (tx) =>
+      importStatement(tx, site.client, fixture.schoolId, userId, other.id, upload),
+    );
+
+    // Fee payments by bank still land on its ledger: it cannot be disabled.
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        updateBankAccount(tx, site.client, fixture.schoolId, fees.id, { disabled: true }),
+      ),
+      409,
+    );
+    expect(site.docs("Bank Account").get(fees.erpnext_bank_account)?.disabled).toBeUndefined();
+
+    const disabled = await asFinance(fixture, (tx) =>
+      updateBankAccount(tx, site.client, fixture.schoolId, other.id, { disabled: true }),
+    );
+    expect(disabled.disabled).toBe(true);
+    expect(disabled.last_import).not.toBeNull();
+    expect(site.docs("Bank Account").get(other.erpnext_bank_account)?.disabled).toBe(1);
+    const listed = await asFinance(fixture, (tx) => listBankAccounts(tx, fixture.schoolId));
+    expect(listed.map((row) => [row.id, row.disabled])).toEqual([
+      [fees.id, false],
+      [other.id, true],
+    ]);
+
+    await expectCoded(
+      asFinance(fixture, (tx) => previewStatement(tx, fixture.schoolId, other.id, upload)),
+      409,
+    );
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        importStatement(tx, site.client, fixture.schoolId, userId, other.id, upload),
+      ),
+      409,
+    );
+    await expectCoded(
+      asFinance(fixture, (tx) =>
+        setPaymentModeAccount(tx, site.client, fixture.schoolId, {
+          mode_of_payment: "Cheque",
+          bank_account_id: other.id,
+        }),
+      ),
+      409,
+    );
+
+    // Reconciliation still reads it.
+    const view = await asFinance(fixture, (tx) =>
+      getReconciliation(tx, site.client, fixture.schoolId, other.id, { to_date: "2026-12-31" }),
+    );
+    expect(view.statement_lines.length).toBe(3);
+
+    const enabled = await asFinance(fixture, (tx) =>
+      updateBankAccount(tx, site.client, fixture.schoolId, other.id, { disabled: false }),
+    );
+    expect(enabled.disabled).toBe(false);
+    expect(site.docs("Bank Account").get(other.erpnext_bank_account)?.disabled).toBe(0);
   });
 });
 

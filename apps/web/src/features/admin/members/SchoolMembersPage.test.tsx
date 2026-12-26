@@ -5,7 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { MemoryRouter } from "react-router-dom";
 
+import { AuthProvider } from "../../../lib/auth";
 import * as realCsv from "../../../lib/csv";
+import { createTestSessionStore } from "../../../lib/test/session";
 
 import type { ComponentType } from "react";
 
@@ -15,13 +17,14 @@ import type { ComponentType } from "react";
  * starting password.
  */
 
-function user(id: string, name: string, role: string, code: string) {
+function user(id: string, name: string, role: string, code: string, status = "active") {
   return {
     id,
     school_id: "00000000-0000-4000-8000-000000000001",
     email: `${name.toLowerCase()}@alpha.test`,
     display_name: name,
-    status: "active",
+    phone: null,
+    status,
     email_verified_at: null,
     last_login_at: null,
     created_at: "2026-10-01T00:00:00.000Z",
@@ -30,6 +33,10 @@ function user(id: string, name: string, role: string, code: string) {
     member_codes: [code],
   };
 }
+
+const SARA = user("11111111-1111-4111-8111-111111111111", "Sara", "STUDENT", "STU-100001");
+/** The student rows `GET /api/users` returns; a test may swap them. */
+let studentRows: ReturnType<typeof user>[] = [SARA];
 
 const getMock = mock(
   (path: string, init?: { params: { query: { role: string; search?: string } } }) => {
@@ -48,8 +55,15 @@ const getMock = mock(
       const rows =
         init?.params.query.role === "INSTRUCTOR"
           ? [user("22222222-2222-4222-8222-222222222222", "Omar", "INSTRUCTOR", "TCH-100001")]
-          : [user("11111111-1111-4111-8111-111111111111", "Sara", "STUDENT", "STU-100001")];
+          : studentRows;
       return Promise.resolve({ data: { users: rows, next_cursor: null } });
+    }
+    // The deactivate dialog counts the sessions and devices it will end.
+    if (path === "/api/admin/users/{userId}/sessions") {
+      return Promise.resolve({ data: { sessions: [] } });
+    }
+    if (path === "/api/admin/users/{userId}/devices") {
+      return Promise.resolve({ data: { devices: [] } });
     }
     throw new Error(`Unhandled GET ${path}`);
   },
@@ -85,22 +99,36 @@ const postMock = mock((path: string, _init?: unknown) => {
 
 const downloadMock = mock((_filename: string, _csv: string) => undefined);
 
-mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock } }));
+const patchMock = mock((path: string, _init?: unknown) => {
+  if (path === "/api/users/{userId}/deactivate") {
+    return Promise.resolve({ data: { revoked: 1, invitations_revoked: 0 } });
+  }
+  if (path === "/api/users/{userId}") return Promise.resolve({ data: SARA });
+  throw new Error(`Unhandled PATCH ${path}`);
+});
+
+mock.module("../../../lib/api", () => ({
+  api: { GET: getMock, POST: postMock, PATCH: patchMock },
+}));
 mock.module("../../../lib/csv", () => ({ ...realCsv, downloadCsv: downloadMock }));
 
 const loadPage = async (): Promise<ComponentType> => (await import("./SchoolMembersPage")).default;
 
-async function renderPage() {
+/** As an ORG_ADMIN, who holds `user:update` and `user:suspend`. */
+async function renderPage(roles: string[] = ["ORG_ADMIN"]) {
   const Page = await loadPage();
+  const store = await createTestSessionStore(roles);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <MemoryRouter>
-          <Page />
-        </MemoryRouter>
-      </ToastProvider>
-    </QueryClientProvider>,
+    <AuthProvider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter>
+            <Page />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    </AuthProvider>,
   );
 }
 
@@ -108,7 +136,9 @@ afterEach(() => {
   cleanup();
   getMock.mockClear();
   postMock.mockClear();
+  patchMock.mockClear();
   downloadMock.mockClear();
+  studentRows = [SARA];
 });
 
 describe("SchoolMembersPage", () => {
@@ -177,5 +207,56 @@ describe("SchoolMembersPage", () => {
     );
     const teachers = await screen.findByRole("table", { name: "Teachers" });
     expect(await within(teachers).findByText("TCH-100001")).toBeTruthy();
+  });
+
+  test("edits a member's name", async () => {
+    await renderPage();
+    const table = await screen.findByRole("table", { name: "Students" });
+    fireEvent.click(await within(table).findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    // Only the name and phone: the member's role is not changed from here.
+    expect(within(dialog).queryByRole("combobox", { name: /Role/ })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/Display name/), {
+      target: { value: "Sara Ali" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/users/{userId}", {
+        params: { path: { userId: "11111111-1111-4111-8111-111111111111" } },
+        body: { display_name: "Sara Ali" },
+      }),
+    );
+  });
+
+  test("deactivates a member only after confirmation", async () => {
+    await renderPage();
+    const table = await screen.findByRole("table", { name: "Students" });
+    fireEvent.click(await within(table).findByRole("button", { name: "Deactivate" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(patchMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/users/{userId}/deactivate", {
+        params: { path: { userId: "11111111-1111-4111-8111-111111111111" } },
+      }),
+    );
+  });
+
+  test("reactivates a suspended member after confirmation", async () => {
+    studentRows = [
+      user("33333333-3333-4333-8333-333333333333", "Lina", "STUDENT", "STU-100002", "suspended"),
+    ];
+    await renderPage();
+    const table = await screen.findByRole("table", { name: "Students" });
+    fireEvent.click(await within(table).findByRole("button", { name: "Reactivate" }));
+    expect(within(table).queryByRole("button", { name: "Deactivate" })).toBeNull();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reactivate" }));
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/users/{userId}", {
+        params: { path: { userId: "33333333-3333-4333-8333-333333333333" } },
+        body: { status: "active" },
+      }),
+    );
   });
 });

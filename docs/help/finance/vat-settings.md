@@ -72,8 +72,9 @@ school admin's `Setup guide`, in **Fee rules and add-ons**.
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Decide on VAT**. You can also open the finance home and, under
-   **Settings**, click `Sales tax (VAT)`.
+   **Decide on VAT**. You can also search for `Sales tax (VAT) settings`.
+   Your finance home is view only, so the page is not linked there for you;
+   finance staff find it on their finance home, under **Settings**.
 2. If your school charges no tax, leave `Charge tax on new invoices` unticked,
    click `Save tax settings` and skip to step 7.
 3. To charge tax, tick `Charge tax on new invoices`.

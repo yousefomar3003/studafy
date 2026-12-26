@@ -28,6 +28,7 @@ const ACCOUNT = {
   currency_minor_unit: 3,
   gl_account: "Arab Bank - Current - STUD",
   erpnext_bank_account: "Current - Arab Bank",
+  disabled: false,
   statement_mapping: MAPPING as typeof MAPPING | null,
   last_import: { imported_at: "2026-12-15", last_date: "2026-12-14", closing_balance: "297.500" },
   created_at: "2026-12-01T00:00:00.000Z",
@@ -254,13 +255,23 @@ const putMock = mock((path: string, _init?: unknown) => {
   }
   return Promise.resolve({ data: undefined });
 });
-mock.module("../../../lib/api", () => ({ api: { GET: getMock, POST: postMock, PUT: putMock } }));
+const patchMock = mock((path: string, init?: unknown) => {
+  if (path === "/api/finance/bank-accounts/{bankAccountId}") {
+    const body = (init as { body: Record<string, unknown> }).body;
+    return Promise.resolve({ data: { ...ACCOUNT, ...body } });
+  }
+  return Promise.resolve({ data: undefined });
+});
+mock.module("../../../lib/api", () => ({
+  api: { GET: getMock, POST: postMock, PUT: putMock, PATCH: patchMock },
+}));
 
 afterEach(() => {
   cleanup();
   getMock.mockClear();
   postMock.mockClear();
   putMock.mockClear();
+  patchMock.mockClear();
   account = { ...ACCOUNT };
   accounts = null;
 });
@@ -355,6 +366,67 @@ describe("BankAccountsPage", () => {
   });
 });
 
+describe("BankAccountsPage edit and disable", () => {
+  test("only the changed details are sent", async () => {
+    const { default: Page } = await import("./BankAccountsPage");
+    await renderFinance(<Page />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Arab Bank · Current" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit bank account" });
+    const accountName = within(dialog).getByLabelText(/^Account name/);
+    expect((accountName as HTMLInputElement).value).toBe("Current");
+    fireEvent.change(accountName, { target: { value: "Main" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Account number/), {
+      target: { value: "0012345" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(callTo(patchMock.mock.calls, "/api/finance/bank-accounts/{bankAccountId}")).toEqual({
+        params: { path: { bankAccountId: ACCOUNT.id } },
+        body: { account_name: "Main", account_number: "0012345" },
+      }),
+    );
+    expect(await screen.findByText("Bank account saved")).toBeTruthy();
+  });
+
+  test("disabling asks first, in danger red", async () => {
+    const { default: Page } = await import("./BankAccountsPage");
+    await renderFinance(<Page />);
+    fireEvent.click(await screen.findByRole("button", { name: "Disable Arab Bank · Current" }));
+    const dialog = await screen.findByRole("dialog", { name: "Disable this bank account?" });
+    expect(patchMock).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole("button", { name: "Disable account" });
+    expect(confirm.className).toContain("sf-button--danger");
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(
+        callTo(patchMock.mock.calls, "/api/finance/bank-accounts/{bankAccountId}")?.body,
+      ).toEqual({ disabled: true }),
+    );
+    expect(await screen.findByText("Bank account disabled")).toBeTruthy();
+  });
+
+  test("a disabled account is marked, offers no import or mode of payment, and can be enabled", async () => {
+    accounts = [ACCOUNT, { ...SAVINGS, disabled: true }];
+    const { default: Page } = await import("./BankAccountsPage");
+    await renderFinance(<Page />);
+    expect(await screen.findByText("Disabled")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Import statement" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Reconcile" })).toHaveLength(2);
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Bank transfer" }));
+    expect(screen.queryByRole("option", { name: "Arab Bank · Savings" })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Enable Arab Bank · Savings" }));
+    await waitFor(() =>
+      expect(callTo(patchMock.mock.calls, "/api/finance/bank-accounts/{bankAccountId}")).toEqual({
+        params: { path: { bankAccountId: SAVINGS.id } },
+        body: { disabled: false },
+      }),
+    );
+  });
+});
+
 describe("StatementImportPage", () => {
   const route = {
     path: `/portal/finance/banking/${ACCOUNT.id}/import`,
@@ -385,6 +457,18 @@ describe("StatementImportPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import new lines (1)" }));
     expect(await screen.findByText("Imported 1 new lines. 0 were already there.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Reconcile now" })).toBeTruthy();
+  });
+
+  test("a disabled account cannot take a statement", async () => {
+    account = { ...ACCOUNT, disabled: true };
+    const { default: Page } = await import("./StatementImportPage");
+    await renderFinance(<Page />, route);
+    expect(
+      await screen.findByText(
+        "This bank account is disabled. Enable it on the bank accounts page to import a statement.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Statement file")).toBeNull();
   });
 
   test("without a saved mapping the columns are guessed and the officer previews", async () => {

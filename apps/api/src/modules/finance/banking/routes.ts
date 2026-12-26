@@ -37,6 +37,7 @@ import {
   statementUploadBodySchema,
   undoMatchBodySchema,
   undoMatchResultSchema,
+  updateBankAccountBodySchema,
 } from "./schemas";
 import {
   createBankAccount,
@@ -47,6 +48,7 @@ import {
   previewStatement,
   saveStatementMapping,
   setPaymentModeAccount,
+  updateBankAccount,
 } from "./service";
 
 import type { StatementMapping } from "./statement-parse";
@@ -96,6 +98,26 @@ const createDef = createRoute({
   responses: standardResponses(
     { 201: { description: "The bank account.", schema: bankAccountSchema } },
     [400, 401, 403, 409, 500, 503],
+  ),
+});
+
+const updateDef = createRoute({
+  method: "patch",
+  path: "/api/finance/bank-accounts/{bankAccountId}",
+  tags: ["Finance"],
+  operationId: "updateBankAccount",
+  summary: "Edit, disable or enable a bank account",
+  description:
+    "Changes the bank, account name, IBAN or account number, or disables (archives) or enables " +
+    "the account, in Studafy and on its ERPNext Bank Account. The ledger, currency and ERPNext " +
+    "docname stay, so statements and reconciliation keep pointing at it. A bank account is never " +
+    "deleted: a disabled one keeps its history and can still be reconciled, but takes no new " +
+    "statement import or mode of payment. One a bank mode of payment deposits into answers 409.",
+  security: [{ bearerAuth: [] }],
+  request: { params: bankAccountIdParamSchema, body: json(updateBankAccountBodySchema) },
+  responses: standardResponses(
+    { 200: { description: "The bank account.", schema: bankAccountSchema } },
+    [400, 401, 403, 404, 409, 500, 503],
   ),
 });
 
@@ -299,10 +321,18 @@ export function bankingRoutes(
   // `:param` spelling, and a bare path does not match its sub-paths, so each is mounted.
   routes.use("/api/finance/bank-accounts", requirePermission(PERMISSIONS.BILLING_READ));
   routes.use("/api/finance/bank-accounts/*", requirePermission(PERMISSIONS.BILLING_READ));
-  const writes = onlyMethods(["POST", "PUT"], requirePermission(PERMISSIONS.BILLING_UPDATE));
+  const writes = onlyMethods(
+    ["POST", "PUT", "PATCH"],
+    requirePermission(PERMISSIONS.BILLING_UPDATE),
+  );
   routes.use(
     "/api/finance/bank-accounts",
     onlyMethods(["POST"], auditAction("insert", "bank_accounts")),
+    writes,
+  );
+  routes.use(
+    "/api/finance/bank-accounts/:bankAccountId",
+    onlyMethods(["PATCH"], auditAction("update", "bank_accounts")),
     writes,
   );
   routes.use(
@@ -399,6 +429,18 @@ export function bankingRoutes(
       return createBankAccount(tx, erpnext, schoolId, userId, body, acceptLanguage);
     });
     return c.json(row, 201);
+  });
+
+  routes.openapi(updateDef, async (c) => {
+    const { schoolId } = requireAuth(c);
+    const { bankAccountId } = c.req.valid("param");
+    const acceptLanguage = c.req.header("Accept-Language");
+    const body = c.req.valid("json");
+    const row = await withTenantTx(database, tenantFrom(c), async (tx) => {
+      const erpnext = await erpnextFactory.forSchool(tx, schoolId);
+      return updateBankAccount(tx, erpnext, schoolId, bankAccountId, body, acceptLanguage);
+    });
+    return c.json(row, 200);
   });
 
   routes.openapi(mappingDef, async (c) => {

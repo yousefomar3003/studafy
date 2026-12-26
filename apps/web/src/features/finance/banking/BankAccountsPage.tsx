@@ -1,5 +1,5 @@
 import { PERMISSIONS } from "@studafy/constants";
-import { Button, Card, Input, Modal, Select, useToast } from "@studafy/ui";
+import { Button, Card, Chip, Input, Modal, Select, useToast } from "@studafy/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,11 +19,17 @@ import {
   fetchPaymentModes,
   PAYMENT_MODES_QUERY_KEY,
   setPaymentModeAccount,
+  updateBankAccount,
 } from "./queries";
 
 import "./banking.css";
 
-import type { BankAccount, CreateBankAccountBody, PaymentModeAccount } from "./queries";
+import type {
+  BankAccount,
+  CreateBankAccountBody,
+  PaymentModeAccount,
+  UpdateBankAccountBody,
+} from "./queries";
 import type { DataGridColumn, SelectOption } from "@studafy/ui";
 import type { FormEvent, ReactNode } from "react";
 
@@ -31,13 +37,42 @@ import type { FormEvent, ReactNode } from "react";
  * Bank accounts (`/portal/finance/banking`), gated by `billing:read`. Each account is an ERPNext
  * Bank Account on a bank ledger; from here the officer imports a statement into it or reconciles it,
  * and chooses which account fee payments by transfer, cheque and card are deposited into.
+ *
+ * With `billing:update` an account's details can be edited, and it can be disabled (archived) or
+ * enabled again. It is never deleted: its statements and reconciliation stay. A disabled account
+ * takes no new statement import and no mode of payment.
  */
 export default function BankAccountsPage() {
   const { t } = useTranslation();
   const { money } = useMoney();
   const canManage = usePermissions().has(PERMISSIONS.BILLING_UPDATE);
+  const { show } = useToast();
+  const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<BankAccount | null>(null);
+  const [disabling, setDisabling] = useState<BankAccount | null>(null);
   const accounts = useQuery({ queryKey: BANK_ACCOUNTS_QUERY_KEY, queryFn: fetchBankAccounts });
+
+  const setStatus = useMutation({
+    mutationFn: ({ account, disabled }: { account: BankAccount; disabled: boolean }) =>
+      updateBankAccount(account.id, { disabled }),
+    onSuccess: (account) => {
+      void queryClient.invalidateQueries({ queryKey: BANKING_QUERY_KEY });
+      show({
+        variant: "success",
+        title: account.disabled
+          ? t("financeBanking.accounts.disabledToast")
+          : t("financeBanking.accounts.enabledToast"),
+      });
+      setDisabling(null);
+    },
+    onError: (error) =>
+      show({
+        variant: "error",
+        title: t("financeBanking.accounts.statusError"),
+        description: apiErrorMessage(error, t("financeBanking.common.tryAgain")),
+      }),
+  });
 
   const columns: DataGridColumn<BankAccount>[] = [
     {
@@ -47,6 +82,11 @@ export default function BankAccountsPage() {
         <span className="banking-stack">
           <strong>{row.bank_name}</strong>
           <span>{row.account_name}</span>
+          {row.disabled ? (
+            <span>
+              <Chip variant="outlined">{t("financeBanking.accounts.disabledBadge")}</Chip>
+            </span>
+          ) : null}
           {/* The ledger is named only when it is not simply this account's own, so a shared or
               older ledger is still visible without a column repeating every account's name. */}
           {isOwnLedger(row) ? null : (
@@ -85,7 +125,7 @@ export default function BankAccountsPage() {
       header: t("financeBanking.common.actions"),
       renderCell: (row) => (
         <span className="banking-row-actions">
-          {canManage ? (
+          {canManage && !row.disabled ? (
             <Link to={`/portal/finance/banking/${row.id}/import`}>
               {t("financeBanking.accounts.importStatement")}
             </Link>
@@ -93,6 +133,42 @@ export default function BankAccountsPage() {
           <Link to={`/portal/finance/banking/${row.id}/reconcile`}>
             {t("financeBanking.accounts.reconcile")}
           </Link>
+          {canManage ? (
+            <>
+              <Button
+                type="button"
+                variant="tertiary"
+                aria-label={t("financeBanking.accounts.editFor", { account: accountLabel(row) })}
+                onClick={() => setEditing(row)}
+              >
+                {t("financeBanking.accounts.edit")}
+              </Button>
+              {row.disabled ? (
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  aria-label={t("financeBanking.accounts.enableFor", {
+                    account: accountLabel(row),
+                  })}
+                  disabled={setStatus.isPending}
+                  onClick={() => setStatus.mutate({ account: row, disabled: false })}
+                >
+                  {t("financeBanking.accounts.enable")}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  aria-label={t("financeBanking.accounts.disableFor", {
+                    account: accountLabel(row),
+                  })}
+                  onClick={() => setDisabling(row)}
+                >
+                  {t("financeBanking.accounts.disable")}
+                </Button>
+              )}
+            </>
+          ) : null}
         </span>
       ),
     },
@@ -136,8 +212,39 @@ export default function BankAccountsPage() {
           onClose={() => setAdding(false)}
         />
       ) : null}
+
+      {editing ? <EditBankAccountModal account={editing} onClose={() => setEditing(null)} /> : null}
+
+      {disabling ? (
+        <Modal
+          open
+          onClose={() => setDisabling(null)}
+          title={t("financeBanking.accounts.disableTitle")}
+          description={t("financeBanking.accounts.disableDescription", {
+            account: accountLabel(disabling),
+          })}
+        >
+          <Modal.Footer>
+            <Button type="button" variant="tertiary" onClick={() => setDisabling(null)}>
+              {t("financeBanking.common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              loading={setStatus.isPending}
+              onClick={() => setStatus.mutate({ account: disabling, disabled: true })}
+            >
+              {t("financeBanking.accounts.disableConfirm")}
+            </Button>
+          </Modal.Footer>
+        </Modal>
+      ) : null}
     </div>
   );
+}
+
+function accountLabel(account: BankAccount): string {
+  return `${account.bank_name} · ${account.account_name}`;
 }
 
 /**
@@ -301,6 +408,106 @@ function AddBankAccountModal({
   );
 }
 
+/**
+ * Edit an account's descriptive details. The ledger and currency are fixed once the account exists:
+ * its statements and reconciliation hang off them. Only the fields that changed are sent.
+ */
+function EditBankAccountModal({ account, onClose }: { account: BankAccount; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { show } = useToast();
+  const queryClient = useQueryClient();
+  const [bankName, setBankName] = useState(account.bank_name);
+  const [accountName, setAccountName] = useState(account.account_name);
+  const [iban, setIban] = useState(account.iban ?? "");
+  const [accountNumber, setAccountNumber] = useState(account.account_number ?? "");
+
+  const save = useMutation({
+    mutationFn: (body: UpdateBankAccountBody) => updateBankAccount(account.id, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: BANKING_QUERY_KEY });
+      show({ variant: "success", title: t("financeBanking.accounts.saved") });
+      onClose();
+    },
+    onError: (error) =>
+      show({
+        variant: "error",
+        title: t("financeBanking.accounts.saveError"),
+        description: apiErrorMessage(error, t("financeBanking.common.tryAgain")),
+      }),
+  });
+
+  const body: UpdateBankAccountBody = {
+    ...(bankName.trim() !== account.bank_name ? { bank_name: bankName.trim() } : {}),
+    ...(accountName.trim() !== account.account_name ? { account_name: accountName.trim() } : {}),
+    ...(iban.replace(/\s+/gu, "") !== (account.iban ?? "") ? { iban: iban.trim() } : {}),
+    ...(accountNumber.trim() !== (account.account_number ?? "")
+      ? { account_number: accountNumber.trim() }
+      : {}),
+  };
+  const canSubmit =
+    bankName.trim() !== "" && accountName.trim() !== "" && Object.keys(body).length > 0;
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!canSubmit || save.isPending) return;
+    save.mutate(body);
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("financeBanking.accounts.editTitle")}
+      description={t("financeBanking.accounts.editHint")}
+      size="wide"
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <Modal.Body>
+          <div className="banking-form">
+            <Input
+              label={t("financeBanking.accounts.bankName")}
+              value={bankName}
+              onChange={(event) => setBankName(event.target.value)}
+              maxLength={140}
+              required
+            />
+            <Input
+              label={t("financeBanking.accounts.accountName")}
+              value={accountName}
+              onChange={(event) => setAccountName(event.target.value)}
+              maxLength={140}
+              required
+            />
+            <Input
+              label={t("financeBanking.accounts.iban")}
+              value={iban}
+              dir="ltr"
+              onChange={(event) => setIban(event.target.value.toUpperCase())}
+              helperText={t("financeBanking.accounts.ibanHelper")}
+              maxLength={42}
+            />
+            <Input
+              label={t("financeBanking.accounts.accountNumber")}
+              value={accountNumber}
+              dir="ltr"
+              onChange={(event) => setAccountNumber(event.target.value)}
+              maxLength={64}
+            />
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button type="button" variant="tertiary" onClick={onClose}>
+            {t("financeBanking.common.cancel")}
+          </Button>
+          <Button type="submit" loading={save.isPending} disabled={!canSubmit}>
+            {t("financeBanking.accounts.saveChanges")}
+          </Button>
+        </Modal.Footer>
+      </form>
+    </Modal>
+  );
+}
+
 const MODE_KEYS: Record<PaymentModeAccount["mode_of_payment"], string> = {
   Cheque: "financeBanking.paymentModes.mode.cheque",
   "Wire Transfer": "financeBanking.paymentModes.mode.wireTransfer",
@@ -324,7 +531,6 @@ function PaymentModesCard({
   const { show } = useToast();
   const queryClient = useQueryClient();
   const modes = useQuery({ queryKey: PAYMENT_MODES_QUERY_KEY, queryFn: fetchPaymentModes });
-  const accountLabel = (account: BankAccount) => `${account.bank_name} · ${account.account_name}`;
 
   const change = useMutation({
     mutationFn: setPaymentModeAccount,
@@ -369,7 +575,10 @@ function PaymentModesCard({
         {modes.data.modes.map((mode) => {
           const options: SelectOption[] = [
             ...(mode.bank_account_id ? [] : [{ value: "", label: unlisted(mode) }]),
-            ...accounts.map((account) => ({ value: account.id, label: accountLabel(account) })),
+            // A disabled account takes no mode of payment; one already set stays visible.
+            ...accounts
+              .filter((account) => !account.disabled || account.id === mode.bank_account_id)
+              .map((account) => ({ value: account.id, label: accountLabel(account) })),
           ];
           return (
             <Select

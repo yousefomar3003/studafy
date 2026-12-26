@@ -118,7 +118,9 @@
       "statusLabel": "Status",
       "status": {
         "scheduled": "Scheduled",
-        "published": "Published"
+        "published": "Published",
+        "cancelled": "Cancelled",
+        "withdrawn": "Withdrawn"
       },
       "audienceRole": "Role: {{role}}",
       "audienceClass": "Class: {{code}}",
@@ -129,14 +131,48 @@
         "status": "Status",
         "when": "When",
         "reach": "Reach",
-        "sentBy": "Sent by"
+        "sentBy": "Sent by",
+        "actions": "Actions"
       },
       "reach": "{{notified}} / {{recipients}}",
       "caption": "Announcement history",
       "loadError": "Unable to load announcements.",
       "empty": "No announcements yet.",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "actions": {
+        "edit": "Edit",
+        "editLabel": "Edit “{{title}}”",
+        "cancel": "Cancel",
+        "cancelLabel": "Cancel “{{title}}”",
+        "withdraw": "Withdraw",
+        "withdrawLabel": "Withdraw “{{title}}”"
+      },
+      "cancelDialog": {
+        "title": "Cancel this announcement?",
+        "body": "“{{title}}” will not be sent. It stays in the history as cancelled.",
+        "confirm": "Cancel announcement",
+        "keep": "Keep it",
+        "done": "Announcement cancelled",
+        "failed": "Couldn't cancel the announcement"
+      },
+      "withdrawDialog": {
+        "title": "Withdraw this announcement?",
+        "body": "“{{title}}” will be removed from every recipient's notifications and stay in the history as withdrawn.",
+        "pushWarning": "Push notifications already delivered to phones can't be recalled.",
+        "confirm": "Withdraw",
+        "keep": "Keep it",
+        "done": "Announcement withdrawn",
+        "failed": "Couldn't withdraw the announcement"
+      }
+    },
+    "edit": {
+      "title": "Edit announcement",
+      "save": "Save changes",
+      "saveAndPublish": "Save and publish now",
+      "saved": "Announcement updated",
+      "failed": "Couldn't save the announcement",
+      "close": "Close"
     }
   },
   "settings": {
@@ -351,7 +387,9 @@
       "publishFailed": "Couldn't publish the timetable",
       "discarded": "Draft discarded",
       "discardFailed": "Couldn't discard the draft",
-      "returnFailed": "Couldn't send the timetable back to draft"
+      "returnFailed": "Couldn't send the timetable back to draft",
+      "renamed": "Draft renamed",
+      "renameFailed": "Couldn't rename the draft"
     },
     "editModal": {
       "title": "Edit slot",
@@ -441,7 +479,12 @@
       "allTeachers": "All teachers",
       "summary_one": "{{count}} lesson a week · {{classes}} classes",
       "summary_other": "{{count}} lessons a week · {{classes}} classes",
-      "defaultName": "{{term}} timetable"
+      "defaultName": "{{term}} timetable",
+      "rename": "Rename",
+      "renameLabel": "Rename the draft {{name}}",
+      "renameTitle": "Rename draft",
+      "renameField": "Name",
+      "renameSave": "Save name"
     },
     "import": {
       "title": "Import lessons",

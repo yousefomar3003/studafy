@@ -1408,7 +1408,7 @@
       "save": "Save",
       "nameAr": "Arabic name",
       "nameArHelper": "Optional. Shown on Arabic and bilingual documents and in the app in Arabic.",
-      "courseNameArHelper": "Optional. Shown beside the course name in the catalog."
+      "courseNameArHelper": "Optional. Shown in place of the course name when the app is in Arabic."
     }
   },
   "promotion": {

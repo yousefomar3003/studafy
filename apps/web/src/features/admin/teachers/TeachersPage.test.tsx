@@ -47,8 +47,18 @@ const getMock = mock((path: string, _init?: unknown) => {
       return Promise.resolve<unknown>({
         data: {
           users: [
-            { id: "user-1", display_name: "Rana Aziz", email: "rana@example.test" },
-            { id: "user-2", display_name: "Omar Haddad", email: "omar@example.test" },
+            {
+              id: "user-1",
+              display_name: "Rana Aziz",
+              email: "rana@example.test",
+              status: "active",
+            },
+            {
+              id: "user-2",
+              display_name: "Omar Haddad",
+              email: "omar@example.test",
+              status: "suspended",
+            },
           ],
           next_cursor: null,
         },
@@ -179,5 +189,34 @@ describe("TeachersPage", () => {
     const { container } = await renderPage();
     await screen.findByText("Rana Aziz");
     await expectNoA11yViolations(container);
+  });
+
+  test("deactivates an active teacher's account only after confirmation", async () => {
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate Rana Aziz's account" }));
+    expect(screen.queryByRole("button", { name: "Deactivate Omar Haddad's account" })).toBeNull();
+    const dialog = await screen.findByRole("dialog", { name: "Deactivate user" });
+    expect(patchMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/users/{userId}/deactivate", {
+        params: { path: { userId: "user-1" } },
+      }),
+    );
+  });
+
+  test("reactivates a suspended teacher's account", async () => {
+    await renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reactivate Omar Haddad's account" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Reactivate user" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reactivate" }));
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith("/api/users/{userId}", {
+        params: { path: { userId: "user-2" } },
+        body: { status: "active" },
+      }),
+    );
   });
 });

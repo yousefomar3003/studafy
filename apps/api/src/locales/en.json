@@ -226,6 +226,8 @@
   "APPLE_TOKEN_REVOCATION_FAILED": "Your Sign in with Apple access could not be revoked, so your account was not deleted. Please try again.",
   "ANNOUNCEMENT_CLASS_NOT_FOUND": "Class not found",
   "ANNOUNCEMENT_SCOPE_FORBIDDEN": "You can only send a non-mandatory announcement to a class you teach",
+  "ANNOUNCEMENT_NOT_FOUND": "Announcement not found",
+  "ANNOUNCEMENT_STATUS_CONFLICT": "This announcement can no longer be changed this way — it may have just been published or withdrawn",
   "INVALID_GRADEBOOK_WEIGHT_TOTAL": "Assessment category weights must sum to exactly 100%",
   "GRADEBOOK_NOT_FOUND": "Gradebook not found",
   "GRADING_SCHEME_NOT_FOUND": "Grading scheme not found",

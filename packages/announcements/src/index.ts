@@ -29,6 +29,12 @@ import type { TransactionSql } from "postgres";
 
 export type AnnouncementAudienceType = "school" | "role" | "class";
 
+/**
+ * 'scheduled' until published; 'cancelled' when stopped before that; 'withdrawn' when taken back
+ * after (000313). Only a 'scheduled' row is ever claimed for publishing.
+ */
+export type AnnouncementStatus = "scheduled" | "published" | "cancelled" | "withdrawn";
+
 export interface AnnouncementAudience {
   audienceType: AnnouncementAudienceType;
   audienceRole: string | null;
@@ -45,7 +51,7 @@ export interface AnnouncementRow {
   audience_type: AnnouncementAudienceType;
   audience_role: string | null;
   audience_class_id: string | null;
-  status: "scheduled" | "published";
+  status: AnnouncementStatus;
   scheduled_at: Date;
   published_at: Date | null;
   created_at: Date;

@@ -443,6 +443,7 @@ const EXPECTED_MUTATING_ROUTES = [
   "PUT /api/finance/fee-structures/{feeStructureId}/students",
   "POST /api/finance/expenses",
   "PATCH /api/finance/expenses/{expenseId}",
+  "DELETE /api/finance/expenses/{expenseId}",
   "POST /api/finance/expenses/upload-url",
   "POST /api/finance/expenses/{expenseId}/attachments",
   "POST /api/finance/expenses/{expenseId}/submit",
@@ -466,6 +467,7 @@ const EXPECTED_MUTATING_ROUTES = [
   // Bank accounts, statement imports and reconciliation (000293/000294), and petty cash (000295).
   // auditAction declares each; emitAuditLog writes the row in the service's transaction.
   "POST /api/finance/bank-accounts",
+  "PATCH /api/finance/bank-accounts/{bankAccountId}",
   "PUT /api/finance/bank-accounts/payment-modes",
   "PUT /api/finance/bank-accounts/{bankAccountId}/statement-mapping",
   "POST /api/finance/bank-accounts/{bankAccountId}/statement-imports/preview",
@@ -498,6 +500,11 @@ const EXPECTED_MUTATING_ROUTES = [
   // emitAuditLog writes the row inside the compose/publish transaction in announcements/service.ts
   // (ST-238), tagged restrict_to_taught_class for the scoped teacher path.
   "POST /api/announcements",
+  // Edit, cancel and withdraw: auditAction("update", "announcements"); emitAuditLog writes an
+  // "update" row with the before/after inside each change's transaction.
+  "PATCH /api/announcements/{announcementId}",
+  "POST /api/announcements/{announcementId}/cancel",
+  "POST /api/announcements/{announcementId}/withdraw",
   // School calendar entries (000121). auditAction declares each intent; emitAuditLog writes the row
   // inside the same transaction in school-events/service.ts.
   "POST /api/school-events",

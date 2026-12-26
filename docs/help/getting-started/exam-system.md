@@ -74,8 +74,8 @@ part is worth. You set it in the `Exam system` card on the school's
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Choose the exam system**. You can also open `Admin` and click
-   `School settings →`.
+   **Choose the exam system**. You can also click
+   `School settings →` on your `Home` page.
 2. Find the `Exam system` card on the `Settings` page.
 3. Under **Each term has**, pick the exams your school holds. Most Jordanian
    schools hold

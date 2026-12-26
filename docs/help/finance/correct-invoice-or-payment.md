@@ -37,7 +37,9 @@ order: 5
 
 Every correction needs two people, as refunds do. Finance staff ask for it,
 and a **different** user with refund approval rights (the school admin)
-approves it in `Finance`, `Refunds →`. Nothing changes in the school's books
+approves it on the **Refunds and corrections** page. The school admin's
+finance home is view only, so they open that page by searching for
+`Refunds and corrections`. Nothing changes in the school's books
 until then. You always give a reason; the approver sees it and it stays in the
 request's `History`.
 

@@ -14,6 +14,8 @@ keywords:
     "rollover",
     "term dates",
     "setup guide",
+    "arabic name",
+    "copy last year's setup",
   ]
 title_ar: "إنشاء السنة الدراسية وبدؤها"
 description_ar: "أضف السنة الدراسية وفصليها الدراسيين، ثم ابدأ السنة لتصبح السنة الحالية لمدرستك."
@@ -30,6 +32,8 @@ keywords_ar:
     "السنة الحالية",
     "تواريخ الفصول",
     "دليل الإعداد",
+    "الاسم بالعربية",
+    "نسخ إعدادات العام الماضي",
   ]
 roles: [ORG_ADMIN]
 action: school-years
@@ -47,6 +51,10 @@ second step of the school admin's `Setup guide`.
 
 - An **academic year** has a **Name** (for example `2026–2027`), a short
   **Code** that is unique in the school, and its start and end dates.
+- Years and terms have an optional **Arabic name**. It is shown on Arabic and
+  bilingual documents and to anyone using the app in Arabic; someone using the
+  app in English sees the English name. Left blank, the English name shows in
+  Arabic too.
 - A year has one or more **terms**. A Jordanian school year usually has two
   semesters. Each term has a **Name**, a **Code** that is unique within the
   year, its dates, its **Order in the year** (1 for the first term, 2 for the
@@ -67,20 +75,22 @@ second step of the school admin's `Setup guide`.
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Create and start the school year**. You can also open `Principal` and
-   click `School years & terms →`.
+   **Create and start the school year**. You can also click
+   `School years & terms →` on your `Home` page.
 2. If the table under **Academic years** already lists this year, skip to
    step 5. Otherwise click `Add year`.
 3. Fill in **Name** (for example `2026–2027`), **Code** (for example
    `2026-27`), **Starts on** and **Ends on**. The end date must be after the
-   start date.
+   start date. Optionally fill in **Arabic name** (for example
+   `العام الدراسي 2026–2027`).
 4. Click `Add year`. The year appears with the status `Planned`.
 5. Click the year's name in the table. The section below shows
    **Terms of** that year.
 6. Click `Add term` and fill in the first semester: **Name** (for example
    `First semester`), **Code** (for example `T1`), **Starts on**, **Ends on**
-   and **Order in the year** `1`. The term's dates must fall inside the year's
-   dates. Click `Add term`.
+   and **Order in the year** `1`, and optionally its **Arabic name** (for
+   example `الفصل الأول`). The term's dates must fall inside the year's dates.
+   Click `Add term`.
 7. Click `Add term` again for the second semester, with **Order in the year**
    `2` and code `T2`.
 8. On the year's row, click `Start this year`. While the school has no
@@ -90,7 +100,14 @@ second step of the school admin's `Setup guide`.
 9. Go back to `Setup guide`. The step shows `Done`.
 
 You can set a term's **Status** to `Current` while it is running and to
-`Closed` once it ends: click `Edit` on its row and click `Save`.
+`Closed` once it ends: click `Edit` on its row and click `Save`. Use `Edit`
+the same way to add an Arabic name to a year or term you created earlier.
+
+For a later year, add it, then click `Copy last year's setup` on its row
+(shown for a planned year once the school has more than one year). It copies
+terms, sections, subjects per grade with their weights and assessments,
+grading scales and grade settings into the new year. Marks, results and
+enrolments are never copied, and the year stays `Planned` until you start it.
 
 ## Common mistakes
 

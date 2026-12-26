@@ -13,6 +13,9 @@ keywords:
     "column mapping",
     "error report",
     "parent email",
+    "arabic names",
+    "grade and section",
+    "login slips",
   ]
 title_ar: "استيراد الطلاب من ملف CSV"
 description_ar: "ارفع جدول بيانات بالطلاب، وطابق أعمدته، وراجع المعاينة، ثم أكّد الاستيراد."
@@ -29,6 +32,8 @@ keywords_ar:
     "مطابقة الأعمدة",
     "تقرير الأخطاء",
     "بريد ولي الأمر",
+    "الأسماء بالعربية",
+    "الصف والشعبة",
   ]
 roles: [ORG_ADMIN]
 action: import-students
@@ -43,7 +48,9 @@ import students.
 
 ## Open the import page
 
-From your `Home` page, click `Manage students →`, then `Import CSV`.
+From your `Home` page, click `Import data`, then `Import students` on the
+**Import students and parents** card. You can also click `Manage students →`,
+then `Import CSV`.
 
 ## Prepare the file
 
@@ -53,12 +60,23 @@ click `CSV template` and fill in a CSV file instead.
 
 - **Required:** Admission number, First name, Last name.
 - **Optional:** Student email, Middle name, Preferred name, Date of birth
-  (`YYYY-MM-DD`), Status, Grade, Section, Family number, the Arabic names, and
-  up to two parents (email, name, relationship and phone for each).
+  (`YYYY-MM-DD`), Status, Grade, Section, Family number, the Arabic names
+  (Arabic first name, Arabic father's name, Arabic family name), and up to two
+  parents (email, name, relationship and phone for each).
 - Nobody needs an email. Students and parents without one sign in with their
-  Studafy ID.
+  Studafy ID and the one-time code on their login slip.
+- A student email must be the student's own. An email that already belongs to
+  another account in your school, such as the parent's, skips that row with
+  `This email belongs to another account in your school, such as a parent.`
+  Give the student their own email or leave it blank.
 - Status is one of `applicant`, `enrolled`, `suspended`, `graduated`,
-  `withdrawn` or `archived`. A blank status makes a new student an applicant.
+  `withdrawn` or `archived`. A blank status makes a new student enrolled.
+- Grade and Section place the student in their class. Spell them as in
+  Academics, in English or in Arabic: `Grade 1` or `الصف الأول`, `A` or `أ`.
+  Leave Section blank only if the grade has just one section. The school needs
+  a current or upcoming school year with these sections.
+- A Preferred name that only repeats the student's first, family or full name
+  is dropped.
 - Parent relationship is one of `mother`, `father`, `guardian`,
   `step_parent`, `grandparent`, `sibling` or `other`. Arabic words such as
   أم or أب work too. A parent needs a name or an email, a relationship and a
@@ -73,6 +91,14 @@ cannot be imported: upload those files on each student's Records tab.
 2. Under **Match your columns**, check which column of your file feeds each
    field. Studafy suggests a match and shows how sure it is. Pick `Not mapped`
    for a field your file does not have.
+   - A column headed in Arabic, such as `الاسم الأول`, is matched to the
+     English name field. A column that says it holds the Arabic spelling, such
+     as `الاسم الأول بالعربية` or `Arabic first name`, is matched to the Arabic
+     name field. Check both.
+   - Studafy never guesses a student field from a column about a parent,
+     guardian, mother, father or emergency contact, such as
+     `Parent First Name`. If a student field is left `Not mapped`, choose its
+     column yourself.
 3. If you change a match, click `Apply mapping` to check the file again. To
    reuse the mapping next time, give it a name under **Save as (optional)**.
 
@@ -87,34 +113,46 @@ errors**. Each error gives the line, the field and what is wrong. Click
 
 **Preview changes** shows what confirming would do, row by row: new students,
 updated students (an admission number that already exists), rows with no
-change, rows skipped because of a conflict, new parent accounts, and parents to
-link by hand. Use **Show** to filter the rows.
+change, rows skipped because of a conflict, new parent accounts, parents to
+link by hand, students placed in a class and students not placed. Use
+**Show** to filter the rows. A student who is not placed is still imported:
+the row says why (for example, no grade of that name has sections this year),
+so you can fix the spelling and import again, or place them by hand
+afterwards.
 
 ## Confirm the import
 
 Click `Confirm import (N students)`. The import runs in the background; you
 can leave the page. When it finishes you see how many students, parent
-accounts and guardian links were created. Click `Back to students` or
-`Import another file`.
+accounts and guardian links were created, and how many students were placed
+in a class. Click `Print login slips` to hand everyone their sign-in details,
+or `Back to students` or `Import another file`.
 
 ## Parents in the import
 
 - A parent email that is new to Studafy creates a parent account and links it
-  to the student. Brothers and sisters in the same file who share a new parent
-  email get one parent account between them.
+  to the student. So does a parent with a name but no email; they sign in with
+  their Studafy ID. Brothers and sisters who share a Family number, or a new
+  parent email, get one parent account between them: within a family, the
+  same parent is recognised by their email, or by their name when there is no
+  email, whichever column they are in.
+- A student already in Studafy who has a parent gets no new parent from the
+  file.
 - A parent email that already belongs to an account is **never matched**. The
   student is still imported, but without a parent link, and the preview counts
   them under **Parents to link by hand**. Link them yourself afterwards (see
   [Link a parent to a student](/help/link-parent)).
-- The `Setup guide` step **Import students and link their parents** shows how
-  far along you are, for example `212 of 300 students have a parent linked`,
-  counting enrolled students. It shows `Done` once at least 8 in 10 of them
-  have a parent linked.
+- The `Setup guide` step **Import students into their sections and link
+  parents** shows how far along you are, for example
+  `212 of 300 students have a parent linked` and
+  `290 of 300 students are in a section`, counting enrolled students. It shows
+  `Done` once at least 8 in 10 of them have a parent linked and nearly every
+  student is in a section.
 
 ## Past imports and columns Studafy did not use
 
 Studafy keeps every file you import, so nothing in it is lost. Click
-`Import history` on the import page to see past imports, newest first: when,
+`Past imports` on the import page to see past imports, newest first: when,
 who, the outcome, and the original file.
 
 - Click `Download original file` to get your file back, or
@@ -140,7 +178,11 @@ who, the outcome, and the original file.
   the file is still checked with the old mapping.
 - Giving a parent without a relationship or phone number, which turns the row
   into an error.
+- Putting the parent's email in the student email column. The row is skipped;
+  put it in the parent email column instead.
 - Reusing another student's admission number, which updates that student
   instead of creating a new one.
+- Spelling a grade or section differently from Academics, so the student is
+  imported without a class.
 - Expecting a parent who already has an account to be linked automatically.
   Link them by hand after the import.

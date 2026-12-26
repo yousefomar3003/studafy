@@ -37,8 +37,9 @@ order: 10
 # Choose school days and how attendance is taken
 
 Attendance is taken only on school days, and it is taken in one of two ways.
-You choose both in the `Attendance` card on the `School settings` page. This is
-the third step of the school admin's `Setup guide`.
+You choose both in the `Attendance` card on the school's `Settings` page. This
+is a step of the school admin's `Setup guide`, in **Grades, subjects and school
+days**.
 
 ## What it is
 
@@ -50,6 +51,10 @@ the third step of the school admin's `Setup guide`.
     their class, period by period. This is what every school starts with.
   - `Once a day per section`: the attendance office, or the section's
     homeroom teacher, takes one register for each section every school day.
+- **Attendance by grade** lets a grade take attendance differently from the
+  school, for example once a day in KG and primary and per subject in
+  secondary. Each grade starts on `Same as school`. It shows once the school
+  has grades.
 
 ## Why it matters
 
@@ -67,20 +72,23 @@ the third step of the school admin's `Setup guide`.
 ## How to do it
 
 1. In the sidebar, open `Setup guide` and click `Open` next to
-   **Choose school days and how attendance is taken**. You can also open
-   `Admin` and click `School settings →`.
+   **Choose school days and how attendance is taken**. You can also click
+   `School settings →` on your `Home` page.
 2. In the `Attendance` card, under **How attendance is taken**, pick
    `One register per subject` or `Once a day per section`.
-3. Under **School days**, tick the days your school is open and untick the
-   others. At least one day must stay ticked.
-4. Click `Save changes`. The page shows
+3. Optional: under **Attendance by grade**, pick a different way for any grade
+   that does not follow the school, or leave it on `Same as school`.
+4. Under **School days**, tick the days your school is open and untick the
+   others. At least one day must stay ticked. A new school may see days
+   suggested for its country: check them and save.
+5. Click `Save changes`. The page shows
    `Attendance settings saved. They apply from tomorrow.` If you changed
    something, a line under the card shows what applies from which date.
-5. If you picked `Once a day per section` and want homeroom teachers to take
-   the daily register, open `Principal`, click `Grades & sections →` and, for
-   each section, set its **Homeroom teacher**. The attendance office can take
+6. If you picked `Once a day per section` (for the school or a grade) and want
+   homeroom teachers to take the daily register, click `Grades & sections →`
+   on your `Home` page and, for each section, set its **Homeroom teacher**. The attendance office can take
    every section's register either way.
-6. Go back to `Setup guide`. The step shows `Done`.
+7. Go back to `Setup guide`. The step shows `Done`.
 
 ## Common mistakes
 

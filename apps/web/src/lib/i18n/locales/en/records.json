@@ -134,7 +134,8 @@
       "children": "Children",
       "email": "Email",
       "memberId": "Studafy ID",
-      "status": "Status"
+      "status": "Status",
+      "actions": "Actions"
     },
     "empty": "No parents yet. They appear here after an import or when added on Users.",
     "error": "Couldn't load the parents.",
@@ -162,6 +163,19 @@
       "lastSignIn": "Last sign-in",
       "never": "Never"
     },
-    "backToParents": "Back to parents"
+    "backToParents": "Back to parents",
+    "actions": {
+      "edit": "Edit",
+      "editLabel": "Edit {{name}}",
+      "editContact": "Edit contact",
+      "deactivate": "Deactivate",
+      "deactivateLabel": "Deactivate {{name}}",
+      "reactivate": "Reactivate",
+      "reactivateLabel": "Reactivate {{name}}",
+      "changeRelationship": "Change relationship",
+      "changeRelationshipLabel": "Change relationship to {{name}}",
+      "unlink": "Unlink",
+      "unlinkLabel": "Unlink from {{name}}"
+    }
   }
 }

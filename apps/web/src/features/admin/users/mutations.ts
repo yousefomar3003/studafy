@@ -52,6 +52,16 @@ function invalidateUserLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY });
 }
 
+/**
+ * After a profile or status change: every other screen that lists accounts by their user — School
+ * members and its counts (`["users", …]`), Parents (`["parents", …]`) and Teachers.
+ */
+function invalidateAccountViews(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: ["users"] });
+  void queryClient.invalidateQueries({ queryKey: ["parents"] });
+  void queryClient.invalidateQueries({ queryKey: ["admin", "teachers"] });
+}
+
 // ---------------------------------------------------------------------------
 // Create
 // ---------------------------------------------------------------------------
@@ -151,7 +161,10 @@ export function useUpdateUser() {
     onError: (_error, _vars, context) => {
       if (context) restoreUserLists(queryClient, context.snapshot);
     },
-    onSettled: () => invalidateUserLists(queryClient),
+    onSettled: () => {
+      invalidateUserLists(queryClient);
+      invalidateAccountViews(queryClient);
+    },
   });
 }
 
@@ -212,6 +225,45 @@ export function useDeactivateUser() {
     onError: (_error, _userId, context) => {
       if (context) restoreUserLists(queryClient, context.snapshot);
     },
-    onSettled: () => invalidateUserLists(queryClient),
+    onSettled: () => {
+      invalidateUserLists(queryClient);
+      invalidateAccountViews(queryClient);
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reactivate
+// ---------------------------------------------------------------------------
+
+/**
+ * Undoes a deactivation: `PATCH /api/users/{userId}` with `status: "active"` (`user:update`). The
+ * sessions the deactivation ended stay ended; the user signs in again.
+ */
+export function useReactivateUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { data } = await api.PATCH("/api/users/{userId}", {
+        params: { path: { userId } },
+        body: { status: "active" },
+      });
+      if (!data) throw new Error("Reactivation returned no data.");
+      return data;
+    },
+    onMutate: async (userId) => {
+      await queryClient.cancelQueries({ queryKey: USERS_LIST_KEY });
+      const snapshot = snapshotUserLists(queryClient);
+      patchUserInLists(queryClient, userId, (user) => ({ ...user, status: "active" }));
+      return { snapshot };
+    },
+    onError: (_error, _userId, context) => {
+      if (context) restoreUserLists(queryClient, context.snapshot);
+    },
+    onSettled: () => {
+      invalidateUserLists(queryClient);
+      invalidateAccountViews(queryClient);
+    },
   });
 }
