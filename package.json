@@ -71,6 +71,7 @@
     "fast-xml-parser": "5.12.1",
     "cross-spawn": "7.1.2",
     "websocket-driver": "0.8.3",
-    "unzipper": "0.12.5"
+    "unzipper": "0.12.5",
+    "domutils": "4.1.0"
   }
 }
