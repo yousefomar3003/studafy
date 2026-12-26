@@ -435,6 +435,7 @@ export const importDiffRowSchema = z
         "EMAIL_MISMATCH",
         "EMAIL_BELONGS_TO_OTHER_STUDENT",
         "EMAIL_BELONGS_TO_STAFF",
+        "EMAIL_BELONGS_TO_OTHER_ACCOUNT",
         "PARENT_EMAIL_BELONGS_TO_STUDENT",
       ])
       .nullable()

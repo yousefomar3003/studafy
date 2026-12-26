@@ -84,7 +84,6 @@ interface ChildRow {
   user_id: string;
   first_name: string;
   last_name: string;
-  preferred_name: string | null;
   student_status: string;
   user_status: string;
   school_status: string;
@@ -101,7 +100,7 @@ async function readChild(
 ): Promise<ChildRow | undefined> {
   const [row] = await tx<ChildRow[]>`
     SELECT s.user_id::text AS user_id,
-           s.first_name, s.last_name, s.preferred_name,
+           s.first_name, s.last_name,
            s.status::text AS student_status,
            u.status::text AS user_status,
            sc.status::text AS school_status,
@@ -215,7 +214,8 @@ export async function issueGuardianChildSession(
       WHERE user_id = ${child.user_id}::uuid AND school_id = current_setting('app.school_id')::uuid
       ORDER BY code
     `;
-    const displayName = `${child.preferred_name ?? child.first_name} ${child.last_name}`.trim();
+    // The real first name, never the preferred one: an import can fill that with a family name.
+    const displayName = `${child.first_name} ${child.last_name}`.trim();
 
     return {
       outcome: "ISSUED",

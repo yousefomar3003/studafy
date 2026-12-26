@@ -740,3 +740,160 @@ describe("leftover cells of a completed import", () => {
     expect(left!.n).toBe(0);
   });
 });
+
+describe("students and parents end up on the right accounts", () => {
+  dbTest("a new student never takes over an existing parent's account", async () => {
+    const fixture = await seedSchool();
+    const csv = [
+      "Student ID,First Name,Last Name,Email",
+      `KID-1,Bader,Alhindi,parent@${fixture.slug}.local`,
+    ].join("\n");
+    const importId = await stageConfirmedImport(fixture, csv);
+    const summary = await migrateStagedImport(
+      db!,
+      { importId, schoolId: fixture.schoolId },
+      DEVELOPMENT_RECORD_KEYRING,
+    );
+    expect(summary).toMatchObject({ students_created: 0, conflicts: 1 });
+
+    await asAdmin(fixture.schoolId, async (tx) => {
+      const roles = await tx<{ role: string }[]>`
+        SELECT role::text AS role FROM app.user_roles
+        WHERE school_id = ${fixture.schoolId}::uuid AND user_id = ${fixture.existingParentId}::uuid
+      `;
+      expect(roles.map((r) => r.role)).toEqual(["PARENT"]);
+    });
+  });
+
+  dbTest(
+    "one parent as parent 1 on a line and parent 2 on another is linked as themselves",
+    async () => {
+      const fixture = await seedSchool();
+      const csv = [
+        "Student ID,First Name,Last Name,Parent 1 Name,Parent 1 Email,Parent 1 Relationship,Parent 1 Phone,Parent 2 Name,Parent 2 Email,Parent 2 Relationship,Parent 2 Phone",
+        `P-1,Ali,Hassan,Mona Hassan,mona@${fixture.slug}.local,mother,0501110001,,,,`,
+        `P-2,Sara,Hassan,Omar Hassan,omar@${fixture.slug}.local,father,0501110002,Mona Hassan,mona@${fixture.slug}.local,mother,0501110001`,
+      ].join("\n");
+      const importId = await stageConfirmedImport(fixture, csv);
+      const summary = await migrateStagedImport(
+        db!,
+        { importId, schoolId: fixture.schoolId },
+        DEVELOPMENT_RECORD_KEYRING,
+      );
+      expect(summary).toMatchObject({ students_created: 2, parents_created: 2, parents_linked: 3 });
+
+      await asAdmin(fixture.schoolId, async (tx) => {
+        const links = await tx<
+          { admission_number: string; parent: string; relationship: string }[]
+        >`
+          SELECT s.admission_number, u.display_name AS parent, l.relationship::text AS relationship
+          FROM app.parent_child_links AS l
+          JOIN app.students AS s ON s.id = l.student_id AND s.school_id = l.school_id
+          JOIN app.users AS u ON u.id = l.parent_user_id AND u.school_id = l.school_id
+          WHERE l.school_id = ${fixture.schoolId}::uuid AND s.admission_number LIKE 'P-%'
+          ORDER BY s.admission_number, u.display_name
+        `;
+        expect(links.map((l) => [l.admission_number, l.parent, l.relationship])).toEqual([
+          ["P-1", "Mona Hassan", "mother"],
+          ["P-2", "Mona Hassan", "mother"],
+          ["P-2", "Omar Hassan", "father"],
+        ]);
+      });
+    },
+  );
+
+  dbTest("a family's lines that name different parents first keep each parent", async () => {
+    const fixture = await seedSchool();
+    const csv = [
+      "Student ID,First Name,Last Name,Family,Parent 1 Name,Parent 1 Relationship,Parent 1 Phone",
+      "H-1,Ali,Hassan,F9,Ahmed Hassan,father,0501110003",
+      "H-2,Sara,Hassan,F9,Sara Khaled,mother,0501110004",
+      "H-3,Omar,Hassan,F9,ahmed  hassan,father,0501110003",
+    ].join("\n");
+    const importId = await stageConfirmedImport(fixture, csv);
+    const summary = await migrateStagedImport(
+      db!,
+      { importId, schoolId: fixture.schoolId },
+      DEVELOPMENT_RECORD_KEYRING,
+    );
+    expect(summary).toMatchObject({ students_created: 3, parents_created: 2, parents_linked: 3 });
+
+    await asAdmin(fixture.schoolId, async (tx) => {
+      const links = await tx<{ admission_number: string; parent: string }[]>`
+        SELECT s.admission_number, u.display_name AS parent
+        FROM app.parent_child_links AS l
+        JOIN app.students AS s ON s.id = l.student_id AND s.school_id = l.school_id
+        JOIN app.users AS u ON u.id = l.parent_user_id AND u.school_id = l.school_id
+        WHERE l.school_id = ${fixture.schoolId}::uuid AND s.admission_number LIKE 'H-%'
+        ORDER BY s.admission_number
+      `;
+      expect(links.map((l) => [l.admission_number, l.parent])).toEqual([
+        ["H-1", "Ahmed Hassan"],
+        ["H-2", "Sara Khaled"],
+        ["H-3", "Ahmed Hassan"],
+      ]);
+    });
+  });
+
+  dbTest("a re-import that corrects a name also corrects the account's name", async () => {
+    const fixture = await seedSchool();
+    const first = await stageConfirmedImport(
+      fixture,
+      ["Student ID,First Name,Last Name", "R-1,Alhindi,Alhindi"].join("\n"),
+    );
+    await migrateStagedImport(
+      db!,
+      { importId: first, schoolId: fixture.schoolId },
+      DEVELOPMENT_RECORD_KEYRING,
+    );
+    const fix = await stageConfirmedImport(
+      fixture,
+      ["Student ID,First Name,Last Name", "R-1,Bader,Alhindi"].join("\n"),
+    );
+    await migrateStagedImport(
+      db!,
+      { importId: fix, schoolId: fixture.schoolId },
+      DEVELOPMENT_RECORD_KEYRING,
+    );
+
+    await asAdmin(fixture.schoolId, async (tx) => {
+      const [row] = await tx<{ first_name: string; display_name: string }[]>`
+        SELECT s.first_name, u.display_name
+        FROM app.students AS s JOIN app.users AS u ON u.id = s.user_id AND u.school_id = s.school_id
+        WHERE s.school_id = ${fixture.schoolId}::uuid AND s.admission_number = 'R-1'
+      `;
+      expect(row).toEqual({ first_name: "Bader", display_name: "Bader Alhindi" });
+    });
+  });
+});
+
+describe("placement by Arabic names", () => {
+  dbTest("a grade and section typed in Arabic place the student", async () => {
+    const fixture = await seedSchool();
+    const sections = await seedSections(fixture);
+    await asAdmin(fixture.schoolId, async (tx) => {
+      await tx`UPDATE app.grade_levels SET name_ar = 'الصف الأول'
+               WHERE school_id = ${fixture.schoolId}::uuid AND name = 'Grade 1'`;
+      await tx`UPDATE app.sections SET name_ar = 'أ' WHERE id = ${sections["1A"]!}::uuid`;
+    });
+    const importId = await stageConfirmedImport(
+      fixture,
+      ["رقم الطالب,الاسم الأول,اسم العائلة,الصف,الشعبة", "AR-1,بدر,الهندي,الصف الأول,أ"].join("\n"),
+    );
+    const summary = await migrateStagedImport(
+      db!,
+      { importId, schoolId: fixture.schoolId },
+      DEVELOPMENT_RECORD_KEYRING,
+    );
+    expect(summary).toMatchObject({ students_created: 1, placed: 1, placement_conflicts: 0 });
+
+    await asAdmin(fixture.schoolId, async (tx) => {
+      const [row] = await tx<{ section_id: string }[]>`
+        SELECT ss.section_id FROM app.student_sections AS ss
+        JOIN app.students AS s ON s.id = ss.student_id AND s.school_id = ss.school_id
+        WHERE s.school_id = ${fixture.schoolId}::uuid AND s.admission_number = 'AR-1'
+      `;
+      expect(row?.section_id).toBe(sections["1A"]!);
+    });
+  });
+});

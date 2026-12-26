@@ -33,6 +33,7 @@ export { guessColumn, unmappedColumns } from "./unmapped";
 export type { ColumnGuess, ImportableFieldType, UnmappedColumn } from "./unmapped";
 
 export {
+  isRedundantPreferredName,
   normalizeAdmissionNumber,
   normalizeEmail,
   PARENT_SLOTS,

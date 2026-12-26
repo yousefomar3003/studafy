@@ -231,7 +231,7 @@ export async function listMissingStudents(
   const ids = rows.map((row) => row.subject_id);
   const identities = ids.length
     ? await tx<{ id: string; name: string; admission_number: string }[]>`
-        SELECT id, coalesce(preferred_name, first_name) || ' ' || last_name AS name, admission_number
+        SELECT id, first_name || ' ' || last_name AS name, admission_number
         FROM app.students WHERE school_id = ${schoolId}::uuid AND id = ANY(${ids}::uuid[])
       `
     : [];

@@ -104,7 +104,7 @@ async function listStructureStudents(
 ): Promise<StudentIdentity[]> {
   await assertStructureExists(tx, schoolId, name);
   return tx<StudentIdentity[]>`
-    SELECT s.id, coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS name,
+    SELECT s.id, s.first_name || ' ' || s.last_name AS name,
            s.admission_number
     FROM app.fee_structure_students AS fss
     JOIN app.students AS s ON s.id = fss.student_id AND s.school_id = fss.school_id

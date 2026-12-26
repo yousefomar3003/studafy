@@ -68,13 +68,15 @@ class ProfileTabScreen extends ConsumerWidget {
     final isStudent = appRoles.contains(AppRole.student);
     final isSchoolAdmin = appRoles.contains(AppRole.orgAdmin);
     final profile = ref.watch(accountProfileProvider).value;
-    // A student's roster name (preferred name first) wins over the account's display name.
+    // A student's roster name wins over the account's display name. The real first name, never
+    // the preferred one in its place: an import can fill preferred name with a family name, which
+    // read "Alhindi Alhindi" here while the school saw "Bader Alhindi".
     final student = isStudent
         ? ref.watch(currentStudentSelfProvider).value
         : null;
     final studentName = student == null
         ? null
-        : '${student.preferredName ?? student.firstName} ${student.lastName}'
+        : '${student.firstName} ${student.lastName}'
               .trim();
     final accountName = profile?.displayName?.trim();
     final displayName = studentName != null && studentName.isNotEmpty

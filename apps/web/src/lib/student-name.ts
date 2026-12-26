@@ -1,3 +1,5 @@
+import { isRedundantPreferredName } from "@studafy/student-import";
+
 /**
  * A student's name as lists and pickers show it: the real first and last name, with a preferred
  * name in brackets when the school recorded one that differs ("Bader Alhindi (Bado)").
@@ -13,5 +15,8 @@ export function studentFullName(student: {
 }): string {
   const full = `${student.first_name} ${student.last_name}`;
   const preferred = student.preferred_name?.trim();
-  return preferred && preferred !== student.first_name.trim() ? `${full} (${preferred})` : full;
+  // A preferred name that only repeats the name ("Bader Alhindi (Alhindi)") adds nothing.
+  return preferred && !isRedundantPreferredName(preferred, student)
+    ? `${full} (${preferred})`
+    : full;
 }

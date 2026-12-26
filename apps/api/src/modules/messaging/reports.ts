@@ -303,7 +303,7 @@ async function selectReports(
       mr.reported_user_id,
       coalesce(du.display_name, du.email) AS reported_name,
       mr.student_id,
-      coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS student_name,
+      s.first_name || ' ' || s.last_name AS student_name,
       mr.resolution_note,
       mr.reviewed_by,
       coalesce(vu.display_name, vu.email) AS reviewed_by_name,

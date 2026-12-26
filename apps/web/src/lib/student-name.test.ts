@@ -10,16 +10,19 @@ describe("studentFullName", () => {
 
   test("never puts the preferred name in place of the first name", () => {
     expect(
-      studentFullName({ first_name: "Bader", last_name: "Alhindi", preferred_name: "Alhindi" }),
-    ).toBe("Bader Alhindi (Alhindi)");
+      studentFullName({ first_name: "Bader", last_name: "Alhindi", preferred_name: "Bado" }),
+    ).toBe("Bader Alhindi (Bado)");
   });
 
-  test("leaves out a preferred name that is blank or the first name again", () => {
+  test("leaves out a preferred name that is blank or only repeats the name", () => {
     expect(
       studentFullName({ first_name: "Bader", last_name: "Alhindi", preferred_name: " " }),
     ).toBe("Bader Alhindi");
     expect(
       studentFullName({ first_name: "Bader", last_name: "Alhindi", preferred_name: "Bader" }),
+    ).toBe("Bader Alhindi");
+    expect(
+      studentFullName({ first_name: "Bader", last_name: "Alhindi", preferred_name: "Alhindi" }),
     ).toBe("Bader Alhindi");
   });
 });

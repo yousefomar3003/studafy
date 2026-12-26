@@ -329,7 +329,7 @@ const AWARD_COLUMNS = `
   sc.discount_type,
   sc.percentage::text AS percentage, sc.amount_minor, c.code AS currency,
   c.minor_unit AS currency_minor_unit, sc.fee_category,
-  a.student_id, coalesce(st.preferred_name, st.first_name) || ' ' || st.last_name AS student_name,
+  a.student_id, st.first_name || ' ' || st.last_name AS student_name,
   st.admission_number, a.status, a.notes,
   a.requested_by, coalesce(ru.display_name, ru.email) AS requested_by_name,
   a.decided_by, coalesce(du.display_name, du.email) AS decided_by_name,

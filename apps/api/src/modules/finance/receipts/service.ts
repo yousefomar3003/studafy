@@ -93,7 +93,7 @@ async function receiptParties(
     SELECT school.name AS school_name,
            (SELECT tax.registration_number FROM app.school_tax_settings AS tax
             WHERE tax.school_id = school.id) AS tax_registration_number,
-           coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name
+           student.first_name || ' ' || student.last_name
              AS student_name,
            student.admission_number,
            (SELECT family.display_name

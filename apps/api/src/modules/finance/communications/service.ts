@@ -202,7 +202,7 @@ async function studentName(
   studentId: string,
 ): Promise<string> {
   const [row] = await tx<{ name: string }[]>`
-    SELECT coalesce(preferred_name, first_name) || ' ' || last_name AS name
+    SELECT first_name || ' ' || last_name AS name
     FROM app.students
     WHERE school_id = ${schoolId}::uuid AND id = ${studentId}::uuid
   `;

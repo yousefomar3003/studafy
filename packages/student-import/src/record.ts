@@ -207,6 +207,10 @@ export function toStudentImportRecord(
   input.status = toEnumToken(input.status, STATUS_SYNONYMS);
   input.parent_relationship = toEnumToken(input.parent_relationship, RELATIONSHIP_SYNONYMS);
   input.parent2_relationship = toEnumToken(input.parent2_relationship, RELATIONSHIP_SYNONYMS);
+  if (isRedundantPreferredName(input.preferred_name, input)) input.preferred_name = null;
+  if (input.admission_number !== null) {
+    input.admission_number = cleanAdmissionNumber(input.admission_number);
+  }
 
   const parsed = recordSchema.safeParse(input);
   // Checked on the raw input, not inside the schema: zod skips object refinements once any field
@@ -228,8 +232,39 @@ export function toStudentImportRecord(
   return { record: null, issues };
 }
 
+/**
+ * Whether a preferred name only repeats the student's own first, family or full name. Schools' sheets
+ * often fill a "preferred name" column with the family name; kept, it read "Alhindi Alhindi" wherever
+ * a preferred name stood in for the first name, and it says nothing the name does not.
+ */
+export function isRedundantPreferredName(
+  preferred: string | null | undefined,
+  name: { first_name?: string | null; last_name?: string | null },
+): boolean {
+  const key = (value: string | null | undefined) =>
+    (value ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const wanted = key(preferred);
+  if (wanted === "") return false;
+  const first = key(name.first_name);
+  const last = key(name.last_name);
+  return wanted === first || wanted === last || wanted === `${first} ${last}`.trim();
+}
+
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
+}
+
+/**
+ * An admission number as typed in another export: Arabic-Indic (٠-٩) and Persian (۰-۹) digits read
+ * as 0-9, and invisible marks (a right-to-left mark, a zero-width space) removed. Otherwise "١٠٠١" or
+ * "1001" with a hidden mark was a different number, and a re-import created the student twice.
+ */
+export function cleanAdmissionNumber(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/\p{Cf}/gu, "")
+    .trim();
 }
 
 export function normalizeAdmissionNumber(value: string): string {

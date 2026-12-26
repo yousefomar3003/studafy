@@ -140,7 +140,7 @@ export async function studentsForMatch(
       id: row.id,
       admission_number: row.admission_number,
       status: row.status,
-      name: join(row.preferred_name ?? row.first_name, row.last_name),
+      name: join(row.first_name, row.last_name),
       names: [
         join(row.first_name, row.middle_name, row.last_name),
         join(row.preferred_name, row.last_name),
@@ -570,7 +570,7 @@ export async function createManualOpeningBalance(
     const currency = await schoolCurrency(tx, actor.schoolId);
     const [student] = await tx<{ admission_number: string; name: string }[]>`
       SELECT admission_number,
-             coalesce(preferred_name, first_name) || ' ' || last_name AS name
+             first_name || ' ' || last_name AS name
       FROM app.students
       WHERE school_id = ${actor.schoolId}::uuid AND id = ${studentId}::uuid
     `;

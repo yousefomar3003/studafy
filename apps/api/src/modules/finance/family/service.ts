@@ -542,7 +542,7 @@ export async function aggregateFamilyFinancialView(
     tx<{ today: string }[]>`SELECT app.school_today()::text AS today`,
     tx<{ id: string; admission_number: string; name: string }[]>`
       SELECT id, admission_number,
-             coalesce(preferred_name, first_name) || ' ' || last_name AS name
+             first_name || ' ' || last_name AS name
       FROM app.students
       WHERE school_id = ${schoolId}::uuid AND id = ANY(${studentIds}::uuid[])
     `,
