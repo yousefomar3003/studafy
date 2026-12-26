@@ -106,11 +106,38 @@ function fieldKeys(field: StudentImportField): { name: string; aliases: string[]
   };
 }
 
+/**
+ * Words that put a header about someone other than the student: "Parent First Name" contains
+ * "firstname" but is the parent's, and guessing it for the student's first name gave the student
+ * their parent's name. Normalized like headers (lower case, no spaces).
+ */
+const OTHER_PERSON_WORDS = [
+  "parent",
+  "guardian",
+  "father",
+  "mother",
+  "emergency",
+  "ولي",
+  "والد",
+  "الأب",
+  "الاب",
+  "الأم",
+  "الام",
+].map(normalizeHeader);
+
+function namesAnotherPerson(key: string): boolean {
+  return OTHER_PERSON_WORDS.some((word) => key.includes(word));
+}
+
 export function matchConfidence(field: StudentImportField, header: string): MatchConfidence {
   const key = normalizeHeader(header);
   const { name, aliases } = fieldKeys(field);
   if (key === name) return "exact";
   if (aliases.includes(key)) return "alias";
+  // A student field is never guessed from a header about a parent or other contact.
+  if (STUDENT_IMPORT_FIELD_DEFINITIONS[field].target === "students" && namesAnotherPerson(key)) {
+    return "manual";
+  }
   const partial = [name, ...aliases].some(
     (candidate) => candidate.length >= MIN_PARTIAL_KEY_LENGTH && key.includes(candidate),
   );

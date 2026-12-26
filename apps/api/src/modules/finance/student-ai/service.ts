@@ -769,7 +769,7 @@ export async function listStudentAiLines(
   );
   if (rows.length === 0) return [];
   const identities = await tx<{ id: string; name: string; admission_number: string }[]>`
-    SELECT id, coalesce(preferred_name, first_name) || ' ' || last_name AS name, admission_number
+    SELECT id, first_name || ' ' || last_name AS name, admission_number
     FROM app.students
     WHERE school_id = ${schoolId}::uuid AND id = ANY(${[...new Set(rows.map((r) => r.student_id))]}::uuid[])
   `;

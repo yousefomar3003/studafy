@@ -213,7 +213,7 @@ export async function carryOverReport(
           }[]
         >`
           SELECT student.id,
-                 coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name
+                 student.first_name || ' ' || student.last_name
                    AS name,
                  student.admission_number, family.id AS family_id,
                  family.display_name AS family_name

@@ -390,7 +390,12 @@ async function applyPlan(
       }
       const resolved = await resolveParent(ctx, parent, slot, index);
       if (resolved.created) summary.parents_created++;
-      householdId ??= await resolveFamily(ctx, resolved.parentUserId, resolved.namedBy, slot);
+      householdId ??= await resolveFamily(
+        ctx,
+        resolved.parentUserId,
+        resolved.namedBy,
+        resolved.details,
+      );
       await createLink(ctx, resolved.parentUserId, studentId, householdId, parent.relationship!);
       summary.parents_linked++;
       linked.push(resolved.parentUserId);
@@ -489,6 +494,30 @@ async function updateStudent(ctx: ApplyContext, studentId: string, row: PlannedR
       ...Object.fromEntries(fields.map((field) => [field, row.changes[field]!.to])),
     },
   });
+
+  // The account's name follows a corrected first or last name: it was set from the first import's
+  // names, and the apps show it (the account switcher), so a re-import that fixed a wrong mapping
+  // left the old name -- a parent's, say -- on the student's account.
+  if ((row.changes.first_name || row.changes.last_name) && row.user_id !== null) {
+    const [renamed] = await ctx.tx<{ old_name: string | null; display_name: string }[]>`
+      UPDATE app.users AS u
+      SET display_name = s.first_name || ' ' || s.last_name, updated_at = CURRENT_TIMESTAMP
+      FROM app.students AS s, (SELECT display_name AS old_name FROM app.users
+                               WHERE id = ${row.user_id}::uuid) AS before
+      WHERE u.id = ${row.user_id}::uuid AND u.school_id = ${ctx.schoolId}::uuid
+        AND s.id = ${studentId}::uuid AND s.user_id = u.id
+      RETURNING before.old_name, u.display_name
+    `;
+    if (renamed && renamed.old_name !== renamed.display_name) {
+      ctx.audit.push({
+        action: "update",
+        targetTable: "users",
+        targetId: row.user_id,
+        oldValues: { display_name: renamed.old_name },
+        newValues: { import_id: ctx.importId, display_name: renamed.display_name },
+      });
+    }
+  }
 }
 
 /**
@@ -501,18 +530,29 @@ async function resolveParent(
   parent: PlannedParent,
   slot: ParentSlot,
   index: number,
-): Promise<{ parentUserId: string; created: boolean; namedBy: StudentImportRecord }> {
+): Promise<{
+  parentUserId: string;
+  created: boolean;
+  namedBy: StudentImportRecord;
+  /** The naming line's slot that holds the parent's details. */
+  details: ParentSlot;
+}> {
   const namedBy = ctx.linesByNumber.get(parent.parent_group_line!)!.record;
-  const group = `${parent.parent_group_line}:${index}`;
+  // The naming line's slot, not this line's: one person can be parent 1 there and parent 2 here.
+  // Keyed by this line's slot, such a line linked whoever sat in that slot of the naming line (the
+  // other parent), or read an empty slot and failed the whole import.
+  const groupSlot = parent.parent_group_slot ?? index;
+  const details = PARENT_SLOTS[groupSlot] ?? slot;
+  const group = `${parent.parent_group_line}:${groupSlot}`;
   const existing = ctx.parentsByGroup.get(group);
-  if (existing) return { parentUserId: existing, created: false, namedBy };
+  if (existing) return { parentUserId: existing, created: false, namedBy, details };
 
-  const email = namedBy[slot.email];
-  const displayName = (namedBy[slot.name] ?? email!).slice(0, 200).trim();
-  const parentUserId = await createUser(ctx, email, displayName, namedBy[slot.phone]);
+  const email = namedBy[details.email];
+  const displayName = (namedBy[details.name] ?? email ?? "").slice(0, 200).trim();
+  const parentUserId = await createUser(ctx, email, displayName, namedBy[details.phone]);
   await grantRole(ctx, parentUserId, "PARENT");
   ctx.parentsByGroup.set(group, parentUserId);
-  return { parentUserId, created: true, namedBy };
+  return { parentUserId, created: true, namedBy, details };
 }
 
 /**
@@ -762,7 +802,7 @@ async function resolveFamily(
   `;
   let familyId = existing?.id;
   if (!familyId) {
-    const displayName = (record[slot.name] ?? record[slot.email]!).slice(0, 200).trim();
+    const displayName = (record[slot.name] ?? record[slot.email] ?? "").slice(0, 200).trim();
     const [family] = await ctx.tx<{ id: string }[]>`
       INSERT INTO app.families (school_id, display_name, primary_parent_user_id)
       VALUES (${ctx.schoolId}::uuid, ${displayName}, ${parentUserId}::uuid)

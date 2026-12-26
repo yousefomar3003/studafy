@@ -39,6 +39,14 @@ describe("matchConfidence", () => {
     expect(matchConfidence("last_name", "Last Login")).toBe("manual");
     expect(matchConfidence("date_of_birth", "Adobe ID")).toBe("manual");
   });
+
+  test("never guesses a student field from a header about a parent", () => {
+    expect(matchConfidence("first_name", "Parent First Name")).toBe("manual");
+    expect(matchConfidence("last_name", "Guardian Last Name")).toBe("manual");
+    expect(matchConfidence("first_name", "الاسم الأول لولي الأمر")).toBe("manual");
+    // A known name still maps: "اسم الأب" (father's name) is the student's middle name.
+    expect(matchConfidence("middle_name", "اسم الأب")).toBe("alias");
+  });
 });
 
 describe("withPartialSuggestions", () => {
@@ -53,6 +61,13 @@ describe("withPartialSuggestions", () => {
       email: "Email",
       first_name: "Student First Name",
       last_name: "Student Last Name",
+    });
+  });
+
+  test("leaves the student's name unmapped rather than give them a parent's", () => {
+    const headers = ["Student ID", "Parent First Name", "Parent Last Name"];
+    expect(withPartialSuggestions({ admission_number: "Student ID" }, headers)).toEqual({
+      admission_number: "Student ID",
     });
   });
 

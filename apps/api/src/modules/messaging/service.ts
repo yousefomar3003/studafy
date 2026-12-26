@@ -272,7 +272,7 @@ export async function listTeacherContacts(
     )
     SELECT
       a.student_id,
-      coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS student_name,
+      s.first_name || ' ' || s.last_name AS student_name,
       ts.class_id,
       ts.class_code,
       ts.course_name,

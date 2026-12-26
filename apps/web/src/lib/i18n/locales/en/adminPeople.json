@@ -385,6 +385,7 @@
           "EMAIL_MISMATCH": "This student already exists and signs in with a different email.",
           "EMAIL_BELONGS_TO_OTHER_STUDENT": "This email already belongs to another student.",
           "EMAIL_BELONGS_TO_STAFF": "This email belongs to a staff account.",
+          "EMAIL_BELONGS_TO_OTHER_ACCOUNT": "This email belongs to another account in your school, such as a parent. Give the student their own email or leave it blank.",
           "PARENT_EMAIL_BELONGS_TO_STUDENT": "The parent email is the email of a new student in this file."
         },
         "stats": {

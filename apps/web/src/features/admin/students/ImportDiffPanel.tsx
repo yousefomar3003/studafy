@@ -30,6 +30,8 @@ const CONFLICT_MESSAGE_KEYS: Readonly<Record<DiffConflict, string>> = {
   EMAIL_BELONGS_TO_OTHER_STUDENT:
     "adminPeople.students.import.diff.conflicts.EMAIL_BELONGS_TO_OTHER_STUDENT",
   EMAIL_BELONGS_TO_STAFF: "adminPeople.students.import.diff.conflicts.EMAIL_BELONGS_TO_STAFF",
+  EMAIL_BELONGS_TO_OTHER_ACCOUNT:
+    "adminPeople.students.import.diff.conflicts.EMAIL_BELONGS_TO_OTHER_ACCOUNT",
   PARENT_EMAIL_BELONGS_TO_STUDENT:
     "adminPeople.students.import.diff.conflicts.PARENT_EMAIL_BELONGS_TO_STUDENT",
 };

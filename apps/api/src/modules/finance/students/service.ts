@@ -70,12 +70,12 @@ export async function searchStudentIdentities(
           OR coalesce(preferred_name, '') || ' ' || last_name ILIKE ${pattern})`
     : tx``;
   return tx<StudentIdentity[]>`
-    SELECT id, coalesce(preferred_name, first_name) || ' ' || last_name AS name, admission_number
+    SELECT id, first_name || ' ' || last_name AS name, admission_number
     FROM app.students
     WHERE school_id = ${schoolId}::uuid
       AND status <> 'withdrawn'
       ${nameFilter}
-    ORDER BY coalesce(preferred_name, first_name), last_name, id
+    ORDER BY first_name, last_name, id
     LIMIT ${limit}
   `;
 }
@@ -218,7 +218,7 @@ export async function studentFamilies(
   if (ids.length === 0) return new Map();
   const rows = await tx<({ student_id: string } & StudentFamily)[]>`
     SELECT student.id AS student_id,
-           coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name
+           student.first_name || ' ' || student.last_name
              AS student_name,
            family.id AS family_id, family.display_name AS family_name,
            CASE WHEN family.id IS NOT NULL THEN (

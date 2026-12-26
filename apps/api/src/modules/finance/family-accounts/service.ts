@@ -324,7 +324,7 @@ async function hydrateFamilies(
     >`
       SELECT DISTINCT ON (link.family_id, student.id)
              link.family_id, student.id AS student_id,
-             coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name AS name,
+             student.first_name || ' ' || student.last_name AS name,
              student.admission_number, student.status::text AS status,
              student.date_of_birth
       FROM app.parent_child_links AS link

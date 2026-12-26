@@ -50,7 +50,7 @@ export async function listPendingApprovals(
       gs.status::text,
       concat(
         'Grade submission — ',
-        coalesce(st.preferred_name, concat(st.first_name, ' ', st.last_name))
+        concat(st.first_name, ' ', st.last_name)
       ) AS summary,
       gs.submitted_by_user_id AS requested_by_user_id,
       u_sub.display_name AS requested_by_display_name,
@@ -60,7 +60,7 @@ export async function listPendingApprovals(
         'gradebook_id', gb.id,
         'gradebook_class_code', c.code,
         'student_id', st.id,
-        'student_name', coalesce(st.preferred_name, concat(st.first_name, ' ', st.last_name)),
+        'student_name', concat(st.first_name, ' ', st.last_name),
         'grade_count', COALESCE(gr.grade_count, 0),
         'grades', COALESCE(gr.grades_json, '[]'::jsonb)
       ) AS diff
@@ -97,7 +97,7 @@ export async function listPendingApprovals(
       rv.status,
       concat(
         'Grade correction — ',
-        coalesce(st.preferred_name, concat(st.first_name, ' ', st.last_name))
+        concat(st.first_name, ' ', st.last_name)
       ) AS summary,
       rv.requested_by_user_id,
       u_req.display_name AS requested_by_display_name,
@@ -108,7 +108,7 @@ export async function listPendingApprovals(
         'gradebook_class_code', c.code,
         'grade_submission_id', gs.id,
         'student_id', st.id,
-        'student_name', coalesce(st.preferred_name, concat(st.first_name, ' ', st.last_name)),
+        'student_name', concat(st.first_name, ' ', st.last_name),
         'reason', rv.reason,
         'changes', COALESCE(ch.changes_json, '[]'::jsonb)
       ) AS diff

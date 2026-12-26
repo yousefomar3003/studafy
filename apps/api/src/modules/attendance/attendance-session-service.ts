@@ -551,13 +551,13 @@ export async function listClassRoster(
 
   return tx<{ id: string; name: string }[]>`
     SELECT s.id,
-           concat_ws(' ', coalesce(s.preferred_name, s.first_name), s.last_name) AS name
+           concat_ws(' ', s.first_name, s.last_name) AS name
     FROM app.enrollments AS e
     JOIN app.students AS s ON s.id = e.student_id AND s.school_id = e.school_id
     WHERE e.school_id = ${schoolId}::uuid
       AND e.class_id = ${classId}::uuid
       AND e.status = 'active'
-    ORDER BY lower(coalesce(s.preferred_name, s.first_name)), lower(s.last_name), s.id
+    ORDER BY lower(s.first_name), lower(s.last_name), s.id
   `;
 }
 

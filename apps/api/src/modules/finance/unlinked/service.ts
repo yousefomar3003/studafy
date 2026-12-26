@@ -83,12 +83,12 @@ export async function listUnlinkedStudents(
   `;
   const rows = await tx<(Omit<UnlinkedStudent, "created_at"> & { created_at: Date })[]>`
     SELECT s.id,
-           coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS name,
+           s.first_name || ' ' || s.last_name AS name,
            s.admission_number,
            s.created_at
     FROM app.students AS s
     WHERE ${studentFilter(tx, schoolId, params.search)}
-    ORDER BY coalesce(s.preferred_name, s.first_name), s.last_name, s.id
+    ORDER BY s.first_name, s.last_name, s.id
     LIMIT ${params.limit} OFFSET ${params.offset}
   `;
   return {
@@ -151,7 +151,7 @@ export async function studentsWithoutFamily(
   if (ids.length === 0) return { count: 0, students: [] };
   const rows = await tx<(Omit<UnlinkedStudent, "created_at"> & { total: number })[]>`
     SELECT s.id,
-           coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS name,
+           s.first_name || ' ' || s.last_name AS name,
            s.admission_number,
            count(*) OVER ()::int AS total
     FROM app.students AS s
@@ -161,7 +161,7 @@ export async function studentsWithoutFamily(
         SELECT 1 FROM app.parent_child_links AS link
         WHERE link.school_id = s.school_id AND link.student_id = s.id
       )
-    ORDER BY coalesce(s.preferred_name, s.first_name), s.last_name, s.id
+    ORDER BY s.first_name, s.last_name, s.id
     LIMIT ${limit}
   `;
   return {

@@ -167,7 +167,7 @@ export async function partyLabels(
   if (names.length === 0) return {};
   const rows = await tx<({ party: string } & PartyLabel)[]>`
     SELECT student.admission_number AS party, student.id AS student_id,
-           coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name
+           student.first_name || ' ' || student.last_name
              AS student_name,
            family.id AS family_id, family.display_name AS family_name,
            placement.label AS class_label

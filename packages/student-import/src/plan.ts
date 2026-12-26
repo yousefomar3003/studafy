@@ -59,6 +59,7 @@ export type StudentImportConflict =
   | "EMAIL_BELONGS_TO_OTHER_STUDENT"
   /** The email belongs to a staff account; making it a student would grant it the STUDENT role. */
   | "EMAIL_BELONGS_TO_STAFF"
+  | "EMAIL_BELONGS_TO_OTHER_ACCOUNT"
   /** The parent email is the email of a new student created by this same file. */
   | "PARENT_EMAIL_BELONGS_TO_STUDENT";
 
@@ -114,6 +115,11 @@ export interface PlannedParent {
   parent_conflict: StudentImportParentConflict | null;
   /** The line whose details create this parent (itself for "create"); null otherwise. */
   parent_group_line: number | null;
+  /**
+   * Which parent slot (0 or 1) of parent_group_line holds those details: one person can be parent 1
+   * on one line and parent 2 on another. Absent in plans made before it existed (read: this slot).
+   */
+  parent_group_slot?: number | null;
   /** Whether a parent-student link is created. Null when no link will be made. */
   link: "create" | null;
   /** The link's relationship: this line's, or the naming line's for a blank family line. */
@@ -205,7 +211,9 @@ interface LiveUser {
 interface LiveSection {
   id: string;
   name: string;
+  name_ar: string | null;
   grade_name: string;
+  grade_name_ar: string | null;
 }
 
 interface LivePlacement {
@@ -260,7 +268,8 @@ export async function planStudentImport(
       placement: null,
       placement_conflict: null,
       student_id: student?.id ?? null,
-      user_id: student?.user_id ?? user?.id ?? null,
+      // Only a matched student's own account; a new one is created (an email already in use is a conflict).
+      user_id: student?.user_id ?? null,
     };
 
     const firstOwner = email === null ? undefined : emailOwners.get(email);
@@ -277,12 +286,24 @@ export async function planStudentImport(
       row.conflict = "DUPLICATE_ADMISSION_NUMBER_IN_FILE";
     } else if (firstOwner !== undefined && firstOwner !== admission) {
       row.conflict = "DUPLICATE_EMAIL_IN_FILE";
-    } else if (student && email !== null && student.normalized_email !== email) {
+    } else if (
+      student &&
+      email !== null &&
+      student.normalized_email !== null &&
+      student.normalized_email !== email
+    ) {
+      // A student with no email yet is no mismatch: the row's other fields still apply (an import
+      // never changes an existing account's email).
       row.conflict = "EMAIL_MISMATCH";
     } else if (!student && user?.is_student) {
       row.conflict = "EMAIL_BELONGS_TO_OTHER_STUDENT";
     } else if (!student && user?.is_staff) {
       row.conflict = "EMAIL_BELONGS_TO_STAFF";
+    } else if (!student && user) {
+      // A new student never takes over an account someone already has (a parent's, usually: a
+      // school puts the parent's email in the student column). Reused, the student signed in to the
+      // parent's account and saw the parent's name and children.
+      row.conflict = "EMAIL_BELONGS_TO_OTHER_ACCOUNT";
     } else if (newParentEmailOfStudent) {
       // A new account this file is about to create for a student cannot also be a new parent.
       // A live account (student or not) is PARENT_ACCOUNT_EXISTS below, and the row still imports.
@@ -302,14 +323,19 @@ export async function planStudentImport(
     (live.students.get(normalizeAdmissionNumber(row.record.admission_number))?.has_parent ?? false);
 
   // Pass 2: the parents each line names, and which line creates each shared parent.
-  const groups = new Map<string, { line: number; relationship: ParentRelationship | null }>();
+  const groups = new Map<string, ParentGroup>();
+  const familyMembers = new Map<string, string[]>();
   const newParentEmails = new Map<string, string>();
   const plans = new Map<PlannedRow, (PlannedParent | null)[]>();
   for (const row of sound) {
     plans.set(
       row,
       PARENT_SLOTS.map((slot, index) =>
-        planNamedParent(row, slot, index, keeps(row), live.users, groups, newParentEmails),
+        planNamedParent(row, slot, index, keeps(row), live.users, {
+          groups,
+          familyMembers,
+          newParentEmails,
+        }),
       ),
     );
   }
@@ -327,6 +353,7 @@ export async function planStudentImport(
         parent: "sibling",
         parent_conflict: null,
         parent_group_line: group.line,
+        parent_group_slot: group.slot,
         link: "create",
         relationship: group.relationship,
       };
@@ -364,6 +391,43 @@ function familyGroup(family: string, slotIndex: number): string {
   return `family:${nameKey(family)}:${slotIndex}`;
 }
 
+/** A parent the file creates: the line and slot holding their details, and who they are. */
+interface ParentGroup {
+  line: number;
+  slot: number;
+  relationship: ParentRelationship | null;
+  email: string | null;
+  name: string | null;
+}
+
+interface ParentGroups {
+  groups: Map<string, ParentGroup>;
+  /** Family name key -> the keys of the parents its lines create. */
+  familyMembers: Map<string, string[]>;
+  newParentEmails: Map<string, string>;
+}
+
+/**
+ * The parent of a family a line names, matched by who they are, not by column: the same email, or
+ * (when either side has no email) the same name. A family's lines can list a different parent first
+ * (half-siblings, or the mother first on one line), and matching by column linked such a student to
+ * the other parent and dropped the one the line named.
+ */
+function familyParentGroup(
+  family: string,
+  email: string | null,
+  name: string | null,
+  { groups, familyMembers }: ParentGroups,
+): string {
+  const members = familyMembers.get(nameKey(family)) ?? [];
+  const match = members.find((key) => {
+    const group = groups.get(key)!;
+    if (email !== null && group.email !== null) return group.email === email;
+    return name !== null && group.name === name;
+  });
+  return match ?? `family:${nameKey(family)}:parent:${members.length}`;
+}
+
 /**
  * The parent a sound line names in one slot, or null when it names none there. The first line of a
  * group (a family's slot, else a new email) creates the parent; later lines join it.
@@ -374,9 +438,9 @@ function planNamedParent(
   slotIndex: number,
   keep: boolean,
   liveUsers: ReadonlyMap<string, LiveUser>,
-  groups: Map<string, { line: number; relationship: ParentRelationship | null }>,
-  newParentEmails: Map<string, string>,
+  state: ParentGroups,
 ): PlannedParent | null {
+  const { groups, familyMembers, newParentEmails } = state;
   const { record, line_number: line } = row;
   const rawEmail = record[slot.email];
   if (rawEmail === null && record[slot.name] === null) return null;
@@ -393,9 +457,10 @@ function planNamedParent(
   }
   if (keep) return { ...unlinked, parent: "kept" };
 
+  const parentName = record[slot.name] === null ? null : nameKey(record[slot.name]!);
   const group =
     record.family !== null
-      ? familyGroup(record.family, slotIndex)
+      ? familyParentGroup(record.family, parentEmail, parentName, state)
       : parentEmail !== null
         ? `email:${parentEmail}`
         : `line:${line}:${slotIndex}`;
@@ -406,6 +471,7 @@ function planNamedParent(
       parent: "sibling",
       parent_conflict: null,
       parent_group_line: existing.line,
+      parent_group_slot: existing.slot,
       link: "create",
       relationship,
     };
@@ -417,11 +483,26 @@ function planNamedParent(
     }
     newParentEmails.set(parentEmail, group);
   }
-  groups.set(group, { line, relationship });
+  const created: ParentGroup = {
+    line,
+    slot: slotIndex,
+    relationship,
+    email: parentEmail,
+    name: parentName,
+  };
+  groups.set(group, created);
+  if (record.family !== null) {
+    const family = nameKey(record.family);
+    familyMembers.set(family, [...(familyMembers.get(family) ?? []), group]);
+    // A family line that leaves this slot blank joins the first parent the family names in it.
+    const blankSlot = familyGroup(record.family, slotIndex);
+    if (!groups.has(blankSlot)) groups.set(blankSlot, created);
+  }
   return {
     parent: "create",
     parent_conflict: null,
     parent_group_line: line,
+    parent_group_slot: slotIndex,
     link: "create",
     relationship,
   };
@@ -452,7 +533,12 @@ function planPlacement(
     section = sections[0];
   } else {
     const wanted = nameKey(record.section);
-    section = sections.find((candidate) => nameKey(candidate.name) === wanted);
+    // The English or the Arabic name: a file in Arabic types "أ" for section A.
+    section = sections.find(
+      (candidate) =>
+        nameKey(candidate.name) === wanted ||
+        (candidate.name_ar !== null && nameKey(candidate.name_ar) === wanted),
+    );
   }
   if (!section) {
     row.placement_conflict = "SECTION_NOT_FOUND";
@@ -600,7 +686,7 @@ async function loadPlacement(
   if (!year) return { academic_year_id: null, grades: new Map(), current: new Map() };
 
   const sections = await tx<LiveSection[]>`
-    SELECT s.id, s.name, g.name AS grade_name
+    SELECT s.id, s.name, s.name_ar, g.name AS grade_name, g.name_ar AS grade_name_ar
     FROM app.sections AS s
     JOIN app.grade_levels AS g ON g.id = s.grade_level_id AND g.school_id = s.school_id
     WHERE s.school_id = ${schoolId}::uuid AND s.academic_year_id = ${year.id}::uuid
@@ -608,8 +694,11 @@ async function loadPlacement(
   `;
   const grades = new Map<string, LiveSection[]>();
   for (const section of sections) {
-    const key = nameKey(section.grade_name);
-    grades.set(key, [...(grades.get(key) ?? []), section]);
+    // A grade is found by its English or its Arabic name ("الصف الأول" for Grade 1).
+    const keys = new Set(
+      [section.grade_name, section.grade_name_ar ?? section.grade_name].map(nameKey),
+    );
+    for (const key of keys) grades.set(key, [...(grades.get(key) ?? []), section]);
   }
 
   const current =

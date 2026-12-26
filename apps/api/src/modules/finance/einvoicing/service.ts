@@ -344,7 +344,7 @@ function toView(row: DocumentRow): EInvoiceDocumentView {
 function selectDocuments(tx: TransactionSql) {
   return tx`
     SELECT d.id, d.erpnext_docname, d.document_kind, d.original_docname, d.student_id,
-           coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name AS student_name,
+           s.first_name || ' ' || s.last_name AS student_name,
            d.status, d.invoice_number, d.document_uuid, d.icv::text AS icv, d.attempts,
            d.next_attempt_at, d.last_attempt_at, d.last_error, d.government_uuid, d.qr_payload,
            d.accepted_at, d.created_at

@@ -191,9 +191,9 @@ function studentPage(
   const order =
     query.sort === "outstanding"
       ? tx`ORDER BY coalesce(money.outstanding_major, 0) DESC,
-                    lower(coalesce(student.preferred_name, student.first_name)),
+                    lower(student.first_name),
                     lower(student.last_name), student.id`
-      : tx`ORDER BY lower(coalesce(student.preferred_name, student.first_name)),
+      : tx`ORDER BY lower(student.first_name),
                     lower(student.last_name), student.id`;
 
   return tx<{ id: string; total: number }[]>`
@@ -255,7 +255,7 @@ async function hydrateStudentAccounts(
     >`
       WITH year AS (${currentYear(tx, schoolId)})
       SELECT student.id,
-             coalesce(student.preferred_name, student.first_name) || ' ' || student.last_name AS name,
+             student.first_name || ' ' || student.last_name AS name,
              student.admission_number, student.status::text AS status,
              grade.id AS grade_level_id, grade.name AS grade_level_name,
              sec.id AS section_id, sec.name AS section_name,

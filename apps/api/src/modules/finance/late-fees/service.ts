@@ -42,7 +42,7 @@ const MAKE_SALES_RETURN =
 /** The Sales Invoice custom field holding the Studafy idempotency key (provision.py). */
 const IDEMPOTENCY_FIELD = "custom_studafy_idempotency_key";
 
-const STUDENT_NAME = `coalesce(s.preferred_name, s.first_name) || ' ' || s.last_name`;
+const STUDENT_NAME = `s.first_name || ' ' || s.last_name`;
 
 function notFound(message: string): CodedHttpException {
   return new CodedHttpException(404, ERROR_CODES.RESOURCE_NOT_FOUND, message);
