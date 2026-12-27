@@ -14,7 +14,7 @@ const getMock = mock((path: string) =>
   }),
 );
 const patchMock = mock((_path: string, init: { body: { display_name: string } }) =>
-  Promise.resolve({ data: { id: "user-1", display_name: init.body.display_name } }),
+  Promise.resolve({ data: { ...TEST_PROFILE, display_name: init.body.display_name } }),
 );
 mock.module("../../lib/api", () => ({
   api: { GET: getMock, DELETE: getMock, PATCH: patchMock },
@@ -49,7 +49,7 @@ afterEach(async () => {
 });
 
 describe("SettingsPage", () => {
-  test("shows who is signed in, read-only for those who cannot edit users", async () => {
+  test("shows who is signed in, read-only for students", async () => {
     await renderSettings(["STUDENT"]);
 
     await waitFor(() => expect(field("Display name").value).toBe("Fatima Al-Sabah"));
@@ -60,17 +60,32 @@ describe("SettingsPage", () => {
     expect(within(profile).queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
-  test("an admin edits their display name and saves it", async () => {
-    await renderSettings(["ORG_ADMIN"]);
+  for (const role of ["ORG_ADMIN", "PRINCIPAL", "FINANCE", "INSTRUCTOR"]) {
+    test(`${role} renames themselves through their own account profile`, async () => {
+      await renderSettings([role]);
+
+      await waitFor(() => expect(field("Display name").value).toBe("Fatima Al-Sabah"));
+      expect(field("Display name").disabled).toBe(false);
+      fireEvent.change(field("Display name"), { target: { value: "  Fatima S.  " } });
+      const profile = screen.getByRole("region", { name: "Profile" });
+      fireEvent.click(within(profile).getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+      expect(patchMock.mock.calls[0]?.[0]).toBe("/api/account/profile");
+      expect(patchMock.mock.calls[0]?.[1].body).toEqual({ display_name: "Fatima S." });
+      expect(await screen.findByText("Profile updated")).toBeTruthy();
+      await waitFor(() => expect(field("Display name").value).toBe("Fatima S."));
+    });
+  }
+
+  test("a parent's name is read-only: the school's records set it", async () => {
+    await renderSettings(["PARENT"]);
 
     await waitFor(() => expect(field("Display name").value).toBe("Fatima Al-Sabah"));
-    fireEvent.change(field("Display name"), { target: { value: "  Fatima S.  " } });
-    const profile = screen.getByRole("region", { name: "Profile" });
-    fireEvent.click(within(profile).getByRole("button", { name: "Save changes" }));
-
-    await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
-    expect(patchMock.mock.calls[0]?.[1].body).toEqual({ display_name: "Fatima S." });
-    expect(await screen.findByText("Profile updated")).toBeTruthy();
+    expect(field("Display name").disabled).toBe(true);
+    expect(
+      screen.getByText("Your school sets your name. Ask a school admin to change it."),
+    ).toBeTruthy();
   });
 
   test("an empty name is refused before saving", async () => {

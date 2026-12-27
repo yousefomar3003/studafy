@@ -95,6 +95,8 @@ const GUARD_EXEMPT: Record<string, string> = {
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
   "GET /api/account/profile":
     "own rows: acts only on the caller's own records, keyed by the token's user id (RLS-enforced)",
+  "PATCH /api/account/profile":
+    "own rows: renames only the caller, keyed by the token's user id; handler admits school and Studafy staff only (account/routes.ts)",
   "GET /api/ai/admin/metrics":
     "role gate: handler admits SUPER_ADMIN only (ai/routes/metrics-routes.ts)",
   "DELETE /api/ai/consent":

@@ -11,6 +11,8 @@
   gap: var(--space-16);
 }
 
-.staff-invite__form > :first-child {
-  flex: 1 1 18rem;
+/* Full name and email share the row equally; the role picker and buttons keep their own width. */
+.staff-invite__form > :nth-child(-n + 2) {
+  flex: 1 1 16rem;
+  min-width: 0;
 }

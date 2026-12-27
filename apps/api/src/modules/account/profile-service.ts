@@ -1,3 +1,4 @@
+import { emitAuditLog } from "../../middleware/auditEmitter";
 import { isMemberPasswordAccount } from "../auth/services/member-password-service";
 
 import { findActiveStoreSubscriptions } from "./store-subscriptions";
@@ -57,4 +58,38 @@ export async function getAccountProfile(
     deletion_requires_member_credentials: await isMemberPasswordAccount(tx, userId),
     active_store_subscriptions: await findActiveStoreSubscriptions(tx, userId),
   };
+}
+
+/**
+ * Renames the caller. The subject is always the session's own user, never a parameter, and the
+ * old and new names go to the audit log in the same transaction, as an admin's
+ * `PATCH /api/users/{userId}` does. `false` means the user row is gone (deleted mid-session).
+ */
+export async function updateOwnDisplayName(
+  tx: TransactionSql,
+  schoolId: string,
+  userId: string,
+  displayName: string,
+): Promise<boolean> {
+  const [existing] = await tx<{ display_name: string | null }[]>`
+    SELECT display_name FROM app.users
+     WHERE id = ${userId}::uuid AND school_id = ${schoolId}::uuid
+     FOR UPDATE
+  `;
+  if (!existing) return false;
+  if (existing.display_name === displayName) return true;
+
+  await tx`
+    UPDATE app.users
+       SET display_name = ${displayName}, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ${userId}::uuid AND school_id = ${schoolId}::uuid
+  `;
+  await emitAuditLog(tx, {
+    action: "update",
+    targetTable: "users",
+    targetId: userId,
+    oldValues: { display_name: existing.display_name },
+    newValues: { display_name: displayName, source: "self_service" },
+  });
+  return true;
 }

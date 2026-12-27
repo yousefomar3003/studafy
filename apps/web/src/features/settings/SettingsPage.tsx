@@ -1,16 +1,16 @@
 import { ApiError } from "@studafy/api-client";
-import { PERMISSIONS } from "@studafy/constants";
+import { PLATFORM_ROLES } from "@studafy/constants";
 import { Input, Radio, RadioGroup, Select, useToast } from "@studafy/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ROLE_PRIORITY, useAccountProfileQuery } from "../../components/home/HomeHeader";
-import { useAuth, usePermissions } from "../../lib/auth";
+import { api } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { LOCALE_LABELS, useLocale, useTranslation } from "../../lib/i18n";
 import { THEME_PREFERENCES, useThemePreference } from "../../lib/theme";
 import { SettingsCard } from "../admin/settings/SettingsCard";
-import { useUpdateUser } from "../admin/users/mutations";
 import { holdsStaffRole } from "../records/queries";
 
 import type { Locale } from "../../lib/i18n";
@@ -25,18 +25,25 @@ import "./settings.css";
 const DISPLAY_NAME_MAX = 200;
 
 /**
- * Your name, email and role, laid out like the Profile section of the school settings page. The
- * name is editable only for those who may edit users (`PATCH /api/users/{userId}` needs
- * `user:update`); everyone else sees it read-only, as no other endpoint changes it.
+ * Your name, email and role, laid out like the Profile section of the school settings page. School
+ * and Studafy staff rename themselves through `PATCH /api/account/profile`; a student's or parent's
+ * name comes from the school's records, so for them it is read-only.
  */
 function ProfileSection() {
   const { t } = useTranslation();
   const { show } = useToast();
-  const { userId, roles } = useAuth();
-  const canEdit = usePermissions().has(PERMISSIONS.USER_UPDATE);
+  const { roles } = useAuth();
+  const canEdit =
+    holdsStaffRole(roles) ||
+    roles.some((role) => (PLATFORM_ROLES as readonly string[]).includes(role));
   const queryClient = useQueryClient();
   const { data: profile, isPending } = useAccountProfileQuery();
-  const updateUser = useUpdateUser();
+  const updateProfile = useMutation({
+    mutationFn: async (display_name: string) => {
+      const { data } = await api.PATCH("/api/account/profile", { body: { display_name } });
+      return data;
+    },
+  });
 
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string>();
@@ -54,27 +61,26 @@ function ProfileSection() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!userId) return;
     const name = displayName.trim();
     if (!name) return setError(t("settings.profile.nameRequired"));
     if (name.length > DISPLAY_NAME_MAX) return setError(t("settings.profile.nameTooLong"));
 
-    updateUser.mutate(
-      { userId, display_name: name },
-      {
-        onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: ["account-profile"] });
-          show({ variant: "success", title: t("settings.profile.updated") });
-        },
-        onError: (failure) =>
-          show({
-            variant: "error",
-            title: t("settings.saveFailed"),
-            description:
-              failure instanceof ApiError ? (failure.detail ?? failure.title) : undefined,
-          }),
+    updateProfile.mutate(name, {
+      onSuccess: (updated) => {
+        setDisplayName(updated?.display_name ?? name);
+        if (updated) queryClient.setQueryData(["account-profile"], updated);
+        // Lists that show this person's name (users, members, teachers) read it fresh.
+        void queryClient.invalidateQueries({ queryKey: ["users"] });
+        void queryClient.invalidateQueries({ queryKey: ["admin", "teachers"] });
+        show({ variant: "success", title: t("settings.profile.updated") });
       },
-    );
+      onError: (failure) =>
+        show({
+          variant: "error",
+          title: t("settings.saveFailed"),
+          description: failure instanceof ApiError ? (failure.detail ?? failure.title) : undefined,
+        }),
+    });
   }
 
   return (
@@ -82,7 +88,7 @@ function ProfileSection() {
       title={t("settings.profile.title")}
       description={t("settings.profile.description")}
       onSubmit={canEdit ? handleSubmit : undefined}
-      saving={updateUser.isPending}
+      saving={updateProfile.isPending}
       saveLabel={t("settings.saveChanges")}
     >
       <Input

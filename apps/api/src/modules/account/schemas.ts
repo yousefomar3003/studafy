@@ -177,6 +177,17 @@ export const accountProfileSchema = z
   })
   .openapi("AccountProfile");
 
+export const updateAccountProfileBodySchema = z
+  .object({
+    display_name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .openapi({ description: "The caller's own display name.", example: "Fatima Al-Sabah" }),
+  })
+  .openapi("UpdateAccountProfileBody");
+
 export const legalAcceptanceBodySchema = z
   .object({
     terms_version: z
