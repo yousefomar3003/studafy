@@ -17,7 +17,7 @@
  */
 
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { ERROR_CODES } from "@studafy/constants";
+import { ERROR_CODES, PLATFORM_ROLES, SCHOOL_STAFF_ROLES } from "@studafy/constants";
 import { HTTPException } from "hono/http-exception";
 
 import { CodedHttpException } from "../../coded-http-exception";
@@ -31,7 +31,7 @@ import { requestIdHeaders, standardResponses } from "../../openapi/responses";
 import { cancelAccountDeletion, scheduleAccountDeletion } from "./account-deletion-service";
 import { confirmAccountDeletion, requestAccountDeletion } from "./deletion-request-service";
 import { acceptLegalDocuments, legalAcceptanceStatus } from "./legal-acceptance-service";
-import { getAccountProfile } from "./profile-service";
+import { getAccountProfile, updateOwnDisplayName } from "./profile-service";
 import { RETAINED_RECORD_CATEGORIES } from "./retention-policy";
 import {
   accountDeletionBodySchema,
@@ -41,6 +41,7 @@ import {
   accountDeletionRequestResponseSchema,
   accountDeletionResponseSchema,
   accountProfileSchema,
+  updateAccountProfileBodySchema,
   legalAcceptanceBodySchema,
   legalAcceptanceResponseSchema,
 } from "./schemas";
@@ -49,6 +50,11 @@ import type { Database } from "../../db/client";
 import type { AppEnv } from "../../middleware/requestId";
 import type { RedisClient } from "../../redis";
 import type { JtiDenylist } from "../auth/denylist";
+import type { Role } from "@studafy/constants";
+import type { Context } from "hono";
+
+/** Who may rename themselves: school staff and Studafy staff, never students or parents. */
+const SELF_RENAMING_ROLES: ReadonlySet<Role> = new Set([...SCHOOL_STAFF_ROLES, ...PLATFORM_ROLES]);
 
 const getProfileRoute = createRoute({
   method: "get",
@@ -65,6 +71,29 @@ const getProfileRoute = createRoute({
   responses: standardResponses(
     { 200: { description: "The caller's own profile.", schema: accountProfileSchema } },
     [401, 404, 500],
+  ),
+});
+
+const updateProfileRoute = createRoute({
+  method: "patch",
+  path: "/api/account/profile",
+  tags: ["Account"],
+  operationId: "updateOwnAccountProfile",
+  summary: "Change the caller's own display name",
+  description:
+    "Renames the caller and returns the updated profile. School staff only: a student's or " +
+    "parent's name comes from the school's records, so for an account with no staff role this " +
+    "is 403 AUTHZ_FORBIDDEN. The old and new names are audited.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: updateAccountProfileBodySchema } },
+    },
+  },
+  responses: standardResponses(
+    { 200: { description: "The caller's updated profile.", schema: accountProfileSchema } },
+    [400, 401, 403, 404, 429, 500],
   ),
 });
 
@@ -198,6 +227,8 @@ export function accountRoutes(
   routes.use("/api/account/deletion", auditAction("update", "users"));
   // The audit row is the history of every acceptance; the user row keeps only the latest.
   routes.use("/api/account/legal-acceptance", auditAction("update", "users"));
+  // Renaming yourself; updateOwnDisplayName also writes the old and new name in its transaction.
+  routes.use("/api/account/profile", auditAction("update", "users"));
   // The request writes no audit row (see deletion-request-service.ts); the deletion it leads to is
   // audited on confirm, inside scheduleAccountDeletion's transaction.
   routes.use("/api/account/deletion-requests", auditAction("delete", "users"));
@@ -260,8 +291,7 @@ export function accountRoutes(
     );
   });
 
-  routes.openapi(getProfileRoute, async (c) => {
-    const auth = requireAuth(c);
+  const loadProfile = async (c: Context<AppEnv>, auth: ReturnType<typeof requireAuth>) => {
     const row = await withTenantTx(
       database,
       { schoolId: auth.schoolId, userId: auth.userId, requestId: c.get("requestId") },
@@ -270,28 +300,51 @@ export function accountRoutes(
     if (!row) {
       throw new HTTPException(404, { message: "User not found" });
     }
-    return c.json(
-      {
-        user_id: row.user_id,
-        display_name: row.display_name,
-        email: row.email,
-        member_ids: row.member_ids,
-        deletion_scheduled_for: row.deletion_due_at?.toISOString() ?? null,
-        deletion_requires_member_credentials: row.deletion_requires_member_credentials,
-        active_store_subscriptions: row.active_store_subscriptions,
-        school: { id: row.school_id, name: row.school_name },
-        legal_acceptance: (() => {
-          const status = legalAcceptanceStatus(row);
-          return {
-            required: status.required,
-            terms_version: status.termsVersion,
-            privacy_version: status.privacyVersion,
-            accepted_at: status.acceptedAt?.toISOString() ?? null,
-          };
-        })(),
+    const status = legalAcceptanceStatus(row);
+    return {
+      user_id: row.user_id,
+      display_name: row.display_name,
+      email: row.email,
+      member_ids: row.member_ids,
+      deletion_scheduled_for: row.deletion_due_at?.toISOString() ?? null,
+      deletion_requires_member_credentials: row.deletion_requires_member_credentials,
+      active_store_subscriptions: row.active_store_subscriptions,
+      school: { id: row.school_id, name: row.school_name },
+      legal_acceptance: {
+        required: status.required,
+        terms_version: status.termsVersion,
+        privacy_version: status.privacyVersion,
+        accepted_at: status.acceptedAt?.toISOString() ?? null,
       },
-      200,
+    };
+  };
+
+  routes.openapi(getProfileRoute, async (c) => {
+    const auth = requireAuth(c);
+    return c.json(await loadProfile(c, auth), 200);
+  });
+
+  routes.openapi(updateProfileRoute, async (c) => {
+    const auth = requireAuth(c);
+    // A student's or parent's name is the school's record of them (the student record, the
+    // guardian link); only staff name themselves.
+    if (!auth.roles.some((role) => SELF_RENAMING_ROLES.has(role))) {
+      throw new CodedHttpException(
+        403,
+        ERROR_CODES.AUTHZ_FORBIDDEN,
+        "Your school sets your name. Ask a school admin to change it.",
+      );
+    }
+    const { display_name } = c.req.valid("json");
+    const found = await withTenantTx(
+      database,
+      { schoolId: auth.schoolId, userId: auth.userId, requestId: c.get("requestId") },
+      (tx) => updateOwnDisplayName(tx, auth.schoolId, auth.userId, display_name),
     );
+    if (!found) {
+      throw new HTTPException(404, { message: "User not found" });
+    }
+    return c.json(await loadProfile(c, auth), 200);
   });
 
   routes.openapi(acceptLegalRoute, async (c) => {

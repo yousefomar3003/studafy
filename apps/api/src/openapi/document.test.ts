@@ -2083,6 +2083,7 @@ describe("security", () => {
         "POST /api/account/deletion",
         "POST /api/account/legal-acceptance",
         "GET /api/account/profile",
+        "PATCH /api/account/profile",
         "POST /api/storage/uploads/confirm",
         "POST /api/storage/uploads/request-upload",
         "POST /api/students",

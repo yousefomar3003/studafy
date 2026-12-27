@@ -620,6 +620,9 @@ const EXPECTED_MUTATING_ROUTES = [
   // Accepting the legal documents (000188): auditAction('update', 'users') — the audit log is the
   // history of every acceptance. See modules/account/routes.ts.
   "POST /api/account/legal-acceptance",
+  // Renaming yourself (school and Studafy staff only): updateOwnDisplayName writes an 'update' row on
+  // app.users with the old and new name in the same transaction — see modules/account/profile-service.ts.
+  "PATCH /api/account/profile",
   // Public account deletion (ST-302). The request writes no audit row (it is anonymous until the
   // emailed link is used); confirm runs scheduleAccountDeletion, whose 'update' row carries
   // source: "web_request" — see modules/account/deletion-request-service.ts.
