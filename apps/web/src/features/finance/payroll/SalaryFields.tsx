@@ -175,7 +175,7 @@ export function SalaryFields({
       <fieldset className="payroll__fieldset">
         <legend>{t("payroll.salary.allowances")}</legend>
         {draft.allowances.map((component, index) => (
-          <div className="payroll__row" key={index}>
+          <div className="payroll__row sf-field-row sf-field-row--grid" key={index}>
             <Select
               label={t("payroll.salary.allowanceType")}
               value={component.code}
@@ -229,7 +229,7 @@ export function SalaryFields({
         <legend>{t("payroll.salary.deductions")}</legend>
         <p className="payroll__note">{t("payroll.salary.deductionsHelp")}</p>
         {draft.deductions.map((component, index) => (
-          <div className="payroll__row" key={index}>
+          <div className="payroll__row sf-field-row sf-field-row--grid" key={index}>
             <ComponentInputs
               component={component}
               modeOptions={modeOptions}
@@ -299,9 +299,11 @@ function ComponentInputs({
         error={invalid && component.value !== "" ? t("payroll.salary.valueInvalid") : undefined}
         onChange={(event) => onChange({ value: event.target.value })}
       />
-      <Button type="button" variant="tertiary" onClick={onRemove}>
-        {t("payroll.salary.remove")}
-      </Button>
+      <div className="sf-field-row__action">
+        <Button type="button" variant="tertiary" onClick={onRemove}>
+          {t("payroll.salary.remove")}
+        </Button>
+      </div>
     </>
   );
 }

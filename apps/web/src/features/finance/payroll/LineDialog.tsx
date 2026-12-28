@@ -167,7 +167,7 @@ export function LineDialog({ run, line, onClose }: LineDialogProps) {
                   <legend>{t("payroll.line.adjustments")}</legend>
                   <p className="payroll__note">{t("payroll.line.adjustmentsHelp")}</p>
                   {adjustments.map((adjustment, index) => (
-                    <div className="payroll__row" key={index}>
+                    <div className="payroll__row sf-field-row sf-field-row--grid" key={index}>
                       <Select
                         label={t("payroll.line.kind")}
                         value={adjustment.kind}
@@ -194,15 +194,17 @@ export function LineDialog({ run, line, onClose }: LineDialogProps) {
                         }
                         onChange={(event) => setAdjustment(index, { amount: event.target.value })}
                       />
-                      <Button
-                        type="button"
-                        variant="tertiary"
-                        onClick={() =>
-                          setAdjustments((current) => current.filter((_, at) => at !== index))
-                        }
-                      >
-                        {t("payroll.line.remove")}
-                      </Button>
+                      <div className="sf-field-row__action">
+                        <Button
+                          type="button"
+                          variant="tertiary"
+                          onClick={() =>
+                            setAdjustments((current) => current.filter((_, at) => at !== index))
+                          }
+                        >
+                          {t("payroll.line.remove")}
+                        </Button>
+                      </div>
                     </div>
                   ))}
                   <div>

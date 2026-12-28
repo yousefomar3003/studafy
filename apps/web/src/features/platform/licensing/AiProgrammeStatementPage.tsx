@@ -232,7 +232,7 @@ function Decision({
             shares: amount(statement.licenceShareMinor),
           })}
         </p>
-        <div className="aip-form">
+        <div className="aip-form sf-field-row sf-field-row--grid">
           <Input
             label={t(`${P}.note`)}
             helperText={t(`${P}.noteHint`)}
@@ -240,65 +240,67 @@ function Decision({
             maxLength={1000}
             onChange={(event) => setNote(event.target.value)}
           />
-          <div className="licensing-row">
-            <Button
-              variant="primary"
-              loading={approve.isPending}
-              disabled={busy}
-              onClick={() =>
-                approve.mutate(
-                  {
-                    ...path,
-                    expectedNetMinor: statement.netMinor,
-                    expectedLicenceShareMinor: statement.licenceShareMinor,
-                  },
-                  {
-                    onSuccess: () => show({ variant: "success", title: t(`${P}.approved`) }),
-                    onError: failed,
-                  },
-                )
-              }
-            >
-              {t(`${P}.approve`)}
-            </Button>
-            <Button
-              variant="secondary"
-              loading={hold.isPending}
-              disabled={busy || note.trim() === ""}
-              onClick={() =>
-                hold.mutate(
-                  { ...path, note: note.trim() },
-                  {
-                    onSuccess: () => {
-                      setNote("");
-                      show({ variant: "success", title: t(`${P}.held`) });
+          <div className="sf-field-row__action">
+            <div className="licensing-row">
+              <Button
+                variant="primary"
+                loading={approve.isPending}
+                disabled={busy}
+                onClick={() =>
+                  approve.mutate(
+                    {
+                      ...path,
+                      expectedNetMinor: statement.netMinor,
+                      expectedLicenceShareMinor: statement.licenceShareMinor,
                     },
-                    onError: failed,
-                  },
-                )
-              }
-            >
-              {t(`${P}.hold`)}
-            </Button>
-            <Button
-              variant="tertiary"
-              loading={reject.isPending}
-              disabled={busy || note.trim() === ""}
-              onClick={() =>
-                reject.mutate(
-                  { ...path, reason: note.trim() },
-                  {
-                    onSuccess: () => {
-                      setNote("");
-                      show({ variant: "success", title: t(`${P}.rejected`) });
+                    {
+                      onSuccess: () => show({ variant: "success", title: t(`${P}.approved`) }),
+                      onError: failed,
                     },
-                    onError: failed,
-                  },
-                )
-              }
-            >
-              {t(`${P}.reject`)}
-            </Button>
+                  )
+                }
+              >
+                {t(`${P}.approve`)}
+              </Button>
+              <Button
+                variant="secondary"
+                loading={hold.isPending}
+                disabled={busy || note.trim() === ""}
+                onClick={() =>
+                  hold.mutate(
+                    { ...path, note: note.trim() },
+                    {
+                      onSuccess: () => {
+                        setNote("");
+                        show({ variant: "success", title: t(`${P}.held`) });
+                      },
+                      onError: failed,
+                    },
+                  )
+                }
+              >
+                {t(`${P}.hold`)}
+              </Button>
+              <Button
+                variant="tertiary"
+                loading={reject.isPending}
+                disabled={busy || note.trim() === ""}
+                onClick={() =>
+                  reject.mutate(
+                    { ...path, reason: note.trim() },
+                    {
+                      onSuccess: () => {
+                        setNote("");
+                        show({ variant: "success", title: t(`${P}.rejected`) });
+                      },
+                      onError: failed,
+                    },
+                  )
+                }
+              >
+                {t(`${P}.reject`)}
+              </Button>
+            </div>
           </div>
         </div>
       </Card.Body>

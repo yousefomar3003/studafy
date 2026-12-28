@@ -208,7 +208,7 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
               {rules.map((rule, index) => {
                 const error = errors[index];
                 return (
-                  <div className="payroll__row" key={index}>
+                  <div className="payroll__row sf-field-row sf-field-row--grid" key={index}>
                     <Input
                       label={t("payroll.settings.ruleName")}
                       maxLength={80}
@@ -284,16 +284,18 @@ function SettingsForm({ settings }: { settings: PayrollSettings }) {
                         onChange={(event) => setRule(index, { other: event.target.checked })}
                       />
                     </fieldset>
-                    <Button
-                      type="button"
-                      variant="tertiary"
-                      onClick={() => {
-                        setRules((current) => current.filter((_, at) => at !== index));
-                        setPreset("custom");
-                      }}
-                    >
-                      {t("payroll.settings.removeRule")}
-                    </Button>
+                    <div className="sf-field-row__action">
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        onClick={() => {
+                          setRules((current) => current.filter((_, at) => at !== index));
+                          setPreset("custom");
+                        }}
+                      >
+                        {t("payroll.settings.removeRule")}
+                      </Button>
+                    </div>
                   </div>
                 );
               })}

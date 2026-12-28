@@ -289,7 +289,7 @@ function RemeasureForm({ schoolId, licence }: { schoolId: string; licence: Licen
     <Card as="section" aria-label={t(`${P}.measurements.remeasureTitle`)}>
       <Card.Body>
         <form
-          className="aip-form"
+          className="aip-form sf-field-row sf-field-row--grid"
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim() === "") return;
@@ -323,7 +323,7 @@ function RemeasureForm({ schoolId, licence }: { schoolId: string; licence: Licen
             required
             onChange={(event) => setReason(event.target.value)}
           />
-          <div>
+          <div className="sf-field-row__action">
             <Button
               type="submit"
               variant="secondary"
@@ -550,7 +550,7 @@ function PayoutForm({
       <Card.Body>
         <p data-testid="payout-due">{t(`${P}.payouts.due`, { amount })}</p>
         <form
-          className="aip-form"
+          className="aip-form sf-field-row sf-field-row--grid"
           onSubmit={(event) => {
             event.preventDefault();
             if (reference.trim() === "" || paidOn === "") return;
@@ -605,7 +605,7 @@ function PayoutForm({
             maxLength={1000}
             onChange={(event) => setNote(event.target.value)}
           />
-          <div>
+          <div className="sf-field-row__action">
             <Button
               type="submit"
               variant="primary"

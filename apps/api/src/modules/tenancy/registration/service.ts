@@ -4,6 +4,7 @@ import { DOMAIN_EVENTS, ERROR_CODES } from "@studafy/constants";
 import { HTTPException } from "hono/http-exception";
 
 import { CodedHttpException } from "../../../coded-http-exception";
+import { withSystemTx } from "../../../db/tenant-tx";
 import { emit } from "../../../lib/events/emitter";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 import { defaultTimezoneForCountry } from "../default-timezone";
@@ -100,15 +101,15 @@ export async function registerSchool(
   const expiresAt = new Date(now + INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
   const verificationExpiresAt = new Date(now + VERIFICATION_EXPIRY_HOURS * 60 * 60 * 1000);
 
+  // Pre-check uniqueness (advisory — DB constraints are the true guard). It looks across schools,
+  // and app.schools shows studafy_app only the armed school's row (000243), so it runs on its own
+  // as the system role.
+  await withSystemTx(database, (tx) => checkDuplicates(tx, params.slug, normalizedEmail));
+
   // ── 3. Transaction ─────────────────────────────────────────────────────
   return database.begin(async (tx) => {
-    // Everything runs as studafy_app (QA-014). The duplicate pre-check used to query app.schools
-    // straight off the pool and register_school ran before the role switch, so both worked only
-    // because the production login itself holds those privileges.
+    // Everything runs as studafy_app (QA-014), register_school included.
     await tx`SELECT set_config('role', 'studafy_app', true)`;
-
-    // Pre-check uniqueness (advisory — DB constraints are the true guard).
-    await checkDuplicates(tx, params.slug, normalizedEmail);
 
     // Phase A: Create the school via SECURITY DEFINER function (global table, no RLS).
     const schools = await tx<{ register_school: string }[]>`

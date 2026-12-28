@@ -377,7 +377,7 @@ function TierModal({
         <h3>{t("platformLicensing.tiers.featuresHeading")}</h3>
         <div className="licensing-row-list">
           {audienceFeatures.map((feature, index) => (
-            <div className="licensing-row" key={feature.key}>
+            <div className="licensing-row sf-field-row" key={feature.key}>
               <Checkbox
                 label={feature.displayName}
                 checked={included[feature.key] === true}
@@ -406,7 +406,7 @@ function TierModal({
         <h3>{t("platformLicensing.tiers.pricesHeading")}</h3>
         <div className="licensing-row-list">
           {prices.map((row, index) => (
-            <div className="licensing-row" key={index}>
+            <div className="licensing-row sf-field-row" key={index}>
               <Input
                 label={t("platformLicensing.tiers.currencyLabel")}
                 value={row.currencyCode}

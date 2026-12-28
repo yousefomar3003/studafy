@@ -257,7 +257,7 @@ export function ColumnMappingPanel({
           </section>
         ) : null}
 
-        <div className="students-import__apply">
+        <div className="students-import__apply sf-field-row">
           <Input
             label={t("adminPeople.students.import.mapping.saveAs")}
             helperText={t("adminPeople.students.import.mapping.saveAsHelper")}

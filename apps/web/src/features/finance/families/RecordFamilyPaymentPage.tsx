@@ -307,7 +307,7 @@ function FamilyPaymentForm({
             />
           ) : null}
 
-          <div className="families-form__amount">
+          <div className="families-form__amount sf-field-row">
             <Input
               label={t("finance.families.payment.amount")}
               type="text"

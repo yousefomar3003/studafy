@@ -184,7 +184,7 @@ function CurrencySettings({
         <p className="platform-muted">{t("platformLicensing.pricing.volumeHelp")}</p>
         <div className="licensing-row-list">
           {volume.map((row, index) => (
-            <div className="licensing-row" key={index}>
+            <div className="licensing-row sf-field-row" key={index}>
               <Select
                 label={t("platformLicensing.pricing.audienceLabel")}
                 value={row.audience}
@@ -239,7 +239,7 @@ function CurrencySettings({
         <h3>{t("platformLicensing.pricing.durationHeading")}</h3>
         <div className="licensing-row-list">
           {duration.map((row, index) => (
-            <div className="licensing-row" key={index}>
+            <div className="licensing-row sf-field-row" key={index}>
               <Input
                 label={t("platformLicensing.pricing.minMonthsLabel")}
                 value={row.minMonths}

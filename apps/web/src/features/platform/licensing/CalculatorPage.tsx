@@ -858,7 +858,7 @@ function SchoolPicker({
     );
   }
   return (
-    <div className="platform-toolbar">
+    <div className="platform-toolbar sf-field-row">
       <Input
         label={t("platformLicensing.calculator.schoolSearch")}
         helperText={t("platformLicensing.calculator.schoolSearchHelp")}

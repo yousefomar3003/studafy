@@ -318,7 +318,7 @@ export function LicenceTermsFields({
             </Button>
           </div>
           {value.rows.map((row, index) => (
-            <div key={row.key} className="license-toolbar">
+            <div key={row.key} className="license-toolbar sf-field-row sf-field-row--grid">
               <Input
                 label={t("schoolLicense.terms.custom.dateLabel", { position: index + 1 })}
                 type="date"

@@ -205,7 +205,7 @@ function RetentionCard({ onError }: { onError: (message: string) => void }) {
       <Card.Body>
         <h2 id="import-retention-heading">{t(`${base}.heading`)}</h2>
         <p>{t(`${base}.body`, { max })}</p>
-        <form className="import-history__retention" onSubmit={handleSubmit} noValidate>
+        <form className="import-history__retention sf-field-row" onSubmit={handleSubmit} noValidate>
           <Input
             label={t(`${base}.label`)}
             type="number"
