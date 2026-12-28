@@ -34,7 +34,8 @@ void main() {
       );
       await app.signInWithMock(tester);
 
-      await tester.tap(find.text('AI'));
+      // Unselected tabs show only their icon.
+      await tester.tap(find.byTooltip('AI'));
       await pumpUntil(
         tester,
         () => find.byType(AiNotActiveCard).evaluate().isNotEmpty,

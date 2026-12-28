@@ -56,7 +56,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-workspace
 
       - name: Build the workspace packages the API and realtime gateway import
-        run: bunx turbo run build --filter=@studafy/api^... --filter=@studafy/realtime^...
+        run: bunx turbo run build --filter=@studafy/api^... --filter=@studafy/realtime^... --filter=@studafy/workers^...
 
       - name: Start disposable Postgres + Redis
         run: docker compose up -d --wait test-postgres test-redis
@@ -98,6 +98,21 @@ jobs:
             sleep 1
           done
           echo "::error::realtime gateway did not become ready within 30s"; cat realtime-server.log; exit 1
+
+      # Its outbox relay is what carries `grades.published` from the API to the gateway.
+      - name: Start the workers
+        env:
+          DATABASE_SSL_MODE: "" # workers accept only `verify-full` or unset
+          EMAIL_DRY_RUN: "true"
+          PUSH_DRY_RUN: "true"
+        run: |
+          nohup bun run --cwd apps/workers src/index.ts > workers.log 2>&1 &
+          echo $! > workers.pid
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8081/healthz > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::workers did not become ready within 30s"; cat workers.log; exit 1
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -154,11 +169,12 @@ jobs:
             --dart-define=WEB_BASE_URL=http://10.0.2.2:4174
             --dart-define=SHOW_DEMO_LOGIN=true
 
-      - name: Stop the API and realtime gateway
+      - name: Stop the API, realtime gateway and workers
         if: always()
         run: |
           kill "$(cat api-server.pid)" 2>/dev/null || true
           kill "$(cat realtime-server.pid)" 2>/dev/null || true
+          kill "$(cat workers.pid)" 2>/dev/null || true
 
       - name: Stop disposable Postgres + Redis
         if: always()
