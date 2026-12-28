@@ -37,6 +37,76 @@ Future<String> apiLoginAs(Dio dio, String email) async {
   return exchanged.data!['access_token'] as String;
 }
 
+/// [apiLoginAs] for school admins: admin routes refuse a mobile session
+/// (`CHANNEL_NOT_AUTHORIZED`), so this signs in as the web app does. It follows the web redirect
+/// chain by hand to keep its cookies (the browser-binding one the callback checks, then the
+/// refresh cookie the callback sets), and `/api/auth/refresh` hands back the access token.
+Future<String> apiAdminLogin(Dio dio, String email) async {
+  final cookies = <String, String>{};
+  Options withCookies() => Options(
+    followRedirects: false,
+    validateStatus: (_) => true,
+    headers: {
+      'Cookie': cookies.entries.map((c) => '${c.key}=${c.value}').join('; '),
+    },
+  );
+
+  final apiBaseUrl = Uri.parse(dio.options.baseUrl);
+  var next = apiBaseUrl.replace(
+    path: '/api/auth/oauth/mock/start',
+    queryParameters: {'login_hint': email},
+  );
+  // start -> mock IdP -> callback; the callback's own redirect leaves for the web app.
+  for (var hop = 0; hop < 3; hop++) {
+    final response = await dio.getUri<void>(next, options: withCookies());
+    for (final header in response.headers['set-cookie'] ?? const <String>[]) {
+      final pair = header.split(';').first;
+      final split = pair.indexOf('=');
+      final value = pair.substring(split + 1);
+      // A deletion of an old cookie with the same name must not drop the one just set.
+      if (value.isNotEmpty) cookies[pair.substring(0, split)] = value;
+    }
+    final location = response.headers.value('location');
+    if (location == null) {
+      throw StateError(
+        'admin sign-in stopped with ${response.statusCode} at ${next.path}',
+      );
+    }
+    next = next.resolve(location);
+  }
+
+  final refreshed = await dio.post<Map<String, dynamic>>(
+    '/api/auth/refresh',
+    options: withCookies(),
+  );
+  final accessToken = refreshed.data?['access_token'];
+  if (accessToken is! String) {
+    throw StateError(
+      'admin sign-in for $email got no session: ${refreshed.data} (last redirect: $next)',
+    );
+  }
+  return accessToken;
+}
+
+/// Accepts the current Terms and Privacy Policy for a freshly activated account; until then the
+/// app shows the acceptance screen in place of its shell. Seeded personas have already accepted
+/// (`db/seeds/e2e-critical-fixtures.ts`).
+Future<void> acceptLegalDocuments(Dio dio, String accessToken) async {
+  final profile = await dio.get<Map<String, dynamic>>(
+    '/api/account/profile',
+    options: _bearer(accessToken),
+  );
+  final current = profile.data!['legal_acceptance'] as Map<String, dynamic>;
+  await dio.post<void>(
+    '/api/account/legal-acceptance',
+    data: {
+      'terms_version': current['terms_version'],
+      'privacy_version': current['privacy_version'],
+    },
+    options: _bearer(accessToken),
+  );
+}
+
 Options _bearer(String token) =>
     Options(headers: {'Authorization': 'Bearer $token'});
 

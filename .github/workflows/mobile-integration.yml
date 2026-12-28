@@ -39,10 +39,12 @@ env:
   DATABASE_USER: studafy_test
   DATABASE_PASSWORD: studafy_ci_only
   DATABASE_SSL_MODE: disable
-  DATABASE_URL: postgresql://studafy_test:studafy_ci_only@127.0.0.1:54329/postgres?sslmode=disable
   REDIS_URL: redis://127.0.0.1:6390
   API_PORT: "38090"
   REALTIME_PORT: "38091"
+  # Where the API sends a web sign-in back to. Nothing listens there: the suite signs admins in over
+  # HTTP and stops at that redirect, but the API cannot build it without an address.
+  FRONTEND_URL: http://127.0.0.1:4174
 
 jobs:
   android-emulator:
@@ -54,7 +56,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-workspace
 
       - name: Build the workspace packages the API and realtime gateway import
-        run: bunx turbo run build --filter=@studafy/api^... --filter=@studafy/realtime^...
+        run: bunx turbo run build --filter=@studafy/api^... --filter=@studafy/realtime^... --filter=@studafy/workers^...
 
       - name: Start disposable Postgres + Redis
         run: docker compose up -d --wait test-postgres test-redis
@@ -63,11 +65,16 @@ jobs:
         run: bun run db:migrate
 
       - name: Seed the demo tenant (idempotent)
-        run: bun run db:seed
+        run: bun run db:seed && bun db/seeds/e2e-critical-fixtures.ts
 
       # Mock OAuth (ST-247's own addition — see oauth/mock-mobile routes) needs both variables set
       # and a non-production environment; 10.0.2.2 is the Android emulator's alias for the host
       # loopback, the same one `AppEnvironment.dev`'s defaults already assume.
+      # 10.0.2.2 is the emulator's name for this machine. The API fetches the mock IdP's token endpoint
+      # at that same issuer URL, so the address has to answer on the runner itself too.
+      - name: Make the emulator's host address reachable from the runner
+        run: sudo ip addr add 10.0.2.2/32 dev lo
+
       - name: Start the API (mock OAuth enabled)
         env:
           PORT: ${{ env.API_PORT }}
@@ -97,6 +104,21 @@ jobs:
           done
           echo "::error::realtime gateway did not become ready within 30s"; cat realtime-server.log; exit 1
 
+      # Its outbox relay is what carries `grades.published` from the API to the gateway.
+      - name: Start the workers
+        env:
+          DATABASE_SSL_MODE: "" # workers accept only `verify-full` or unset
+          EMAIL_DRY_RUN: "true"
+          PUSH_DRY_RUN: "true"
+        run: |
+          nohup bun run --cwd apps/workers src/index.ts > workers.log 2>&1 &
+          echo $! > workers.pid
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8081/healthz > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::workers did not become ready within 30s"; cat workers.log; exit 1
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: 3.44.8
@@ -105,6 +127,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
         working-directory: apps/mobile
+
+      - name: Regenerate the OpenAPI document
+        run: bun run openapi:generate
 
       - name: Generate the Dart API client (ST-062)
         run: bun run client:generate
@@ -144,18 +169,24 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: apps/mobile
-          script: |
-            flutter test integration_test/ \
-              --dart-define=API_BASE_URL=http://10.0.2.2:${{ env.API_PORT }} \
-              --dart-define=REALTIME_BASE_URL=ws://10.0.2.2:${{ env.REALTIME_PORT }} \
-              --dart-define=WEB_BASE_URL=http://10.0.2.2:4174 \
-              --dart-define=SHOW_DEMO_LOGIN=true
+          # Folded into one line: the action may run each line of a script as its own command.
+          script: >-
+            flutter test integration_test/ --flavor dev
+            --dart-define=API_BASE_URL=http://10.0.2.2:${{ env.API_PORT }}
+            --dart-define=REALTIME_BASE_URL=ws://10.0.2.2:${{ env.REALTIME_PORT }}
+            --dart-define=WEB_BASE_URL=http://10.0.2.2:4174
+            --dart-define=SHOW_DEMO_LOGIN=true
 
-      - name: Stop the API and realtime gateway
+      - name: Show the server logs
+        if: failure()
+        run: tail -n 150 api-server.log realtime-server.log workers.log || true
+
+      - name: Stop the API, realtime gateway and workers
         if: always()
         run: |
           kill "$(cat api-server.pid)" 2>/dev/null || true
           kill "$(cat realtime-server.pid)" 2>/dev/null || true
+          kill "$(cat workers.pid)" 2>/dev/null || true
 
       - name: Stop disposable Postgres + Redis
         if: always()
@@ -181,7 +212,7 @@ jobs:
       - name: Run migrations
         run: bun run db:migrate
       - name: Seed the demo tenant (idempotent)
-        run: bun run db:seed
+        run: bun run db:seed && bun db/seeds/e2e-critical-fixtures.ts
 
       - name: Install cloudflared
         run: |
@@ -257,6 +288,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
         working-directory: apps/mobile
+      - name: Regenerate the OpenAPI document
+        run: bun run openapi:generate
+
       - name: Generate the Dart API client (ST-062)
         run: bun run client:generate
         working-directory: apps/mobile

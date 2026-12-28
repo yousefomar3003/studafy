@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { apiActivateAndLoginAs, apiLoginAs, bearer, loginInBrowser } from "./support/auth";
+import {
+  acceptLegalDocuments,
+  apiActivateAndLoginAs,
+  apiLoginAs,
+  bearer,
+  loginInBrowser,
+} from "./support/auth";
 import { emailedToken } from "./support/emailed-token";
 import { API_BASE_URL } from "./support/ports";
 
@@ -26,6 +32,11 @@ const INVOICE_BATCH_TIMEOUT_MS = 60_000;
  * browser through the one step the ticket names explicitly: recording a payment.
  */
 test.describe("invoice → payment", () => {
+  test.skip(
+    !process.env.ERPNEXT_API_URL || !process.env.ERPNEXT_API_KEY,
+    "needs an ERPNext sandbox: set the E2E_ERPNEXT_API_URL and E2E_ERPNEXT_API_KEY secrets",
+  );
+
   test("an admin generates an invoice and records a payment against a live ERPNext sandbox", async ({
     page,
     request,
@@ -61,10 +72,9 @@ test.describe("invoice → payment", () => {
     );
     expect(verifyRes.ok()).toBe(true);
 
-    const adminToken = await apiActivateAndLoginAs(
+    const adminToken = await acceptLegalDocuments(
       request,
-      invitationToken,
-      registered.admin.email,
+      await apiActivateAndLoginAs(request, invitationToken, registered.admin.email),
     );
 
     // Verification triggers ERPNext bootstrap asynchronously (tenancy/verification/route.ts's

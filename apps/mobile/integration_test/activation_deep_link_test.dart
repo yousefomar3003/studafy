@@ -30,7 +30,7 @@ void main() {
       final appConfig = integrationTestAppConfig();
       final dio = Dio(BaseOptions(baseUrl: appConfig.apiBaseUrl.toString()));
 
-      final adminToken = await apiLoginAs(dio, Personas.orgAdmin);
+      final adminToken = await apiAdminLogin(dio, Personas.orgAdmin);
       final inviteeEmail =
           'new-admin+${DateTime.now().microsecondsSinceEpoch}@e2e-academy.test';
 
@@ -52,6 +52,7 @@ void main() {
       );
       expect(activation['status'], 'active');
       expect(activation['access_token'], isA<String>());
+      await acceptLegalDocuments(dio, activation['access_token'] as String);
 
       // The invitation is now consumed — re-verifying it must report CONSUMED, the honest proof
       // the activation transaction actually committed (mirrors

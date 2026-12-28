@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 import { resolveScienceClass } from "./support/academics";
-import { apiLoginAs, bearer, loginInBrowser } from "./support/auth";
+import { apiAdminLogin, apiLoginAs, bearer, loginInBrowser } from "./support/auth";
 import { PERSONAS, personaEmailFor } from "./support/personas";
 import { API_BASE_URL } from "./support/ports";
 
@@ -91,7 +91,7 @@ test.describe("grade submit → approve → publish", () => {
 
     // The approver's browser step. Found via the live approval queue rather than a hardcoded student
     // name — the same feed ApprovalQueuePage.tsx renders from, keyed by this submission's own id.
-    const adminToken = await apiLoginAs(request, PERSONAS.orgAdmin);
+    const adminToken = await apiAdminLogin(request, PERSONAS.orgAdmin);
     const queueRes = await request.get(`${API_BASE_URL}/api/approvals/queue`, {
       headers: bearer(adminToken),
     });

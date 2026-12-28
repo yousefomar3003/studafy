@@ -8,6 +8,18 @@ const mockOAuthRedirectUri = 'studafy://auth/callback';
 /// mock IdP `/authorize` → API callback → deep link); the cap only stops a redirect loop.
 const _maxRedirects = 5;
 
+/// Whether [uri] is the callback's hand-off to the app. The API picks the form from the browser's
+/// user agent (`apps/api/src/modules/auth/oauth/mobile-redirect.ts`): the plain deep link on iOS,
+/// and elsewhere — this client included — the same address as an `intent://` URL naming the app's
+/// package, which Android's browser turns back into the deep link.
+bool _isAppDeepLink(Uri uri) {
+  final deepLink = Uri.parse(mockOAuthRedirectUri);
+  if (uri.host != deepLink.host || uri.path != deepLink.path) return false;
+  return uri.scheme == deepLink.scheme ||
+      (uri.scheme == 'intent' &&
+          uri.fragment.split(';').contains('scheme=${deepLink.scheme}'));
+}
+
 class MockAuthorizationCode {
   const MockAuthorizationCode({required this.code, required this.state});
 
@@ -49,7 +61,7 @@ Future<MockAuthorizationCode> resolveMockAuthorizationCode(
     }
 
     final redirected = next.resolve(location);
-    if (redirected.toString().startsWith(mockOAuthRedirectUri)) {
+    if (_isAppDeepLink(redirected)) {
       final error = redirected.queryParameters['error'];
       if (error != null) throw StateError('sign-in failed: $error');
       final code = redirected.queryParameters['code'];

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studafy_mobile/src/app.dart';
 import 'package:studafy_mobile/src/core/auth/auth_notifier.dart';
 import 'package:studafy_mobile/src/core/auth/authenticated_dio.dart';
+import 'package:studafy_mobile/src/core/auth/secure_token_store.dart';
 import 'package:studafy_mobile/src/core/config/app_config.dart';
 import 'package:studafy_mobile/src/core/config/app_environment.dart';
 import 'package:studafy_mobile/src/core/di/app_providers.dart';
@@ -72,6 +73,11 @@ class IntegrationTestApp {
     dynamic extraOverrides = const <Never>[],
   }) async {
     await EasyLocalization.ensureInitialized();
+    // Every journey starts signed out. The iOS Keychain outlives the reinstall between test files, so
+    // the last journey's session would otherwise be restored (`bootstrapApp` guards real installs).
+    final tokenStore = SecureTokenStore();
+    await tokenStore.clear();
+    await tokenStore.writeSavedAccounts(null);
     final appConfig = integrationTestAppConfig();
     final pushService = FakePushService();
     addTearDown(pushService.dispose);

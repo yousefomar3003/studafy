@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { apiLoginAs, bearer } from "./support/auth";
+import { apiAdminLogin, apiLoginAs, bearer } from "./support/auth";
 import { PERSONAS } from "./support/personas";
 import { API_BASE_URL } from "./support/ports";
 import { resolveStudentId } from "./support/students";
@@ -57,9 +57,20 @@ test.describe("AI ask with citations", () => {
   test("a student asks a grounded question and gets a cited, streamed answer", async ({
     request,
   }) => {
-    const adminToken = await apiLoginAs(request, PERSONAS.orgAdmin);
+    const adminToken = await apiAdminLogin(request, PERSONAS.orgAdmin);
     const studentId = await resolveStudentId(request, adminToken, PERSONAS.aiStudent);
     const studentToken = await apiLoginAs(request, PERSONAS.aiStudent);
+
+    // Asking is refused until the student agrees to share their questions with the AI provider.
+    const consentUrl = `${API_BASE_URL}/api/ai/consent`;
+    const consentRes = await request.get(consentUrl, { headers: bearer(studentToken) });
+    expect(consentRes.ok()).toBe(true);
+    const { disclosure } = (await consentRes.json()) as { disclosure: { version: string } };
+    const grantRes = await request.put(consentUrl, {
+      headers: bearer(studentToken),
+      data: { disclosureVersion: disclosure.version },
+    });
+    expect(grantRes.ok()).toBe(true);
 
     const response = await fetch(`${API_BASE_URL}/api/ai/students/${studentId}/ask`, {
       method: "POST",

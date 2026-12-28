@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { apiLoginAs, bearer } from "./support/auth";
+import { apiAdminLogin, bearer } from "./support/auth";
 import { PERSONAS } from "./support/personas";
 import { API_BASE_URL } from "./support/ports";
 
@@ -28,7 +28,7 @@ test.describe("invitation activation", () => {
     page,
     request,
   }) => {
-    const adminToken = await apiLoginAs(request, PERSONAS.orgAdmin);
+    const adminToken = await apiAdminLogin(request, PERSONAS.orgAdmin);
     const inviteeEmail = `new-admin+${randomUUID().slice(0, 8)}@e2e-academy.test`;
 
     const createRes = await request.post(`${API_BASE_URL}/api/invitations`, {

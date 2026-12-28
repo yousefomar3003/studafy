@@ -33,7 +33,6 @@ jobs:
       DATABASE_USER: studafy_test
       DATABASE_PASSWORD: studafy_ci_only
       DATABASE_SSL_MODE: disable
-      DATABASE_URL: postgresql://studafy_test:studafy_ci_only@127.0.0.1:54329/postgres?sslmode=disable
       REDIS_URL: redis://127.0.0.1:6390
       # The one real external dependency this suite does not fake — see the journey catalog
       # (docs/testing/critical-journeys-e2e.md) for why invoice→payment runs against a genuine sandbox while

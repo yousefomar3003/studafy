@@ -37,7 +37,7 @@ test.describe("registration → verification", () => {
     await page.getByLabel(/school name/i).fill(schoolName);
     await page.getByLabel(/school contact email/i).fill(schoolEmail);
     await page.getByRole("combobox", { name: /^country/i }).click();
-    await page.getByRole("option", { name: /united states/i }).click();
+    await page.getByRole("option", { name: "United States of America (US)" }).click();
     await page.getByRole("combobox", { name: /^default currency/i }).click();
     await page.getByRole("option", { name: /us dollar/i }).click();
     await page.getByRole("button", { name: "Next" }).click();

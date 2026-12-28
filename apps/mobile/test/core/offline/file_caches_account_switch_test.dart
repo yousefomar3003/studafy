@@ -57,14 +57,11 @@ void main() {
     expect(await pictures().list().isEmpty, isFalse);
   }
 
-  /// The clears are fire-and-forget file deletes; wait for them rather than guess a delay.
-  Future<bool> becomesEmpty(Directory dir) async {
+  /// The clears are fire-and-forget deletes; wait for them rather than guess a delay. Wait for the
+  /// folder itself to go: it is empty a moment earlier, and a tearDown then races the clear.
+  Future<bool> becomesDeleted(Directory dir) async {
     for (var i = 0; i < 100; i++) {
-      try {
-        if (!await dir.exists() || await dir.list().isEmpty) return true;
-      } on FileSystemException {
-        return true; // Deleted while being listed.
-      }
+      if (!await dir.exists()) return true;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     return false;
@@ -79,8 +76,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     setStatus(AuthStatus.authenticated);
 
-    expect(await becomesEmpty(materials()), isTrue, reason: 'materials');
-    expect(await becomesEmpty(pictures()), isTrue, reason: 'pictures');
+    expect(await becomesDeleted(materials()), isTrue, reason: 'materials');
+    expect(await becomesDeleted(pictures()), isTrue, reason: 'pictures');
   });
 
   test('a plain logout still clears both caches', () async {
@@ -88,8 +85,8 @@ void main() {
 
     setStatus(AuthStatus.unauthenticated);
 
-    expect(await becomesEmpty(materials()), isTrue, reason: 'materials');
-    expect(await becomesEmpty(pictures()), isTrue, reason: 'pictures');
+    expect(await becomesDeleted(materials()), isTrue, reason: 'materials');
+    expect(await becomesDeleted(pictures()), isTrue, reason: 'pictures');
   });
 
   test('nothing is cleared while the session stays signed in', () async {
