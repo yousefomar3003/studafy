@@ -34,7 +34,7 @@ void main() {
         classId: scienceClass.id,
       );
 
-      final adminToken = await apiLoginAs(dio, Personas.orgAdmin);
+      final adminToken = await apiAdminLogin(dio, Personas.orgAdmin);
       final student = await studentProfile(
         dio,
         adminToken: adminToken,

@@ -39,10 +39,12 @@ env:
   DATABASE_USER: studafy_test
   DATABASE_PASSWORD: studafy_ci_only
   DATABASE_SSL_MODE: disable
-  DATABASE_URL: postgresql://studafy_test:studafy_ci_only@127.0.0.1:54329/postgres?sslmode=disable
   REDIS_URL: redis://127.0.0.1:6390
   API_PORT: "38090"
   REALTIME_PORT: "38091"
+  # Where the API sends a web sign-in back to. Nothing listens there: the suite signs admins in over
+  # HTTP and stops at that redirect, but the API cannot build it without an address.
+  FRONTEND_URL: http://127.0.0.1:4174
 
 jobs:
   android-emulator:
@@ -63,7 +65,7 @@ jobs:
         run: bun run db:migrate
 
       - name: Seed the demo tenant (idempotent)
-        run: bun run db:seed
+        run: bun run db:seed && bun db/seeds/e2e-critical-fixtures.ts
 
       # Mock OAuth (ST-247's own addition — see oauth/mock-mobile routes) needs both variables set
       # and a non-production environment; 10.0.2.2 is the Android emulator's alias for the host
@@ -144,12 +146,13 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: apps/mobile
-          script: |
-            flutter test integration_test/ \
-              --dart-define=API_BASE_URL=http://10.0.2.2:${{ env.API_PORT }} \
-              --dart-define=REALTIME_BASE_URL=ws://10.0.2.2:${{ env.REALTIME_PORT }} \
-              --dart-define=WEB_BASE_URL=http://10.0.2.2:4174 \
-              --dart-define=SHOW_DEMO_LOGIN=true
+          # Folded into one line: the action may run each line of a script as its own command.
+          script: >-
+            flutter test integration_test/ --flavor dev
+            --dart-define=API_BASE_URL=http://10.0.2.2:${{ env.API_PORT }}
+            --dart-define=REALTIME_BASE_URL=ws://10.0.2.2:${{ env.REALTIME_PORT }}
+            --dart-define=WEB_BASE_URL=http://10.0.2.2:4174
+            --dart-define=SHOW_DEMO_LOGIN=true
 
       - name: Stop the API and realtime gateway
         if: always()
@@ -181,7 +184,7 @@ jobs:
       - name: Run migrations
         run: bun run db:migrate
       - name: Seed the demo tenant (idempotent)
-        run: bun run db:seed
+        run: bun run db:seed && bun db/seeds/e2e-critical-fixtures.ts
 
       - name: Install cloudflared
         run: |

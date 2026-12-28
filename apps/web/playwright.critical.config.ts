@@ -47,7 +47,9 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `bun run build && bun run preview -- --port ${WEB_PORT} --strictPort`,
+    // `vite preview` defaults to `localhost`, which is IPv6-only on the CI runners; WEB_BASE_URL is
+    // 127.0.0.1, so without --host the server is up but never found.
+    command: `bun run build && bun run preview -- --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
     url: WEB_BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

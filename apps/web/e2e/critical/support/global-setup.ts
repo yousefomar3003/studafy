@@ -33,8 +33,8 @@ import {
   WEB_BASE_URL,
 } from "./ports";
 
-const REPO_ROOT = path.resolve(__dirname, "../../../../..");
-const STATE_FILE = path.join(__dirname, ".e2e-pids.json");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
+const STATE_FILE = path.join(import.meta.dirname, ".e2e-pids.json");
 const READY_TIMEOUT_MS = 60_000;
 
 interface SpawnedProcess {
@@ -125,6 +125,8 @@ export default async function globalSetup(): Promise<void> {
       ANTHROPIC_API_KEY: "fake-e2e-anthropic-key",
       AI_LLM_ENABLED: "true",
       FRONTEND_URL: WEB_BASE_URL,
+      // The local default allowlist only knows the dev server's port, not this preview's.
+      CORS_ALLOWED_ORIGINS: WEB_BASE_URL,
     }),
   );
   await waitForHealthy(`${API_BASE_URL}/healthz`, "E2E API process");

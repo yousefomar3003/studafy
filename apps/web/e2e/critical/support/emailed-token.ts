@@ -12,7 +12,7 @@ import path from "node:path";
  */
 export type EmailedTokenEvent = "school.verificationEmailSent" | "invitation.sent";
 
-const REPO_ROOT = path.resolve(__dirname, "../../../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 
 export function emailedToken(event: EmailedTokenEvent, email: string): string {
   const query = `

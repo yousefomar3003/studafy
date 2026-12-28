@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/enrollment.dart';
 import 'package:studafy_mobile/src/core/api/generated/models/enrollment_status.dart';
+import 'package:studafy_mobile/src/features/shell/application/shell_providers.dart';
 import 'package:studafy_mobile/src/features/teacher/application/teacher_providers.dart';
 import 'package:studafy_mobile/src/features/teacher/presentation/teacher_class_detail_screen.dart';
 
@@ -62,6 +63,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // No staff role: the Lists section and the roster tap, which need the API, stay out.
+          sessionRolesProvider.overrideWithValue(const <String>[]),
           classRosterProvider.overrideWith((ref, classId) async => enrollments),
           classCourseNameProvider.overrideWith(
             (ref, classId) async => 'Algebra I',

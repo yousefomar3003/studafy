@@ -8,8 +8,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
-const REPO_ROOT = path.resolve(__dirname, "../../../../..");
-const STATE_FILE = path.join(__dirname, ".e2e-pids.json");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
+const STATE_FILE = path.join(import.meta.dirname, ".e2e-pids.json");
 
 interface SpawnedProcess {
   name: string;
