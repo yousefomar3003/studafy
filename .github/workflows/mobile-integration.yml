@@ -70,6 +70,11 @@ jobs:
       # Mock OAuth (ST-247's own addition — see oauth/mock-mobile routes) needs both variables set
       # and a non-production environment; 10.0.2.2 is the Android emulator's alias for the host
       # loopback, the same one `AppEnvironment.dev`'s defaults already assume.
+      # 10.0.2.2 is the emulator's name for this machine. The API fetches the mock IdP's token endpoint
+      # at that same issuer URL, so the address has to answer on the runner itself too.
+      - name: Make the emulator's host address reachable from the runner
+        run: sudo ip addr add 10.0.2.2/32 dev lo
+
       - name: Start the API (mock OAuth enabled)
         env:
           PORT: ${{ env.API_PORT }}
@@ -171,6 +176,10 @@ jobs:
             --dart-define=REALTIME_BASE_URL=ws://10.0.2.2:${{ env.REALTIME_PORT }}
             --dart-define=WEB_BASE_URL=http://10.0.2.2:4174
             --dart-define=SHOW_DEMO_LOGIN=true
+
+      - name: Show the server logs
+        if: failure()
+        run: tail -n 150 api-server.log realtime-server.log workers.log || true
 
       - name: Stop the API, realtime gateway and workers
         if: always()
