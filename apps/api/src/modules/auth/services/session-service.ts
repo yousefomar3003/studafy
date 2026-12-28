@@ -8,6 +8,8 @@
  * entire family is revoked and the legitimate holder is logged out along with the attacker. Losing a
  * session is the correct outcome — an attacker who keeps rotating silently forever is not.
  *
+ * The one exception is a browser that never received its replacement: see `supersedeLostReply`.
+ *
  * The functions here divide along a deliberate line. `issueTokenPair` and the revocation helpers
  * take a `TransactionSql` first, following the convention set by src/lib/events/emitter.ts and
  * middleware/auditEmitter.ts: the caller owns the transaction, so issuance can be composed into a
@@ -66,6 +68,13 @@ export interface SessionTokenConfig {
  * fresh refresh lifetime, so a stolen refresh token that kept rotating never had to end.
  */
 export const REFRESH_ABSOLUTE_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
+
+/**
+ * How long after a rotation a browser may present the consumed token again (see
+ * `supersedeLostReply`). A reload follows the request it aborts within moments; ten seconds covers a
+ * slow connection without giving a stolen token a useful life.
+ */
+export const LOST_REPLY_GRACE_SECONDS = 10;
 
 /** Device metadata captured from the request. Explicit scalars, never a serialized blob. */
 export interface DeviceContext {
@@ -329,6 +338,11 @@ export interface RotateParams {
    * unconfigured; the family is then revoked in Postgres only, and its access tokens age out.
    */
   denylist?: JtiDenylist | null;
+  /**
+   * The token arrived in the browser's refresh cookie, so an aborted page may have lost the reply
+   * that replaced it. Only then is `supersedeLostReply` considered.
+   */
+  fromCookie?: boolean;
 }
 
 /**
@@ -402,8 +416,16 @@ export async function rotateRefreshToken(
 
       // Reuse is checked before expiry. The revocation and audit record must commit, so the public
       // exception is raised only after this transaction returns successfully.
+      let replacing: string | null = null;
       if (session.rotated_at !== null || session.revoked_at !== null) {
-        return { kind: "reuse", event: await revokeReusedSession(tx, session) };
+        replacing = params.fromCookie ? await supersedeLostReply(tx, session, params.device) : null;
+        if (replacing === null) {
+          return { kind: "reuse", event: await revokeReusedSession(tx, session) };
+        }
+        params.log?.info(
+          { family_id: session.family_id, session_id: session.id },
+          "refresh reply was lost — unused replacement superseded",
+        );
       }
 
       if (session.expires_at.getTime() <= Date.now()) return { kind: "expired" };
@@ -491,11 +513,12 @@ export async function rotateRefreshToken(
         RETURNING id, family_id
       )
       UPDATE app.refresh_tokens AS parent
-         SET rotated_at = CURRENT_TIMESTAMP,
+         SET rotated_at = COALESCE(parent.rotated_at, CURRENT_TIMESTAMP),
              replaced_by_token_id = child.id
         FROM child
        WHERE parent.id = ${session.id}
-         AND parent.rotated_at IS NULL
+         AND parent.replaced_by_token_id IS NOT DISTINCT FROM ${replacing}::uuid
+         AND (parent.rotated_at IS NULL) = (${replacing}::uuid IS NULL)
          AND parent.revoked_at IS NULL
       RETURNING child.id AS session_id, child.family_id
       `.execute();
@@ -567,6 +590,44 @@ export async function rotateRefreshToken(
     log: params.log,
   });
   throw new AuthException(ERROR_CODES.AUTH_TOKEN_INVALID, "Invalid refresh token");
+}
+
+/**
+ * Retire the replacement a browser never received, so its consumed token can be rotated once more.
+ *
+ * Every page load refreshes. A reload or navigation that aborts that request leaves the browser with
+ * the token the server has already consumed; treating the next page's refresh as theft signed real
+ * users out. The consumed token is therefore honoured again, but only when all of these hold:
+ *   - a web session, within LOST_REPLY_GRACE_SECONDS of the *first* time the token was consumed;
+ *   - the same user agent as the request that consumed it;
+ *   - its replacement was never presented: that is what separates a lost reply from two holders.
+ *
+ * The replacement is revoked in the same transaction, so a family still has exactly one live token,
+ * and whoever does hold the replacement burns the family by presenting it.
+ *
+ * Returns the retired replacement's id, or null when this is reuse.
+ */
+async function supersedeLostReply(
+  tx: TransactionSql,
+  session: SessionRow,
+  device: DeviceContext | undefined,
+): Promise<string | null> {
+  if (session.channel !== "web" || session.revoked_at !== null) return null;
+
+  const [retired] = await tx<{ id: string }[]>`
+    UPDATE app.refresh_tokens AS replacement
+       -- This transaction may have opened before the one it waited for issued the replacement.
+       SET revoked_at = GREATEST(CURRENT_TIMESTAMP, replacement.issued_at)
+      FROM app.refresh_tokens AS consumed
+     WHERE consumed.id = ${session.id}
+       AND consumed.rotated_at > CURRENT_TIMESTAMP - make_interval(secs => ${LOST_REPLY_GRACE_SECONDS}::double precision)
+       AND replacement.id = consumed.replaced_by_token_id
+       AND replacement.rotated_at IS NULL
+       AND replacement.revoked_at IS NULL
+       AND replacement.user_agent IS NOT DISTINCT FROM ${device?.userAgent ?? session.user_agent}
+    RETURNING replacement.id
+  `;
+  return retired?.id ?? null;
 }
 
 /**
