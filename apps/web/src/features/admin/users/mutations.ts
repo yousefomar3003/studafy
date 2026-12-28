@@ -54,10 +54,12 @@ function invalidateUserLists(queryClient: QueryClient): void {
 
 /**
  * After a profile or status change: every other screen that lists accounts by their user — School
- * members and its counts (`["users", …]`), Parents (`["parents", …]`) and Teachers.
+ * members and its counts (`["users", …]`), Staff accounts (`["invitations", …]`), Parents
+ * (`["parents", …]`) and Teachers.
  */
 function invalidateAccountViews(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: ["users"] });
+  void queryClient.invalidateQueries({ queryKey: ["invitations"] });
   void queryClient.invalidateQueries({ queryKey: ["parents"] });
   void queryClient.invalidateQueries({ queryKey: ["admin", "teachers"] });
 }

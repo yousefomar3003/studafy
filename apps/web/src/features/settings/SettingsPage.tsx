@@ -69,8 +69,9 @@ function ProfileSection() {
       onSuccess: (updated) => {
         setDisplayName(updated?.display_name ?? name);
         if (updated) queryClient.setQueryData(["account-profile"], updated);
-        // Lists that show this person's name (users, members, teachers) read it fresh.
+        // Lists that show this person's name (users, members, staff accounts, teachers) read it fresh.
         void queryClient.invalidateQueries({ queryKey: ["users"] });
+        void queryClient.invalidateQueries({ queryKey: ["invitations"] });
         void queryClient.invalidateQueries({ queryKey: ["admin", "teachers"] });
         show({ variant: "success", title: t("settings.profile.updated") });
       },

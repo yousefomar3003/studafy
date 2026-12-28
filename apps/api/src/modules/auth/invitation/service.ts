@@ -436,6 +436,10 @@ export function createInvitationService(options: InvitationServiceOptions = {}) 
  * per row from revoked_at/consumed_at/expires_at with a CASE expression, wrapped in a subquery so the
  * `status` filter can compare against the derived value rather than repeating the CASE in a WHERE
  * clause.
+ *
+ * `full_name` is the account's current display name once the invitation is accepted, so a later
+ * rename shows here too; until then (or when the account has no name) it is the name as invited.
+ * The account is found by email, unique within a school and matched on activation.
  */
 export async function listInvitations(
   tx: TransactionSql,
@@ -476,15 +480,20 @@ export async function listInvitations(
     SELECT id, email, full_name, role, status, expires_at, revoked_at, consumed_at, invited_by_user_id,
            created_at
     FROM (
-      SELECT id, email, full_name, role, expires_at, revoked_at, consumed_at, invited_by_user_id, created_at,
+      SELECT i.id, i.email, COALESCE(u.display_name, i.full_name) AS full_name, i.role, i.expires_at,
+             i.revoked_at, i.consumed_at, i.invited_by_user_id, i.created_at,
              CASE
-               WHEN revoked_at IS NOT NULL THEN 'revoked'
-               WHEN consumed_at IS NOT NULL THEN 'consumed'
-               WHEN expires_at <= CURRENT_TIMESTAMP THEN 'expired'
+               WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+               WHEN i.consumed_at IS NOT NULL THEN 'consumed'
+               WHEN i.expires_at <= CURRENT_TIMESTAMP THEN 'expired'
                ELSE 'pending'
              END AS status
-      FROM app.invitations
-      WHERE school_id = ${schoolId}
+      FROM app.invitations i
+      LEFT JOIN app.users u
+        ON u.school_id = i.school_id
+       AND u.normalized_email = i.normalized_email
+       AND i.consumed_at IS NOT NULL
+      WHERE i.school_id = ${schoolId}
     ) invitations_with_status
     WHERE TRUE
       ${statusFilter}
