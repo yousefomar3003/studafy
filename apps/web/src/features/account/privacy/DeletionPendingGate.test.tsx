@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 // eslint-disable-next-line import-x/no-unresolved -- "bun:test" is a virtual Bun built-in with no resolvable file path
 import { afterEach, describe, expect, mock, test } from "bun:test";
+import { useEffect, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 import { AuthProvider, createSessionStore } from "../../../lib/auth";
@@ -11,7 +12,7 @@ let cancelError: unknown = null;
 let legalRequired = false;
 let legalAcceptedAt: string | null = null;
 
-const getMock = mock((_path: string) =>
+const profileReply = (_path: string) =>
   Promise.resolve({
     data: {
       deletion_scheduled_for: scheduledFor,
@@ -22,8 +23,8 @@ const getMock = mock((_path: string) =>
         accepted_at: legalAcceptedAt,
       },
     },
-  }),
-);
+  });
+const getMock = mock(profileReply);
 const deleteMock = mock((_path: string) => Promise.resolve({ error: cancelError }));
 const postMock = mock((_path: string, _init: unknown) =>
   Promise.resolve<{ error: unknown }>({ error: { code: "LEGAL_VERSION_OUTDATED" } }),
@@ -33,7 +34,7 @@ mock.module("../../../lib/api", () => ({
   api: { GET: getMock, DELETE: deleteMock, POST: postMock },
 }));
 
-async function renderGate() {
+async function renderGate(content: ReactNode = <p>portal content</p>) {
   const { DeletionPendingGate } = await import("./DeletionPendingGate");
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const store = createSessionStore({
@@ -48,9 +49,7 @@ async function renderGate() {
     <AuthProvider store={store}>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <DeletionPendingGate>
-            <p>portal content</p>
-          </DeletionPendingGate>
+          <DeletionPendingGate>{content}</DeletionPendingGate>
         </MemoryRouter>
       </QueryClientProvider>
     </AuthProvider>,
@@ -73,6 +72,30 @@ describe("DeletionPendingGate", () => {
     await renderGate();
 
     expect(await screen.findByText("portal content")).toBeTruthy();
+  });
+
+  test("a failing profile does not remount the portal in a loop", async () => {
+    getMock.mockImplementation(() => Promise.reject(new Error("429")));
+    const { useAccountProfileQuery } = await import("../../../components/home/HomeHeader");
+    let mounts = 0;
+    function Header() {
+      useAccountProfileQuery();
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return <p>portal content</p>;
+    }
+    try {
+      await renderGate(<Header />);
+      await screen.findByText("portal content");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
+      expect(screen.getByText("portal content")).toBeTruthy();
+      expect(mounts).toBe(1);
+      expect(getMock.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      getMock.mockImplementation(profileReply);
+    }
   });
 
   test("replaces the content with cancel / sign out while a deletion is scheduled", async () => {

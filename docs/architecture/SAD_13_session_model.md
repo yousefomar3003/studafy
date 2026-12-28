@@ -119,7 +119,8 @@ and 30 days of silence ends it.
 
 ## Rotation and reuse detection
 
-Every refresh consumes the presented token. A token is valid exactly once.
+Every refresh consumes the presented token. A token is valid exactly once, with one narrow exception
+for browsers ([lost replies](#lost-replies)).
 
 Re-presenting a consumed token means two parties hold it, which does not happen without a theft. The
 response is to burn the whole family:
@@ -148,11 +149,30 @@ Two ordering details carry weight:
   matches on the digest, so a caller holding only a school and user id — both of which the access
   token already publishes — cannot learn that a session exists, or that it was revoked.
 
+### Lost replies
+
+Every page load refreshes. A reload or navigation that aborts the request leaves the browser holding a
+token the server has already consumed, and the next page presents it. Until 2026-12-29 that burned the
+family and signed real users out. The consumed token is now rotated once more when **all** of these
+hold:
+
+- the token came in the refresh cookie and belongs to a `web` session;
+- it was first consumed at most 10 seconds ago (`LOST_REPLY_GRACE_SECONDS`), however often it is retried;
+- the user agent matches the request that consumed it;
+- its replacement has never been presented.
+
+The unused replacement is revoked in the same transaction, so a family still has exactly one live
+token, and presenting the revoked one burns the family. What this gives up: someone who copies a
+browser's cookie and uses it within those 10 seconds gets a token instead of an immediate alarm. The
+alarm then fires when the real browser next refreshes with the token that was revoked. Mobile and
+body-delivered tokens keep the strict rule.
+
 ### Concurrency
 
 Two requests presenting the same token serialize on `SELECT … FOR UPDATE`. The winner inserts one
 child and consumes the parent through one guarded data-modifying CTE. The waiter then reads the
-committed consumed state and burns the family as reuse. Without the row lock and guarded update both
+committed consumed state and burns the family as reuse (or, from a browser, takes the lost-reply path
+above). Without the row lock and guarded update both
 requests could succeed and fork the family into two live branches.
 
 A genuine double-submit and a real attacker are indistinguishable here. Resolving that ambiguity in

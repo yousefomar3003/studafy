@@ -525,3 +525,128 @@ describe("concurrent rotation", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Lost replies: a page reloaded while its refresh was in flight
+// ---------------------------------------------------------------------------
+
+describe("a refresh whose reply the browser never received", () => {
+  const device = { userAgent: "Mozilla/5.0 (rotation-test)" };
+
+  async function setup(channel: "web" | "mobile" = "web") {
+    const { rotateRefreshToken } = await import("../../src/modules/auth");
+    const { config, destroy } = await sessionConfig();
+    const user = await createUser(sql, tenant.schoolId);
+    await assignRole(sql, tenant.schoolId, user.id, "ORG_ADMIN");
+    const seed = await createRefreshSession(sql, tenant.schoolId, user.id, { channel });
+    const refresh = (presentedToken: string, over: Record<string, unknown> = {}) =>
+      rotateRefreshToken(sql, config, { presentedToken, device, fromCookie: true, ...over });
+    const live = async () =>
+      (await familyRows(seed.familyId)).filter((row) => !row.revoked_at && !row.rotated_at);
+    return { seed, refresh, live, destroy };
+  }
+
+  integrationTest("keeps the session, with one live token, however often it reloads", async () => {
+    const { seed, refresh, live, destroy } = await setup();
+    try {
+      await refresh(seed.token);
+      const second = await refresh(seed.token);
+      expect((await live()).map((row) => row.id)).toEqual([second.sessionId]);
+      const third = await refresh(seed.token);
+      expect((await live()).map((row) => row.id)).toEqual([third.sessionId]);
+
+      // The token that did arrive goes on rotating normally.
+      const next = await refresh(third.refreshToken);
+      expect((await live()).map((row) => row.id)).toEqual([next.sessionId]);
+    } finally {
+      destroy();
+    }
+  });
+
+  integrationTest("two simultaneous refreshes leave one live token", async () => {
+    const { seed, refresh, live, destroy } = await setup();
+    try {
+      await Promise.all([refresh(seed.token), refresh(seed.token)]);
+      expect(await live()).toHaveLength(1);
+    } finally {
+      destroy();
+    }
+  });
+
+  integrationTest("burns the family when the superseded replacement turns up", async () => {
+    const { seed, refresh, live, destroy } = await setup();
+    try {
+      const first = await refresh(seed.token);
+      await refresh(seed.token);
+      expect(await rejectionCode(refresh(first.refreshToken))).toBe("AUTH_TOKEN_INVALID");
+      expect(await live()).toHaveLength(0);
+    } finally {
+      destroy();
+    }
+  });
+
+  integrationTest("is still reuse once the replacement has been used", async () => {
+    const { seed, refresh, live, destroy } = await setup();
+    try {
+      const first = await refresh(seed.token);
+      await refresh(first.refreshToken);
+      expect(await rejectionCode(refresh(seed.token))).toBe("AUTH_TOKEN_INVALID");
+      expect(await live()).toHaveLength(0);
+    } finally {
+      destroy();
+    }
+  });
+
+  integrationTest("is still reuse after ten seconds", async () => {
+    const { seed, refresh, live, destroy } = await setup();
+    try {
+      await refresh(seed.token);
+      await sql`
+        UPDATE app.refresh_tokens
+           SET issued_at = issued_at - interval '1 minute', rotated_at = rotated_at - interval '11 seconds'
+         WHERE id = ${seed.sessionId}
+      `;
+      expect(await rejectionCode(refresh(seed.token))).toBe("AUTH_TOKEN_INVALID");
+      expect(await live()).toHaveLength(0);
+    } finally {
+      destroy();
+    }
+  });
+
+  integrationTest("is still reuse from another browser, or outside the cookie", async () => {
+    for (const over of [{ device: { userAgent: "curl/8" } }, { fromCookie: false }]) {
+      const { seed, refresh, live, destroy } = await setup();
+      try {
+        await refresh(seed.token);
+        expect(await rejectionCode(refresh(seed.token, over))).toBe("AUTH_TOKEN_INVALID");
+        expect(await live()).toHaveLength(0);
+      } finally {
+        destroy();
+      }
+    }
+  });
+
+  integrationTest("is still reuse for a mobile session, and after signing out", async () => {
+    const mobile = await setup("mobile");
+    try {
+      await mobile.refresh(mobile.seed.token);
+      expect(await rejectionCode(mobile.refresh(mobile.seed.token))).toBe("AUTH_TOKEN_INVALID");
+    } finally {
+      mobile.destroy();
+    }
+
+    const signedOut = await setup();
+    try {
+      await signedOut.refresh(signedOut.seed.token);
+      await sql`
+        UPDATE app.refresh_tokens SET revoked_at = now() WHERE family_id = ${signedOut.seed.familyId}
+      `;
+      expect(await rejectionCode(signedOut.refresh(signedOut.seed.token))).toBe(
+        "AUTH_TOKEN_INVALID",
+      );
+      expect(await signedOut.live()).toHaveLength(0);
+    } finally {
+      signedOut.destroy();
+    }
+  });
+});

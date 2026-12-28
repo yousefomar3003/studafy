@@ -461,6 +461,8 @@ export function sessionRoutes(
       log: c.get("log"),
       eventSink,
       denylist,
+      // The cookie wins over the body (readPresentedToken), so anything else came from the cookie.
+      fromCookie: presented !== c.req.valid("json")?.refresh_token,
     });
 
     return c.json(deliverTokenPair(c, issued), 200);

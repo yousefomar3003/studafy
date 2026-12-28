@@ -23,7 +23,10 @@ import "./account-gate.css";
  * everything else until then.
  *
  * Shares the `account-profile` query key with the home header, so the profile is fetched once.
- * A failed profile load lets the content through: the API still enforces the restriction.
+ * A failed profile load lets the content through: the API still enforces the restriction. It must
+ * then stay through. The header inside asks for the same profile again, which puts the query back to
+ * pending; showing the loader for that would unmount the header, fail, mount it again, and so on,
+ * refetching the whole portal in a tight loop.
  *
  * Cancelling reloads the page: that restores the session from the refresh cookie, which mints an
  * access token without the `deletion_pending` claim.
@@ -38,7 +41,9 @@ export function DeletionPendingGate({ children }: PropsWithChildren) {
     staleTime: 5 * 60_000,
   });
 
-  if (profile.isPending) return <Loading />;
+  // Survives the refetch, unlike `isError`.
+  const hasFailed = profile.errorUpdateCount > 0;
+  if (profile.isPending && !hasFailed) return <Loading />;
   const scheduledFor = profile.data?.deletion_scheduled_for;
   if (scheduledFor) {
     return (
