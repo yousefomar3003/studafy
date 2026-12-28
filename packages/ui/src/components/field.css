@@ -39,3 +39,70 @@
 .sf-field--disabled .sf-field__label {
   color: var(--color-muted-foreground);
 }
+
+/**
+ * A row of fields (with their buttons) that can show an error or a help line. Add it to the
+ * page's own flex row. The row lines up from the top, so a message appears below its own field and
+ * moves nothing beside it; a row aligned to its bottom edge lifts that field above the others.
+ * Buttons and checkboxes have no label above them, so they start one label lower, on the inputs'
+ * line. The class is doubled so it wins over the page's own alignment whichever loads first.
+ */
+.sf-field-row.sf-field-row {
+  --field-control-offset: calc(var(--line-height-sm) + var(--space-4));
+
+  align-items: flex-start;
+}
+
+.sf-field-row > .sf-button,
+.sf-field-row > :has(> .sf-button) {
+  margin-block-start: var(--field-control-offset);
+}
+
+/* As tall as an input, and centred in it. */
+.sf-field-row > .sf-field:has(> .sf-checkbox) {
+  margin-block-start: var(--field-control-offset);
+}
+
+.sf-field-row > .sf-field > .sf-checkbox {
+  min-block-size: calc(var(--line-height-sm) + 2 * var(--space-8) + 2px);
+}
+
+/* The same for a grid whose narrow columns can wrap a label: fields share the row's label /
+   control / help / error lines through subgrid, so a two-line label moves nothing either. */
+.sf-field-row--grid.sf-field-row--grid {
+  row-gap: 0;
+}
+
+.sf-field-row--grid > * {
+  grid-row: span 4;
+  min-inline-size: 0;
+}
+
+.sf-field-row--grid > .sf-field:not(:has(> .sf-checkbox)) {
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-4);
+  margin-block-end: var(--space-12);
+}
+
+.sf-field-row--grid > .sf-field > * {
+  min-inline-size: 0;
+}
+
+.sf-field-row--grid > .sf-field > .sf-field__label {
+  align-self: end;
+}
+
+/* Wraps the row's buttons, placing them on the shared control line: level with the inputs however
+   many lines the labels take, and with no empty label space when they wrap onto a row of their own. */
+.sf-field-row--grid > .sf-field-row__action {
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-4);
+  justify-items: start;
+  margin-block: 0 var(--space-12);
+}
+
+.sf-field-row__action > * {
+  grid-row: 2;
+}

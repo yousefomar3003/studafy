@@ -249,7 +249,7 @@ export function LedgerOpeningPanel() {
         <form className="ledger-opening__form" onSubmit={submit} noValidate>
           <ul className="ledger-opening__lines" aria-label={t("finance.ledgerOpening.lines")}>
             {parsed.map((line, index) => (
-              <li key={line.key} className="ledger-opening__line">
+              <li key={line.key} className="ledger-opening__line sf-field-row sf-field-row--grid">
                 <Select
                   label={t("finance.ledgerOpening.accountN", { n: index + 1 })}
                   options={accountOptions}
@@ -278,14 +278,16 @@ export function LedgerOpeningPanel() {
                   }
                   onChange={(event) => update(line.key, { credit: event.target.value })}
                 />
-                <Button
-                  type="button"
-                  variant="tertiary"
-                  disabled={!canEdit || lines.length <= 2}
-                  onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
-                >
-                  {t("finance.ledgerOpening.removeLine")}
-                </Button>
+                <div className="sf-field-row__action">
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    disabled={!canEdit || lines.length <= 2}
+                    onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
+                  >
+                    {t("finance.ledgerOpening.removeLine")}
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

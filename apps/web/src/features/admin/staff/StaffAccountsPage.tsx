@@ -257,7 +257,7 @@ export default function StaffAccountsPage() {
           <Card.Body>
             <p>{t("adminPeople.staff.invite.signInNote")}</p>
             <form
-              className="staff-invite__form"
+              className="staff-invite__form sf-field-row"
               onSubmit={handleSubmit}
               noValidate
               aria-label={t("adminPeople.staff.invite.title")}

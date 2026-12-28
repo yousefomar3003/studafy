@@ -685,9 +685,12 @@
   padding-inline-start: var(--space-16);
 }
 
-/* Each rating row's "Remove" button lines up with the inputs, not their labels. */
-.ag-conduct-list .ag-grid {
-  align-items: end;
+/* Each rating row's "Remove" button starts on the inputs' line, one label down, and stays there
+   when a field shows an error. */
+.ag-conduct-list .ag-grid > .sf-button {
+  align-self: start;
+  justify-self: start;
+  margin-block-start: calc(var(--line-height-sm) + var(--space-4));
 }
 
 .ag-comment-box {

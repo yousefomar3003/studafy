@@ -213,7 +213,7 @@ function ExpenseForm({ onCreated }: ExpenseFormProps) {
 
           {documentType === "purchase_invoice" && options ? (
             // A supplier bill names one of ERPNext's suppliers, or one added here.
-            <div className="expenses-new__supplier">
+            <div className="expenses-new__supplier sf-field-row">
               <Select
                 label={vendorFieldLabel(documentType, t)}
                 options={[

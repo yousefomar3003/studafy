@@ -269,8 +269,7 @@ fieldset.license-toolbar > legend:not(.sf-visually-hidden) {
 .license-terms__custom .license-toolbar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  align-items: end;
-  gap: var(--space-12) var(--space-16);
+  gap: 0 var(--space-16);
   margin-block: 0;
 }
 
