@@ -15,6 +15,8 @@ name: Mobile integration tests
 #     it). Gated behind repository secrets (`FIREBASE_TEST_LAB_PROJECT_ID`,
 #     `FIREBASE_TEST_LAB_SA_KEY`) the same way `e2e-critical.yml` gates its ERPNext secrets — until
 #     they're configured this job fails fast with a clear message instead of silently skipping.
+#     Opt-in for that reason: only a manual run with `firebase_test_lab` ticked starts it, so the
+#     nightly result is the emulator's alone.
 #
 # Neither job runs on every PR: the stack this suite stands up (real Postgres + Redis + apps/api +
 # apps/realtime, plus a full emulator boot or a cloud device rental) is much heavier than `quality`'s
@@ -24,7 +26,12 @@ on:
     # 03:30 UTC — after e2e-critical's own 03:00 run so the two heavy suites don't contend for the
     # same runner pool.
     - cron: "30 3 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      firebase_test_lab:
+        description: "Also run on Firebase Test Lab (needs its secrets and an iOS test build)."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -197,6 +204,7 @@ jobs:
   # Storage permissions) as repository secrets — see docs/testing/mobile-integration-suite.md's "CI
   # device farm" section for exactly what to provision. Every other journey needs no secrets at all.
   firebase-test-lab:
+    if: github.event_name == 'workflow_dispatch' && inputs.firebase_test_lab
     name: mobile-integration-firebase-test-lab
     runs-on: ubuntu-latest
     timeout-minutes: 60

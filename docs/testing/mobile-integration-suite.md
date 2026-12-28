@@ -97,6 +97,8 @@ shares the host's network namespace directly).
 `.github/workflows/mobile-integration.yml`:
 
 - `android-emulator` needs no secrets — it runs today.
+- `firebase-test-lab` is opt-in: it runs only from a manual "Run workflow" with `firebase_test_lab`
+  ticked, never on the nightly schedule, until the items below are in place.
 - `firebase-test-lab` (the literal device-farm leg of the acceptance criteria) needs two repository
   secrets: `FIREBASE_TEST_LAB_PROJECT_ID` and `FIREBASE_TEST_LAB_SA_KEY` (a GCP service-account key
   JSON with the Firebase Test Lab admin + Cloud Storage roles on that project — the app already
