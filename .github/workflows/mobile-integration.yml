@@ -123,6 +123,9 @@ jobs:
         run: flutter pub get
         working-directory: apps/mobile
 
+      - name: Regenerate the OpenAPI document
+        run: bun run openapi:generate
+
       - name: Generate the Dart API client (ST-062)
         run: bun run client:generate
         working-directory: apps/mobile
@@ -276,6 +279,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
         working-directory: apps/mobile
+      - name: Regenerate the OpenAPI document
+        run: bun run openapi:generate
+
       - name: Generate the Dart API client (ST-062)
         run: bun run client:generate
         working-directory: apps/mobile

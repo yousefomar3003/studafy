@@ -132,7 +132,14 @@ export default async function globalSetup(): Promise<void> {
   await waitForHealthy(`${API_BASE_URL}/healthz`, "E2E API process");
 
   console.log("[e2e] starting the workers process (billing batches + outbox relay)");
-  processes.push(spawnLongRunning("workers", "bun", ["run", "apps/workers/src/index.ts"], {}));
+  processes.push(
+    spawnLongRunning("workers", "bun", ["run", "apps/workers/src/index.ts"], {
+      // Workers accept only `verify-full` or unset; the workflow's `disable` stops them booting.
+      DATABASE_SSL_MODE: "",
+      EMAIL_DRY_RUN: "true",
+      PUSH_DRY_RUN: "true",
+    }),
+  );
 
   mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   writeFileSync(STATE_FILE, JSON.stringify(processes, null, 2));

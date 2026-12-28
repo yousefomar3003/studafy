@@ -17,6 +17,10 @@ export async function loginInBrowser(page: Page, email: string): Promise<void> {
   await page.goto(`/auth/login?login_hint=${encodeURIComponent(email)}`);
   await page.getByRole("button", { name: "Continue with Mock" }).click();
   await expect(page).toHaveURL(/\/portal/, { timeout: 15_000 });
+  // Let the portal's own requests finish before a spec navigates on. One of them rotates the refresh
+  // cookie; a navigation that aborts it leaves the browser with the spent token, which the API
+  // treats as reuse and answers by ending the session.
+  await page.waitForLoadState("networkidle");
 }
 
 /**
