@@ -168,7 +168,11 @@ export const invitationWithStatusSchema = z
     full_name: z
       .string()
       .nullable()
-      .openapi({ description: "The invited person's name, null when only an email was given." }),
+      .openapi({
+        description:
+          "The account's current display name once accepted; before that, the name given on the " +
+          "invitation. Null when neither is set.",
+      }),
     role: z.string().openapi({ description: "Role to be assigned on acceptance." }),
     status: invitationStatusSchema,
     expires_at: z.string().datetime().openapi({ description: "Expiry timestamp (ISO 8601)." }),

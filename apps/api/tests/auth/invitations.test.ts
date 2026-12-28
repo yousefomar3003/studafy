@@ -120,6 +120,44 @@ describe("invitation routes", () => {
     });
   });
 
+  integrationTest("an accepted invitation shows the account's current name", async () => {
+    const auth = { schoolId: school!.id, userId: admin!.id, roles: ["ORG_ADMIN" as const] };
+    const email = `Renamed-${crypto.randomUUID().slice(0, 8)}@test.local`;
+    const createRes = await authenticatedRequest(harness!, "POST", "/api/invitations", auth, {
+      body: JSON.stringify({ email, full_name: "Typed By Admin", role: "PRINCIPAL" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(createRes.status).toBe(201);
+    const { invitation } = (await createRes.json()) as { invitation: { id: string } };
+    await createUser(database!.sql, school!.id, { email, displayName: "Chosen Name" });
+
+    const search = async (term: string) => {
+      const res = await authenticatedRequest(
+        harness!,
+        "GET",
+        `/api/invitations?role=PRINCIPAL&search=${encodeURIComponent(term)}`,
+        auth,
+      );
+      expect(res.status).toBe(200);
+      const list = (await res.json()) as {
+        invitations: { id: string; full_name: string | null; status: string }[];
+      };
+      return list.invitations.find((row) => row.id === invitation.id);
+    };
+
+    // Not accepted yet: still the name on the invitation.
+    expect(await search(email)).toMatchObject({ full_name: "Typed By Admin", status: "pending" });
+
+    await database!
+      .sql`UPDATE app.invitations SET consumed_at = CURRENT_TIMESTAMP WHERE id = ${invitation.id}::uuid`;
+    // Search matches the name shown.
+    expect(await search("chosen name")).toMatchObject({
+      full_name: "Chosen Name",
+      status: "consumed",
+    });
+    expect(await search("typed by admin")).toBeUndefined();
+  });
+
   integrationTest("invitations last the school's invitation_expiry_days setting", async () => {
     const auth = { schoolId: school!.id, userId: admin!.id, roles: ["ORG_ADMIN" as const] };
     const setExpiry = (value: number) => database!.sql`
