@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { DOMAIN_EVENTS, ERROR_CODES } from "@studafy/constants";
 
 import { CodedHttpException } from "../../../coded-http-exception";
-import { withAppTx, withTenantTx } from "../../../db/tenant-tx";
+import { withSystemTx, withTenantTx } from "../../../db/tenant-tx";
 import { emit } from "../../../lib/events/emitter";
 import { emitAuditLog } from "../../../middleware/auditEmitter";
 
@@ -81,9 +81,9 @@ export async function verifySchoolEmail(
   const tokenHash = hashToken(rawToken);
   const now = options.now?.() ?? Date.now();
 
-  // Look up the school by token hash. app.schools is a global table without RLS; the read still
-  // runs as studafy_app rather than the raw login (QA-014).
-  const rows = await withAppTx(
+  // Find the school by token hash. Which school is not known yet, and app.schools shows studafy_app
+  // only the armed school's row (000243), so this one read runs as the system role.
+  const rows = await withSystemTx(
     database,
     (tx) => tx<
       {
@@ -256,8 +256,8 @@ export async function resendVerificationEmail(
   const now = options.now?.() ?? Date.now();
   const expiresAt = new Date(now + VERIFICATION_EXPIRY_HOURS * 60 * 60 * 1000);
 
-  // Find an unverified school with this email (as studafy_app; QA-014).
-  const rows = await withAppTx(
+  // Find an unverified school with this email: as the system role, for the same reason as above.
+  const rows = await withSystemTx(
     database,
     (tx) => tx<
       {
