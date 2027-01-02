@@ -145,6 +145,60 @@ describe("Select", () => {
     expect(trigger().getAttribute("aria-activedescendant")).toBe(optionIds[2]);
   });
 
+  describe("scrolling a list taller than the popup", () => {
+    const many: SelectOption[] = Array.from({ length: 20 }, (_, index) => ({
+      value: `v${index}`,
+      label: `Option ${index}`,
+    }));
+
+    /** Opens the list with the layout the test DOM does not compute: 36px rows, 240px popup. */
+    const openLongList = () => {
+      renderSelect({ options: many });
+      const define = (element: Element, name: string, value: number) =>
+        Object.defineProperty(element, name, { configurable: true, value });
+      define(listbox(), "clientHeight", 240);
+      screen.getAllByRole("option", { hidden: true }).forEach((option, index) => {
+        define(option, "offsetTop", index * 36);
+        define(option, "offsetHeight", 36);
+      });
+      fireEvent.click(trigger());
+    };
+
+    const scrollListTo = (top: number) => {
+      listbox().scrollTop = top;
+      fireEvent.scroll(listbox());
+    };
+
+    test("the list stays where the user scrolled it, with the active option out of view", () => {
+      openLongList();
+
+      scrollListTo(300);
+
+      expect(listbox().scrollTop).toBe(300);
+    });
+
+    test("hovering a partly visible option does not move the list", () => {
+      openLongList();
+      scrollListTo(300);
+
+      // Option 8 spans 288-324, cut by the top edge at 300.
+      fireEvent.mouseEnter(screen.getByRole("option", { name: "Option 8" }));
+
+      expect(listbox().scrollTop).toBe(300);
+    });
+
+    test("the keyboard still brings the active option into view after a scroll", () => {
+      openLongList();
+      scrollListTo(300);
+
+      fireEvent.keyDown(trigger(), { key: "End" });
+      expect(listbox().scrollTop).toBe(20 * 36 - 240);
+
+      fireEvent.keyDown(trigger(), { key: "Home" });
+      expect(listbox().scrollTop).toBe(0);
+    });
+  });
+
   test("uncontrolled: honours defaultValue and owns its selection", () => {
     renderSelect({ defaultValue: "easy" });
     expect(triggerText()).toContain("Easy");
