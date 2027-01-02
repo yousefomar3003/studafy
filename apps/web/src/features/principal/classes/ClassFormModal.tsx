@@ -8,7 +8,7 @@ import { useLocalizedName, useTranslation } from "../../../lib/i18n";
 import { useCourses, useTeacherContacts, useTerms } from "../school/queries";
 import { sectionDisplayName, useSections } from "../sections/queries";
 
-import { AddCourseModal } from "./AddCourseModal";
+import { AddSubjectModal } from "./AddSubjectModal";
 import { AddTeacherModal } from "./AddTeacherModal";
 import { useClassAiMaterials, useUpdateClassAiMaterials } from "./ai-materials";
 import { useCreateClass, useUpdateClass } from "./mutations";
@@ -356,7 +356,7 @@ export function ClassFormModal({
           </Button>
         </Modal.Footer>
       </Modal>
-      <AddCourseModal
+      <AddSubjectModal
         open={open && addingCourse}
         onClose={() => setAddingCourse(false)}
         onCreated={(course) => setCourseId(course.id)}

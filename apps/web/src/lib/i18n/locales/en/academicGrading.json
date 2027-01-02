@@ -1271,6 +1271,7 @@
     "gradesHelp": "Tick the grades your school has and how many sections each has. A grade you already have keeps its sections; missing ones are added.",
     "sectionsFor": "Sections in {{grade}}",
     "subjects": "Subjects",
+    "subjectsHelp": "Tick only the subjects your school teaches. You can also type your own on the Subjects & courses page.",
     "subjectLabel": "{{name}} ({{grades}})",
     "religionHelp": "Offer both Islamic and Christian religious education and each becomes an elective: enrol every student in one.",
     "grading": "Grading",
