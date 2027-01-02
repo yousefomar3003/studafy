@@ -58,7 +58,7 @@ grades and sections and the exam system.
 - Each new subject starts from the school's exam system: one category per
   exam part, with its share. See [Choose the exam system](/help/exam-system).
 - Instead of one subject at a time, you can use `Quick school setup`, which
-  creates grades, sections, two semesters and the usual subjects in one go, or
+  creates grades, sections, two semesters and the subjects you tick in one go, or
   import grades, sections and subjects from one Excel file.
 
 ## Why it matters
@@ -89,13 +89,12 @@ grades and sections and the exam system.
    section has its subjects.
 
 A subject missing from **Add a subject** is not in the school's list yet.
-Search for `Subjects & courses`, click `Add course`, pick `New subject…` under
-**Subject**, fill in the **Subject name**, **Subject code**, **Course name**
-and **Course code**, and click `Add course`. **Subject Arabic name** and
-**Course Arabic name** are optional: when the app is in Arabic it shows the
-Arabic name, and the English one when the Arabic is left blank. To add or
-change an Arabic name later, click `Edit` next to the subject or course and
-fill in **Arabic name**.
+Search for `Subjects & courses`, click `Add subject`, type the
+**Subject name**, for example Math, and click `Add subject`. Its code is made
+for you. **Arabic name** is optional: when the app is in Arabic it shows the
+Arabic name, and the English one when the Arabic is left blank. To change a
+name or code later, click `Edit` next to the subject. `Remove` takes a subject
+off the list; one that is still used is archived, so nothing recorded is lost.
 
 ### Quick school setup
 
@@ -104,7 +103,8 @@ fill in **Arabic name**.
    **Quick school setup adds the grades, sections and subjects in one go**)
    opens it too.
 2. Tick the grades your school has and how many sections each has.
-3. Tick the subjects. Each goes to the grades that study it.
+3. Tick the subjects your school teaches; none is ticked to begin with. Each
+   goes to the grades that study it.
 4. Click `Preview`, read what will be created, then click `Create`.
 
 Nothing is created until you click `Create`, and nothing you already set up

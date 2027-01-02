@@ -485,7 +485,7 @@ describe("school quick setup", () => {
     for (const key of ["art", "music", "physical_education"]) {
       expect(grades(key)).toEqual(["kg1", "kg2", ...range(1, 10)]);
     }
-    // Optional: unticked until a school picks them.
+    // Optional subjects.
     expect(setup.subjects.filter((s) => !s.selected).map((s) => s.key)).toEqual([
       "christian_education",
       "french",

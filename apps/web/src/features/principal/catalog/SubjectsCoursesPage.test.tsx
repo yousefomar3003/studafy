@@ -15,7 +15,7 @@ import type { ComponentType } from "react";
 /**
  * Subjects & courses: lists each subject with its courses (named in the UI's language), renames a
  * course without resending its unchanged credit hours (fixed once grades are published), sets a
- * course's own Arabic name, and removes a subject. Plus an
+ * course's own Arabic name, removes a subject, and hides archived ones. Plus an
  * accessibility pass.
  */
 
@@ -43,12 +43,14 @@ const ALGEBRA = {
   ...STAMP,
 };
 
+let subjects: Record<string, unknown>[] = [MATHS];
+let courses: Record<string, unknown>[] = [ALGEBRA];
 const getMock = mock((path: string, _init?: unknown) => {
   switch (path) {
     case "/api/academics/subjects":
-      return Promise.resolve<unknown>({ data: { subjects: [MATHS], total: 1 } });
+      return Promise.resolve<unknown>({ data: { subjects, total: subjects.length } });
     case "/api/academics/subjects/{subjectId}/courses":
-      return Promise.resolve<unknown>({ data: { courses: [ALGEBRA], total: 1 } });
+      return Promise.resolve<unknown>({ data: { courses, total: courses.length } });
     default:
       return Promise.resolve<unknown>({ data: undefined });
   }
@@ -84,6 +86,8 @@ async function renderPage() {
 
 afterEach(() => {
   cleanup();
+  subjects = [MATHS];
+  courses = [ALGEBRA];
   getMock.mockClear();
   patchMock.mockClear();
   deleteMock.mockClear();
@@ -159,6 +163,76 @@ describe("SubjectsCoursesPage", () => {
         params: { path: { subjectId: "subject-1" } },
       }),
     );
+  });
+
+  describe("a subject with a course of its own name", () => {
+    const OWN = { ...ALGEBRA, code: "MATH", name: "Mathematics", credit_hours: 1 };
+
+    test("is one row, and is edited together with that course", async () => {
+      courses = [OWN];
+      await renderPage();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Edit Mathematics" }));
+      expect(screen.getAllByText("Mathematics")).toHaveLength(1);
+      const dialog = await screen.findByRole("dialog", { name: "Edit subject" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: /^Name/ }), {
+        target: { value: "Maths" },
+      });
+      fireEvent.change(within(dialog).getByRole("spinbutton", { name: /^Credit hours/ }), {
+        target: { value: "2" },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      const names = { name: "Maths", name_ar: "الرياضيات", status: "active" };
+      await waitFor(() =>
+        expect(patchMock.mock.calls).toEqual([
+          [
+            "/api/academics/courses/{courseId}",
+            { params: { path: { courseId: "course-1" } }, body: { ...names, credit_hours: 2 } },
+          ],
+          [
+            "/api/academics/subjects/{subjectId}",
+            { params: { path: { subjectId: "subject-1" } }, body: { code: "MATH", ...names } },
+          ],
+        ]),
+      );
+    });
+
+    test("is removed with that course, course first", async () => {
+      courses = [OWN];
+      await renderPage();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Remove Mathematics" }));
+      const dialog = await screen.findByRole("dialog", { name: "Remove Mathematics?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+      await waitFor(() =>
+        expect(deleteMock.mock.calls.map(([path]) => path)).toEqual([
+          "/api/academics/courses/{courseId}",
+          "/api/academics/subjects/{subjectId}",
+        ]),
+      );
+    });
+  });
+
+  test("hides archived subjects until asked, unless a course of theirs is still in use", async () => {
+    subjects = [
+      { ...MATHS, status: "archived" },
+      { ...MATHS, id: "subject-2", name: "Art", status: "active" },
+    ];
+    courses = [];
+    await renderPage();
+
+    expect(await screen.findByText("Art")).toBeTruthy();
+    expect(screen.queryByText("Mathematics")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show archived" }));
+    expect(screen.getByText("Mathematics")).toBeTruthy();
+    cleanup();
+
+    courses = [ALGEBRA];
+    subjects = [{ ...MATHS, status: "archived" }];
+    await renderPage();
+    expect(await screen.findByText("Mathematics")).toBeTruthy();
   });
 
   test("has no accessibility violations", async () => {

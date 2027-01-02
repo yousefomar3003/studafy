@@ -166,7 +166,7 @@ export async function deleteSubject(
     WHERE subject_id = ${subjectId} AND school_id = ${schoolId}
   `;
 
-  if (Number(count) > 0) {
+  const archive = async () => {
     await tx`
       UPDATE app.subjects
       SET status = 'archived'::app.catalog_status,
@@ -174,13 +174,23 @@ export async function deleteSubject(
       WHERE id = ${subjectId} AND school_id = ${schoolId}
     `;
     return { deleted: false };
-  }
+  };
+  if (Number(count) > 0) return archive();
 
-  const deleted = await tx`
-    DELETE FROM app.subjects
-    WHERE id = ${subjectId} AND school_id = ${schoolId}
-    RETURNING id
-  `;
+  let deleted;
+  try {
+    deleted = await tx.savepoint(
+      (sp) => sp`
+        DELETE FROM app.subjects
+        WHERE id = ${subjectId} AND school_id = ${schoolId}
+        RETURNING id
+      `,
+    );
+  } catch (error) {
+    // foreign_key_violation: a grade's grading, an exam or another record still uses it.
+    if ((error as { code?: string }).code === "23503") return archive();
+    throw error;
+  }
 
   if (deleted.length === 0) {
     throw new HTTPException(404, { message: "Subject not found" });

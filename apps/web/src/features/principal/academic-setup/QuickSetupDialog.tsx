@@ -28,16 +28,15 @@ export function QuickSetupDialog({ ctx, onClose }: { ctx: SetupContext; onClose:
   const locale: TemplateLocale = i18n.language.startsWith("ar") ? "ar" : "en";
   const preview = usePreviewQuickSetup();
   const apply = useApplyQuickSetup();
-  // Every grade with one section, and the setup's usual subjects, until the school changes them.
+  // Every grade with one section, until the school changes them. No subject is ticked: a school's
+  // subjects are the ones it chooses.
   const [sections, setSections] = useState<Record<string, number>>(() =>
     Object.fromEntries(SETUP.grades.map((grade) => [grade.key, 1])),
   );
   const [chosenGrades, setChosenGrades] = useState<string[]>(() =>
     SETUP.grades.map((grade) => grade.key),
   );
-  const [chosenSubjects, setChosenSubjects] = useState<string[]>(() =>
-    SETUP.subjects.filter((subject) => subject.selected).map((subject) => subject.key),
-  );
+  const [chosenSubjects, setChosenSubjects] = useState<string[]>([]);
   const [plan, setPlan] = useState<QuickSetupPlan | null>(null);
 
   const body: QuickSetupBody = {
@@ -106,6 +105,7 @@ export function QuickSetupDialog({ ctx, onClose }: { ctx: SetupContext; onClose:
 
             <fieldset className="ag-fieldset">
               <legend>{t("academicGrading.quickSetup.subjects")}</legend>
+              <p className="ag-muted">{t("academicGrading.quickSetup.subjectsHelp")}</p>
               {SETUP.subjects.map((subject) => (
                 <Checkbox
                   key={subject.key}

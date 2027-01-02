@@ -1,13 +1,14 @@
-import { Button, Modal, Table, useToast } from "@studafy/ui";
+import { Button, Checkbox, Modal, Table, useToast } from "@studafy/ui";
 import { useState } from "react";
 
 import { apiErrorDescription } from "../../../lib/api-error";
 import { useFormatters, useLocalizedName, useTranslation } from "../../../lib/i18n";
-import { AddCourseModal } from "../classes/AddCourseModal";
+import { AddSubjectModal } from "../classes/AddSubjectModal";
 import { useCourses, useSubjects } from "../school/queries";
 
 import { CatalogItemModal } from "./CatalogItemModal";
 import { useDeleteCourse, useDeleteSubject } from "./mutations";
+import { ownCourse } from "./subject-codes";
 
 import type { CatalogItem } from "./CatalogItemModal";
 
@@ -21,9 +22,10 @@ const COLUMN_COUNT = 5;
 /**
  * Subjects & courses (`/portal/principal/catalog`), gated on `timetable:manage`: the school's
  * course catalog, every subject with the courses under it. Classes are built from these courses on
- * the Classes page. A subject or course can be renamed, recoded and given a status; removing one
- * that is still used (a subject with courses, a course with classes) archives it instead, so no
- * class or grade loses what it was taught under.
+ * the Classes page. A subject whose only course carries its own name is one row: that is how a typed
+ * subject is added. A subject or course can be renamed, recoded and given a status; removing one
+ * that is still used (by classes, or by a grade's grading) archives it instead, so no class or grade
+ * loses what it was taught under. Archived rows are hidden until asked for.
  */
 export default function SubjectsCoursesPage() {
   const { t } = useTranslation();
@@ -37,19 +39,31 @@ export default function SubjectsCoursesPage() {
   const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [removing, setRemoving] = useState<CatalogItem | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
-  const subjectList = [...(subjects.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const coursesBySubject = new Map<string, NonNullable<typeof courses.data>>();
   for (const course of courses.data ?? []) {
     const list = coursesBySubject.get(course.subject_id) ?? [];
     list.push(course);
     coursesBySubject.set(course.subject_id, list);
   }
+  const allSubjects = [...(subjects.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  // An archived subject with a course still in use stays listed: the course is still offered.
+  const isArchived = (subject: (typeof allSubjects)[number]) =>
+    subject.status === "archived" &&
+    (coursesBySubject.get(subject.id) ?? []).every((course) => course.status === "archived");
+  const hasArchived =
+    allSubjects.some(isArchived) ||
+    (courses.data ?? []).some((course) => course.status === "archived");
+  const subjectList = showArchived
+    ? allSubjects
+    : allSubjects.filter((subject) => !isArchived(subject));
 
   // An archived subject that still has courses is as far as removing goes: the API would only
   // archive it again. Its dialog says so instead of offering Remove.
   const removeBlocked =
     removing?.kind === "subject" &&
+    !removing.course &&
     removing.item.status === "archived" &&
     (coursesBySubject.get(removing.item.id)?.length ?? 0) > 0;
 
@@ -68,7 +82,11 @@ export default function SubjectsCoursesPage() {
       setRemoving(null);
     };
     if (removing.kind === "subject") {
-      deleteSubject.mutate(removing.item.id, { onSuccess, onError });
+      const { item, course } = removing;
+      const removeSubject = () => deleteSubject.mutate(item.id, { onSuccess, onError });
+      // The course it was added with goes first: a subject that still has one is only archived.
+      if (course) deleteCourse.mutate(course.id, { onSuccess: removeSubject, onError });
+      else removeSubject();
     } else {
       deleteCourse.mutate(removing.item.id, { onSuccess, onError });
     }
@@ -104,10 +122,17 @@ export default function SubjectsCoursesPage() {
       <div className="principal-school__header">
         <h1>{t("principal.catalog.title")}</h1>
         <Button type="button" onClick={() => setAdding(true)}>
-          {t("principal.catalog.addCourse")}
+          {t("principal.catalog.addSubject")}
         </Button>
       </div>
       <p>{t("principal.catalog.description")}</p>
+      {hasArchived ? (
+        <Checkbox
+          label={t("principal.catalog.showArchived")}
+          checked={showArchived}
+          onChange={(event) => setShowArchived(event.target.checked)}
+        />
+      ) : null}
 
       <Table caption={t("principal.catalog.caption")} hideCaption>
         <Table.Header>
@@ -128,49 +153,58 @@ export default function SubjectsCoursesPage() {
               : t("principal.catalog.empty")
           }
         >
-          {subjectList.flatMap((subject) => [
-            <Table.Row key={subject.id}>
-              <Table.Cell>
-                <strong>{localName(subject.name, subject.name_ar)}</strong>
-              </Table.Cell>
-              <Table.Cell>{subject.code}</Table.Cell>
-              <Table.Cell>
-                {t("principal.catalog.courseCount", {
-                  count: coursesBySubject.get(subject.id)?.length ?? 0,
-                })}
-              </Table.Cell>
-              <Table.Cell>
-                <span className="years-page__status" data-status={subject.status}>
-                  {t(`principal.catalog.status.${subject.status}`)}
-                </span>
-              </Table.Cell>
-              <Table.Cell>{rowActions({ kind: "subject", item: subject })}</Table.Cell>
-            </Table.Row>,
-            ...[...(coursesBySubject.get(subject.id) ?? [])]
-              .sort((a, b) => a.code.localeCompare(b.code))
-              .map((course) => (
-                <Table.Row key={course.id}>
-                  <Table.Cell>
-                    <span className="catalog-page__course">
-                      {localName(course.name, course.name_ar)}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>{course.code}</Table.Cell>
-                  <Table.Cell>{formatNumber(course.credit_hours)}</Table.Cell>
-                  <Table.Cell>
-                    <span className="years-page__status" data-status={course.status}>
-                      {t(`principal.catalog.status.${course.status}`)}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>{rowActions({ kind: "course", item: course })}</Table.Cell>
-                </Table.Row>
-              )),
-          ])}
+          {subjectList.flatMap((subject) => {
+            const all = coursesBySubject.get(subject.id) ?? [];
+            const own = ownCourse(subject, all);
+            const listed = own
+              ? []
+              : all.filter((course) => showArchived || course.status !== "archived");
+            return [
+              <Table.Row key={subject.id}>
+                <Table.Cell>
+                  <strong>{localName(subject.name, subject.name_ar)}</strong>
+                </Table.Cell>
+                <Table.Cell>{subject.code}</Table.Cell>
+                <Table.Cell>
+                  {own
+                    ? formatNumber(own.credit_hours)
+                    : t("principal.catalog.courseCount", { count: listed.length })}
+                </Table.Cell>
+                <Table.Cell>
+                  <span className="years-page__status" data-status={subject.status}>
+                    {t(`principal.catalog.status.${subject.status}`)}
+                  </span>
+                </Table.Cell>
+                <Table.Cell>
+                  {rowActions({ kind: "subject", item: subject, course: own })}
+                </Table.Cell>
+              </Table.Row>,
+              ...listed
+                .sort((a, b) => a.code.localeCompare(b.code))
+                .map((course) => (
+                  <Table.Row key={course.id}>
+                    <Table.Cell>
+                      <span className="catalog-page__course">
+                        {localName(course.name, course.name_ar)}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>{course.code}</Table.Cell>
+                    <Table.Cell>{formatNumber(course.credit_hours)}</Table.Cell>
+                    <Table.Cell>
+                      <span className="years-page__status" data-status={course.status}>
+                        {t(`principal.catalog.status.${course.status}`)}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>{rowActions({ kind: "course", item: course })}</Table.Cell>
+                  </Table.Row>
+                )),
+            ];
+          })}
         </Table.Body>
       </Table>
 
       <CatalogItemModal target={editing} onClose={() => setEditing(null)} />
-      <AddCourseModal open={adding} onClose={() => setAdding(false)} onCreated={() => undefined} />
+      <AddSubjectModal open={adding} onClose={() => setAdding(false)} />
 
       <Modal
         open={removing !== null}

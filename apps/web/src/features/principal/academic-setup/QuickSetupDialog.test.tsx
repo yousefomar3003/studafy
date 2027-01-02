@@ -109,14 +109,15 @@ interface Body {
 const sentBody = (call: number) => (postMock.mock.calls.at(call)![1] as { body: Body }).body;
 
 describe("QuickSetupDialog", () => {
-  test("starts with every grade, the usual subjects and the default weights", async () => {
+  test("starts with every grade, no subject and the default weights", async () => {
     await renderDialog();
 
     expect(screen.getByRole("checkbox", { name: "KG1" })).toHaveProperty("checked", true);
     expect(screen.getByRole("checkbox", { name: "Grade 12" })).toHaveProperty("checked", true);
+    // The school's subjects are the ones it ticks or types, so none starts ticked.
     expect(screen.getByRole("checkbox", { name: "Physics (Grade 9–Grade 12)" })).toHaveProperty(
       "checked",
-      true,
+      false,
     );
     // A subject that skips grades lists each run of grades it is studied in.
     expect(
@@ -127,7 +128,6 @@ describe("QuickSetupDialog", () => {
         name: "Computer and Digital Skills (Grade 1–Grade 10, Grade 12)",
       }),
     ).toBeTruthy();
-    // Optional subjects start unticked.
     expect(screen.getByRole("checkbox", { name: "French (Grade 1–Grade 12)" })).toHaveProperty(
       "checked",
       false,
@@ -144,21 +144,20 @@ describe("QuickSetupDialog", () => {
   test("previews the chosen grades and sections, then creates only after confirming", async () => {
     await renderDialog();
 
-    // Only Grade 4, with two sections, and without Art.
+    // Only Grade 4, with two sections, and only Mathematics.
     for (const grade of ["KG1", "KG2", ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)]) {
       if (grade !== "Grade 4") fireEvent.click(screen.getByRole("checkbox", { name: grade }));
     }
     fireEvent.change(screen.getByRole("spinbutton", { name: "Sections in Grade 4" }), {
       target: { value: "2" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Art (KG1–Grade 10)" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Mathematics / }));
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
     expect(postMock.mock.calls[0]![0]).toBe("/api/grading/years/{yearId}/quick-setup/preview");
     expect(sentBody(0).grades).toEqual([{ key: "g4", sections: 2 }]);
-    expect(sentBody(0).subjects).not.toContain("art");
-    expect(sentBody(0).subjects).toContain("mathematics");
+    expect(sentBody(0).subjects).toEqual(["mathematics"]);
 
     expect(
       await screen.findByText("To create — grades: 1 · sections: 2 · grade subjects: 1."),

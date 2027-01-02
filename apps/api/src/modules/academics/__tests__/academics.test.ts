@@ -562,6 +562,28 @@ describeDb("subject service", () => {
     expect(gone).toBeUndefined();
   });
 
+  test("deleteSubject archives a subject another record still uses", async () => {
+    const school = await createSchool(db.sql);
+    const subject = await withTx(school.id, (tx) =>
+      createSubjectService(tx, school.id, { code: "USED", name: "Used By Grading" }),
+    );
+    const [grade] = await db.sql<{ id: string }[]>`
+      INSERT INTO app.grade_levels (school_id, name, sort_order)
+      VALUES (${school.id}, 'Grade 4', 4) RETURNING id
+    `;
+    await db.sql`
+      INSERT INTO app.learning_outcomes (school_id, subject_id, grade_level_id, code, text)
+      VALUES (${school.id}, ${subject.id}, ${grade!.id}, 'LO1', 'Counts to ten')
+    `;
+
+    const after = await withTx(school.id, async (tx) => {
+      expect(await deleteSubject(tx, school.id, subject.id)).toEqual({ deleted: false });
+      // The refused delete must not leave the transaction aborted.
+      return getSubject(tx, school.id, subject.id);
+    });
+    expect(after!.status).toBe("archived");
+  });
+
   test("deleteSubject archives a subject that has courses", async () => {
     const school = await createSchool(db.sql);
     const subject = await withTx(school.id, (tx) =>

@@ -676,7 +676,7 @@ export interface QuickSetupSubject {
   name: LocalizedText;
   /** The grade keys that study it. */
   grades: readonly string[];
-  /** Ticked when the dialog opens; optional subjects start unticked. */
+  /** One of the usual subjects rather than an optional one. The dialog ticks neither. */
   selected: boolean;
   /**
    * Alternatives a student takes one of (Islamic or Christian religious education). When a school

@@ -14,7 +14,9 @@ const MAX_NAME_LENGTH = 200;
 const CATALOG_STATUSES = ["draft", "active", "inactive", "archived"] as const;
 type CatalogStatus = (typeof CATALOG_STATUSES)[number];
 
-export type CatalogItem = { kind: "subject"; item: Subject } | { kind: "course"; item: Course };
+export type CatalogItem =
+  /** `course`: the one the subject was added with, edited together with it (see `ownCourse`). */
+  { kind: "subject"; item: Subject; course?: Course } | { kind: "course"; item: Course };
 
 export interface CatalogItemModalProps {
   target: CatalogItem | null;
@@ -39,15 +41,16 @@ export function CatalogItemModal({ target, onClose }: CatalogItemModalProps) {
     setName(target.item.name);
     setNameAr(target.item.name_ar ?? "");
     setStatus(target.item.status as CatalogStatus);
-    setCredits(target.kind === "course" ? String(target.item.credit_hours) : "");
+    const course = target.kind === "course" ? target.item : target.course;
+    setCredits(course ? String(course.credit_hours) : "");
   }, [target]);
 
+  const course = target?.kind === "course" ? target.item : target?.course;
   const parsedCredits = Number(credits);
   const creditsValid =
-    target?.kind !== "course" ||
-    (credits.trim() !== "" && Number.isFinite(parsedCredits) && parsedCredits > 0);
+    !course || (credits.trim() !== "" && Number.isFinite(parsedCredits) && parsedCredits > 0);
   const canSubmit = code.trim() !== "" && name.trim() !== "" && creditsValid;
-  const saving = target?.kind === "course" ? updateCourse : updateSubject;
+  const saving = updateCourse.isPending || updateSubject.isPending;
   const prefix = `principal.catalog.modal.${target?.kind ?? "subject"}`;
 
   function handleSubmit() {
@@ -64,16 +67,28 @@ export function CatalogItemModal({ target, onClose }: CatalogItemModalProps) {
         title: t(`${prefix}.saveFailed`),
         description: error instanceof ApiError ? (error.detail ?? error.title) : undefined,
       });
-    if (target.kind === "subject") {
-      updateSubject.mutate({ subjectId: target.item.id, body: fields }, { onSuccess, onError });
-    } else {
-      // Credits are fixed once a course has published grades, so they are sent only when changed.
-      const body =
-        parsedCredits === target.item.credit_hours
-          ? fields
-          : { ...fields, credit_hours: parsedCredits };
-      updateCourse.mutate({ courseId: target.item.id, body }, { onSuccess, onError });
+    // Credits are fixed once a course has published grades, so they are sent only when changed.
+    const creditChange =
+      course && parsedCredits !== course.credit_hours ? { credit_hours: parsedCredits } : {};
+    if (target.kind === "course") {
+      updateCourse.mutate(
+        { courseId: target.item.id, body: { ...fields, ...creditChange } },
+        { onSuccess, onError },
+      );
+      return;
     }
+    const saveSubject = () =>
+      updateSubject.mutate({ subjectId: target.item.id, body: fields }, { onSuccess, onError });
+    if (!course) {
+      saveSubject();
+      return;
+    }
+    // The subject's own course follows its names and status, and keeps its own code.
+    const { code: _code, ...shared } = fields;
+    updateCourse.mutate(
+      { courseId: course.id, body: { ...shared, ...creditChange } },
+      { onSuccess: saveSubject, onError },
+    );
   }
 
   return (
@@ -107,7 +122,7 @@ export function CatalogItemModal({ target, onClose }: CatalogItemModalProps) {
             maxLength={MAX_CODE_LENGTH}
             onChange={(event) => setCode(event.target.value)}
           />
-          {target?.kind === "course" ? (
+          {course ? (
             <Input
               label={t("principal.catalog.modal.credits")}
               type="number"
@@ -135,12 +150,7 @@ export function CatalogItemModal({ target, onClose }: CatalogItemModalProps) {
         <Button type="button" variant="tertiary" onClick={onClose}>
           {t("principal.common.cancel")}
         </Button>
-        <Button
-          type="button"
-          loading={saving.isPending}
-          disabled={!canSubmit}
-          onClick={handleSubmit}
-        >
+        <Button type="button" loading={saving} disabled={!canSubmit} onClick={handleSubmit}>
           {t("principal.catalog.modal.save")}
         </Button>
       </Modal.Footer>
