@@ -243,7 +243,11 @@ class ChatController extends Notifier<ChatState> {
       final known = {for (final message in state.messages) message.id};
       final fresh = page.messages.where((message) => !known.contains(message.id)).toList();
       if (fresh.isEmpty) {
-        _backOffPoll(chatPollIdleMaxInterval);
+        if (_isAwaitingScan) {
+          await _refreshScanning();
+        } else {
+          _backOffPoll(chatPollIdleMaxInterval);
+        }
         return;
       }
       _resetPollInterval();
@@ -269,6 +273,21 @@ class ChatController extends Notifier<ChatState> {
     } finally {
       _polling = false;
     }
+  }
+
+  bool get _isAwaitingScan {
+    final now = ref.read(chatClockProvider)();
+    return state.messages.any((message) => message.isAwaitingScan(now));
+  }
+
+  /// Re-fetches the newest page for the URLs of attachments whose malware check was still running.
+  /// The `since` poll never returns those messages again, so without this they would stay blank
+  /// until the chat is reopened.
+  Future<void> _refreshScanning() async {
+    _resetPollInterval();
+    final page = await _client.listMessages(conversationId, limit: chatPageSize);
+    if (!ref.mounted) return;
+    state = state.copyWith(messages: mergeMessages(state.messages, page.messages));
   }
 
   /// Prepends the page before the oldest message shown. No-op while one is in flight or when
@@ -436,8 +455,17 @@ class ChatController extends Notifier<ChatState> {
         voiceNoteDuration: voice?.duration,
       );
       if (!ref.mounted) return;
+      final sentImages = sent.images;
+      // The server's copy has no URL until its malware check finishes: ask for it soon.
+      _resetPollInterval();
       state = state.copyWith(
         messages: mergeMessages(state.messages, [sent]),
+        sentImagePaths: {
+          ...state.sentImagePaths,
+          if (sentImages.length == pending.images.length)
+            for (final (index, image) in sentImages.indexed)
+              image.id: pending.images[index].localPath,
+        },
         pending: [
           for (final other in state.pending)
             if (other.localId != pending.localId) other,

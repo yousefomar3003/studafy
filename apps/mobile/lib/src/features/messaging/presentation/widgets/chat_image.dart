@@ -7,24 +7,46 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/offline/attachment_image_cache.dart';
 import '../../application/messaging_providers.dart';
+import '../../domain/chat_state.dart';
 import '../../domain/messaging.dart';
 
 /// One image in a chat: a confirmed attachment's pre-signed [url] (null when the deployment
 /// has no object storage), or the local [filePath] of an image still being sent. [key] stays
 /// the same across URL refreshes (the attachment id, or the path).
+///
+/// A confirmed image sent from this chat has both: the local file is shown, and the URL is the
+/// fallback should the file be gone.
 class ChatImage {
-  const ChatImage.network({required this.key, required this.url}) : filePath = null;
+  const ChatImage.network({
+    required this.key,
+    required this.url,
+    this.filePath,
+    this.isScanning = false,
+  });
 
-  const ChatImage.file(String path) : key = path, url = null, filePath = path;
+  const ChatImage.file(String path) : key = path, url = null, filePath = path, isScanning = false;
 
   final String key;
   final String? url;
   final String? filePath;
 
-  /// The images of a confirmed message, in display order.
-  static List<ChatImage> ofMessage(ChatMessage message) => [
+  /// [url] is null only because the malware check is still running; it will follow.
+  final bool isScanning;
+
+  /// The images of a confirmed message, in display order. [sentImagePaths] are the local files of
+  /// images sent from this chat ([ChatState.sentImagePaths]).
+  static List<ChatImage> ofMessage(
+    ChatMessage message, {
+    required DateTime now,
+    Map<String, String> sentImagePaths = const {},
+  }) => [
     for (final attachment in message.images)
-      ChatImage.network(key: attachment.id, url: attachment.downloadUrl),
+      ChatImage.network(
+        key: attachment.id,
+        url: attachment.downloadUrl,
+        filePath: sentImagePaths[attachment.id],
+        isScanning: attachment.downloadUrl == null && message.isAwaitingScan(now),
+      ),
   ];
 }
 
@@ -36,7 +58,8 @@ class ChatImage {
 /// A network image that fails to load is most likely past its five-minute URL: [onError] is
 /// called (once per URL, after the frame) so the chat can re-fetch the messages for fresh URLs,
 /// and a neutral placeholder stays in the meantime instead of an error. A local file that fails
-/// and an attachment with no URL show "Photo unavailable".
+/// and an attachment with no URL show "Photo unavailable" — unless its malware check is still
+/// running, which keeps the neutral placeholder.
 class ChatImageView extends ConsumerStatefulWidget {
   const ChatImageView({
     required this.image,
@@ -95,11 +118,16 @@ class _ChatImageViewState extends ConsumerState<ChatImageView> {
         File(path),
         cacheWidth: cacheWidth,
         fit: widget.fit,
-        errorBuilder: (context, _, _) => const _Placeholder(unavailable: true),
+        errorBuilder: (context, _, _) => _buildNetworkImage(cacheWidth),
       );
     }
+    return _buildNetworkImage(cacheWidth);
+  }
+
+  Widget _buildNetworkImage(int? cacheWidth) {
+    final image = widget.image;
     final url = image.url;
-    if (url == null) return const _Placeholder(unavailable: true);
+    if (url == null) return _Placeholder(unavailable: !image.isScanning);
     return Image(
       // Keyed by the URL: a fresh URL after a failure is a new load, not the failed one.
       key: ValueKey(url),
@@ -219,10 +247,16 @@ class _ChatImageViewerState extends ConsumerState<ChatImageViewer> {
     final conversationId = widget.conversationId;
     final messageId = widget.messageId;
     if (conversationId == null || messageId == null) return widget.images;
-    final messages = ref.watch(chatControllerProvider(conversationId).select((s) => s.messages));
+    final (messages, sentImagePaths) = ref.watch(
+      chatControllerProvider(conversationId).select((s) => (s.messages, s.sentImagePaths)),
+    );
     for (final message in messages) {
       if (message.id == messageId) {
-        final images = ChatImage.ofMessage(message);
+        final images = ChatImage.ofMessage(
+          message,
+          now: ref.read(chatClockProvider)(),
+          sentImagePaths: sentImagePaths,
+        );
         return images.length == widget.images.length ? images : widget.images;
       }
     }

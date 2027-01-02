@@ -1516,7 +1516,7 @@ export function createApp({
   // registered only when a database is present, since it cannot verify row scope without one.
   // Authorization is per content class, asserted in the handler via requirePermissionIn() (or
   // hasPermission() where a class's permission is any-of).
-  app.route("/", storageRoutes(storage, database));
+  app.route("/", storageRoutes(storage, database, { scannerWarmup }));
 
   // Tenant provisioning status & manual trigger (ST-089). Authenticated and admin-scoped.
   // Provides read access to provisioning status and manual provisioning trigger.

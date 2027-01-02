@@ -27,6 +27,7 @@ import { copyStagedUploads, discardStagedUploads, reserveStorage } from "./stage
 
 import type { StorageUsage } from "./quota-service";
 import type { Database, DatabasePools } from "../../db/client";
+import type { ScannerWarmup } from "../../lib/scanner-warmup";
 import type { StorageService } from "../../lib/storage";
 import type { AppEnv } from "../../middleware/requestId";
 import type { Context } from "hono";
@@ -141,6 +142,11 @@ function attachQuotaHeaders(c: Context<AppEnv>, usage: StorageUsage | null): voi
   }
 }
 
+export interface StorageRoutesOptions {
+  /** Wakes the scaled-to-zero scanner when an upload starts. Fire-and-forget; absent: no warm-up. */
+  scannerWarmup?: ScannerWarmup | null;
+}
+
 /**
  * The generic object-storage gateway.
  *
@@ -162,6 +168,7 @@ function attachQuotaHeaders(c: Context<AppEnv>, usage: StorageUsage | null): voi
 export function storageRoutes(
   storage: StorageService | null,
   database: Database | DatabasePools | null = null,
+  options: StorageRoutesOptions = {},
 ): OpenAPIHono<AppEnv> {
   const routes = new OpenAPIHono<AppEnv>({ defaultHook: openApiValidationHook });
 
@@ -196,6 +203,10 @@ export function storageRoutes(
         sizeBytes: body.size_bytes,
       },
     );
+
+    // The file (a chat photo, say) is not served until it is scanned: boot the scanner while it
+    // uploads rather than after.
+    options.scannerWarmup?.();
 
     attachQuotaHeaders(c, quota);
 

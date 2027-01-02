@@ -78,7 +78,11 @@ function fakeStorage(seed: Record<string, number> = {}): StorageService {
   };
 }
 
-function appWith(auth: AuthContext | undefined, storage: StorageService | null): Hono<AppEnv> {
+function appWith(
+  auth: AuthContext | undefined,
+  storage: StorageService | null,
+  scannerWarmup?: () => void,
+): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", requestIdMiddleware({ logger: silentLogger }));
   app.use("*", async (c, next) => {
@@ -87,7 +91,7 @@ function appWith(auth: AuthContext | undefined, storage: StorageService | null):
     await next();
   });
   app.onError(errorHandlerMiddleware(silentLogger));
-  app.route("/", storageRoutes(storage));
+  app.route("/", storageRoutes(storage, null, { scannerWarmup }));
   return app;
 }
 
@@ -174,6 +178,28 @@ describe("storage routes", () => {
     expect(body.upload_url).toContain(body.storage_key);
     expect(body.expires_at).toBeTruthy();
     expect(body.storage_key.startsWith(`temp/${SCHOOL_ID}/`)).toBe(true);
+  });
+
+  test("request-upload wakes the scanner, but only for an accepted upload", async () => {
+    let knocks = 0;
+    const app = appWith(contextFor([ROLES.INSTRUCTOR]), fakeStorage(), () => {
+      knocks += 1;
+    });
+    const request = (contentType: string) =>
+      app.request(
+        "/api/storage/uploads/request-upload",
+        post("/api/storage/uploads/request-upload", {
+          content_class: "message.attachment",
+          file_name: "photo.jpg",
+          content_type: contentType,
+          size_bytes: 2048,
+        }),
+      );
+
+    expect((await request("application/pdf")).status).toBe(400);
+    expect(knocks).toBe(0);
+    expect((await request("image/jpeg")).status).toBe(201);
+    expect(knocks).toBe(1);
   });
 
   test("request-upload rejects an unknown content class with 400", async () => {

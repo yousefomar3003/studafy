@@ -207,6 +207,11 @@ class MessageAttachment {
   Duration get duration => Duration(milliseconds: durationMs ?? 0);
 }
 
+/// How long after a message is sent a missing attachment URL is taken to mean "still being checked
+/// for malware" rather than "not available". A check takes seconds, or about half a minute when
+/// the scanner has to start first.
+const attachmentScanWindow = Duration(minutes: 5);
+
 /// One message in a conversation. [body] is empty for an image-only message.
 class ChatMessage {
   const ChatMessage({
@@ -252,6 +257,12 @@ class ChatMessage {
     for (final attachment in attachments)
       if (!attachment.isVoiceNote) attachment,
   ];
+
+  /// Whether an attachment has no URL yet because its malware check is probably still running: the
+  /// server lists it without one until then, and a re-fetch brings it.
+  bool isAwaitingScan(DateTime now) =>
+      attachments.any((attachment) => attachment.downloadUrl == null) &&
+      now.difference(createdAt).abs() < attachmentScanWindow;
 }
 
 /// A pre-signed upload slot for one message image: PUT the bytes to [uploadUrl], then send the
