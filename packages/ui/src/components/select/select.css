@@ -84,6 +84,8 @@
 
   max-height: 240px;
   overflow-y: auto;
+  /* Reaching either end must not start scrolling the dialog or page underneath. */
+  overscroll-behavior: contain;
   margin: 0;
   padding: var(--space-4);
   list-style: none;

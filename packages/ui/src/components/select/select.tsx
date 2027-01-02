@@ -78,6 +78,9 @@ export function Select<Value extends string = string>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
   const typeahead = useRef({ query: "", timer: 0 });
+  /** Whether the active option should be scrolled into view: set by opening and by the keyboard,
+   * cleared by the pointer and by scrolling the list, which must never be scrolled back. */
+  const revealActive = useRef(true);
   const [popupStyle, setPopupStyle] = useState<CSSProperties>();
 
   const selectedIndex = options.findIndex((option) => option.value === selected);
@@ -88,6 +91,7 @@ export function Select<Value extends string = string>({
     [helperText && helperId, error && errorId].filter(Boolean).join(" ") || undefined;
 
   const openListbox = useCallback(() => {
+    revealActive.current = true;
     setActiveIndex(selectedIndex === -1 ? firstEnabledIndex(options) : selectedIndex);
     setOpen(true);
   }, [options, selectedIndex]);
@@ -144,11 +148,20 @@ export function Select<Value extends string = string>({
           : { top: rect.bottom + POPUP_GAP }),
       });
     };
+    // Scrolling the list itself does not move the trigger. Re-placing the popup for it would
+    // re-render on every frame.
+    const onScroll = (event: Event) => {
+      if (event.target === listboxRef.current) {
+        revealActive.current = false;
+        return;
+      }
+      place();
+    };
     place();
-    window.addEventListener("scroll", place, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", place);
     return () => {
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", place);
     };
   }, [open]);
@@ -157,7 +170,7 @@ export function Select<Value extends string = string>({
   // every scrollable ancestor, shoving a modal body around underneath the popup.
   useEffect(() => {
     const listbox = listboxRef.current;
-    if (!open || !listbox) {
+    if (!open || !listbox || !revealActive.current) {
       return;
     }
     const active = listbox.querySelector<HTMLElement>(".sf-select__option--active");
@@ -186,7 +199,10 @@ export function Select<Value extends string = string>({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open]);
 
-  const moveTo = (index: number) => setActiveIndex(index);
+  const moveTo = (index: number) => {
+    revealActive.current = true;
+    setActiveIndex(index);
+  };
 
   const onTypeahead = (key: string) => {
     window.clearTimeout(typeahead.current.timer);
@@ -200,7 +216,7 @@ export function Select<Value extends string = string>({
         !option.disabled && option.label.toLowerCase().startsWith(typeahead.current.query),
     );
     if (match !== -1) {
-      setActiveIndex(match);
+      moveTo(match);
       if (!open) {
         setOpen(true);
       }
@@ -334,7 +350,12 @@ export function Select<Value extends string = string>({
               )}
               // The trigger keeps focus throughout; options are pointed at by aria-activedescendant.
               onMouseDown={(event) => event.preventDefault()}
-              onMouseEnter={() => !option.disabled && setActiveIndex(index)}
+              onMouseEnter={() => {
+                if (!option.disabled) {
+                  revealActive.current = false;
+                  setActiveIndex(index);
+                }
+              }}
               onClick={() => commit(index)}
             >
               {option.label}
