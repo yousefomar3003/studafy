@@ -1010,14 +1010,31 @@ describeDb("guide v2 checks (000307)", () => {
   test("the timetable counts for the current term only", async () => {
     const { school, adminId, done, seed: seedHere } = await v2School();
     const thisYear = new Date().getUTCFullYear();
-    // The fixture's term ran Jan-Jun; a second term covers today.
+    // The second term is the half of the year that holds today; the fixture's term is the other half.
     let currentTermId = "";
     await seedHere(async (tx) => {
+      const [half] = await tx<{ current_start: string; other_start: string }[]>`
+        SELECT (year_start + CASE WHEN first_half THEN 0 ELSE 6 END * interval '1 month')::date::text
+                 AS current_start,
+               (year_start + CASE WHEN first_half THEN 6 ELSE 0 END * interval '1 month')::date::text
+                 AS other_start
+        FROM (
+          SELECT date_trunc('year', CURRENT_DATE) AS year_start,
+                 extract(month FROM CURRENT_DATE) <= 6 AS first_half
+        ) AS today
+      `;
+      await tx`
+        UPDATE app.terms
+        SET starts_on = ${half!.other_start}::date,
+            ends_on = (${half!.other_start}::date + interval '6 months' - interval '1 day')::date
+        WHERE id = ${school.term.id}::uuid
+      `;
       const [term] = await tx<{ id: string }[]>`
         INSERT INTO app.terms
           (school_id, academic_year_id, code, name, sequence_number, starts_on, ends_on, status)
         VALUES (${school.schoolId}::uuid, ${school.academicYear.id}::uuid, 'T2-NOW', 'Term 2', 2,
-                CURRENT_DATE - 1, CURRENT_DATE + 1, 'active')
+                ${half!.current_start}::date,
+                (${half!.current_start}::date + interval '6 months' - interval '1 day')::date, 'active')
         RETURNING id
       `;
       currentTermId = term!.id;

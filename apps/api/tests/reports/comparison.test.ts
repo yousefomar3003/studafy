@@ -167,7 +167,9 @@ let harness: TestApp | undefined;
 let fixture: TenantFixture | undefined;
 let secondStudent: StudentRecord | undefined;
 let unlinkedStudent: StudentRecord | undefined;
-const year = new Date().getUTCFullYear();
+// The registers and assignments below carry fixed 2026 timestamps (the attendance tables are
+// partitioned by them), so the school's year and term are pinned to 2026 as well.
+const year = 2026;
 
 async function asAdmin<T>(schoolId: string, run: (tx: TransactionSql) => Promise<T>): Promise<T> {
   let result: T | undefined;
@@ -177,6 +179,21 @@ async function asAdmin<T>(schoolId: string, run: (tx: TransactionSql) => Promise
     result = await run(tx);
   });
   return result as T;
+}
+
+async function pinAcademicDates(): Promise<void> {
+  await asAdmin(fixture!.schoolId, async (tx) => {
+    await tx`
+      UPDATE app.academic_years
+      SET starts_on = ${`${year}-01-01`}::date
+      WHERE id = ${fixture!.academicYear.id}::uuid
+    `;
+    await tx`
+      UPDATE app.terms
+      SET starts_on = ${`${year}-01-01`}::date, ends_on = ${`${year}-06-30`}::date
+      WHERE id = ${fixture!.term.id}::uuid
+    `;
+  });
 }
 
 async function linkChildren(children: readonly { id: string }[]): Promise<void> {
@@ -445,6 +462,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   await migrateDatabase(database.url);
   fixture = await createFullTenant(database.sql);
+  await pinAcademicDates();
 
   secondStudent = await createStudent(database.sql, fixture.schoolId, {
     firstName: "Secondary",
