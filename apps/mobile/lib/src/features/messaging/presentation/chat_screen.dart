@@ -622,7 +622,11 @@ class _ChatBody extends StatelessWidget {
           next.senderId != message.senderId ||
           next.createdAt.difference(message.createdAt) >= const Duration(minutes: 5);
       final mine = isMine(message.senderId);
-      final images = ChatImage.ofMessage(message);
+      final images = ChatImage.ofMessage(
+        message,
+        now: now,
+        sentImagePaths: state.sentImagePaths,
+      );
       final voiceNote = message.voiceNote;
       items.add(
         ChatBubble(

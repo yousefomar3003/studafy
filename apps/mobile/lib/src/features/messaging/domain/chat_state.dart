@@ -106,6 +106,7 @@ class ChatState {
     this.isLoadingOlder = false,
     this.error,
     this.block,
+    this.sentImagePaths = const {},
   });
 
   final List<ChatMessage> messages;
@@ -127,6 +128,10 @@ class ChatState {
   /// to the flags the conversation was opened with.
   final BlockState? block;
 
+  /// The local file of each image sent from this chat, by attachment id. Shown instead of the
+  /// server's copy, which has no URL until its malware check finishes.
+  final Map<String, String> sentImagePaths;
+
   /// The newest confirmed message's timestamp — the `since` cursor for polling.
   DateTime? get latestCreatedAt => messages.isEmpty ? null : messages.last.createdAt;
 
@@ -139,6 +144,7 @@ class ChatState {
     Object? error,
     bool clearError = false,
     BlockState? block,
+    Map<String, String>? sentImagePaths,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -148,6 +154,7 @@ class ChatState {
       isLoadingOlder: isLoadingOlder ?? this.isLoadingOlder,
       error: clearError ? null : (error ?? this.error),
       block: block ?? this.block,
+      sentImagePaths: sentImagePaths ?? this.sentImagePaths,
     );
   }
 }

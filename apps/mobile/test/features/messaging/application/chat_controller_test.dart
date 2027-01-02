@@ -479,6 +479,60 @@ void main() {
       ]);
     });
 
+    test('a sent image keeps its local file, by attachment id', () async {
+      final client = FakeMessagingClient(messages: {'conv-1': []})..sentImagesScanning = true;
+      final (container, _) = await _loaded(client);
+
+      await _controller(container).send('', images: images);
+
+      expect(_state(container).sentImagePaths, {
+        'att-key-a': '/tmp/a.jpg',
+        'att-key-b': '/tmp/b.jpg',
+      });
+    });
+
+    test('a poll picks up the URL once the malware check finishes, then backs off', () async {
+      ChatMessage message(MessageAttachment attachment) =>
+          messageFixture('m1', at: fixedNow, attachments: [attachment]);
+      final client = FakeMessagingClient(
+        messages: {
+          'conv-1': [message(scanningAttachmentFixture('a1'))],
+        },
+      );
+      final (container, _) = await _loaded(client);
+      final controller = _controller(container);
+      final base = controller.pollInterval;
+
+      await controller.poll();
+      expect(_state(container).messages.single.attachments.single.downloadUrl, isNull);
+      expect(controller.pollInterval, base, reason: 'still waiting: keeps asking soon');
+
+      client.messages['conv-1'] = [message(attachmentFixture('a1', url: 'https://ready'))];
+      await controller.poll();
+      expect(_state(container).messages.single.attachments.single.downloadUrl, 'https://ready');
+
+      await controller.poll();
+      expect(controller.pollInterval, base * 2);
+    });
+
+    test('an old attachment with no URL is not waited for', () async {
+      final client = FakeMessagingClient(
+        messages: {
+          'conv-1': [
+            messageFixture('m1', at: t0, attachments: [scanningAttachmentFixture('a1')]),
+          ],
+        },
+      );
+      final (container, _) = await _loaded(client);
+      final base = _controller(container).pollInterval;
+      final callsBefore = client.listMessageCalls.length;
+
+      await _controller(container).poll();
+
+      expect(client.listMessageCalls.length, callsBefore + 1);
+      expect(_controller(container).pollInterval, base * 2);
+    });
+
     test(
       'refreshAttachments re-fetches the loaded messages for fresh URLs, throttled',
       () async {

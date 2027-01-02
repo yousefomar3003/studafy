@@ -78,6 +78,15 @@ Conversation conversationFixture({
   ),
 );
 
+/// An attachment the API lists without a URL because its malware check has not finished.
+MessageAttachment scanningAttachmentFixture(String id) => MessageAttachment(
+  id: id,
+  contentType: 'image/jpeg',
+  sizeBytes: 1024,
+  downloadUrl: null,
+  downloadUrlExpiresAt: null,
+);
+
 /// An attachment as the API serves it, with a URL valid for five minutes from [fixedNow].
 MessageAttachment attachmentFixture(String id, {String? url}) =>
     MessageAttachment(
@@ -195,6 +204,9 @@ class FakeMessagingClient extends Fake implements MessagingClient {
   /// When set, [sendMessage] waits on it before storing (to observe the optimistic state).
   Completer<void>? sendGate;
 
+  /// Whether sent images come back without a URL, as they do until their malware check finishes.
+  bool sentImagesScanning = false;
+
   /// When set, [sendMessage] throws it (after the gate).
   Object? sendError;
 
@@ -308,7 +320,10 @@ class FakeMessagingClient extends Fake implements MessagingClient {
       body: body,
       createdAt: sendClock,
       attachments: [
-        for (final key in storageKeys) attachmentFixture('att-$key'),
+        for (final key in storageKeys)
+          sentImagesScanning
+              ? scanningAttachmentFixture('att-$key')
+              : attachmentFixture('att-$key'),
         if (voiceNoteKey != null)
           MessageAttachment(
             id: 'att-$voiceNoteKey',

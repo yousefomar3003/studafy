@@ -182,6 +182,39 @@ ParticipantProfile _parentProfile() => ParticipantProfile.fromJson({
 void main() {
   setUpAll(ensureDateFormattingInitialized);
 
+  group('images still being checked for malware', () {
+    ChatMessage scanning({required DateTime at}) => messageFixture(
+      'm1',
+      body: '',
+      at: at,
+      attachments: [scanningAttachmentFixture('a1')],
+    );
+
+    testWidgets('a recent one waits; an old one is unavailable', (tester) async {
+      await _pump(tester, _client(messages: [scanning(at: fixedNow)]));
+      expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+      await _dispose(tester);
+
+      await _pump(
+        tester,
+        _client(messages: [scanning(at: fixedNow.subtract(const Duration(hours: 1)))]),
+      );
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+      await _dispose(tester);
+    });
+
+    test('one sent from this chat shows the local file', () {
+      final image = ChatImage.ofMessage(
+        scanning(at: fixedNow),
+        now: fixedNow,
+        sentImagePaths: {'a1': '/tmp/a.jpg'},
+      ).single;
+      expect(image.filePath, '/tmp/a.jpg');
+      expect(image.key, 'a1');
+    });
+  });
+
   group('images', () {
     testWidgets(
       'an image-only message renders its images without a text area',
